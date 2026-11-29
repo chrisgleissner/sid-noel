@@ -1,7 +1,7 @@
 # Region 6 "Wassail" (E-flat major)
 
 Module: `music/regions/r06_wassail.py`. Build: `.venv/bin/python music/cycle.py 6`.
-Length: 340 beats (about 298 s). Render: exit 0. Clashes reported by `tools/analyze_score.py`: 11 pairs, all
+Length: 340 beats (about 298 s). Render: exit 0. Preview (8 s windows, normalised): median RMS 0.017 (v4 0.016), min 0.008, peak 0.865, no silent stretch. Clashes reported by `tools/analyze_score.py`: 11 pairs, all
 passing notes of one beat or less (melody passing tones against an approach note in the bass or a guitar).
 
 ## Form

@@ -1,7 +1,7 @@
 # Region 7 "Holy Night" (C, then D-flat)
 
 Module: `music/regions/r07_holynight.py`. Build: `.venv/bin/python music/cycle.py 7`.
-Length: 336 beats (about 295 s), all 3/4. Render: exit 0. Clashes reported by `tools/analyze_score.py`: 12 pairs,
+Length: 336 beats (about 295 s), all 3/4. Render: exit 0. Preview (8 s windows, normalised): median RMS 0.016, verse 0.013-0.018, climax 0.020-0.023, coda 0.010, peak 0.865. Clashes reported by `tools/analyze_score.py`: 12 pairs,
 passing notes and the semitone that is part of 13sus4 / m9 chord colours (as in r01).
 
 ## Form
