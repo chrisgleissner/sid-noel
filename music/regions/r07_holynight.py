@@ -2,7 +2,7 @@
 cycle, warm rather than loud. Opens from Region 6's G13sus4, ends on Dbmaj7#11 -> C13sus4 (pivot into F)."""
 from kit import *  # noqa: F401,F403
 from kit import F, P, KEYS, PADS  # noqa: F401
-from arrange import parse_chord
+from arrange import parse_chord, midi, name
 
 # O Holy Night (Adolphe Adam, 1847). Transcription source: the melody MIDI of flutetunes.com (E-flat, 12/8 written
 # as 4/4 with one dotted-quarter pulse per beat), checked against hymnary.org's incipit 33355 66461 55321 (the
@@ -53,10 +53,10 @@ REFRAIN = to34(OHN_REFRAIN)  # 24 bars = 72 beats
 
 # Harmony: warm jazz colours over Adam's progression; the refrain starts on IV (Fmaj9) instead of vi.
 VERSE_PROG = ("G13sus4:3 Cmaj9:3 Cmaj9/E:3 Fmaj9:3 C69:3 Em7:3 Dm9:3 G13sus4:3 C69:3 Fmaj7#11:3 G13sus4:3 "
-              "Cmaj9:3 Am9:3 Fmaj9:3 Am9:3 D9:3 Em7:3 Am9:3 Cmaj9/E:3 G13sus4:3 "
+              "Cmaj9:3 Am9:3 Fmaj9:3 C69:3 Am9:3 Em7:3 Fmaj9:3 Cmaj9/E:3 G13sus4:3 "
               "Em7:3 G9sus4:3 Am9:3 Fmaj9:3 Cmaj9/E:3 G9sus4:3 Fmaj9:3 G13sus4:3")
-REFRAIN_PROG = ("Fmaj9:3 Fmaj7#11:3 Em7:3 Cmaj9/E:3 Dm9:3 Dm11:3 Am9:3 Fmaj9:3 Cmaj9/G:3 G9sus4:3 C69/E:3 "
-                "Fmaj7#11:3 Cmaj9/G:3 G13:3 C69:3 Am9:3 Dm9/G:3 G9sus4:3 Am9:3 Fmaj9:3 C69/G:3 G13:3 C69:3")
+REFRAIN_PROG = ("Fmaj9:3 Fmaj9/A:3 Em7:3 Cmaj9/E:3 Dm9:3 Dm11:3 Am9:3 Fmaj9:3 Cmaj9/G:3 G9sus4:3 C69/E:3 "
+                "Fmaj9:3 Cmaj9/G:3 G9:3 C69:3 Am9:3 Dm9/G:3 G9sus4:3 Am9:3 Fmaj9:3 C69/G:3 G9:3 C69:3")
 
 FLAT = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
 
@@ -94,6 +94,22 @@ def pbars(prog, a, b, bb=3):
     return " ".join(out)
 
 
+def guide(prog, lo, hi, against):
+    """guide_line without major sevenths (they rub against the root in the arpeggios and the ostinato):
+    a major seventh becomes the ninth or sixth nearest to it."""
+    out = []
+    items = [(t.split(":")[0], F(t.split(":")[1])) for t in prog.split()]
+    for (n, d), (sym, _) in zip(guide_line(prog, lo, hi, against=against), items):
+        if n != "r" and sym != "r":
+            root = parse_chord(sym)[0]
+            m = midi(n)
+            if (m - root) % 12 == 11:
+                m = m - 2 if m - 2 >= midi(lo) else m + 3
+            n = name(m)
+        out.append((n, d))
+    return out
+
+
 def txt(events):
     return " ".join(f"{n}:{d}" for n, d in events)
 
@@ -118,7 +134,7 @@ def build():
     vib = "r:6 E5:2.75 E5:0.25 G5:3 r:6"
     b = P.block("hn-intro", 6, meter=M, seg=4)
     arp_keys(b, INTRO, n=3, lo="E4", hi="D5", speeds=(4, 3), against=[vib])
-    pads(b, INTRO, lo="G3", hi="G4", against=[vib])
+    pads(b, INTRO, lo="G3", hi="G4", against=[vib, "r:1 C6:5 r:7 C6:5"])
     b.line("vib", vib, human=1)
     b.line("bellL", "r:1 C6:0.5 G5:0.5 A5:4 r:12", human=1)
     b.line("bellR", "r:13 C6:0.5 G5:0.5 A5:4", human=1)
@@ -152,7 +168,7 @@ def build():
     # First refrain in C, still inward: the flugelhorn has "Fall on your knees", the voice a guide-tone
     # counter-melody below, the dotted-eighth guitar ostinato crosses the 3/4.
     REF1_PROG = REFRAIN_PROG + " Am9:3"
-    ctr = guide_line(REF1_PROG, "C4", "G4", against=REFRAIN)
+    ctr = guide(REF1_PROG, "C4", "G4", against=REFRAIN)
     b = P.block("refrain", 24, meter=M, seg=4)
     arp_keys(b, REF1_PROG, n=3, lo="E4", hi="D5", speeds=(3, 2), against=[REFRAIN])
     pads(b, REF1_PROG, lo="G3", hi="G4", against=[REFRAIN])
@@ -193,7 +209,7 @@ def build():
     # a long crescendo into the refrain.
     T_PROG = tprog(pbars(VERSE_PROG, 19, 28), 1)
     thrill = transpose(v3, 1)
-    ctr = guide_line(T_PROG, "F4", "C5", against=thrill)
+    ctr = guide(T_PROG, "F4", "C5", against=thrill)
     b = P.block("thrill", 9, meter=M, seg=3)
     arp_keys(b, T_PROG, n=3, lo="F4", hi="Eb5", speeds=(2, 3), against=[thrill])
     sparkle(b, T_PROG, against=[thrill])
@@ -214,7 +230,7 @@ def build():
     knees = transpose(REFRAIN, 1)
     lo_v = octave(knees, -1)
     lead = "r:48 " + bars(knees, 16, 24)
-    ctr = txt(guide_line(K_PROG, "F4", "Db5", against=knees))
+    ctr = txt(guide(K_PROG, "F4", "Db5", against=knees))
     b = P.block("knees", 24, meter=M, seg=4)
     arp_keys(b, K_PROG, n=3, lo="F4", hi="Eb5", speeds=(2, 3), against=[knees])
     sparkle(b, K_PROG, against=[octave(knees, 1)])
