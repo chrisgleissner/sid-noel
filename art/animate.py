@@ -6,10 +6,21 @@ from pathlib import Path
 from zlib import crc32
 
 import numpy as np
+from convert import (
+    BAYER,
+    CANDLE_CENTERS,
+    HALO,
+    PALETTE_LUMA,
+    RAMPS,
+    REGIONS,
+    TREE,
+    WINDOW,
+    display_luma,
+    fit_cells,
+    grade,
+    region_mask,
+)
 from PIL import Image, ImageFilter, ImageOps
-
-from convert import (CANDLE_CENTERS, PALETTE_LUMA, RAMPS, TREE, WINDOW,
-                     display_luma, fit_cells, grade, region_mask)
 
 ROOT = Path(__file__).resolve().parents[1]
 ART_BASE = 0x10000
@@ -17,39 +28,101 @@ FIRE_BASE = 0x20000
 MUSIC_BASE = 0x820000
 FRAME_BYTES = 512
 GLASS = ((262, 24), (319, 10), (319, 108), (301, 109), (297, 121), (262, 118))
+# Trace the bough envelopes in Candidate C. The filtered source selects
+# the highlights within these outlines and supplies the shape of the bank.
+PINES = (
+    ((312, 35), (315, 47), (318, 50), (315, 50), (319, 55), (319, 102),
+     (291, 108), (301, 97), (293, 100), (306, 85), (296, 89), (289, 88),
+     (301, 74), (297, 75), (307, 62), (302, 63), (310, 52), (306, 52)),
+    ((271, 73), (274, 82), (280, 87), (275, 86), (281, 92), (277, 91),
+     (284, 99), (280, 98), (288, 107), (261, 111), (267, 103), (261, 105),
+     (267, 96), (261, 99), (268, 89), (264, 91), (270, 82)),
+)
 Y, X = np.mgrid[:200, :160]
 
 
-def screen_thresholds():
-    # High-pass a seeded tile and rank it to keep a uniform threshold histogram.
-    noise = np.random.default_rng(1964).normal(size=(64, 64))
-    for axis in (0, 1):
-        noise -= .23 * (np.roll(noise, 1, axis) + np.roll(noise, -1, axis))
-    rank = noise.ravel().argsort().argsort().reshape(noise.shape)
-    return (rank[Y % 64, X % 64] + .5) / rank.size
-
-
-THRESHOLD = screen_thresholds()
-TREE_LIGHTS = ((39, 33), (42, 42), (54, 39), (41, 54), (31, 59), (54, 73),
-               (61, 70), (42, 80), (67, 88), (60, 92), (23, 95), (38, 95),
-               (38, 114), (60, 118), (67, 119))
+# Cluster the ordered pattern into two-pixel rows so it reads as shading.
+ORDERED = BAYER[(Y // 2) % 4, (X // 2) % 4]
+TREE_LIGHTS = ((46, 10), (40, 33), (53, 38), (42, 43), (56, 49),
+               (40, 54), (50, 58), (31, 59), (37, 67), (54, 73),
+               (61, 70), (42, 80), (52, 81), (59, 92), (67, 88),
+               (23, 95), (38, 95), (62, 103), (71, 106), (24, 106),
+               (30, 111), (38, 114), (49, 112), (60, 118), (67, 119))
+LIGHT_COLORS = (7, 7, 1, 7, 8, 7, 2, 7, 8, 7, 1, 7, 8,
+                2, 7, 1, 7, 7, 8, 7, 2, 7, 8, 1, 7)
 ASH_GREEN = (0, 9, 5, 13)
-SCENE_RAMPS = (*RAMPS[:TREE], ASH_GREEN, *RAMPS[TREE + 1:])
+STONE = len(RAMPS)
+WAX = STONE + 1
+SCENE_RAMPS = (*RAMPS[:TREE], ASH_GREEN, *RAMPS[TREE + 1:],
+               (0, 11, 12, 15, 1), (8, 15, 1))
 
 
-def ramp_colors(ramp_ids, target):
+def neighborhood(values, radius):
+    padded_values = np.pad(values, ((radius, radius), (radius, radius))
+                           + ((0, 0),) * (values.ndim - 2), mode="edge")
+    height, width = values.shape[:2]
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            yield dy, dx, padded_values[radius+dy:radius+dy+height,
+                                        radius+dx:radius+dx+width]
+
+
+def bilateral(rgb, radius=5):
+    """Smooth paint texture while keeping the mantel and silhouette edges."""
+    rgb = rgb.astype(np.float32)
+    total = np.zeros_like(rgb)
+    scale = np.zeros(rgb.shape[:2], dtype=np.float32)
+    for dy, dx, neighbor in neighborhood(rgb, radius):
+        color = ((rgb - neighbor) ** 2).mean(axis=-1)
+        weight = np.exp(-(dx*dx + dy*dy) / 20 - color / (2 * 16**2))
+        total += neighbor * weight[..., None]
+        scale += weight
+    return total / scale[..., None]
+
+
+def gradient_mask(target):
+    low = target.copy()
+    high = target.copy()
+    for _, _, neighbor in neighborhood(target, 3):
+        np.minimum(low, neighbor, out=low)
+        np.maximum(high, neighbor, out=high)
+    return (high - low >= .055) & (high - low <= .19)
+
+
+def ramp_colors(ramp_ids, target, threshold):
     desired = np.empty_like(ramp_ids)
     for index, ramp in enumerate(SCENE_RAMPS):
         ramp = np.asarray(ramp)
         position = np.interp(target, PALETTE_LUMA[ramp], np.arange(len(ramp)))
         lower = np.floor(position).astype(int)
-        chosen = lower + (position - lower > THRESHOLD)
+        chosen = lower + (position - lower > threshold)
         desired[ramp_ids == index] = ramp[chosen[ramp_ids == index]]
     return desired
 
 
-def cells(pixels):
-    return pixels.reshape(25, 8, 40, 4).transpose(0, 2, 1, 3).reshape(1000, 8, 4)
+def pixels(grid):
+    return grid.reshape(25, 40, 8, 4).transpose(0, 2, 1, 3).reshape(200, 160)
+
+
+def cleanup(palettes, slots):
+    """Remove singleton colors where the surrounding color fits the cell."""
+    local = palettes[(Y // 8) * 40 + X // 4]
+    indices = np.take_along_axis(local, pixels(slots)[..., None], axis=-1)[..., 0]
+    for _ in range(2):
+        neighbors = [value for dy, dx, value in neighborhood(indices, 1)
+                     if abs(dy) + abs(dx) == 1]
+        votes = np.stack(neighbors)
+        result = indices.copy()
+        for color in neighbors:
+            replace = ((votes != indices).all(axis=0) & ((votes == color).sum(axis=0) >= 3)
+                       & (local == color[..., None]).any(axis=-1))
+            result[replace] = color[replace]
+        indices = result
+    return cells((local == indices[..., None]).argmax(axis=-1).astype("u1"))
+
+
+def cells(grid):
+    return grid.reshape(25, 8, 40, 4).transpose(0, 2, 1, 3).reshape(1000, 8, 4)
 
 
 def pack(slots):
@@ -58,44 +131,107 @@ def pack(slots):
 
 def sample(path):
     with Image.open(path) as image:
-        # Preserve detail for the fire simulation before VIC-II sampling.
         large = ImageOps.fit(image.convert("RGB"), (640, 400), Image.Resampling.LANCZOS)
     small = large.resize((320, 200), Image.Resampling.LANCZOS)
     glass = region_mask(GLASS)
     rgb = np.asarray(small).copy()
+    # Median rejects the painted snow on the glass. Bilateral smoothing retains
+    # the broad boughs, the snowbank, and the transition at the chair.
     filtered = np.asarray(small.filter(ImageFilter.MedianFilter(5)))
-    # Remove painted falling streaks in the clear sky. Leave the boughs and snowbank.
-    replace = glass & (np.arange(200)[:, None] < 91) & (
-        rgb[..., 2].astype(int) > filtered[..., 2].astype(int) + 12)
-    rgb[replace] = filtered[replace]
+    rgb[glass] = filtered[glass]
+    rgb = bilateral(bilateral(rgb))
+    original_luma = display_luma(rgb)
+    yy, xx = np.mgrid[:200, :320]
+    for cx, cy in CANDLE_CENTERS["c"]:
+        flame = ((xx - cx) / 5)**2 + ((yy - (cy - 4)) / 7)**2 < 1
+        halo = np.exp(-.5 * (((xx - cx) / 9)**2 + ((yy - (cy - 3)) / 8)**2))
+        rgb[flame] = (rgb[flame] * .12
+                      + np.array((70, 35, 9)) * halo[flame, None] * .88)
 
-    ramps, target = grade(Image.fromarray(rgb), "c")
+    ramps, target = grade(Image.fromarray(rgb.astype("u1")), "c")
     pairs = target.reshape(200, 160, 2)
     ramps = np.take_along_axis(ramps.reshape(200, 160, 2),
                                pairs.argmax(axis=-1, keepdims=True), axis=-1)[..., 0]
     target = pairs.mean(axis=-1)
-    # Compress only the lower end. Gradually introduce brown in shadow and
-    # preserve the light falloff over the rug, hearth and timber.
-    shadows = (ramps != TREE) & (ramps != WINDOW)
-    target[shadows] = np.interp(target[shadows], (0, .044, .11, .21, .31, 1),
-                               (0, .001, .031, .156, .31, 1))
-    needles = ramps == TREE
-    target[needles] = np.interp(target[needles], (0, .18, .44, .73, 1),
-                                (0, .28, .52, .61, .86))
-    desired = ramp_colors(ramps, target)
+    # Keep dark stone neutral and wood warm, with enough separation to read
+    # furniture and timber as shapes even where the source is dark.
+    indoor = (ramps != TREE) & (ramps != WINDOW)
+    target[indoor] = np.interp(target[indoor], (0, .025, .085, .16, .30, 1),
+                              (0, .017, .125, .220, .348, 1))
+    tree_bounds = region_mask(REGIONS["c"][0][1]).reshape(200, 160, 2).any(axis=-1)
+    red, green, _ = rgb.reshape(200, 160, 2, 3).mean(axis=2).transpose(2, 0, 1)
+    needles = tree_bounds & (green > .74 * red) & (green > 21)
+    behind_tree = (X < 38) & (Y > 17) & (Y < 108) & ~needles & (green < 27)
+    target[behind_tree] *= .58
+    ramps[needles] = TREE
+    target[needles] = np.interp(green[needles], (21, 28, 48, 95), (.23, .36, .55, .57))
+    stone_shape = ((X >= 36) & (X < 50)) | ((X >= 111) & (X < 123))
+    stone_shape = (stone_shape & (Y >= 75) & (Y < 140)) | (
+        (X >= 36) & (X < 128) & (Y >= 140) & (Y < 160))
+    source_luma = original_luma.reshape(200, 160, 2).mean(axis=-1)
+    stone = stone_shape & (source_luma < .20)
+    ramps[stone] = STONE
+    target[stone] = np.interp(source_luma[stone], (.015, .06, .14, .20), (0, .073, .293, .384))
+    threshold = np.where(gradient_mask(target), .5 + .38 * (ORDERED - .5), .5)
+    # Real fire retains the full ordered ramp across the hot tongues.
+    threshold[77:140, 49:111] = ORDERED[77:140, 49:111]
+    for cx, cy in CANDLE_CENTERS["c"]:
+        halo_field = (abs(X * 2 + 1 - cx) < 17) & (Y < 55) & (Y > cy - 16)
+        target[halo_field] *= .85
+        ramps[halo_field] = HALO
+    desired = ramp_colors(ramps, target, threshold)
+
+    for cx, cy in CANDLE_CENTERS["c"]:
+        body = (abs(X * 2 + 1 - cx) <= 5) & (Y >= cy + 1) & (Y < 55)
+        # Taper the top into a small bright rim and keep a warm shadow side.
+        body &= (Y > cy + 1) | (abs(X * 2 + 1 - cx) < 4)
+        cream = np.where(X * 2 + 1 < cx + 3, 15, 8)
+        cream[(Y == cy + 1) & (abs(X * 2 + 1 - cx) < 4)] = 1
+        desired[body] = cream[body]
+        ramps[body] = WAX
+        target[body] = .82
     palettes, slots = fit_cells(ramps, target, desired, 4, 0, SCENE_RAMPS)
-    # Screen slots 01/10 paint the landscape. Reserve 11 for live snow.
+    slots = cleanup(palettes, slots)
+
     glass = glass.reshape(200, 160, 2).all(axis=-1)
-    window_cells = cells(glass).mean(axis=(1, 2)) >= .85
-    palettes[window_cells] = (0, 6, 14, 15)
-    window_luma = PALETTE_LUMA[[0, 6, 14]]
-    window_target = cells(target)[window_cells]
-    position = np.interp(window_target, window_luma, [0, 1, 2])
-    threshold = cells(THRESHOLD)[window_cells]
-    slots[window_cells] = np.floor(position) + (position % 1 > threshold)
-    snow = (glass & np.repeat(np.repeat(window_cells.reshape(25, 40), 8, axis=0),
-                             4, axis=1))[:128, 128:]
-    return np.asarray(large), target, palettes, slots, snow, window_cells
+    coverage = cells(glass).mean(axis=(1, 2))
+    window_cells = coverage > 0
+    full_glass = coverage >= .85
+    sky_luma = source_luma
+    # Grade the landscape with a smooth sky field and darker pine silhouettes.
+    # Blue on pine boughs and light blue on the snow both come from the source.
+    sky_floor = (.223 - .0015 * (X*2 - 265) + .00065 * np.maximum(Y - 54, 0)).clip(.176, .26)
+    pine = np.logical_or.reduce([region_mask(outline) for outline in PINES])
+    pine = pine.reshape(200, 160, 2).any(axis=-1)
+    pine_boughs = pine & (sky_luma > sky_floor + .025)
+    bank = (Y > 99) & (sky_luma > .305)
+    sky_fade = np.clip((Y - 93 + 28*(sky_luma - sky_floor)) / 32, 0, .24)
+    landscape = np.where(pine, 0, 1)
+    landscape[(~pine & (sky_fade > ORDERED)) | pine_boughs | bank] = 2
+    background_slots = slots[window_cells]
+    background_colors = palettes[np.flatnonzero(window_cells)[:, None, None], background_slots]
+    # Edge cells reserve one wall color and two landscape colors. Procedural
+    # flakes only use the fully interior cells that have a dedicated snow slot.
+    glass_rows = cells(glass)
+    for cell in np.flatnonzero(window_cells & ~full_glass):
+        local_glass = glass_rows[cell]
+        local_slots = slots[cell]
+        counts = np.bincount(palettes[cell, local_slots[~local_glass]], minlength=16)
+        counts[0] = 0
+        wall = counts.argmax() if counts.any() else 9
+        palettes[cell] = (0, 6, 14, wall)
+    palettes[full_glass] = (0, 6, 14, 15)
+    bank_cells = full_glass & (cells(bank).mean(axis=(1, 2)) >= .66)
+    palettes[bank_cells] = (0, 6, 15, 1)
+    local_glass = glass_rows[window_cells]
+    slots[window_cells] = np.where(local_glass, cells(landscape)[window_cells],
+                                   np.where(background_colors == 0, 0, 3))
+    snow = (glass & pixels(np.broadcast_to(full_glass[:, None, None], (1000, 8, 4))))[:128, 128:]
+    # Drift only upper cells, leaving the snowbank and chair edge fixed.
+    slots = cleanup(palettes, slots)
+    upper_glass = full_glass & ((np.arange(1000) // 40) < 12)
+    weather = upper_glass & (cells(landscape == 2).sum(axis=(1, 2)) > 3)
+    return np.asarray(large), target, threshold, palettes, slots, snow, weather
 
 
 def padded(data, length):
@@ -117,13 +253,13 @@ def package(source, original, output, snow_only):
     if length > 6 * 1024**2 or music + length > 16 * 1024**2:
         raise ValueError("score exceeds the animation package budget of 6 MiB")
 
-    large, target, palettes, slots, snow, window = sample(source)
+    large, target, threshold, palettes, slots, snow, window = sample(source)
     scatter = np.zeros(FRAME_BYTES, dtype="<u2") + 0xa7ff
     effects = b"\0"
     candles = b""
     fire = b""
     if not snow_only:
-        scatter, effects, candles, fire = render(large, target, palettes, slots, window)
+        scatter, effects, candles, fire = render(large, target, threshold, palettes, slots, window)
     bitmap = pack(slots).tobytes()
     screen = ((palettes[:, 1] << 4) | palettes[:, 2]).tobytes()
     color = palettes[:, 3].tobytes()
@@ -131,15 +267,39 @@ def package(source, original, output, snow_only):
               + snow.astype("u1").tobytes() + effects)
     metadata = padded(bitmap, 0x2000) + padded(screen, 0x400) + padded(color, 0x400)
     metadata = padded(metadata + padded(tables, 0x3600), 0x6000)
-    graphics = padded(metadata + padded(candles, 0x1800), FIRE_BASE - ART_BASE) + fire
+    graphics = padded(metadata + padded(candles, 0x1400), 0x7800)
+    if not snow_only:
+        graphics += sprite_shapes()
+    graphics = padded(graphics, FIRE_BASE - ART_BASE) + fire
 
     for start, value in ((12, music), (18, ART_BASE), (21, len(graphics))):
         header[start:start + 3] = value.to_bytes(3, "little")
-    header[29:37] = b"ANM1" + crc32(graphics).to_bytes(4, "little")
+    header[29:37] = (b"ANM1" if snow_only else b"ANM2") + crc32(graphics).to_bytes(4, "little")
     with output.open("wb") as release:
         release.write(padded(header, ART_BASE))
         release.write(padded(graphics, music - ART_BASE))
         release.write(stream)
+
+
+def sprite_shapes():
+    """Encode VIC-II sprite patterns at $5c00 in pointer order."""
+    body = (
+        "000100000000", "000100000000", "000210000000", "000210000000",
+        "000220000000", "000220000000", "000220000000", "000220000000",
+        "000200000000",
+    )
+    core = (
+        "000000000000000000000000", "000000000000000000000000",
+        "000000000000000000000000", "000000010000000000000000",
+        "000000010000000000000000", "000000110000000000000000",
+        "000000110000000000000000", "000000010000000000000000",
+    )
+    soft_snow = ("100000000000000000000000",)
+    bright_snow = ("110000000000000000000000", "100000000000000000000000")
+    spark = ("010000000000000000000000", "010000000000000000000000")
+    patterns = ((core, 2), (body, 4), (soft_snow, 2), (bright_snow, 2), (spark, 2))
+    return b"".join(padded(b"".join(int(row, base).to_bytes(3, "big") for row in rows), 64)
+                    for rows, base in patterns)
 
 
 def strongest(weights, count):
@@ -156,13 +316,13 @@ def byte_coordinates(offsets):
 class Patch:
     """Fixed per-pixel thresholds in the palettes of a set of bitmap rows."""
 
-    def __init__(self, offsets, target, palettes):
+    def __init__(self, offsets, target, threshold, palettes):
         self.y, self.x = byte_coordinates(offsets)
         self.base = target[self.y, self.x]
         luma = PALETTE_LUMA[palettes[offsets // 8]]
         self.order = luma.argsort(axis=-1)
         luma = np.take_along_axis(luma, self.order, axis=-1)
-        threshold = THRESHOLD[self.y, self.x, None]
+        threshold = threshold[self.y, self.x, None]
         self.boundaries = luma[:, None, :-1] + np.diff(luma)[:, None, :] * threshold
 
     def quantize(self, light, previous=None, deadband=0):
@@ -189,7 +349,7 @@ def glow(cx, cy, sx, sy):
     return np.exp(-.5 * (((X * 2 + 1 - cx) / sx)**2 + ((Y - cy) / sy)**2))
 
 
-def source_fire(large, target, palettes, slots):
+def source_fire(large, target, threshold, palettes, slots):
     # The high-resolution layer is measured in the 640x400 source crop. The
     # heat/warmth mask excludes the dark logs, stones, walls and mantel.
     rgb = large[152:280, 192:448].astype(np.float32)
@@ -204,25 +364,33 @@ def source_fire(large, target, palettes, slots):
     mask = (flame * .47 + envelope * .53).reshape(64, 2, 64, 4).mean(axis=(1, 3))
     score = np.zeros_like(target)
     score[76:140, 48:112] = mask
-    fire_offsets = strongest(score, 416)
+    fire_offsets = strongest(score, 360)
 
     illumination = (
-        .69 * glow(160, 170, 40, 13) + .31 * glow(159, 188, 58, 11)
-        + .40 * glow(160, 72, 41, 9) + .32 * glow(159, 146, 42, 8)
+        .78 * glow(160, 171, 42, 13) + .42 * glow(159, 188, 58, 11)
+        + .74 * glow(160, 65, 41, 7) + .45 * glow(159, 147, 42, 8)
         + .29 * glow(91, 113, 7, 22) + .27 * glow(229, 113, 7, 20)
         + .18 * glow(57, 159, 8, 22) + .14 * glow(271, 158, 9, 20)
     )
-    illumination[75:141, 48:112] = 0
+    illumination[74:141, 46:114] = 0
+    illumination[:55] = 0
     # Give fixed thresholds near the resting level the most dissolve coverage.
     cell_index = (Y // 8) * 40 + X // 4
     local = np.sort(PALETTE_LUMA[palettes[cell_index]], axis=-1)
-    thresholds = local[..., :-1] + np.diff(local) * THRESHOLD[..., None]
+    thresholds = local[..., :-1] + np.diff(local) * threshold[..., None]
     closest = np.min(abs(thresholds - target[..., None]), axis=-1)
-    room_offsets = strongest(illumination * np.exp(-closest / .024), 96)
-    room = Patch(room_offsets, target, palettes)
+    room_weight = illumination * np.exp(-closest / .032)
+    # Allocate rows to each surface so the floor's large and easily lit
+    # patch cannot take every update away from the mantel and hearth.
+    surfaces = ((55, 74, 48), (141, 160, 28), (160, 173, 42), (173, 198, 34))
+    room_offsets = np.concatenate([
+        strongest(room_weight * ((Y >= top) & (Y < bottom)), count)
+        for top, bottom, count in surfaces
+    ])
+    room = Patch(room_offsets, target, threshold, palettes)
     levels = np.array([room.quantize(room.base + level * illumination[room.y, room.x])[0]
-                       for level in np.linspace(-.052, .057, 33)])
-    scene = Patch(fire_offsets, target, palettes)
+                       for level in np.linspace(-.135, .165, 33)])
+    scene = Patch(fire_offsets, target, threshold, palettes)
     offsets = np.r_[fire_offsets, room_offsets]
     bitmap = pack(slots).ravel()
     bitmap[room_offsets] = levels[16]
@@ -258,17 +426,17 @@ def fire_texture(scene, light, mask, levels):
                 billow = np.sin(x*.041 + y*.072 + frame*.116 + phase[0])
                 curl = np.sin(x*.092 - y*.110 - frame*.176 + phase[1])
                 shear = np.sin(x*.055 + y*.034 + state[1]*2)
-                dx = rise * (state[0]*4.5 + state[1]*3*shear + fade*(4*billow + 2*curl))
-                dy = rise * (state[2]*5 + fade*(3.3*curl + 2*billow))
+                dx = rise * (state[0]*7 + state[1]*5*shear + fade*(7*billow + 4*curl))
+                dy = rise * (state[2]*9 + fade*(6*curl + 4*billow))
                 moved = (bilinear(light, y + dy, x + dx) - source_light).mean(axis=-1)
                 pulse = .36*np.sin(frame*.041 + phase[2]) + .14*np.sin(frame*.108 + phase[3])
                 heat = (state[3]*.52 + fade*pulse)
                 brightness = scene.base + visible * (
-                    1.35*moved + .122*heat + fade*.035*billow.mean(axis=-1))
+                    1.65*moved + .155*heat + fade*.055*billow.mean(axis=-1))
                 deadband = .016 * min(1, frame / 12, (255 - frame) / 12)
                 pixels, previous = scene.quantize(brightness, previous, deadband)
-                reflected += .12 * (16 + 14*heat - reflected)
-                level = round(fade * reflected + (1-fade)*(16 + 14*state[3]*.52))
+                reflected += .12 * (16 + 16*heat - reflected)
+                level = round(fade * reflected + (1-fade)*(16 + 16*state[3]*.52))
                 footage[start, end, frame] = np.r_[pixels, levels[level]]
     # The rendered bytes include both fire and room light. Check every
     # legal junction, including branches that reuse the same node.
@@ -279,8 +447,8 @@ def fire_texture(scene, light, mask, levels):
     return footage.tobytes()
 
 
-def bitmap_effect(offsets, target, palettes, transform, steps=32):
-    patch = Patch(offsets, target, palettes)
+def bitmap_effect(offsets, target, threshold, palettes, transform, steps=32):
+    patch = Patch(offsets, target, threshold, palettes)
     frames = []
     for frame in range(steps):
         frames.append(patch.quantize(transform(patch, frame, steps))[0])
@@ -297,43 +465,65 @@ def periodic_noise(rng, knots, samples):
     return values[index] * (1 - fade) + values[(index+1) % knots] * fade
 
 
-def small_effects(target, palettes, window, fire_addresses):
+def small_effects(target, threshold, palettes, slots, window, fire_addresses):
     channels = []
     rng = np.random.default_rng(803)
     for i, (cx, cy) in enumerate(CANDLE_CENTERS["c"]):
-        cy -= 2
-        core = glow(cx, cy, 2.5, 4.1)
-        halo = glow(cx, cy, 9, 8)
-        offsets = strongest(core + halo * .19, 30)
-        sway = .83 * periodic_noise(rng, 11, 64)
-        lift = 1.60 * periodic_noise(rng, 9, 64)
-        flicker = .61 * periodic_noise(rng, 12, 64)
+        halo = glow(cx, cy - 4, 9, 7)
+        halo[(Y >= cy - 1) & (abs(X * 2 + 1 - cx) < 8)] = 0
+        offsets = strongest(halo, 22)
+        power = periodic_noise(rng, 11, 64)
 
-        def candle(patch, frame, _steps):
-            local_core = core[patch.y, patch.x]
-            # Move the hot tip independently of its anchor in the candle wick.
-            offset = sway[frame] * np.clip((cy + 3 - patch.y) / 8, .05, 1)
-            moved = bilinear(target, patch.y + lift[frame]*local_core, patch.x + offset)
-            return (patch.base + local_core * (moved - patch.base) * 1.6
-                    + flicker[frame] * (.18*local_core + .073*halo[patch.y, patch.x]))
+        def candle(patch, frame, _steps, power=power, halo=halo):
+            strength = power[frame] * .064
+            return patch.base + strength * halo[patch.y, patch.x]
 
-        channels.append((337 + i*73, *bitmap_effect(offsets, target, palettes, candle, 64)))
+        addresses, frames = bitmap_effect(offsets, target, threshold, palettes, candle, 64)
+        channels.append((337 + i*73, addresses, frames))
 
     occupied = set()
-    for i, (cx, cy) in enumerate(TREE_LIGHTS):
-        light = glow(cx, cy, 2.2, 2.25)
-        offsets = np.array([o for o in strongest(light, 10) if o not in occupied], dtype=int)
+    owned_cells = set()
+    for i, ((cx, cy), color) in enumerate(zip(TREE_LIGHTS, LIGHT_COLORS)):
+        # One warm palette slot per lamp cell; keep its darkest needles and
+        # provide a warmer intermediate color for the immediate glow.
+        x = cx // 2
+        cell = cy // 8 * 40 + x // 4
+        if cell not in owned_cells:
+            old = palettes[cell, slots[cell]]
+            palette = np.array((0, 9, 5, color), dtype="u1")
+            nearest = abs(PALETTE_LUMA[old, None] - PALETTE_LUMA[palette[:3]])
+            slots[cell] = nearest.argmin(axis=-1)
+            slots[cell][old == 5] = 2
+            palettes[cell] = palette
+            owned_cells.add(cell)
+
+        rows = [cy % 8]
+        if i == 0:
+            rows = [row for row in range(cy % 8 - 2, cy % 8 + 3) if 0 <= row < 8]
+        offsets = np.array([cell * 8 + row for row in rows
+                            if cell * 8 + row not in occupied], dtype=int)
         occupied.update(offsets)
-
-        def glint(patch, frame, steps):
-            phase = frame * (2*np.pi/steps)
-            power = .085*np.sin(phase) + .032*np.sin(phase*3)
-            power += .095 * max(0, np.sin(phase + .68))**12
-            return patch.base + power*light[patch.y, patch.x]
-
-        if offsets.size:
-            rate = (197, 251, 307, 173, 227, 281, 191, 241, 293, 167, 211, 263, 181, 233, 277)[i]
-            channels.append((rate, *bitmap_effect(offsets, target, palettes, glint)))
+        phases = np.arange(32) * (2*np.pi / 32)
+        frame_rows = []
+        for offset in offsets:
+            row = offset % 8
+            base = slots[cell, row].copy()
+            lamp = np.broadcast_to(base, (32, 4)).copy()
+            pulse = np.sin(phases) + .30 * np.sin(phases*2 + i)
+            center = x % 4
+            lamp[:, center] = np.where(pulse > -.70, 3, 1)
+            if row != cy % 8:
+                lamp[:, center] = np.where(pulse > .25, 3 if abs(row-cy%8) == 1 else 1,
+                                                base[center])
+            if row == cy % 8:
+                for side in (center - 1, center + 1):
+                    if 0 <= side < 4:
+                        lamp[:, side] = np.where(pulse > (.18 if i == 0 else .53),
+                                                       3 if i == 0 else 1, base[side])
+            frame_rows.append(pack(lamp))
+            slots[cell, row] = lamp[0]
+        channels.append((167 + 2*i + 17*(i % 7), 0x6000 + offsets,
+                         np.array(frame_rows, dtype="u1").reshape(-1, 32)))
 
     seen = set(fire_addresses)
     for _, addresses, _ in channels:
@@ -367,9 +557,9 @@ def small_effects(target, palettes, window, fire_addresses):
     return padded(bytes((len(channels),)) + descriptors + animation, 0x2000) + weather, candles
 
 
-def render(large, target, palettes, slots, window):
-    offsets, scene, light, mask, levels = source_fire(large, target, palettes, slots)
-    effects, candles = small_effects(target, palettes, window, set(0x6000 + offsets))
+def render(large, target, threshold, palettes, slots, window):
+    offsets, scene, light, mask, levels = source_fire(large, target, threshold, palettes, slots)
+    effects, candles = small_effects(target, threshold, palettes, slots, window, set(0x6000 + offsets))
     return (0x6000 + offsets).astype("<u2"), effects, candles, fire_texture(scene, light, mask, levels)
 
 

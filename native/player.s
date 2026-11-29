@@ -228,6 +228,9 @@ foreground:
     lda $dc0d
     jsr mute
     jsr hide_picture
+.if detail_sprites != 0
+    jsr restore_sprites
+.endif
     lda state
     bmi stream_error
     lda #3

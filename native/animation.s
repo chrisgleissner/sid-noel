@@ -16,7 +16,7 @@ snow_mask  = $8400
 effect_table = $9400
 weather_table = $b400
 fire_bytes = $b600
-max_effects = 18
+max_effects = 18 + 10*detail_sprites
 anim_ptr   = $f7
 mask_ptr   = $f9
 flakes     = 34
@@ -26,7 +26,11 @@ animation_id:
     .byte 0,< (graphics_length >> 8),> (graphics_length >> 8)
     .byte stream_sum
     .dword expected_id
+.if detail_sprites != 0
+    .text "ANM2"
+.else
     .text "ANM1"
+.endif
     .dword graphics_id
 
 ; A/X = REU source middle/bank, Y = destination page, length in pages.
@@ -45,7 +49,12 @@ load_art:
     .art_load $24,1,>art_planes,4
     .art_load $28,1,>scatter_lo,54
 .if graphics_length > $10000
-    .art_load $60,1,$48,24
+    .if detail_sprites != 0
+        .art_load $60,1,$48,20
+        .art_load $78,1,$5c,2
+    .else
+        .art_load $60,1,$48,24
+    .endif
 .endif
     rts
 
@@ -99,6 +108,9 @@ place_flakes:
     dex
     bpl place_flakes
     jsr init_effects
+.if detail_sprites != 0
+    jsr init_sprites
+.endif
     lda #251
     sta $d012
     lda #1
@@ -122,6 +134,9 @@ animate:
     jsr weather
 .endif
     jsr snow
+.if detail_sprites != 0
+    jsr paint_sprites
+.endif
     jsr read_cycles
     sta render_end_hi
     txa
@@ -284,6 +299,11 @@ snow_wind:
     bne move_flakes
     jsr random_byte
     and #$3f
+.if detail_sprites != 0
+    sec
+    sbc #32
+    eor #$80
+.endif
     sta wind_target
 move_flakes:
     lda wind
@@ -307,10 +327,24 @@ move_flake:
     sta snow_x,x
     clc
     lda snow_x_frac,x
-    adc wind
+    .if detail_sprites != 0
+        lda wind
+        eor #$80
+        tay
+        adc snow_x_frac,x
+    .else
+        adc wind
+    .endif
     sta snow_x_frac,x
     lda snow_x,x
     adc #0
+    .if detail_sprites != 0
+        cpy #$80
+        bcc positive_wind
+        sec
+        sbc #1
+positive_wind:
+    .endif
     and #$1f
     sta snow_x,x
     clc
@@ -451,8 +485,8 @@ dma_end_hi:     .byte 0
 bench_start:    .word 0
 bench_end_hi:   .byte 0
 random_state:   .dword 0
-wind:          .byte 26
-wind_target:   .byte 26
+wind:          .byte 26 + 102*detail_sprites
+wind_target:   .byte 26 + 102*detail_sprites
 snow_count:    .byte 0
 flake_y:       .byte 0
 snow_x:        .fill flakes,0
@@ -464,7 +498,7 @@ snow_old_lo:   .fill flakes+11,0
 snow_old_hi:   .fill flakes+11,0
 snow_old_byte: .fill flakes+11,0
 
-snow_speed:  .byte [15,39,76] x 11,15
+snow_speed:  .byte [15+4*detail_sprites,39+4*detail_sprites,76+6*detail_sprites] x 11,15+4*detail_sprites
 snow_drift:  .byte [4,11,27] x 11,4
 snow_level:  .byte [0,1,2] x 11,0
 flake_clear: .byte $3f,$cf,$f3,$fc
@@ -668,3 +702,7 @@ rows_left:       .byte 0
 weather_phase:   .word 0
 weather_last:    .byte $ff
 moonlight:       .byte 0
+
+.if detail_sprites != 0
+    .include "details.s"
+.endif

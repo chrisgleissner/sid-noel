@@ -355,3 +355,66 @@ covered the C64 Ultimate.
 [16-frame contact sheet](../capture/out/anim/contact.png) ·
 [Lossless 50 fps RGB](../capture/out/anim/fireplace-lossless.mkv) ·
 [MP4 preview](../capture/out/anim/fireplace-preview.mp4)
+
+### Animation cycle 2
+
+The `ANM2` package keeps the existing score and fire clip layout. The
+candle effect bank now occupies REU `$016000–$0173FF`, mapped to RAM
+`$4800–$5BFF`. Sprite shapes load from `$017800` to `$5C00`.
+The builder still accepts `ANM1` images.
+
+The bitmap grade applies a bilateral filter before cell fitting and removes
+isolated flat-region colors where the neighboring color fits the cell.
+Ordered shading is limited to source gradients. The landscape uses traced
+pine outlines, highlights from the filtered source, and a separate snowy
+bank. The window has three procedural bitmap snow layers plus a hires
+foreground flake. Three sprite flame pairs animate over cream wax and
+independent bitmap halos. The tree has 24 warm lamps and a star with
+independent phases. Taller fire motion and a wider lighting range reach
+the mantel and floor, with a hires ember rising occasionally.
+
+```sh
+.venv/bin/python art/animate.py build/ref.reu build/animation-cycle2.reu
+python3 capture/play.py --reu build/animation-cycle2.reu --seconds 122 --video --mode pal --palette ultimate --output capture/out/anim2/pal
+python3 capture/play.py --reu build/animation-cycle2.reu --seconds 24 --video --mode ntsc --palette ultimate --output capture/out/anim2/ntsc
+.venv/bin/python capture/export_animation.py capture/out/anim2/pal build/animation-cycle2.reu capture/out/anim2 --first 1500 --compare capture/out/anim/fireplace-lossless.mkv
+```
+
+| C64 Ultimate measurement | PAL | NTSC |
+| --- | ---: | ---: |
+| Complete frames over receive span | 6,115 over 121.994 s | 1,435 over 23.985 s |
+| Observed video rate | 50.117 Hz | 59.788 Hz |
+| Missing video frames, lost audio packets, missed raster updates | 0 / 0 / 0 | 0 / 0 / 0 |
+| Late music IRQs at the 64-tick threshold | 0 | 0 |
+| Peak dispatch delay / settled music IRQ body, PHI2 ticks | 2 / 135 | 50 / 173 |
+| Peak render / conservative visible-area cutoff, PHI2 ticks | 728 / 6,867 | 1,848 / 3,900 |
+| Visible-area render overruns | 0 | 0 |
+| 512-byte REU fetch including setup | 132 ticks, 3.82 MB/s | 136 ticks, 3.85 MB/s |
+| 1,024 unrolled CPU stores, PHI2 ticks | 69 | 69 |
+
+Both runs returned ENV3 bitmap `$03FF` and turbo readback `$0F`. The
+capture restored and verified the original RAM settings, including PAL
+after the NTSC run. The package preserved all 603,257 score bytes and
+reproduced byte for byte on a fresh build.
+
+At 30 s the shared flat-region mask contains 8,053 multicolour pixels.
+Counting a pixel when its four orthogonal neighbors agree with each other
+and differ from its color yields 844 isolated pixels in cycle 1 and zero
+in cycle 2. Normalized luma MAE against the same Gaussian-blurred Candidate
+C grade rises from 0.0490 to 0.0749 with the flatter palette. Across 6,114
+PAL frame transitions, all 53,292 static display pixels retained their
+color index. The fire changed 2.24% of its pixels per frame on average,
+compared with 1.08% in cycle 1. The mantel and hearth/rug peaked at 2.49%
+and 1.39% changed pixels in a single transition. The tree lights and most
+snow use bitmap pixels. Hires cores, a foreground flake and embers use
+single-pixel positioning.
+
+[PAL report](../capture/out/anim2/pal/report.json) ·
+[NTSC report](../capture/out/anim2/ntsc/report.json) ·
+[Side-by-side at 30 s](../capture/out/anim2/comparison.png) ·
+[Contact sheet](../capture/out/anim2/contact.png) ·
+[Eight-frame 2× crops](../capture/out/anim2/zoom/) ·
+[Speckle and luma metrics](../capture/out/anim2/quality.json) ·
+[Motion metrics](../capture/out/anim2/motion.json) ·
+[Lossless 50 fps RGB](../capture/out/anim2/fireplace-lossless.mkv) ·
+[MP4 preview](../capture/out/anim2/fireplace-preview.mp4)

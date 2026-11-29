@@ -14,14 +14,18 @@ if len(header) != 256 or header[:9] != b"SIDNOEL1\x01":
 graphics_offset = int.from_bytes(header[18:21], "little")
 graphics_length = int.from_bytes(header[21:24], "little")
 animation = bool(graphics_length)
+format_tag = header[29:33]
+detail_sprites = animation and format_tag == b"ANM2"
 if animation:
     stream_offset = int.from_bytes(header[12:15], "little")
-    if (header[29:33] != b"ANM1" or graphics_offset != 0x10000
-            or graphics_length not in (0x10000, 0x810000)
+    sizes = {b"ANM1": (0x10000, 0x810000), b"ANM2": (0x810000,)}
+    if (graphics_offset != 0x10000
+            or graphics_length not in sizes.get(format_tag, ())
             or graphics_offset + graphics_length > stream_offset):
         sys.exit("Unsupported animation layout")
 values = dict(expected_id=int.from_bytes(header[25:29], "little"),
               animation=int(animation), graphics_length=graphics_length,
+              detail_sprites=int(detail_sprites),
               graphics_id=int.from_bytes(header[33:37], "little"),
               stream_sum=header[24], border_index=0)
 print(" ".join(f"{key}={value}" for key, value in values.items()))

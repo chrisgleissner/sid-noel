@@ -4,21 +4,28 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import subprocess
+import sys
+from io import BytesIO
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "art"))
+from animate import bilateral, neighborhood
+from convert import ULTIMATE, display_luma, grade, load_source
 
 REGIONS = {
     "fire": (96, 76, 224, 140),
     "window": (260, 10, 320, 122),
-    "tree": (16, 23, 80, 123),
+    "tree": (16, 6, 80, 123),
     "candle_left": (96, 24, 130, 55),
     "candle_middle": (144, 23, 177, 55),
     "candle_right": (192, 24, 227, 57),
+    "mantel": (71, 54, 249, 77),
     "hearth_and_rug": (70, 142, 245, 197),
 }
 
@@ -30,7 +37,7 @@ def little(data):
 def static_mask(reu):
     with reu.open("rb") as source:
         header = source.read(256)
-        if header[29:33] != b"ANM1":
+        if header[29:33] not in (b"ANM1", b"ANM2"):
             raise ValueError("expected a native animation REU image")
         source.seek(little(header[18:21]) + 0x2800)
         tables = source.read(0x3600)
@@ -64,6 +71,11 @@ def static_mask(reu):
     for cell in screen:
         y, x = cell // 40 * 8, cell % 40 * 8
         mask[y:y+8, x:x+8] = False
+    if header[29:33] == b"ANM2":
+        # Bounding boxes of the candle sprites and flying ember in details.s.
+        for cx in (113, 161, 209):
+            mask[29:42, cx-3:cx+5] = False
+        mask[80:120, 137:192] = False
     return mask
 
 
@@ -75,7 +87,7 @@ def contact_sheet(frames, crop, first, output):
         "window": (gap, 320),
         "tree": (5*gap + 4*60, 320),
     }
-    sheet = Image.new("RGB", (576, 792), "#181818")
+    sheet = Image.new("RGB", (576, 826), "#181818")
     draw = ImageDraw.Draw(sheet)
     draw.text((gap, gap), f"Frames {first:04d}-{first+15:04d}, reading left to right", fill="white")
     for key, title in (("fire", "Fire"), ("window", "Snow"), ("tree", "Tree")):
@@ -92,7 +104,70 @@ def contact_sheet(frames, crop, first, output):
     sheet.save(output)
 
 
-def motion_metrics(frames, crop, static):
+def zoom_sheets(frames, crop, starts, output):
+    gap = 8
+    for name, (x0, y0, x1, y1) in REGIONS.items():
+        first = starts[name]
+        width, height = 2*(x1-x0), 2*(y1-y0)
+        sheet = Image.new("RGB", (4*width + 5*gap, 2*height + 3*gap + 22), "#181818")
+        draw = ImageDraw.Draw(sheet)
+        title = name.replace("_", " ").capitalize()
+        draw.text((gap, gap), f"{title} · 2× · frames {first:04d}–{first+7:04d}", fill="white")
+        for i, path in enumerate(frames[first:first+8]):
+            frame = read_picture(path, crop)
+            tile = frame.crop((x0, y0, x1, y1)).resize((width, height), Image.Resampling.NEAREST)
+            sheet.paste(tile, (gap + i % 4 * (width + gap), 22 + gap + i // 4 * (height + gap)))
+        sheet.save(output / f"{name}.png")
+
+
+def read_picture(path, crop):
+    with Image.open(path) as frame:
+        return frame.crop(crop).convert("RGB")
+
+
+def blurred(values):
+    plane = Image.fromarray(np.round(255*values.clip(0, 1)).astype("u1"))
+    return np.asarray(plane.filter(ImageFilter.GaussianBlur(2))).astype(float) / 255
+
+
+def quality_comparison(old_clip, new, source, first, output, static):
+    sample_time = first / 50
+    result = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{sample_time:.3f}",
+                             "-i", str(old_clip), "-vf", "scale=320:200:flags=neighbor",
+                             "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
+                            check=True, stdout=subprocess.PIPE)
+    with Image.open(BytesIO(result.stdout)) as decoded:
+        old = decoded.convert("RGB")
+    still = Image.new("RGB", (1280, 425), "#181818")
+    draw = ImageDraw.Draw(still)
+    master = load_source(source)
+    _, target = grade(master, "c")
+    reference = blurred(target)
+    luma = display_luma(bilateral(np.asarray(master)))
+    pair_luma = luma.reshape(200, 160, 2).mean(axis=-1)
+    neighbors = np.stack([p for _, _, p in neighborhood(pair_luma, 2)])
+    flat = (np.ptp(neighbors, axis=0) <= .028) & static.reshape(200, 160, 2).all(axis=-1)
+    flat[[0, -1], :] = False
+    flat[:, [0, -1]] = False
+    metrics = {"time_seconds": sample_time, "flat_area_mc_pixels": int(flat.sum())}
+    for index, picture in enumerate((old, new)):
+        label = f"Cycle {index+1}"
+        draw.text((8 + index*640, 8), f"{label} · {sample_time:.2f} s", fill="white")
+        still.paste(picture.resize((640, 400), Image.Resampling.NEAREST), (index*640, 25))
+        rgb = np.asarray(picture)
+        pairs = rgb.reshape(200, 160, 2, 3).mean(axis=2)
+        colors = (((pairs[:, :, None, :] - ULTIMATE) ** 2).sum(axis=-1)).argmin(axis=-1)
+        adjacent = np.stack([p for dy, dx, p in neighborhood(colors, 1) if abs(dy)+abs(dx) == 1])
+        isolated = (adjacent == adjacent[0]).all(axis=0) & (colors != adjacent[0]) & flat
+        metrics[f"cycle_{index+1}"] = dict(
+            luma_mae=float(abs(blurred(display_luma(rgb)) - reference).mean()),
+            speckle_pixels=int(isolated.sum()),
+            speckle_fraction=float(isolated.sum() / flat.sum()))
+    still.save(output / "comparison.png")
+    (output / "quality.json").write_text(json.dumps(metrics, indent=2) + "\n")
+
+
+def motion_metrics(frames, crop, static, zoom_near=None):
     masks = {}
     for name, (x0, y0, x1, y1) in REGIONS.items():
         mask = np.zeros((200, 320), dtype=bool)
@@ -117,7 +192,19 @@ def motion_metrics(frames, crop, static):
                              p95_fraction=np.percentile(values, 95)/area,
                              max_fraction=max(values)/area,
                              still_transitions=values.count(0))
-    return dict(frames=len(frames), transitions=len(frames)-1, regions=metrics)
+    result = dict(frames=len(frames), transitions=len(frames)-1, regions=metrics)
+    if zoom_near is not None:
+        # Keep the zooms close to the still while showing each effect in motion.
+        first = max(0, zoom_near - 100)
+        end = min(len(frames) - 7, zoom_near + 101)
+        candidates = np.arange(first, end)
+        starts = {}
+        for name in REGIONS:
+            activity = np.convolve(counts[name][first:end+6], np.ones(7), mode="valid")
+            best = np.lexsort((abs(candidates - zoom_near), -activity))[0]
+            starts[name] = int(candidates[best])
+        result["zoom_first_frame"] = starts
+    return result
 
 
 def export(recording, output, crop, report):
@@ -166,6 +253,8 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--first", type=int, default=51, help="first frame in the contact sheet")
     parser.add_argument("--analysis-only", action="store_true")
+    parser.add_argument("--compare", type=Path, help="cycle 1 lossless clip for the same-time still")
+    parser.add_argument("--source", type=Path, default=ROOT / "art/source/candidate-c.png")
     args = parser.parse_args()
     report = json.loads((args.recording / "report.json").read_text())
     if report["mode"] != "pal" or report["video"]["height"] != 272:
@@ -176,7 +265,14 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     crop = (32, 35, 352, 235)
     contact_sheet(frames, crop, args.first, args.output / "contact.png")
-    metrics = motion_metrics(frames, crop, static_mask(args.reu))
+    static = static_mask(args.reu)
+    metrics = motion_metrics(frames, crop, static, args.first if args.compare else None)
+    if args.compare:
+        zooms = args.output / "zoom"
+        zooms.mkdir(exist_ok=True)
+        zoom_sheets(frames, crop, metrics["zoom_first_frame"], zooms)
+        quality_comparison(args.compare, read_picture(frames[args.first], crop), args.source,
+                           args.first, args.output, static)
     (args.output / "motion.json").write_text(json.dumps(metrics, indent=2) + "\n")
     if not args.analysis_only:
         export(args.recording, args.output, crop, report)
