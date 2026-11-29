@@ -32,6 +32,7 @@ def main():
     meta = json.loads((args.scene / "scene.json").read_text())
     check = json.loads(args.check.read_text())
     offset = check["alignment"]["offset"]
+    work = check.get("work_counters") or [offset + i for i in range(10 ** 7)]
     n_frames = len(meta["levels"])
     replay = ub.fire_sequence([tuple(j) if j else None for j in meta["jumps"]], n_frames, 400000,
                               start=meta.get("fire_start", 0))
@@ -48,7 +49,9 @@ def main():
     limit = med + 6 * mad
     joins, normal, spikes = [], [], []
     for i in range(1, len(files)):
-        w = offset + i
+        w = work[i]
+        if work[i - 1] != w - 1:
+            continue                      # a capture gap: no frame-to-frame difference
         is_join = replay[w - 1] % uf.SEGMENT == uf.SEGMENT - 1 and replay[w] % uf.SEGMENT == 0
         (joins if is_join else normal).append(diffs[i])
         if diffs[i] > limit:

@@ -108,15 +108,16 @@ def main():
     replay = ub.fire_sequence([tuple(j) if j else None for j in meta["jumps"]], n_frames, 400000,
                               start=meta.get("fire_start", 0))
     align = align_sequence(seq, [int(canon[r]) for r in replay])
+    work = align.pop("work", None)
     report = dict(frames=len(files), bad_frames=len(bad), first_bad=bad[:30],
-                  fire_unmatched=sum(1 for s in seq if s < 0), alignment=align,
+                  fire_unmatched=sum(1 for s in seq if s < 0), alignment=align, work_counters=work,
                   snow_changed_pixels_mean=float(np.mean(snow_pixels)) if snow_pixels else 0,
                   distinct_fire_frames=len(set(s for s in seq if s >= 0)))
-    if align.get("offset") is not None and args.palettes:
-        pals = frame_palettes(meta, align["offset"], len(files), replay)
+    if work is not None and args.palettes:
+        pals = frame_palettes(meta, work, replay)
         np.save(args.palettes, pals)
         report["palettes"] = str(args.palettes)
-    print(json.dumps(report, indent=1))
+    print(json.dumps({k: v for k, v in report.items() if k != "work_counters"}, indent=1))
     if args.report:
         args.report.write_text(json.dumps(report, indent=2) + "\n")
 
@@ -135,39 +136,53 @@ def load_candle_frames(scene, meta):
     return sets
 
 
-def align_sequence(seq, replay):
-    """Find the work counter of the first captured frame; count disagreements."""
+def align_sequence(seq, replay, max_gap=400):
+    """Work counter of every captured frame. The capture can drop whole frames (UDP
+    gaps), so after a mismatch the counter may advance by up to max_gap. Returns the
+    first offset, the number of frames that fit the replay exactly, the gaps found and
+    the per-frame work counters."""
     good = [(i, s) for i, s in enumerate(seq) if s >= 0]
     if len(good) < 50:
         return dict(offset=None)
-    probe = [s for _, s in good[:40]]
     first_i = good[0][0]
-    starts = [k for k in range(len(replay) - len(seq)) if replay[k] == probe[0]]
-    best = None
-    for k in starts:
-        base = k - first_i
-        if base < 0:
-            continue
-        if all(replay[base + i] == s for i, s in good[:40]):
-            mism = sum(1 for i, s in good if replay[base + i] != s)
-            if best is None or mism < best[1]:
-                best = (base, mism)
-                if mism == 0:
-                    break
-    if best is None:
+    probe = [s for _, s in good[:40]]
+    base = None
+    for k in range(len(replay) - len(seq) - max_gap):
+        if replay[k] == probe[0] and k - first_i >= 0 and all(
+                replay[k - first_i + i] == s for i, s in good[:40]):
+            base = k - first_i
+            break
+    if base is None:
         return dict(offset=None)
-    return dict(offset=best[0], mismatches=best[1], compared=len(good))
+    work = [None] * len(seq)
+    shift, gaps, mism = 0, [], 0
+    for i, s in enumerate(seq):
+        if s < 0:
+            work[i] = base + shift + i
+            continue
+        if replay[base + shift + i] != s:
+            for g in range(1, max_gap):
+                ahead = [(j, t) for j, t in enumerate(seq[i:i + 8], i) if t >= 0]
+                if all(replay[base + shift + g + j] == t for j, t in ahead):
+                    gaps.append(dict(frame=i, skipped=g))
+                    shift += g
+                    break
+            else:
+                mism += 1
+        work[i] = base + shift + i
+    return dict(offset=base, mismatches=mism, compared=len(good), gaps=gaps,
+                skipped_frames=shift, work=work)
 
 
-def frame_palettes(meta, offset, count, replay):
+def frame_palettes(meta, work, replay):
     base = np.array(meta["base_palette"], np.uint8)
     fire_pal = np.array(meta["fire_palette"], np.uint8)
     lamp_pal = np.array(meta["lamp_palette"], np.uint8)
     out_pal = np.array(meta["outdoor_palette"], np.uint8)
     levels = np.array(meta["levels"])
-    pals = np.repeat(base[None], count, 0)
-    for i in range(count):
-        w = offset + i
+    pals = np.repeat(base[None], len(work), 0)
+    for i in range(len(work)):
+        w = work[i]
         pals[i, 7:12] = fire_pal[levels[replay[w]]]
         pals[i, 12:14] = lamp_pal[(2 * (w + 1)) & 255]
         pals[i, 14:16] = out_pal[((w + 1) >> 8) & 255]
