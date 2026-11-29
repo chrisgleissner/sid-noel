@@ -6,13 +6,20 @@
 // pre-roll is the end of the cycle) and a short tail, and traced on SIDWave's 6502 emulation of its own player.
 // Windows are spliced at a frame where both traces hold the same register state.
 //
+// Self-verification: after tracing, every window is compared with the independent score oracle
+// (tools/render_fidelity.py, which parses the YAML grooves without SIDWave). The SIDWave player plays wrong notes for
+// some pre-roll/post-roll combinations, so a window whose note events (gate, pitch, waveform) differ from the score is
+// retraced with other context entries until one matches; if none does, the render fails with a report. When the
+// stream is complete, the whole-stream comparison runs and its summary is written to the stats JSON.
+//
 // Usage: node tools/render_stream.mjs <master.yaml> [-o build/music.reu] [--window-bars 48] [--pre-bars 16]
 //        [--voice-delay 2:1,14:2,...] (delay all register writes of the given voices by N frames)
-//        [--post-bars 4] [--stats build/stream-stats.json] [--from N --to M]   (entry range: excerpt, not circular)
+//        [--no-verify] (skip the oracle checks)  [--stats build/stream-stats.json] [--from N --to M]   (entry range: excerpt, not circular)
 
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 const SIDWAVE = resolve(process.env.SIDWAVE_DIR ?? new URL("../../sidwave/sidwave", import.meta.url).pathname);
@@ -30,7 +37,7 @@ const OFFSET_TO_INDEX = new Int16Array(0x400).fill(-1);
 BASES.forEach((base, sid) => { for (let r = 0; r < 25; r++) OFFSET_TO_INDEX[base - 0xd400 + r] = sid * 25 + r; });
 
 function args(argv) {
-  const o = { out: "build/music.reu", windowBars: 48, preBars: 16, postBars: 4, stats: null, from: null, to: null, voiceDelay: {} };
+  const o = { out: "build/music.reu", windowBars: 48, preBars: 16, postBars: 4, stats: null, from: null, to: null, voiceDelay: {}, verify: true };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -39,6 +46,7 @@ function args(argv) {
     else if (a === "--voice-delay") for (const kv of argv[++i].split(",")) { const [v, d] = kv.split(":"); o.voiceDelay[+v] = +d; }
     else if (a === "--pre-bars") o.preBars = +argv[++i];
     else if (a === "--post-bars") o.postBars = +argv[++i];
+    else if (a === "--no-verify") o.verify = false;
     else if (a === "--stats") o.stats = argv[++i];
     else if (a === "--from") o.from = +argv[++i];
     else if (a === "--to") o.to = +argv[++i];
@@ -133,6 +141,81 @@ function framesWrites(trace, frame) {
   return out;
 }
 
+
+// Registers of SIDs without a configured filter owner (sids.overrides.sidN.filter) are forced to the configured
+// values: cutoff 0, no routing or resonance, filter mode off, volume from the override. SIDWave's player writes
+// filter and volume registers for the socket SIDs 9 and 10 ($D455-$D458 for SID 9) that the score does not
+// configure (routing of gated voices through a filter, high-pass or 3-off bits, volume ramps), which changes the
+// sound of the optional sockets. The note data is unaffected, so those writes are removed from every trace and
+// the init state is overridden.
+function forcedRegisters(master) {
+  const forced = new Int16Array(NREG).fill(-1);
+  const ov = master.sids?.overrides;
+  if (!ov) return forced;
+  for (let i = 1; i <= BASES.length; i++) {
+    const o = ov[`sid${i}`];
+    if (!o || o.filter) continue;
+    const b = (i - 1) * 25;
+    forced[b + 21] = 0; forced[b + 22] = 0; forced[b + 23] = 0;
+    forced[b + 24] = (o.volume ?? 15) & 15;
+  }
+  return forced;
+}
+
+function applyForced(trace, forced) {
+  const n = trace.starts.length - 1, w = [], st = new Uint32Array(n + 1);
+  for (let f = 0; f < n; f++) {
+    st[f] = w.length;
+    for (let i = trace.starts[f]; i < trace.starts[f + 1]; i++) if (forced[OFFSET_TO_INDEX[trace.writes[i] >> 8]] < 0) w.push(trace.writes[i]);
+  }
+  st[n] = w.length;
+  trace.writes = Uint32Array.from(w); trace.starts = st;
+  trace.initState = Uint8Array.from(trace.initState);
+  for (let k = 0; k < NREG; k++) if (forced[k] >= 0) trace.initState[k] = forced[k];
+  return trace;
+}
+
+const REPO = resolve(dirname(new URL(import.meta.url).pathname), "..");
+function pythonBin() {
+  if (process.env.PYTHON) return process.env.PYTHON;
+  const venv = `${REPO}/.venv/bin/python`;
+  return existsSync(venv) ? venv : "python3";
+}
+
+/** Register file after each local frame lf0 .. lf1-1 of a trace (undelayed), as one flat array. */
+function windowStates(trace, lf0, lf1) {
+  const s = stateAt(trace, lf0, trace.initState);
+  const out = new Uint8Array((lf1 - lf0) * NREG);
+  for (let f = lf0; f < lf1; f++) {
+    for (let i = trace.starts[f]; i < trace.starts[f + 1]; i++) {
+      const idx = OFFSET_TO_INDEX[trace.writes[i] >> 8];
+      if (idx >= 0) s[idx] = trace.writes[i] & 255;
+    }
+    out.set(s, (f - lf0) * NREG);
+  }
+  return out;
+}
+
+/** Discrepancies (not allowlisted) between a traced window and the score oracle, for the global frames [k0, k1). */
+function verifyWindow(yamlPath, trace, startGlobal, k0, k1, totalFrames, margin = 60) {
+  const g0 = Math.max(0, k0 - margin), g1 = Math.min(totalFrames, k1 + margin);
+  const lf0 = Math.max(0, g0 - startGlobal), lf1 = Math.min(trace.callCount, g1 - startGlobal);
+  const dir = mkdtempSync(`${tmpdir()}/sidnoel-verify-`);
+  try {
+    writeFileSync(`${dir}/state.bin`, windowStates(trace, lf0, lf1));
+    const r = spawnSync(pythonBin(), [`${REPO}/tools/render_fidelity.py`, "--window-state", `${dir}/state.bin`, "--yaml", yamlPath,
+      "--f0", String(startGlobal + lf0), "--keep", String(k0), String(k1)], { encoding: "utf8", maxBuffer: 1 << 28 });
+    if (r.status !== 0) throw new Error(`window verification failed to run: ${r.stderr || r.error}`);
+    return JSON.parse(r.stdout).filter((d) => !d.allowed);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+function summarizeDisc(disc) {
+  const byVoice = {};
+  for (const d of disc) (byVoice[d.voice] ??= []).push(d.frame);
+  return Object.entries(byVoice).map(([v, fr]) => `voice ${v}: ${fr.length} (${[...new Set(disc.filter((d) => d.voice === +v).map((d) => d.kind))].join(",")}) frames ${fr.slice(0, 6).join(",")}${fr.length > 6 ? ",..." : ""}`).join("; ");
+}
+
 // Safe order for a full write: per SID, filter and volume last; per voice, gate (control) last.
 const SAFE_ORDER = [];
 for (let sid = 0; sid < 10; sid++) {
@@ -163,6 +246,8 @@ function main() {
   for (let i = lo; i <= hi; i++) { globalStart[i] = acc; if (i < hi) acc += frames[i]; }
   const totalFrames = acc;
 
+  const forced = forcedRegisters(master);
+  const retryLog = [];
   const traced = windows.map(([a, b], w) => {
     const pre = [], post = [];
     let pb = 0;
@@ -171,8 +256,10 @@ function main() {
     for (let i = b; qb < o.postBars && (circular || i < hi) && post.length < all.length; i++) { post.push(at(i)); qb += bars[at(i)]; }
     const t0 = Date.now();
     // The SIDWave player occasionally runs into data (illegal opcode) for some combinations of entries; the
-    // failure depends on where the window starts. Retry with a shorter pre-roll, then a shorter post-roll.
-    let trace = null, lastErr = null;
+    // failure depends on where the window starts. It also plays wrong notes (chords of a neighbouring section,
+    // held gates, missing notes) for some combinations. Every attempt is therefore traced and then verified against
+    // the score oracle; the next context is tried when the trace faults or does not match.
+    let trace = null, best = null;
     // Attempts: [entries dropped from the pre-roll start, entries dropped from the post-roll end]; negative values
     // add entries (a longer pre-roll or post-roll), which changes the player's data layout as well.
     const attempts = [[0, 0]];
@@ -180,21 +267,40 @@ function main() {
     for (let dq = 1; dq <= post.length; dq++) attempts.push([0, dq]);
     if (circular || a - pre.length > lo) attempts.push([-1, 0], [-2, 0]);
     if (circular || b + post.length < hi) attempts.push([0, -1], [0, -2], [-1, -1]);
+    for (let dp = 1; dp < pre.length; dp++) for (let dq = 1; dq <= post.length; dq++) attempts.push([dp, dq]);
+    attempts.push([-2, -1], [-1, -2], [-2, -2], [-3, 0], [0, -3], [-3, -3]);
+    const tried = [];
     for (const [dp, dq] of attempts) {
       const extraPre = [], extraPost = [];
       for (let k = 1; k <= -dp; k++) extraPre.unshift(at(a - pre.length - k));
       for (let k = 0; k < -dq; k++) extraPost.push(at(b + post.length + k));
       const pr = dp >= 0 ? pre.slice(dp) : [...extraPre, ...pre];
       const po = dq >= 0 ? post.slice(0, post.length - dq) : [...post, ...extraPost];
+      if (!circular && (a - pr.length < lo || b + po.length > hi)) continue;
       const idx = [...pr, ...Array.from({ length: b - a }, (_, k) => a + k), ...po];
+      const label = `pre ${dp >= 0 ? "-" : "+"}${Math.abs(dp)} post ${dq >= 0 ? "-" : "+"}${Math.abs(dq)}`;
+      let t;
       try {
-        trace = traceWindow(master, idx.map((i) => all[i]), `window ${w} [${a},${b})`);
-        pre.splice(0, pre.length, ...pr); post.splice(0, post.length, ...po);
-        if (dp || dq) process.stderr.write(`window ${w}: player fault avoided with pre -${dp} post -${dq}\n`);
-        break;
-      } catch (e) { lastErr = e; }
+        t = applyForced(traceWindow(master, idx.map((i) => all[i]), `window ${w} [${a},${b})`), forced);
+      } catch (e) { tried.push(`${label}: player fault (${e.message.split(": ").slice(1).join(": ").trim()})`); continue; }
+      const pf = pr.reduce((x, i) => x + frames[i], 0);
+      let disc = [];
+      if (o.verify && circular) disc = verifyWindow(o.input, t, globalStart[a] - pf, globalStart[a], globalStart[b], totalFrames);
+      if (disc.length) {
+        if (!best || disc.length < best.disc.length) best = { disc, label };
+        tried.push(`${label}: ${disc.length} discrepancies (${summarizeDisc(disc)})`);
+        continue;
+      }
+      trace = t; pre.splice(0, pre.length, ...pr); post.splice(0, post.length, ...po);
+      if (tried.length) {
+        process.stderr.write(`window ${w}: retry ${tried.length}: ${label} after ${tried.join("; ")}\n`);
+        retryLog.push({ window: w, entries: [a, b], failedAttempts: tried.length, final: label, failed: tried });
+      }
+      break;
     }
-    if (!trace) throw lastErr;
+    if (!trace) {
+      throw new Error(`window ${w} entries [${a},${b}) frames ${globalStart[a]}-${globalStart[b]}: no context traced and matched the score${best ? `; best (${best.label}): ${summarizeDisc(best.disc)}` : ""}\n  tried: ${tried.join("\n         ")}`);
+    }
     const preFrames = pre.reduce((s, i) => s + frames[i], 0);
     // init state: writes made by init are not in the trace; the player clears the SIDs at init, so start from 0
     const init = trace.initState;
@@ -326,9 +432,29 @@ function main() {
     windows: traced.map((t) => ({ entries: [t.a, t.b], prgBytes: t.trace.compile.prg.length, worstCycles: Math.max(...t.trace.cycles) })),
     splices: spliceReport, wrapStateDiff: wrapDiff,
   };
-  if (o.stats) writeFileSync(o.stats, JSON.stringify(stats, null, 1));
+  stats.windowRetries = retryLog;
+  stats.verification = { windowsVerified: o.verify && circular, windowsNeedingRetry: retryLog.length, retries: retryLog.reduce((x, r) => x + r.failedAttempts, 0) };
   const bad = spliceReport.filter((s) => s.stateDiff > 0);
-  console.log(JSON.stringify({ ...stats, windows: stats.windows.length, splices: `${spliceReport.length} (${bad.length} with state differences)`, wrapStateDiff: wrapDiff && wrapDiff.slice(0, 12) }, null, 1));
+  let gateFailed = false;
+  if (o.verify && circular) {
+    // Full-stream comparison against the oracle (decodes the finished REU image).
+    const dir = mkdtempSync(`${tmpdir()}/sidnoel-gate-`);
+    try {
+      writeFileSync(`${dir}/stats.json`, JSON.stringify(stats));
+      const delaySpec = Object.entries(o.voiceDelay).map(([v, d]) => `${v}:${d}`).join(",");
+      const r = spawnSync(pythonBin(), [`${REPO}/tools/render_fidelity.py`, "--reu", o.out, "--yaml", o.input, "--stats", `${dir}/stats.json`,
+        "--delay-spec", delaySpec, "--summary", `${dir}/summary.json`], { encoding: "utf8", maxBuffer: 1 << 28 });
+      if (!existsSync(`${dir}/summary.json`)) throw new Error(`fidelity gate failed to run: ${r.stderr}`);
+      stats.fidelity = JSON.parse(readFileSync(`${dir}/summary.json`, "utf8"));
+      gateFailed = r.status !== 0;
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+  if (o.stats) writeFileSync(o.stats, JSON.stringify(stats, null, 1));
+  console.log(JSON.stringify({ ...stats, windows: stats.windows.length, windowRetries: retryLog.length, splices: `${spliceReport.length} (${bad.length} with state differences)`, wrapStateDiff: wrapDiff && wrapDiff.slice(0, 12) }, null, 1));
+  if (gateFailed) {
+    process.stderr.write(`FIDELITY GATE FAILED: ${stats.fidelity.discrepancies} discrepancies, ${stats.fidelity.routing_problems ?? 0} routing problems: ${JSON.stringify(stats.fidelity.by_kind_voice)}\n`);
+    process.exit(1);
+  }
 }
 
 main();

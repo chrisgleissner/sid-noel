@@ -173,6 +173,20 @@ def parse_delays(path):
     return {int(a): int(b) for a, b in (x.split(":") for x in t.split(","))} if t else {}
 
 
+def allowlist_reason(kind, inst):
+    """Reason a discrepancy is inaudible and therefore accepted, or None.
+
+    A gate that stays on in a rest (or an extra gate) on a voice whose instrument has sustain 0 is inaudible: the
+    envelope has decayed to silence, and the next note retriggers through the hard restart. The oracle models gate
+    state, not the envelope level, so it reports this case.
+    """
+    if kind in ("stuck-on", "extra-gate") and inst is not None:
+        adsr = inst.get("adsr")
+        if adsr and adsr[2] == 0:
+            return "gate held with sustain 0 (inaudible)"
+    return None
+
+
 def runs(mask):
     x = np.concatenate(([0], mask.astype(np.int8), [0]))
     dx = np.diff(x)
@@ -204,11 +218,20 @@ def compare(reu, yamlp, delays, stats):
     d = load(yamlp)
     notes, sec, total, voices = expected_notes(d)
     s = D.decode(reu)
+    return compare_stream(s, d, notes, sec, total, voices, delays, [x["splice"] for x in stats["splices"]])
+
+
+def compare_stream(s, d, notes, sec, total, voices, delays, splices, f0=0, keep=None):
+    """Compare a decoded register stream with the oracle.
+
+    `s` covers global frames f0 .. f0 + s.nframes (a whole stream has f0 = 0). With `keep` = (k0, k1), only
+    discrepancies that start at a global frame in [k0, k1) are reported (the rest of `s` is context for notes that
+    straddle the edges of a rendered window).
+    """
     N = s.nframes
     insts = d["instruments"]
     fol = followers(d)
     secs = {i: (a, b) for (i, _n, a, b, _bt) in sec}
-    splices = [x["splice"] for x in stats["splices"]]
     sp_arr = np.array(splices)
     res = {"frames": N, "oracle_frames": round(total), "disc": [], "per_voice": {}}
 
@@ -219,8 +242,12 @@ def compare(reu, yamlp, delays, stats):
         i = int(np.searchsorted([x[2] for x in sec], f, side="right")) - 1
         return sec[max(i, 0)][1]
 
-    def add(kind, voice, frame, detail, span=1):
-        res["disc"].append(dict(kind=kind, voice=voice, frame=int(frame), time=D.fmt_time(frame), section=where(frame),
+    def add(kind, voice, frame, detail, span=1, held_inst=None):
+        frame = frame + f0
+        if keep is not None and not (keep[0] <= frame < keep[1]):
+            return
+        reason = allowlist_reason(kind, held_inst)
+        res["disc"].append(dict(allowed=reason, kind=kind, voice=voice, frame=int(frame), time=D.fmt_time(frame), section=where(frame),
                                  detail=detail, frames=int(span), at_splice=near_splice(frame), at_wrap=bool(frame < 4 or frame > N - 4)))
 
     for vid in range(1, 31):
@@ -236,18 +263,21 @@ def compare(reu, yamlp, delays, stats):
             # a follower is driven by the source voice's own writes (before its voice delay)
             vdl = dl
         else:
-            nl = notes[vid]
+            nl = notes.get(vid, [])
             vdl = dl
         pv = {"expected_notes": len(nl), "gate_rises": int((g[1:] & ~g[:-1]).sum())}
         exp = np.zeros(N, bool)
         bounds = []
+        ends = []
         for n in nl:
-            a = round(n.start) + vdl
-            b = min(round(n.end) + vdl, N)
-            if a >= N:
+            a = round(n.start) + vdl - f0
+            b = min(round(n.end) + vdl - f0, N)
+            if a >= N or b <= 0:
                 continue
+            a = max(a, 0)
             exp[a:b] = True
             bounds += [a, b]
+            ends.append((b, n))
         bounds = np.array(sorted(set(bounds))) if bounds else np.array([], int)
 
         def at_bound(a, b, tol=3):
@@ -262,20 +292,25 @@ def compare(reu, yamlp, delays, stats):
         for a, b in zip(st, en):
             if (b - a) <= 4 and at_bound(a, b):
                 continue
-            add("stuck-on" if b - a >= 40 else "extra-gate", vid, a, f"gate on {b - a} frames where the score has a rest/no note", b - a)
+            held = [x for x in ends if x[0] <= a + 4]
+            hi = insts.get((held[-1][1].inst if held else None) or voices[vid].get("instrument") or voices[fol[vid][0] if vid in fol else vid].get("instrument"), {}) if held else None
+            add("stuck-on" if b - a >= 40 else "extra-gate", vid, a, f"gate on {b - a} frames where the score has a rest/no note", b - a, hi)
         # per note: onset, pitch, waveform, ADSR
         rises = np.nonzero(g[1:] & ~g[:-1])[0] + 1
         prev = None
         n_ok_onset = 0
         for n in nl:
-            o = round(n.start) + vdl
-            e = min(round(n.end) + vdl, N)
-            if o >= N:
+            o = round(n.start) + vdl - f0
+            e = min(round(n.end) + vdl - f0, N)
+            if o >= N or e <= 0:
                 continue
+            cut = o < 0     # note began before this excerpt: only the part inside is checked for pitch and waveform
+            o_real = o
+            o = max(o, 0)
             inst = insts.get(n.inst or voices[vid].get("instrument") or voices[src if vid in fol else vid].get("instrument"), {})
             legato = bool(inst.get("legato")) and prev is not None and abs(prev - n.start) < 1
             prev = n.end
-            if not legato:
+            if not legato and not cut:
                 i = np.searchsorted(rises, o - 6)
                 near = [int(r - o) for r in rises[i:i + 3] if abs(r - o) <= 40]
                 if not near:
@@ -295,7 +330,7 @@ def compare(reu, yamlp, delays, stats):
                             if int(ad[o]) != (a_ << 4 | d_) or (int(sr[o]) & 15) != rel:
                                 add("wrong-adsr", vid, o, f"AD/SR {int(ad[o]):02x}/{int(sr[o]):02x} vs instrument {inst.get('adsr')}", 1)
             skip = 4 if n.arp else 8
-            a, b = o + skip, e
+            a, b = (o if cut else o + skip), e
             if b > a:
                 seg = midi_[a:b]
                 gs = g[a:b]
@@ -379,16 +414,67 @@ def wrap_check(s):
     return rows
 
 
+def routing_problems(routing, stream):
+    """Count of configuration problems in the routing/filter/volume registers and the stream framing."""
+    n = len(routing["bad_index"]) + (0 if stream["wrap_marker"] else 1) + (1 if stream["trailing"] else 0)
+    for r in routing["sid_regs"]:
+        n += r["frames_any_wrong"]
+    return n
+
+
+def summarize(res):
+    """Discrepancy summary: total, allowlisted (with reasons), failing, and routing problems."""
+    import collections
+    allowed = [x for x in res["disc"] if x["allowed"]]
+    failing = [x for x in res["disc"] if not x["allowed"]]
+    out = {"frames": res["frames"], "discrepancies_total": len(res["disc"]), "discrepancies_allowlisted": len(allowed),
+           "allowlist_reasons": dict(collections.Counter(x["allowed"] for x in allowed)),
+           "discrepancies": len(failing),
+           "by_kind_voice": {f"{k}:v{v}": n for (k, v), n in sorted(collections.Counter((x["kind"], x["voice"]) for x in failing).items())}}
+    if "routing" in res:
+        out["routing_problems"] = routing_problems(res["routing"], res["stream"])
+        out["routing_sids_wrong"] = [r["sid"] for r in res["routing"]["sid_regs"] if r["frames_any_wrong"]]
+    return out
+
+
+def verify_window(yamlp, state_file, f0, keep, oracle=None):
+    """Compare one rendered window against the oracle.
+
+    `state_file` holds nframes x 250 register bytes (the register file after each frame, undelayed) for global frames
+    f0 ...; only discrepancies that start inside `keep` = (k0, k1) are returned.
+    """
+    if oracle is None:
+        d = load(yamlp)
+        oracle = (d,) + expected_notes(d)
+    d, notes, sec, total, voices = oracle
+    raw = np.fromfile(state_file, dtype=np.uint8)
+    state = raw.reshape(-1, D.NREG)
+    n = state.shape[0]
+    s = D.Stream(n, state, np.zeros((n, D.NREG), bool), np.zeros(n, np.int32), True, [], 0)
+    res = compare_stream(s, d, notes, sec, total, voices, {}, [], f0=f0, keep=keep)[0]
+    return res["disc"]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--reu", default="build/cycle.reu")
     ap.add_argument("--yaml", default="build/cycle.yaml")
     ap.add_argument("--delays", default="build/voice-delay.txt")
+    ap.add_argument("--delay-spec", default=None, help="voice delays as 'v:d,v:d' (instead of --delays)")
     ap.add_argument("--stats", default="build/cycle-stats.json")
     ap.add_argument("--json", default=None)
+    ap.add_argument("--summary", default=None, help="write the summary JSON (gate mode used by render_stream.mjs)")
+    ap.add_argument("--window-state", default=None, help="verify one rendered window from a raw nframes x 250 state file")
+    ap.add_argument("--f0", type=int, default=0)
+    ap.add_argument("--keep", type=int, nargs=2, default=None)
     a = ap.parse_args(argv)
+    if a.window_state:
+        disc = verify_window(a.yaml, a.window_state, a.f0, tuple(a.keep) if a.keep else None)
+        print(json.dumps(disc))
+        return 0
     stats = json.load(open(a.stats))
-    res, s, d, notes, sec = compare(a.reu, a.yaml, parse_delays(a.delays), stats)
+    delays = parse_delays(a.delays) if a.delay_spec is None else {int(x): int(y) for x, y in (t.split(":") for t in a.delay_spec.split(",") if t)}
+    res, s, d, notes, sec = compare(a.reu, a.yaml, delays, stats)
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "music"))
     try:
         import instruments as I
@@ -398,12 +484,13 @@ def main(argv=None):
     res["routing"] = routing_checks(s, d, notes, roles, d["sids"])
     res["wrap"] = wrap_check(s)
     res["stream"] = dict(frames=s.nframes, wrap_marker=s.wrap_marker, trailing=s.trailing, writes=int(s.nwrites.sum()), max_writes_frame=int(s.nwrites.max()))
-    import collections
-    c = collections.Counter((x["kind"], x["voice"]) for x in res["disc"])
-    print(json.dumps({"frames": res["frames"], "discrepancies": len(res["disc"]), "by_kind_voice": {f"{k}:v{v}": n for (k, v), n in sorted(c.items())}}, indent=1))
+    summ = summarize(res)
+    print(json.dumps(summ, indent=1))
     if a.json:
         json.dump(res, open(a.json, "w"), indent=1)
-    return 0 if not res["disc"] else 1
+    if a.summary:
+        json.dump(summ, open(a.summary, "w"), indent=1)
+    return 0 if not summ["discrepancies"] and not summ.get("routing_problems") else 1
 
 
 def to_csv(res, path):

@@ -69,3 +69,152 @@ def test_oracle_chord_arp():
         "timeline": [{"section": "s", "bars": 1, "layers": {"v1": "a"}}]}
     notes, *_ = R.expected_notes(d)
     assert notes[1][0].pitches == (58, 61, 65, 68) and notes[1][0].arp
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Window verification (used by tools/render_stream.mjs) and the full-stream gate
+
+import json  # noqa: E402
+
+import numpy as np  # noqa: E402
+import pytest  # noqa: E402
+import yaml  # noqa: E402
+
+FPB = 44      # frames per beat of the fixture tempo
+INSTS = {"x": {"waveform": "pulse", "adsr": [0, 5, 4, 3]}, "nylon": {"waveform": "pulse", "adsr": [0, 4, 0, 2]}}
+
+
+def fixture_doc(groove="C4 ~ - D4", inst="x"):
+    return {"tempo": 60 * R.PAL_FPS / FPB, "meter": 4, "instruments": INSTS,
+            "voices": [{"id": 1, "instrument": inst, "patterns": {"a": {"length": 1, "groove": groove}}}],
+            "timeline": [{"section": "s", "bars": 1, "layers": {"v1": "a"}}]}
+
+
+def voice1_state(notes, nframes, midi_pitch=None):
+    """notes: list of (first frame, last frame exclusive, MIDI pitch); gate on inside, waveform pulse, AD/SR of instrument x."""
+    st = np.zeros((nframes, D.NREG), np.uint8)
+    st[:, 5] = 0x05
+    st[:, 6] = 0x43
+    for a, b, m in notes:
+        f = round(D.midi_to_freq(m))
+        st[a:b, 0] = f & 255
+        st[a:b, 1] = f >> 8
+        st[a:b, 4] = 0x41
+    return st
+
+
+def oracle_of(doc):
+    return (doc,) + R.expected_notes(doc)
+
+
+def test_verify_window_matches(tmp_path):
+    p = tmp_path / "s.bin"
+    voice1_state([(0, 87, 60), (132, 175, 62)], 176).tofile(p)
+    disc = R.verify_window(None, p, 0, (0, 176), oracle_of(fixture_doc()))
+    assert [x for x in disc if not x["allowed"]] == []
+
+
+def test_verify_window_reports_wrong_pitch_and_missing_note(tmp_path):
+    p = tmp_path / "s.bin"
+    voice1_state([(0, 87, 61)], 176).tofile(p)      # wrong pitch, second note absent
+    disc = R.verify_window(None, p, 0, (0, 176), oracle_of(fixture_doc()))
+    kinds = {x["kind"] for x in disc}
+    assert "wrong-pitch" in kinds and "missing-note" in kinds
+    assert {x["voice"] for x in disc} == {1}
+
+
+def test_verify_window_keep_range_and_offset(tmp_path):
+    # the same bad state shifted: this excerpt starts at global frame 100, the first note lies before it
+    p = tmp_path / "s.bin"
+    voice1_state([(32, 75, 62)], 76).tofile(p)      # global frames 132..175: D4 right, nothing else expected inside
+    ok = R.verify_window(None, p, 100, (100, 176), oracle_of(fixture_doc()))
+    assert ok == []
+    bad = voice1_state([(32, 75, 63)], 76)
+    bad.tofile(p)
+    assert R.verify_window(None, p, 100, (100, 176), oracle_of(fixture_doc()))[0]["frame"] >= 132
+    assert R.verify_window(None, p, 100, (100, 120), oracle_of(fixture_doc())) == []     # discrepancy lies outside keep
+
+
+def test_cut_note_pitch_checked_without_onset(tmp_path):
+    p = tmp_path / "s.bin"
+    voice1_state([(0, 40, 61)], 40).tofile(p)       # excerpt starts inside the C4 note (frame 20 of 0..88), wrong pitch
+    d = R.verify_window(None, p, 20, (20, 60), oracle_of(fixture_doc()))
+    assert [x["kind"] for x in d] == ["wrong-pitch"]
+
+
+def test_held_gate_with_sustain_zero_is_allowlisted(tmp_path):
+    p = tmp_path / "s.bin"
+    st = voice1_state([(0, 87, 60), (132, 175, 62)], 176)
+    st[100:130, 4] = 0x41                              # gate held through the rest
+    st[100:130, 0:2] = st[50, 0:2]
+    st.tofile(p)
+    doc = fixture_doc(inst="x")
+    d = R.verify_window(None, p, 0, (0, 176), oracle_of(doc))
+    assert d and d[0]["kind"] == "extra-gate" and d[0]["allowed"] is None
+    # same stream, instrument with sustain 0
+    doc = fixture_doc(inst="nylon")
+    st[:, 5], st[:, 6] = 0x04, 0x02                   # AD/SR of the nylon instrument
+    st.tofile(p)
+    d = R.verify_window(None, p, 0, (0, 176), oracle_of(doc))
+    assert d and d[0]["allowed"].startswith("gate held with sustain 0")
+    assert R.summarize({"frames": 176, "disc": d})["discrepancies"] == 0
+
+
+def test_allowlist_reason_rules():
+    assert R.allowlist_reason("stuck-on", {"adsr": [0, 0, 0, 0]})
+    assert R.allowlist_reason("stuck-on", {"adsr": [0, 0, 9, 0]}) is None
+    assert R.allowlist_reason("dropout", {"adsr": [0, 0, 0, 0]}) is None
+    assert R.allowlist_reason("stuck-on", None) is None
+
+
+def test_verify_window_cli_and_oracle_load(tmp_path, capsys):
+    y = tmp_path / "s.yaml"
+    y.write_text(yaml.safe_dump(fixture_doc()))
+    st = tmp_path / "s.bin"
+    voice1_state([(0, 87, 60), (132, 175, 62)], 176).tofile(st)
+    assert R.main(["--window-state", str(st), "--yaml", str(y), "--f0", "0", "--keep", "0", "176"]) == 0
+    assert json.loads(capsys.readouterr().out) == []
+    assert R.main(["--window-state", str(st), "--yaml", str(y)]) == 0
+
+
+def test_summarize_and_routing_problems():
+    res = {"frames": 10, "disc": [{"kind": "dropout", "voice": 1, "allowed": None}, {"kind": "stuck-on", "voice": 4, "allowed": "r"}],
+           "routing": {"bad_index": [], "sid_regs": [{"sid": 9, "frames_any_wrong": 3}]}, "stream": {"wrap_marker": True, "trailing": 0}}
+    s = R.summarize(res)
+    assert s["discrepancies"] == 1 and s["discrepancies_allowlisted"] == 1 and s["routing_problems"] == 3
+    assert s["routing_sids_wrong"] == [9] and s["allowlist_reasons"] == {"r": 1}
+
+
+def test_main_gate_mode_exit_code_and_summary(tmp_path, capsys):
+    doc = fixture_doc()
+    y = tmp_path / "s.yaml"
+    y.write_text(yaml.safe_dump(doc))
+    stats = tmp_path / "stats.json"
+    stats.write_text(json.dumps({"splices": []}))
+    frames = [[] for _ in range(176)]
+    f60, f62 = round(D.midi_to_freq(60)), round(D.midi_to_freq(62))
+    frames[0] = [(0, f60 & 255), (1, f60 >> 8), (4, 0x41), (5, 0x05), (6, 0x43)]
+    frames[87] = [(4, 0x40)]
+    frames[132] = [(0, f62 & 255), (1, f62 >> 8), (4, 0x41)]
+    frames[175] = [(4, 0x40)]
+    reu = tmp_path / "t.reu"
+    build_reu(frames, reu)
+    doc["sids"] = {"overrides": {f"sid{i}": {"volume": 0} for i in range(1, 11)}}
+    y.write_text(yaml.safe_dump(doc))
+    summary = tmp_path / "sum.json"
+    args = ["--reu", str(reu), "--yaml", str(y), "--stats", str(stats), "--delay-spec", "", "--summary", str(summary)]
+    assert R.main(args) == 0
+    assert json.loads(summary.read_text())["discrepancies"] == 0
+    # drop the second note: the gate fails
+    frames[132] = []
+    frames[175] = []
+    build_reu(frames, reu)
+    assert R.main(args) == 1
+    assert json.loads(summary.read_text())["discrepancies"] > 0
+    assert R.main(args[:6] + ["--delay-spec", "1:2"]) == 1
+
+
+def test_to_csv(tmp_path):
+    res = {"disc": [{"time": "00:01.00", "frame": 5, "voice": 2, "section": "s", "kind": "timing", "frames": 1, "at_splice": False, "detail": "d"}]}
+    R.to_csv(res, tmp_path / "o.csv")
+    assert (tmp_path / "o.csv").read_text().splitlines()[1].startswith("00:01.00,5,2")
