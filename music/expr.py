@@ -9,6 +9,7 @@ Parts are composed as continuous lines over a whole piece (blocks of bars with o
 All times are Fractions of a beat. One video frame is 1/FPB beat.
 """
 from fractions import Fraction as F
+import os
 import random
 import re
 
@@ -208,7 +209,7 @@ class Block:
                 a, b = round(self.level_at(sid, start, self.fcurves)), round(self.level_at(sid, start + n, self.fcurves))
                 # SIDWave player bug: a section cutoff ramp on SID 1 makes the player run away. SID 1 gets
                 # the section's mean offset as a constant instead.
-                if sid == "sid1":
+                if sid == "sid1" and not os.environ.get("SIDNOEL_SID1_RAMPS"):
                     a = b = round((a + b) / 2)
                 filt[sid] = {"cutoff": a if a == b else {"from": a, "to": b}}
             sec = score.section(f"{self.name}-{k}", n, meter=self.meter, levels=levels or None, filt=filt or None,

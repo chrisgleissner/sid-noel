@@ -74,7 +74,8 @@ def write_image(music_path, output, picture, low, data=b"", fire=b"", music_base
     if music_base is None:
         music_base = max(0x100000, (end + 0xFFFF) // 0x10000 * 0x10000)
     if end > music_base or music_base + len(stream) > 16 * 1024 ** 2:
-        raise ValueError("REU layout overflow")
+        raise ValueError(f"REU layout overflow: graphics end at ${end:06x}, music base ${music_base:06x}, "
+                         f"music {len(stream)} bytes, limit {16 * 1024 ** 2} bytes")
     for start, value in ((12, music_base), (18, ART_BASE), (21, len(graphics))):
         header[start:start + 3] = value.to_bytes(3, "little")
     header[29:37] = b"UPC1" + crc32(graphics).to_bytes(4, "little")

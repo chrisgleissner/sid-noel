@@ -288,7 +288,7 @@ class HearthFire(FlameModel):
         # ghosts of the painted flames)
         wall = periodic_noise((1, h, w), (1, 2.0, 3.0), 59)[0]
         rows = np.linspace(0.8, 1.15, h)[:, None]
-        self.base = np.array([0.030, 0.0105, 0.0035]) * (rows * (1 + 0.18 * wall))[..., None]
+        self.base = np.array([0.030, 0.0105, 0.0035]) * (rows * (1 + 0.12 * wall))[..., None]
         self.log_layers = []
         bark = periodic_noise((1, 64, 256), (1, 1.5, 10), 51)[0]
         crack = periodic_noise((1, 64, 256), (1, 1.2, 16), 52)[0]
@@ -316,7 +316,7 @@ class HearthFire(FlameModel):
             wood = (np.array([0.030, 0.012, 0.0045]) * (1 - char)[..., None]
                     + np.array([0.007, 0.004, 0.003]) * char[..., None]) \
                 * (0.70 + 0.30 * shade)[..., None] * (0.6 + 0.4 * np.tanh(1.5 * b))[..., None]
-            rim = top ** 2.5 * np.clip(0.45 + 0.7 * lt, 0, 1.3)
+            rim = top ** 2.5 * np.sqrt(shade) * np.clip(0.45 + 0.7 * lt, 0, 1.3)
             glow = np.clip((c - 1.3) * 2.0, 0, 1) * (0.1 + 0.9 * under ** 0.7) * (1 - under ** 6)
             endd = np.maximum(-u, u - length)
             ends = np.clip(endd / 1.5 + 0.5, 0, 1) * (alpha > 0)

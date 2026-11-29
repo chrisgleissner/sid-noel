@@ -449,29 +449,22 @@ pc_bad:
     rts
 
 ; ---- fire: the frame chosen last time becomes current; choose the next ----
-fire_base:                           ; dma_r = $020000 + fire_cur * $2000
+fire_base:                           ; dma_r = $020000 + fire_cur * fire_stride_pages * 256
     lda #0
     sta dma_r
-    lda fire_cur
-    and #7
-    asl a
-    asl a
-    asl a
-    asl a
-    asl a
     sta dma_r+1
-    lda fire_cur+1
-    sta tmp
-    lda fire_cur
-    lsr tmp
-    ror a
-    lsr tmp
-    ror a
-    lsr tmp
-    ror a
-    clc
-    adc #2
+    lda #2
     sta dma_r+2
+    ldx #fire_stride_pages           ; page = $0200 + fire_cur * stride (stride <= 32 adds)
+-   clc
+    lda dma_r+1
+    adc fire_cur
+    sta dma_r+1
+    lda dma_r+2
+    adc fire_cur+1
+    sta dma_r+2
+    dex
+    bne -
     rts
 
 fire_choose:

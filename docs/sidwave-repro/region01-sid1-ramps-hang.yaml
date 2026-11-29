@@ -1,0 +1,2763 @@
+sidwave: 1.5
+title: Christmas After Dark
+author: sid-noel
+tempo: 68.351648
+mode: PAL
+meter: 4
+cpu: turbo
+sids:
+  layout: ultisid8+sockets
+  overrides:
+    sid1:
+      model: '8580'
+      pan: Left 3
+      volume: 5
+      filter:
+        owner: v1
+        route:
+        - 1
+        - 2
+        - 3
+    sid2:
+      model: '8580'
+      pan: Left 3
+      volume: 15
+      filter:
+        owner: v6
+        route:
+        - 3
+    sid3:
+      model: '8580'
+      pan: Left 3
+      volume: 15
+    sid4:
+      model: '8580'
+      pan: Center
+      volume: 15
+      filter:
+        owner: v10
+        route:
+        - 1
+    sid5:
+      model: '8580'
+      pan: Right 3
+      volume: 5
+      filter:
+        owner: v13
+        route:
+        - 1
+        - 2
+        - 3
+    sid6:
+      model: '8580'
+      pan: Right 3
+      volume: 15
+      filter:
+        owner: v18
+        route:
+        - 3
+    sid7:
+      model: '8580'
+      pan: Right 3
+      volume: 15
+    sid8:
+      model: '8580'
+      pan: Center
+      volume: 10
+      filter:
+        owner: v22
+        route:
+        - 1
+        - 2
+        - 3
+    sid9:
+      model: '8580'
+      pan: Center
+      volume: 10
+    sid10:
+      model: '8580'
+      pan: Center
+      volume: 15
+instruments:
+  shimmer:
+    waveform: pulse
+    pulse_width: 0.3
+    adsr:
+    - 3
+    - 8
+    - 10
+    - 11
+    pulsetable:
+      loop: 1
+      steps:
+      - set: 0.25
+      - add: 3
+        frames: 90
+      - add: -3
+        frames: 90
+    filtertable:
+    - cutoff: 1500Hz
+      resonance: 6
+      type: lowpass
+    - add: 2
+      frames: 60
+    - add: -2
+      frames: 60
+  pwmpad:
+    waveform: pulse
+    pulse_width: 0.5
+    adsr:
+    - 9
+    - 8
+    - 12
+    - 11
+    legato: true
+    hard_restart:
+      frames: 0
+    pulsetable:
+      loop: 1
+      steps:
+      - set: 0.12
+      - add: 4
+        frames: 120
+      - add: -4
+        frames: 120
+    vibrato:
+      depth: 0.05
+      rate: 4
+      delay: 40
+      fade: 60
+    filtertable:
+    - cutoff: 1800Hz
+      resonance: 4
+      type: lowpass
+  chiplead:
+    waveform: pulse
+    pulse_width: 0.4
+    adsr:
+    - 2
+    - 7
+    - 11
+    - 9
+    portamento: 4
+    pulsetable:
+      loop: 1
+      steps:
+      - set: 0.3
+      - add: 6
+        frames: 60
+      - add: -6
+        frames: 60
+    vibrato:
+      depth: 0.2
+      rate: 5.2
+      delay: 18
+      fade: 30
+  ep:
+    waveform: pulse
+    pulse_width: 0.22
+    adsr:
+    - 0
+    - 10
+    - 5
+    - 9
+    pulsetable:
+      loop: 1
+      steps:
+      - set: 0.22
+      - add: 5
+        frames: 70
+      - add: -5
+        frames: 70
+    filtertable:
+    - cutoff: 2200Hz
+      resonance: 3
+      type: lowpass
+    - add: -3
+      frames: 40
+  strings:
+    waveform: sawtooth
+    adsr:
+    - 10
+    - 8
+    - 11
+    - 10
+    legato: true
+    hard_restart:
+      frames: 0
+    vibrato:
+      depth: 0.08
+      rate: 4.5
+      delay: 30
+      fade: 60
+    filtertable:
+    - cutoff: 1300Hz
+      resonance: 5
+      type: lowpass
+  pluck:
+    waveform: pulse
+    pulse_width: 0.32
+    adsr:
+    - 0
+    - 8
+    - 0
+    - 8
+    wavetable:
+    - wave: saw
+      frames: 1
+    - wave: pulse
+    pulsetable:
+    - set: 0.32
+    - add: 3
+      frames: 30
+  nylon:
+    waveform: triangle
+    adsr:
+    - 0
+    - 9
+    - 0
+    - 9
+    wavetable:
+    - wave: pulse
+      frames: 1
+    - wave: tri
+    pulse_width: 0.4
+  flute:
+    waveform: triangle
+    adsr:
+    - 3
+    - 6
+    - 14
+    - 7
+    wavetable:
+    - wave: noise
+      note: '+24'
+      frames: 1
+    - wave: tri
+      note: '+0'
+    vibrato:
+      depth: 0.16
+      rate: 5.2
+      delay: 16
+      fade: 30
+    filtertable:
+    - cutoff: 6000Hz
+      resonance: 0
+      type: lowpass
+  reed:
+    waveform: pulse
+    pulse_width: 0.5
+    adsr:
+    - 3
+    - 6
+    - 10
+    - 6
+    vibrato:
+      depth: 0.1
+      rate: 5
+      delay: 20
+      fade: 30
+    filtertable:
+    - cutoff: 1100Hz
+      resonance: 4
+      type: lowpass
+  brass:
+    waveform: sawtooth
+    adsr:
+    - 4
+    - 7
+    - 10
+    - 6
+    vibrato:
+      depth: 0.12
+      rate: 5
+      delay: 22
+      fade: 30
+    filtertable:
+    - cutoff: 400Hz
+      resonance: 4
+      type: lowpass
+    - add: 22
+      frames: 10
+    - add: -3
+      frames: 40
+  bell:
+    waveform: triangle
+    adsr:
+    - 0
+    - 10
+    - 0
+    - 10
+    wavetable:
+    - note: '+12'
+      frames: 1
+    - note: '+0'
+  vibes:
+    waveform: triangle
+    adsr:
+    - 0
+    - 11
+    - 0
+    - 10
+    vibrato:
+      depth: 0.05
+      rate: 6
+  vox:
+    waveform: pulse
+    pulse_width: 0.42
+    adsr:
+    - 2
+    - 6
+    - 11
+    - 7
+    portamento: 3
+    pulsetable:
+      loop: 1
+      steps:
+      - set: 0.42
+      - add: -4
+        frames: 40
+      - add: 4
+        frames: 40
+    vibrato:
+      depth: 0.2
+      rate: 5.4
+      delay: 14
+      fade: 35
+  upright:
+    waveform: triangle
+    adsr:
+    - 1
+    - 9
+    - 6
+    - 3
+    pulse_width: 0.45
+    hard_restart:
+      frames: 2
+      test: true
+    filtertable:
+    - cutoff: 1600Hz
+      resonance: 2
+      type: lowpass
+  ebass:
+    waveform: pulse
+    pulse_width: 0.5
+    adsr:
+    - 0
+    - 8
+    - 9
+    - 3
+    filtertable:
+    - cutoff: 900Hz
+      resonance: 6
+      type: lowpass
+    - add: -6
+      frames: 20
+    hard_restart:
+      frames: 2
+      test: true
+  brush:
+    waveform: noise
+    adsr:
+    - 2
+    - 6
+    - 0
+    - 6
+    wavetable:
+    - wave: noise
+      note: A6
+  hat:
+    waveform: noise
+    adsr:
+    - 0
+    - 3
+    - 0
+    - 3
+    wavetable:
+    - wave: noise
+      note: C7
+  shaker:
+    waveform: noise
+    adsr:
+    - 1
+    - 4
+    - 0
+    - 4
+    wavetable:
+    - wave: noise
+      note: G6
+  rim:
+    waveform: pulse
+    adsr:
+    - 0
+    - 4
+    - 0
+    - 4
+    pulse_width: 0.5
+    wavetable:
+    - wave: noise
+      note: C6
+      frames: 1
+    - wave: pulse
+      note: D5
+  kick:
+    waveform: triangle
+    adsr:
+    - 0
+    - 7
+    - 0
+    - 0
+    wavetable:
+    - wave: tri
+      note: E3
+      slide_to: G#1
+      frames: 5
+    - wave: tri
+      note: G#1
+    hard_restart:
+      frames: 2
+      test: true
+  conga:
+    waveform: triangle
+    adsr:
+    - 0
+    - 6
+    - 0
+    - 6
+    wavetable:
+    - wave: noise
+      note: C6
+      frames: 1
+    - wave: tri
+      note: D4
+      slide_to: A3
+      frames: 4
+    - wave: tri
+      note: A3
+  congalo:
+    waveform: triangle
+    adsr:
+    - 0
+    - 7
+    - 0
+    - 7
+    wavetable:
+    - wave: noise
+      note: C6
+      frames: 1
+    - wave: tri
+      note: G3
+      slide_to: D3
+      frames: 5
+    - wave: tri
+      note: D3
+kit:
+  k: kick
+  h: hat
+  z: shaker
+  w: brush
+  t: rim
+  q: conga
+  o: congalo
+voices:
+- id: 1
+  name: keysL1
+  instrument: shimmer
+  level: 9
+  patterns:
+    p1:
+      length: 4.0
+      groove:
+      - chord: C
+        arp: 12,15,17,20
+        speed: 3
+      - chord: Bb
+        arp: 0,2,7,10
+        speed: 3
+    p3:
+      length: 4.0
+      groove:
+      - chord: C
+        arp: 12,15,17,20
+        speed: 3
+      - chord: Bb
+        arp: 0,3,7,10
+        speed: 3
+    p9:
+      length: 4.0
+      groove:
+      - chord: C
+        arp: 12,15,17,20
+        speed: 3
+      - chord: Bb
+        arp: 0,2,7,10
+        speed: 3
+    p15:
+      length: 4.0
+      groove:
+      - chord: Bb
+        arp: 0,3,5,8
+        speed: 3
+      - chord: Bb
+        arp: 0,3,7,10
+        speed: 3
+    p21:
+      length: 4.0
+      groove:
+      - chord: C
+        arp: 12,15,17,20
+        speed: 2
+      - chord: Bb
+        arp: 0,3,7,10
+        speed: 2
+    p28:
+      length: 2.0
+      groove:
+      - chord: Bb
+        arp: 0,3,7,10
+        speed: 2
+      - chord: Bb
+        arp: 0,3,8,10
+        speed: 2
+      - chord: C
+        arp: 12,15,17,20
+        speed: 2
+      - chord: B
+        arp: 0,4,6,9
+        speed: 2
+    p36:
+      length: 4.0
+      groove:
+      - chord: Bb
+        arp: 0,3,8,10
+        speed: 2
+      - chord: Bb
+        arp: 0,3,5,8
+        speed: 2
+    p44:
+      length: 2.0
+      groove:
+      - chord: Ab
+        arp: 0,4,7,9
+        speed: 2
+      - chord: Bb
+        arp: 0,3,7,9
+        speed: 2
+      - chord: Bb
+        arp: 0,3,8,10
+        speed: 2
+      - chord: Bb
+        arp: 0,2,8,10
+        speed: 2
+    p52:
+      length: 2.0
+      groove:
+      - chord: C
+        arp: 12,15,17,20
+        speed: 2
+      - '~'
+      - chord: C
+        arp: 12,15,17,20
+        speed: 2
+      - chord: Bb
+        arp: 0,3,7,10
+        speed: 2
+    p59:
+      length: 2.0
+      groove:
+      - chord: Bb
+        arp: 0,3,7,10
+        speed: 2
+      - chord: Bb
+        arp: 0,3,8,10
+        speed: 2
+      - chord: C
+        arp: 12,15,17,20
+        speed: 2
+      - chord: Bb
+        arp: 0,3,7,10
+        speed: 2
+    p66:
+      length: 2.0
+      groove:
+      - chord: Bb
+        arp: 0,3,10,14
+        speed: 2
+      - '~'
+      - chord: Bb
+        arp: 0,3,8,17
+        speed: 2
+      - chord: Ab
+        arp: 0,4,9,19
+        speed: 2
+    p73:
+      length: 2.0
+      groove:
+      - chord: Ab
+        arp: 0,2,9,17
+        speed: 2
+      - chord: Ab
+        arp: 0,2,10,16
+        speed: 2
+      - chord: Ab
+        arp: 0,7,9,17
+        speed: 2
+      - '~'
+    p80:
+      length: 2.0
+      groove:
+      - chord: Ab
+        arp: 0,5,7,16
+        speed: 2
+      - chord: Ab
+        arp: 0,5,10,14
+        speed: 2
+      - chord: Ab
+        arp: 0,7,9,17
+        speed: 2
+      - chord: Ab
+        arp: 0,5,9,14
+        speed: 2
+    p92:
+      length: 2.0
+      groove:
+      - chord: Bb
+        arp: 0,3,5,12
+        speed: 2
+      - chord: Bb
+        arp: 0,3,7,10
+        speed: 2
+      - chord: Bb
+        arp: 0,3,7,10
+        speed: 2
+      - chord: Db
+        arp: 12,14,16,19
+        speed: 2
+    p104:
+      length: 2.0
+      groove:
+      - chord: Db
+        arp: 12,14,19,23
+        speed: 2
+      - chord: Eb
+        arp: 12,14,17,21
+        speed: 2
+      - chord: Db
+        arp: 12,16,19,21
+        speed: 2
+      - chord: Db
+        arp: 12,16,19,21
+        speed: 2
+    p116:
+      length: 2.0
+      groove:
+      - chord: Db
+        arp: 12,14,17,21
+        speed: 2
+      - chord: C
+        arp: 12,17,20,22
+        speed: 2
+      - chord: C
+        arp: 12,17,20,27
+        speed: 2
+      - '~'
+    p129:
+      length: 2.0
+      groove:
+      - chord: Bb
+        arp: 0,8,10,15
+        speed: 2
+      - '~'
+      - chord: Db
+        arp: 12,14,19,23
+        speed: 2
+      - chord: Db
+        arp: 12,17,19,21
+        speed: 2
+    p141:
+      length: 2.0
+      groove:
+      - chord: Db
+        arp: 12,14,16,21
+        speed: 2
+      - chord: C
+        arp: 12,18,20,22
+        speed: 2
+      - chord: Eb
+        arp: 12,14,17,21
+        speed: 2
+      - chord: C
+        arp: 12,18,20,22
+        speed: 2
+    p153:
+      length: 2.0
+      groove:
+      - chord: Db
+        arp: 12,14,19,23
+        speed: 2
+      - chord: Db
+        arp: 12,17,19,21
+        speed: 2
+      - chord: Db
+        arp: 12,16,19,21
+        speed: 2
+      - chord: Db
+        arp: 12,16,19,21
+        speed: 2
+    p165:
+      length: 2.0
+      groove:
+      - chord: Db
+        arp: 12,16,19,21
+        speed: 2
+      - chord: Db
+        arp: 12,17,19,21
+        speed: 2
+      - chord: Db
+        arp: 12,16,19,21
+        speed: 2
+      - chord: Eb
+        arp: 12,14,17,22
+        speed: 2
+- id: 2
+  name: keysL2
+  echo:
+    voice: 12
+    delay: 22
+    volume: 0.4
+    detune: -4
+- id: 3
+  name: keysL3
+  instrument: shimmer
+  level: 9
+  patterns:
+    p82:
+      length: 2.0
+      groove:
+      - chord: Eb
+        arp: 12,21,29
+        speed: 1
+      - chord: Db
+        arp: 12,21,31
+        speed: 1
+      - chord: Eb
+        arp: 12,14,29
+        speed: 1
+      - chord: Db
+        arp: 12,16,31
+        speed: 1
+    p94:
+      length: 2.0
+      groove:
+      - chord: Db
+        arp: 12,21,26
+        speed: 1
+      - chord: Db
+        arp: 12,21,28
+        speed: 1
+      - chord: F
+        arp: 12,17,27
+        speed: 1
+      - chord: F
+        arp: 12,22,27
+        speed: 1
+    p106:
+      length: 2.0
+      groove:
+      - chord: Eb
+        arp: 12,21,29
+        speed: 1
+      - chord: Eb
+        arp: 12,21,29
+        speed: 1
+      - chord: F
+        arp: 12,17,27
+        speed: 1
+      - chord: F
+        arp: 12,20,27
+        speed: 1
+    p118:
+      length: 2.0
+      groove:
+      - chord: Bb
+        arp: 12,15,17
+        speed: 1
+      - chord: Bb
+        arp: 12,14,19
+        speed: 1
+      - chord: Ab
+        arp: 12,19,21
+        speed: 1
+      - '~'
+    p131:
+      length: 2.0
+      groove:
+      - chord: Bb
+        arp: 12,15,22
+        speed: 1
+      - '~'
+      - chord: C
+        arp: 24,27,32
+        speed: 1
+      - chord: Bb
+        arp: 12,15,20
+        speed: 1
+    p143:
+      length: 2.0
+      groove:
+      - chord: Bb
+        arp: 12,15,19
+        speed: 1
+      - chord: Gb
+        arp: 12,16,23
+        speed: 1
+      - chord: Ab
+        arp: 12,16,19
+        speed: 1
+      - chord: Bb
+        arp: 12,14,20
+        speed: 1
+    p155:
+      length: 2.0
+      groove:
+      - chord: Ab
+        arp: 12,16,19
+        speed: 1
+      - chord: Ab
+        arp: 12,14,17
+        speed: 1
+      - chord: F
+        arp: 12,15,20
+        speed: 1
+      - chord: F
+        arp: 12,15,17
+        speed: 1
+    p167:
+      length: 2.0
+      groove:
+      - chord: F
+        arp: 12,15,17
+        speed: 1
+      - chord: Db
+        arp: 12,17,21
+        speed: 1
+      - chord: F
+        arp: 12,15,17
+        speed: 1
+      - chord: F
+        arp: 12,15,22
+        speed: 1
+- id: 4
+  name: pluckL1
+  instrument: nylon
+  level: 10
+  patterns:
+    p84:
+      length: 0.25
+      groove: Ab3 ~ ~ - - - C4 ~ - - - Bb3 ~ ~ - - Ab3 ~ ~ - - - C4 ~ - - - Bb3 ~ ~ - -
+    p96:
+      length: 0.25
+      groove: Bb3 ~ ~ - - - Db4 ~ - - - Db4 ~ ~ - - Bb3 ~ ~ - - - Db4 ~ - - - Eb4 ~ ~ - -
+    p108:
+      length: 0.25
+      groove: C4 ~ ~ - - - Eb4 ~ - - - Eb4 ~ ~ - - Bb3 ~ ~ - - - Db4 ~ - - - Db4 ~ ~ - -
+    p120:
+      length: 0.25
+      groove: Bb3 ~ ~ - - - Db4 ~ - - - C4 ~ ~ - - C4 ~ ~ - - - Eb4 ~ ~ - - - Eb4 ~ ~ -
+    p133:
+      length: 0.25
+      groove: Bb3 ~ ~ - - - Db4 ~ ~ - - - Db4 ~ ~ - C4 ~ ~ - - - Eb4 ~ - - - Db4 ~ ~ - -
+    p145:
+      length: 0.25
+      groove: Bb3 ~ ~ - - - Db4 ~ - - - C4 ~ ~ - - Ab3 ~ ~ - - - C4 ~ - - - Bb3 ~ ~ - -
+    p157:
+      length: 0.25
+      groove: Ab3 ~ ~ - - - C4 ~ - - - Bb3 ~ ~ - - Ab3 ~ ~ - - - Bb3 ~ - - - Bb3 ~ ~ - -
+    p169:
+      length: 0.25
+      groove: Ab3 ~ ~ - - - Bb3 ~ - - - Bb3 ~ ~ - - Ab3 ~ ~ - - - Bb3 ~ - - - C4 ~ ~ - -
+- id: 5
+  name: bellL
+  instrument: bell
+  level: 9
+  patterns:
+    p8:
+      length: 1.0
+      groove: F6 F6 F6 ~ F6 F6 F6 ~
+    p20:
+      length: 0.5
+      groove: F6 ~ Ab6 ~ Db6 ~ ~ Eb6 F6 ~ ~ ~ ~ ~ ~ ~
+- id: 6
+  name: wind
+  instrument: reed
+  level: 12
+  patterns:
+    p89:
+      length: 0.5
+      groove: Ab5 ~ ~ Gb5 F5 ~ Eb5 ~ Db5 ~ Eb5 ~ F5 ~ Db5 ~
+    p101:
+      length: 0.5
+      groove: Eb5 F5 Gb5 Eb5 F5 ~ ~ Eb5 Db5 ~ C5 ~ Db5 ~ ~ ~
+    p113:
+      length: 0.5
+      groove: Ab5 ~ ~ Gb5 F5 ~ Eb5 ~ Db5 ~ Eb5 ~ F5 ~ Db5 ~
+    p125:
+      length: 0.5
+      groove: Eb5 F5 Gb5 Eb5 F5 ~ ~ Eb5 Db5 ~ C5 ~ Db5 ~ ~ ~
+    p138:
+      length: 0.5
+      groove: Eb5 ~ ~ F5 Gb5 ~ Eb5 ~ F5 ~ ~ Gb5 Ab5 ~ Eb5 ~
+    p150:
+      length: 0.5
+      groove: F5 G5 Ab5 ~ Bb5 C6 Db6 ~ C6 ~ Bb5 ~ Ab5 ~ ~ ~
+    p162:
+      length: 0.5
+      groove: Ab5 ~ ~ Gb5 F5 ~ Eb5 ~ Db5 ~ Eb5 ~ F5 ~ Db5 ~
+    p174:
+      length: 0.5
+      groove: Bb5 Bb5 Bb5 Bb5 Ab5 ~ ~ Gb5 F5 ~ Eb5 ~ Db5 ~ ~ ~
+- id: 7
+  name: pluckL2
+  instrument: nylon
+  level: 10
+  patterns:
+    rest:
+      groove: '-'
+- id: 8
+  name: percL
+  level: 7
+  role: drums
+  patterns:
+    rest:
+      groove: '-'
+- id: 9
+  name: lead2
+  instrument: vox
+  level: 10
+  patterns:
+    p90:
+      length: 2.0
+      groove: F4 Bb4 F4 Ab4
+    p102:
+      length: 2.0
+      groove: Gb4 Bb4 Bb4 F4
+    p114:
+      length: 2.0
+      groove: F4 Eb4 F4 Ab4
+    p126:
+      length: 2.0
+      groove: Gb4 Bb4 F4 ~
+    p139:
+      length: 2.0
+      groove: F4 ~ Eb4 F4
+    p151:
+      length: 2.0
+      groove: G4 Gb4 G4 Gb4
+    p163:
+      length: 2.0
+      groove: F4 Bb4 Ab4 Ab4
+    p175:
+      length: 2.0
+      groove: Ab4 Gb4 Ab4 F4
+- id: 10
+  name: bass
+  instrument: upright
+  level: 14
+  patterns:
+    p27:
+      length: 1.0
+      groove: Db2 ~ Ab2 Ab1 Bb1 ~ F2 ~
+    p34:
+      length: 2.0
+      groove: Gb2 Ab1 Db2 Db2
+    p42:
+      length: 1.0
+      groove: Gb2 ~ Db2 ~ Eb2 ~ Bb1 Eb2
+    p50:
+      length: 2.0
+      groove: F2 Eb2 Ab1 Ab1
+    p58:
+      length: 1.0
+      groove: Db2 ~ Ab2 Eb2 F2 ~ Bb1 ~
+    p65:
+      length: 2.0
+      groove: Gb2 Ab1 F2 Bb1
+    p72:
+      length: 1.0
+      groove: Gb2 ~ Db2 Bb1 Eb2 ~ F2 ~
+    p79:
+      length: 2.0
+      groove: Ab1 Ab1 Db2 Ab2
+    p91:
+      length: 2.0
+      groove: Db2 Ab1 Db2 Bb1
+    p103:
+      length: 2.0
+      groove: Eb2 Ab1 Ab1 Db2
+    p115:
+      length: 2.0
+      groove: Db2 F2 Gb2 Bb1
+    p128:
+      length: 1.0
+      groove: Eb2 ~ Ab1 ~ Db2 ~ Ab2 Bb1
+    p140:
+      length: 1.0
+      groove: Ab1 ~ Eb2 Eb2 F2 ~ Ab1 ~
+    p152:
+      length: 2.0
+      groove: Eb2 Ab1 F2 Ab1
+    p164:
+      length: 2.0
+      groove: Db2 Ab1 Bb1 Gb2
+    p177:
+      length: 2.0
+      groove: Gb2 Ab1 Ab1 Db2
+- id: 11
+  name: kick
+  level: 10
+  role: drums
+  patterns:
+    rest:
+      groove: '-'
+- id: 12
+  name: lead
+  instrument: chiplead
+  level: 15
+  patterns:
+    p26:
+      length: 1.0
+      groove: F4 F4 F4 ~ F4 F4 F4 ~
+    p33:
+      length: 0.5
+      groove: F4 ~ Ab4 ~ Db4 ~ ~ Eb4 F4 ~ ~ ~ ~ ~ ~ ~
+    p41:
+      length: 0.5
+      groove: Gb4 ~ Gb4 ~ Gb4 ~ ~ Gb4 Gb4 ~ F4 ~ F4 ~ F4 F4
+    p49:
+      length: 1.0
+      groove: F4 Eb4 Eb4 F4 Eb4 ~ Ab4 ~
+    p57:
+      length: 1.0
+      groove: F4 F4 F4 ~ F4 F4 F4 ~
+    p64:
+      length: 0.5
+      groove: F4 ~ Ab4 ~ Db4 ~ ~ Eb4 F4 ~ ~ ~ ~ ~ ~ ~
+    p71:
+      length: 0.5
+      groove: Gb4 ~ Gb4 ~ Gb4 ~ Gb4 ~ Gb4 ~ F4 ~ F4 ~ F4 F4
+    p78:
+      length: 1.0
+      groove: Ab4 Ab4 Gb4 Eb4 Db4 ~ ~ ~
+- id: 13
+  name: keysR1
+  instrument: shimmer
+  level: 9
+  patterns:
+    p2:
+      length: 4.0
+      groove:
+      - chord: C
+        arp: 20,17,15,12
+        speed: 4
+      - chord: Bb
+        arp: 10,7,2,0
+        speed: 4
+    p4:
+      length: 4.0
+      groove:
+      - chord: C
+        arp: 20,17,15,12
+        speed: 4
+      - chord: Bb
+        arp: 10,7,3,0
+        speed: 4
+    p10:
+      length: 4.0
+      groove:
+      - chord: C
+        arp: 20,17,15,12
+        speed: 4
+      - chord: Bb
+        arp: 10,7,2,0
+        speed: 4
+    p16:
+      length: 4.0
+      groove:
+      - chord: Bb
+        arp: 8,5,3,0
+        speed: 4
+      - chord: Bb
+        arp: 10,7,3,0
+        speed: 4
+    p22:
+      length: 4.0
+      groove:
+      - chord: C
+        arp: 20,17,15,12
+        speed: 3
+      - chord: Bb
+        arp: 10,7,3,0
+        speed: 3
+    p29:
+      length: 2.0
+      groove:
+      - chord: Bb
+        arp: 10,7,3,0
+        speed: 3
+      - chord: Bb
+        arp: 10,8,3,0
+        speed: 3
+      - chord: C
+        arp: 20,17,15,12
+        speed: 3
+      - chord: B
+        arp: 9,6,4,0
+        speed: 3
+    p37:
+      length: 4.0
+      groove:
+      - chord: Bb
+        arp: 10,8,3,0
+        speed: 3
+      - chord: Bb
+        arp: 8,5,3,0
+        speed: 3
+    p45:
+      length: 2.0
+      groove:
+      - chord: Ab
+        arp: 9,7,4,0
+        speed: 3
+      - chord: Bb
+        arp: 9,7,3,0
+        speed: 3
+      - chord: Bb
+        arp: 10,8,3,0
+        speed: 3
+      - chord: Bb
+        arp: 10,8,2,0
+        speed: 3
+    p53:
+      length: 2.0
+      groove:
+      - chord: C
+        arp: 20,17,15,12
+        speed: 3
+      - '~'
+      - chord: C
+        arp: 20,17,15,12
+        speed: 3
+      - chord: Bb
+        arp: 10,7,3,0
+        speed: 3
+    p60:
+      length: 2.0
+      groove:
+      - chord: Bb
+        arp: 10,7,3,0
+        speed: 3
+      - chord: Bb
+        arp: 10,8,3,0
+        speed: 3
+      - chord: C
+        arp: 20,17,15,12
+        speed: 3
+      - chord: Bb
+        arp: 10,7,3,0
+        speed: 3
+    p67:
+      length: 2.0
+      groove:
+      - chord: Bb
+        arp: 14,10,3,0
+        speed: 3
+      - '~'
+      - chord: Bb
+        arp: 17,8,3,0
+        speed: 3
+      - chord: Ab
+        arp: 19,9,4,0
+        speed: 3
+    p74:
+      length: 2.0
+      groove:
+      - chord: Ab
+        arp: 17,9,2,0
+        speed: 3
+      - chord: Ab
+        arp: 16,10,2,0
+        speed: 3
+      - chord: Ab
+        arp: 17,9,7,0
+        speed: 3
+      - '~'
+    p81:
+      length: 2.0
+      groove:
+      - chord: Ab
+        arp: 16,7,5,0
+        speed: 2
+      - chord: Ab
+        arp: 14,10,5,0
+        speed: 2
+      - chord: Ab
+        arp: 17,9,7,0
+        speed: 2
+      - chord: Ab
+        arp: 14,9,5,0
+        speed: 2
+    p93:
+      length: 2.0
+      groove:
+      - chord: Bb
+        arp: 12,5,3,0
+        speed: 2
+      - chord: Bb
+        arp: 10,7,3,0
+        speed: 2
+      - chord: Bb
+        arp: 10,7,3,0
+        speed: 2
+      - chord: Db
+        arp: 19,16,14,12
+        speed: 2
+    p105:
+      length: 2.0
+      groove:
+      - chord: Db
+        arp: 23,19,14,12
+        speed: 2
+      - chord: Eb
+        arp: 21,17,14,12
+        speed: 2
+      - chord: Db
+        arp: 21,19,16,12
+        speed: 2
+      - chord: Db
+        arp: 21,19,16,12
+        speed: 2
+    p117:
+      length: 2.0
+      groove:
+      - chord: Db
+        arp: 21,17,14,12
+        speed: 2
+      - chord: C
+        arp: 22,20,17,12
+        speed: 2
+      - chord: C
+        arp: 27,20,17,12
+        speed: 2
+      - '~'
+    p130:
+      length: 2.0
+      groove:
+      - chord: Bb
+        arp: 15,10,8,0
+        speed: 2
+      - '~'
+      - chord: Db
+        arp: 23,19,14,12
+        speed: 2
+      - chord: Db
+        arp: 21,19,17,12
+        speed: 2
+    p142:
+      length: 2.0
+      groove:
+      - chord: Db
+        arp: 21,16,14,12
+        speed: 2
+      - chord: C
+        arp: 22,20,18,12
+        speed: 2
+      - chord: Eb
+        arp: 21,17,14,12
+        speed: 2
+      - chord: C
+        arp: 22,20,18,12
+        speed: 2
+    p154:
+      length: 2.0
+      groove:
+      - chord: Db
+        arp: 23,19,14,12
+        speed: 2
+      - chord: Db
+        arp: 21,19,17,12
+        speed: 2
+      - chord: Db
+        arp: 21,19,16,12
+        speed: 2
+      - chord: Db
+        arp: 21,19,16,12
+        speed: 2
+    p166:
+      length: 2.0
+      groove:
+      - chord: Db
+        arp: 21,19,16,12
+        speed: 2
+      - chord: Db
+        arp: 21,19,17,12
+        speed: 2
+      - chord: Db
+        arp: 21,19,16,12
+        speed: 2
+      - chord: Eb
+        arp: 22,17,14,12
+        speed: 2
+- id: 14
+  name: keysR2
+  echo:
+    voice: 12
+    delay: 44
+    volume: 0.3
+    detune: 4
+- id: 15
+  name: keysR3
+  instrument: shimmer
+  level: 9
+  patterns:
+    p83:
+      length: 2.0
+      groove:
+      - chord: Eb
+        arp: 29,21,12
+        speed: 1
+      - chord: Db
+        arp: 31,21,12
+        speed: 1
+      - chord: Eb
+        arp: 29,14,12
+        speed: 1
+      - chord: Db
+        arp: 31,16,12
+        speed: 1
+    p95:
+      length: 2.0
+      groove:
+      - chord: Db
+        arp: 26,21,12
+        speed: 1
+      - chord: Db
+        arp: 28,21,12
+        speed: 1
+      - chord: F
+        arp: 27,17,12
+        speed: 1
+      - chord: F
+        arp: 27,22,12
+        speed: 1
+    p107:
+      length: 2.0
+      groove:
+      - chord: Eb
+        arp: 29,21,12
+        speed: 1
+      - chord: Eb
+        arp: 29,21,12
+        speed: 1
+      - chord: F
+        arp: 27,17,12
+        speed: 1
+      - chord: F
+        arp: 27,20,12
+        speed: 1
+    p119:
+      length: 2.0
+      groove:
+      - chord: Bb
+        arp: 17,15,12
+        speed: 1
+      - chord: Bb
+        arp: 19,14,12
+        speed: 1
+      - chord: Ab
+        arp: 21,19,12
+        speed: 1
+      - '~'
+    p132:
+      length: 2.0
+      groove:
+      - chord: Bb
+        arp: 22,15,12
+        speed: 1
+      - '~'
+      - chord: C
+        arp: 32,27,24
+        speed: 1
+      - chord: Bb
+        arp: 20,15,12
+        speed: 1
+    p144:
+      length: 2.0
+      groove:
+      - chord: Bb
+        arp: 19,15,12
+        speed: 1
+      - chord: Gb
+        arp: 23,16,12
+        speed: 1
+      - chord: Ab
+        arp: 19,16,12
+        speed: 1
+      - chord: Bb
+        arp: 20,14,12
+        speed: 1
+    p156:
+      length: 2.0
+      groove:
+      - chord: Ab
+        arp: 19,16,12
+        speed: 1
+      - chord: Ab
+        arp: 17,14,12
+        speed: 1
+      - chord: F
+        arp: 20,15,12
+        speed: 1
+      - chord: F
+        arp: 17,15,12
+        speed: 1
+    p168:
+      length: 2.0
+      groove:
+      - chord: F
+        arp: 17,15,12
+        speed: 1
+      - chord: Db
+        arp: 21,17,12
+        speed: 1
+      - chord: F
+        arp: 17,15,12
+        speed: 1
+      - chord: F
+        arp: 22,15,12
+        speed: 1
+- id: 16
+  name: pluckR1
+  instrument: nylon
+  level: 10
+  patterns:
+    rest:
+      groove: '-'
+- id: 17
+  name: bellR
+  instrument: bell
+  level: 9
+  patterns:
+    p14:
+      length: 1.0
+      groove: '- - - - F5 F5 F5 ~'
+    p35:
+      length: 0.5
+      groove: '- - - - - - - - - - - - - - Ab5 Bb5'
+    p43:
+      length: 8.0
+      groove: C6
+    p51:
+      length: 8.0
+      groove: '~'
+- id: 18
+  name: brass
+  instrument: brass
+  level: 11
+  patterns:
+    rest:
+      groove: '-'
+- id: 19
+  name: pluckR2
+  instrument: nylon
+  level: 10
+  patterns:
+    p85:
+      length: 0.25
+      groove: '- - - Eb4 ~ ~ - - Gb4 ~ ~ - - - Db4 ~ - - - Eb4 ~ ~ - - F4 ~ ~ - - - Db4 ~'
+    p97:
+      length: 0.25
+      groove: '- - - Eb4 ~ ~ - - Ab4 ~ ~ - - - Gb4 ~ - - - F4 ~ ~ - - Ab4 ~ ~ - - - F4 ~'
+    p109:
+      length: 0.25
+      groove: '- - - F4 ~ ~ - - Ab4 ~ ~ - - - F4 ~ - - - F4 ~ ~ - - Ab4 ~ ~ - - - F4 ~'
+    p121:
+      length: 0.25
+      groove: '- - - Eb4 ~ ~ - - Ab4 ~ ~ - - - Gb4 ~ - - - F4 ~ ~ - - - Ab4 ~ ~ - - - F4'
+    p134:
+      length: 0.25
+      groove: '- - - Gb4 ~ ~ - - - Ab4 ~ ~ - - - Gb4 - - - F4 ~ ~ - - Ab4 ~ ~ - - - Gb4 ~'
+    p146:
+      length: 0.25
+      groove: '- - - F4 ~ ~ - - Ab4 ~ ~ - - - Gb4 ~ - - - Eb4 ~ ~ - - Gb4 ~ ~ - - - C4 ~'
+    p158:
+      length: 0.25
+      groove: '- - - Eb4 ~ ~ - - Gb4 ~ ~ - - - Db4 ~ - - - Db4 ~ ~ - - F4 ~ ~ - - - Db4 ~'
+    p170:
+      length: 0.25
+      groove: '- - - Db4 ~ ~ - - Gb4 ~ ~ - - - Db4 ~ - - - Db4 ~ ~ - - F4 ~ ~ - - - Eb4 ~'
+- id: 20
+  name: percR
+  level: 7
+  role: drums
+  patterns:
+    rest:
+      groove: '-'
+- id: 21
+  name: vib
+  instrument: vibes
+  level: 10
+  patterns:
+    p127:
+      length: 1.0
+      groove: '- - - - F5 F5 F5 ~'
+    p176:
+      length: 1.0
+      groove: '- - - - Db6 C6 Ab5 ~'
+- id: 22
+  name: padL1
+  instrument: pwmpad
+  level: 7
+  patterns:
+    p5:
+      length: 4.0
+      groove: F3 Ab3
+    p11:
+      length: 4.0
+      groove: F3 Ab3
+    p17:
+      length: 4.0
+      groove: Gb3 Ab3
+    p23:
+      length: 4.0
+      groove: F3 F3
+    p30:
+      length: 2.0
+      groove: F3 Gb3 F3 F3
+    p38:
+      length: 4.0
+      groove: Ab3 Gb3
+    p46:
+      length: 2.0
+      groove: F3 G3 Gb3 Gb3
+    p54:
+      length: 2.0
+      groove: F3 ~ Ab3 Ab3
+    p61:
+      length: 2.0
+      groove: Ab3 Gb3 F3 F3
+    p68:
+      length: 2.0
+      groove: Ab3 ~ Gb3 Ab3
+    p75:
+      length: 2.0
+      groove: Ab3 Gb3 F3 ~
+    p86:
+      length: 2.0
+      groove: Ab3 Ab3 F3 F3
+    p98:
+      length: 2.0
+      groove: Gb3 Gb3 F3 F3
+    p110:
+      length: 2.0
+      groove: Ab3 Ab3 Ab3 Ab3
+    p122:
+      length: 2.0
+      groove: Bb3 Bb3 Ab3 ~
+    p135:
+      length: 2.0
+      groove: Ab3 ~ Ab3 Gb3
+    p147:
+      length: 2.0
+      groove: F3 Gb3 Ab3 Gb3
+    p159:
+      length: 2.0
+      groove: Ab3 Ab3 F3 F3
+    p171:
+      length: 2.0
+      groove: F3 Gb3 F3 F3
+- id: 23
+  name: padL2
+  instrument: pwmpad
+  level: 7
+  patterns:
+    p6:
+      length: 4.0
+      groove: C4 Bb3
+    p12:
+      length: 4.0
+      groove: C4 Bb3
+    p18:
+      length: 4.0
+      groove: Db4 Bb3
+    p24:
+      length: 4.0
+      groove: C4 Ab3
+    p31:
+      length: 2.0
+      groove: Ab3 Bb3 C4 B3
+    p39:
+      length: 4.0
+      groove: Bb3 Bb3
+    p47:
+      length: 2.0
+      groove: C4 Db4 Bb3 Bb3
+    p55:
+      length: 2.0
+      groove: C4 ~ C4 Db4
+    p62:
+      length: 2.0
+      groove: Bb3 Bb3 C4 Ab3
+    p69:
+      length: 2.0
+      groove: Bb3 ~ Bb3 C4
+    p76:
+      length: 2.0
+      groove: Bb3 Bb3 Ab3 ~
+    p87:
+      length: 2.0
+      groove: C4 Bb3 Ab3 Ab3
+    p99:
+      length: 2.0
+      groove: Bb3 Bb3 Ab3 Ab3
+    p111:
+      length: 2.0
+      groove: C4 C4 Bb3 Db4
+    p123:
+      length: 2.0
+      groove: Db4 C4 Eb4 ~
+    p136:
+      length: 2.0
+      groove: Bb3 ~ C4 Bb3
+    p148:
+      length: 2.0
+      groove: Bb3 Bb3 C4 Bb3
+    p160:
+      length: 2.0
+      groove: C4 Bb3 Ab3 Ab3
+    p172:
+      length: 2.0
+      groove: Ab3 Bb3 Ab3 Ab3
+- id: 24
+  name: padL3
+  instrument: pwmpad
+  level: 7
+  patterns:
+    p7:
+      length: 4.0
+      groove: Eb4 F4
+    p13:
+      length: 4.0
+      groove: Eb4 F4
+    p19:
+      length: 4.0
+      groove: F4 F4
+    p25:
+      length: 4.0
+      groove: Eb4 Db4
+    p32:
+      length: 2.0
+      groove: Bb3 Db4 Eb4 Eb4
+    p40:
+      length: 4.0
+      groove: Db4 Db4
+    p48:
+      length: 2.0
+      groove: Eb4 F4 Db4 C4
+    p56:
+      length: 2.0
+      groove: Eb4 ~ Eb4 F4
+    p63:
+      length: 2.0
+      groove: F4 Db4 Eb4 Db4
+    p70:
+      length: 2.0
+      groove: C4 ~ Db4 Eb4
+    p77:
+      length: 2.0
+      groove: F4 C4 Eb4 ~
+    p88:
+      length: 2.0
+      groove: Eb4 Db4 Eb4 Db4
+    p100:
+      length: 2.0
+      groove: Db4 Db4 Bb3 Eb4
+    p112:
+      length: 2.0
+      groove: Eb4 Eb4 F4 F4
+    p124:
+      length: 2.0
+      groove: Eb4 F4 F4 ~
+    p137:
+      length: 2.0
+      groove: Db4 ~ Eb4 Db4
+    p149:
+      length: 2.0
+      groove: Db4 F4 Eb4 C4
+    p161:
+      length: 2.0
+      groove: Eb4 Db4 Db4 Bb3
+    p173:
+      length: 2.0
+      groove: Bb3 Db4 Bb3 Eb4
+- id: 25
+  name: padR1
+  unison:
+    voice: 22
+    detune: 7
+- id: 26
+  name: padR2
+  unison:
+    voice: 23
+    detune: -6
+- id: 27
+  name: padR3
+  unison:
+    voice: 24
+    detune: 7
+- id: 28
+  name: echo
+  echo:
+    voice: 9
+    delay: 33
+    volume: 0.3
+    detune: 5
+- id: 29
+  name: atmos
+  instrument: pwmpad
+  level: 6
+  patterns:
+    rest:
+      groove: '-'
+- id: 30
+  name: spare
+  patterns:
+    rest:
+      groove: '-'
+timeline:
+- section: intro-0
+  bars: 2
+  levels:
+    v1: 6
+    v13: 6
+    v2: 6
+    v14: 6
+    v3: 6
+    v15: 6
+    v22: 2
+    v23: 2
+    v24: 2
+    v20: 2
+  filter:
+    sid1:
+      cutoff:
+        from: -300
+        to: -250
+    sid5:
+      cutoff:
+        from: -250
+        to: -133
+    sid8:
+      cutoff: -300
+  layers:
+    v1: p1
+    v13: p2
+- section: intro-1
+  bars: 2
+  levels:
+    v1:
+      from: 6
+      to: 7
+    v13:
+      from: 6
+      to: 7
+    v2:
+      from: 6
+      to: 7
+    v14:
+      from: 6
+      to: 7
+    v3:
+      from: 6
+      to: 7
+    v15:
+      from: 6
+      to: 7
+    v22:
+      from: 2
+      to: 3
+    v23:
+      from: 2
+      to: 3
+    v24:
+      from: 2
+      to: 3
+    v20: 2
+  filter:
+    sid1:
+      cutoff:
+        from: -250
+        to: -200
+    sid5:
+      cutoff:
+        from: -133
+        to: -17
+    sid8:
+      cutoff:
+        from: -300
+        to: -183
+  layers:
+    v1: p3
+    v13: p4
+    v22: p5
+    v23: p6
+    v24: p7
+    v5: p8
+- section: intro-2
+  bars: 2
+  levels:
+    v1:
+      from: 7
+      to: 8
+    v13:
+      from: 7
+      to: 8
+    v2:
+      from: 7
+      to: 8
+    v14:
+      from: 7
+      to: 8
+    v3:
+      from: 7
+      to: 8
+    v15:
+      from: 7
+      to: 8
+    v22:
+      from: 3
+      to: 5
+    v23:
+      from: 3
+      to: 5
+    v24:
+      from: 3
+      to: 5
+    v20:
+      from: 2
+      to: 3
+  filter:
+    sid1:
+      cutoff:
+        from: -200
+        to: -150
+    sid5:
+      cutoff:
+        from: -17
+        to: 100
+    sid8:
+      cutoff:
+        from: -183
+        to: -67
+  layers:
+    v1: p9
+    v13: p10
+    v22: p11
+    v23: p12
+    v24: p13
+    v17: p14
+- section: intro-3
+  bars: 2
+  levels:
+    v1: 8
+    v13: 8
+    v2: 8
+    v14: 8
+    v3: 8
+    v15: 8
+    v22:
+      from: 5
+      to: 6
+    v23:
+      from: 5
+      to: 6
+    v24:
+      from: 5
+      to: 6
+    v20:
+      from: 3
+      to: 4
+  filter:
+    sid1:
+      cutoff:
+        from: -150
+        to: -100
+    sid5:
+      cutoff:
+        from: 100
+        to: 0
+    sid8:
+      cutoff:
+        from: -67
+        to: 50
+  layers:
+    v1: p15
+    v13: p16
+    v22: p17
+    v23: p18
+    v24: p19
+    v5: p20
+- section: jingle-0
+  bars: 2
+  levels:
+    v12:
+      from: 9
+      to: 10
+    v1: 7
+    v13: 7
+    v2: 7
+    v14: 7
+    v3: 7
+    v15: 7
+    v10: 9
+    v20: 3
+    v22: 4
+    v23: 4
+    v24: 4
+  filter:
+    sid1:
+      cutoff:
+        from: -100
+        to: -38
+    sid5:
+      cutoff:
+        from: -50
+        to: 33
+    sid8:
+      cutoff:
+        from: -200
+        to: -133
+  layers:
+    v1: p21
+    v13: p22
+    v22: p23
+    v23: p24
+    v24: p25
+    v12: p26
+    v10: p27
+- section: jingle-1
+  bars: 2
+  levels:
+    v12:
+      from: 10
+      to: 11
+    v1:
+      from: 7
+      to: 8
+    v13:
+      from: 7
+      to: 8
+    v2:
+      from: 7
+      to: 8
+    v14:
+      from: 7
+      to: 8
+    v3:
+      from: 7
+      to: 8
+    v15:
+      from: 7
+      to: 8
+    v10: 9
+    v20:
+      from: 3
+      to: 4
+    v22:
+      from: 4
+      to: 5
+    v23:
+      from: 4
+      to: 5
+    v24:
+      from: 4
+      to: 5
+  filter:
+    sid1:
+      cutoff:
+        from: -38
+        to: 25
+    sid5:
+      cutoff:
+        from: 33
+        to: 117
+    sid8:
+      cutoff:
+        from: -133
+        to: -67
+  layers:
+    v1: p28
+    v13: p29
+    v22: p30
+    v23: p31
+    v24: p32
+    v12: p33
+    v10: p34
+    v17: p35
+- section: jingle-2
+  bars: 2
+  levels:
+    v12:
+      from: 11
+      to: 10
+    v1: 8
+    v13: 8
+    v2: 8
+    v14: 8
+    v3: 8
+    v15: 8
+    v10: 9
+    v20: 4
+    v22:
+      from: 5
+      to: 6
+    v23:
+      from: 5
+      to: 6
+    v24:
+      from: 5
+      to: 6
+  filter:
+    sid1:
+      cutoff:
+        from: 25
+        to: 88
+    sid5:
+      cutoff:
+        from: 117
+        to: 200
+    sid8:
+      cutoff:
+        from: -67
+        to: 0
+  layers:
+    v1: p36
+    v13: p37
+    v22: p38
+    v23: p39
+    v24: p40
+    v12: p41
+    v10: p42
+    v17: p43
+- section: jingle-3
+  bars: 2
+  levels:
+    v12:
+      from: 10
+      to: 9
+    v1: 8
+    v13: 8
+    v2: 8
+    v14: 8
+    v3: 8
+    v15: 8
+    v10:
+      from: 9
+      to: 10
+    v20: 4
+    v22: 6
+    v23: 6
+    v24: 6
+  filter:
+    sid1:
+      cutoff:
+        from: 88
+        to: 150
+    sid5:
+      cutoff:
+        from: 200
+        to: 133
+    sid8:
+      cutoff:
+        from: 0
+        to: 67
+  layers:
+    v1: p44
+    v13: p45
+    v22: p46
+    v23: p47
+    v24: p48
+    v12: p49
+    v10: p50
+    v17: p51
+- section: jingle-4
+  bars: 2
+  levels:
+    v12:
+      from: 9
+      to: 10
+    v1:
+      from: 8
+      to: 9
+    v13:
+      from: 8
+      to: 9
+    v2:
+      from: 8
+      to: 9
+    v14:
+      from: 8
+      to: 9
+    v3:
+      from: 8
+      to: 9
+    v15:
+      from: 8
+      to: 9
+    v10: 10
+    v20:
+      from: 4
+      to: 5
+    v22: 6
+    v23: 6
+    v24: 6
+  filter:
+    sid1:
+      cutoff:
+        from: 150
+        to: 112
+    sid5:
+      cutoff:
+        from: 133
+        to: 67
+    sid8:
+      cutoff:
+        from: 67
+        to: 133
+  layers:
+    v1: p52
+    v13: p53
+    v22: p54
+    v23: p55
+    v24: p56
+    v12: p57
+    v10: p58
+- section: jingle-5
+  bars: 2
+  levels:
+    v12:
+      from: 10
+      to: 12
+    v1: 9
+    v13: 9
+    v2: 9
+    v14: 9
+    v3: 9
+    v15: 9
+    v10: 10
+    v20: 5
+    v22:
+      from: 6
+      to: 7
+    v23:
+      from: 6
+      to: 7
+    v24:
+      from: 6
+      to: 7
+  filter:
+    sid1:
+      cutoff:
+        from: 112
+        to: 75
+    sid5:
+      cutoff:
+        from: 67
+        to: 0
+    sid8:
+      cutoff:
+        from: 133
+        to: 200
+  layers:
+    v1: p59
+    v13: p60
+    v22: p61
+    v23: p62
+    v24: p63
+    v12: p64
+    v10: p65
+- section: jingle-6
+  bars: 2
+  levels:
+    v12:
+      from: 12
+      to: 10
+    v1:
+      from: 9
+      to: 8
+    v13:
+      from: 9
+      to: 8
+    v2:
+      from: 9
+      to: 8
+    v14:
+      from: 9
+      to: 8
+    v3:
+      from: 9
+      to: 8
+    v15:
+      from: 9
+      to: 8
+    v10: 10
+    v20:
+      from: 5
+      to: 4
+    v22:
+      from: 7
+      to: 6
+    v23:
+      from: 7
+      to: 6
+    v24:
+      from: 7
+      to: 6
+  filter:
+    sid1:
+      cutoff:
+        from: 75
+        to: 38
+    sid5:
+      cutoff:
+        from: 0
+        to: 50
+    sid8:
+      cutoff:
+        from: 200
+        to: 100
+  layers:
+    v1: p66
+    v13: p67
+    v22: p68
+    v23: p69
+    v24: p70
+    v12: p71
+    v10: p72
+- section: jingle-7
+  bars: 2
+  levels:
+    v12:
+      from: 10
+      to: 9
+    v1: 8
+    v13: 8
+    v2: 8
+    v14: 8
+    v3: 8
+    v15: 8
+    v10: 10
+    v20:
+      from: 4
+      to: 3
+    v22: 6
+    v23: 6
+    v24: 6
+  filter:
+    sid1:
+      cutoff:
+        from: 38
+        to: 0
+    sid5:
+      cutoff:
+        from: 50
+        to: 100
+    sid8:
+      cutoff:
+        from: 100
+        to: 0
+  layers:
+    v1: p73
+    v13: p74
+    v22: p75
+    v23: p76
+    v24: p77
+    v12: p78
+    v10: p79
+- section: deck-0
+  bars: 2
+  levels:
+    v6: 9
+    v9:
+      from: 5
+      to: 6
+    v1: 7
+    v13: 7
+    v2: 7
+    v14: 7
+    v3: 4
+    v15: 4
+    v4:
+      from: 5
+      to: 6
+    v19:
+      from: 5
+      to: 6
+    v8: 3
+    v22:
+      from: 4
+      to: 5
+    v23:
+      from: 4
+      to: 5
+    v24:
+      from: 4
+      to: 5
+  filter:
+    sid1:
+      cutoff:
+        from: 0
+        to: 62
+    sid5:
+      cutoff:
+        from: 50
+        to: 92
+    sid8:
+      cutoff:
+        from: -100
+        to: -42
+  layers:
+    v1: p80
+    v13: p81
+    v3: p82
+    v15: p83
+    v4: p84
+    v19: p85
+    v22: p86
+    v23: p87
+    v24: p88
+    v6: p89
+    v9: p90
+    v10: p91
+- section: deck-1
+  bars: 2
+  levels:
+    v6:
+      from: 9
+      to: 10
+    v9: 6
+    v1:
+      from: 7
+      to: 8
+    v13:
+      from: 7
+      to: 8
+    v2:
+      from: 7
+      to: 8
+    v14:
+      from: 7
+      to: 8
+    v3:
+      from: 4
+      to: 5
+    v15:
+      from: 4
+      to: 5
+    v4: 6
+    v19: 6
+    v8:
+      from: 3
+      to: 4
+    v22: 5
+    v23: 5
+    v24: 5
+  filter:
+    sid1:
+      cutoff:
+        from: 62
+        to: 125
+    sid5:
+      cutoff:
+        from: 92
+        to: 133
+    sid8:
+      cutoff:
+        from: -42
+        to: 17
+  layers:
+    v1: p92
+    v13: p93
+    v3: p94
+    v15: p95
+    v4: p96
+    v19: p97
+    v22: p98
+    v23: p99
+    v24: p100
+    v6: p101
+    v9: p102
+    v10: p103
+- section: deck-2
+  bars: 2
+  levels:
+    v6: 10
+    v9: 6
+    v1: 8
+    v13: 8
+    v2: 8
+    v14: 8
+    v3: 5
+    v15: 5
+    v4: 6
+    v19: 6
+    v8: 4
+    v22:
+      from: 5
+      to: 6
+    v23:
+      from: 5
+      to: 6
+    v24:
+      from: 5
+      to: 6
+  filter:
+    sid1:
+      cutoff:
+        from: 125
+        to: 188
+    sid5:
+      cutoff:
+        from: 133
+        to: 175
+    sid8:
+      cutoff:
+        from: 17
+        to: 75
+  layers:
+    v1: p104
+    v13: p105
+    v3: p106
+    v15: p107
+    v4: p108
+    v19: p109
+    v22: p110
+    v23: p111
+    v24: p112
+    v6: p113
+    v9: p114
+    v10: p115
+- section: deck-3
+  bars: 2
+  levels:
+    v6: 10
+    v9:
+      from: 6
+      to: 7
+    v1: 8
+    v13: 8
+    v2: 8
+    v14: 8
+    v3: 5
+    v15: 5
+    v4:
+      from: 6
+      to: 7
+    v19:
+      from: 6
+      to: 7
+    v8: 4
+    v22:
+      from: 6
+      to: 7
+    v23:
+      from: 6
+      to: 7
+    v24:
+      from: 6
+      to: 7
+  filter:
+    sid1:
+      cutoff:
+        from: 188
+        to: 250
+    sid5:
+      cutoff:
+        from: 175
+        to: 217
+    sid8:
+      cutoff:
+        from: 75
+        to: 133
+  layers:
+    v1: p116
+    v13: p117
+    v3: p118
+    v15: p119
+    v4: p120
+    v19: p121
+    v22: p122
+    v23: p123
+    v24: p124
+    v6: p125
+    v9: p126
+    v21: p127
+    v10: p128
+- section: deck-4
+  bars: 2
+  levels:
+    v6:
+      from: 10
+      to: 11
+    v9:
+      from: 7
+      to: 8
+    v1:
+      from: 8
+      to: 9
+    v13:
+      from: 8
+      to: 9
+    v2:
+      from: 8
+      to: 9
+    v14:
+      from: 8
+      to: 9
+    v3:
+      from: 5
+      to: 6
+    v15:
+      from: 5
+      to: 6
+    v4:
+      from: 7
+      to: 8
+    v19:
+      from: 7
+      to: 8
+    v8:
+      from: 4
+      to: 5
+    v22: 7
+    v23: 7
+    v24: 7
+  filter:
+    sid1:
+      cutoff:
+        from: 250
+        to: 200
+    sid5:
+      cutoff:
+        from: 217
+        to: 258
+    sid8:
+      cutoff:
+        from: 133
+        to: 192
+  layers:
+    v1: p129
+    v13: p130
+    v3: p131
+    v15: p132
+    v4: p133
+    v19: p134
+    v22: p135
+    v23: p136
+    v24: p137
+    v6: p138
+    v9: p139
+    v10: p140
+- section: deck-5
+  bars: 2
+  levels:
+    v6:
+      from: 11
+      to: 12
+    v9: 8
+    v1: 9
+    v13: 9
+    v2: 9
+    v14: 9
+    v3: 6
+    v15: 6
+    v4: 8
+    v19: 8
+    v8: 5
+    v22:
+      from: 7
+      to: 8
+    v23:
+      from: 7
+      to: 8
+    v24:
+      from: 7
+      to: 8
+  filter:
+    sid1:
+      cutoff:
+        from: 200
+        to: 150
+    sid5:
+      cutoff:
+        from: 258
+        to: 300
+    sid8:
+      cutoff:
+        from: 192
+        to: 250
+  layers:
+    v1: p141
+    v13: p142
+    v3: p143
+    v15: p144
+    v4: p145
+    v19: p146
+    v22: p147
+    v23: p148
+    v24: p149
+    v6: p150
+    v9: p151
+    v10: p152
+- section: deck-6
+  bars: 2
+  levels:
+    v6:
+      from: 12
+      to: 10
+    v9:
+      from: 8
+      to: 7
+    v1:
+      from: 9
+      to: 8
+    v13:
+      from: 9
+      to: 8
+    v2:
+      from: 9
+      to: 8
+    v14:
+      from: 9
+      to: 8
+    v3:
+      from: 6
+      to: 5
+    v15:
+      from: 6
+      to: 5
+    v4:
+      from: 8
+      to: 7
+    v19:
+      from: 8
+      to: 7
+    v8:
+      from: 5
+      to: 4
+    v22:
+      from: 8
+      to: 6
+    v23:
+      from: 8
+      to: 6
+    v24:
+      from: 8
+      to: 6
+  filter:
+    sid1:
+      cutoff:
+        from: 150
+        to: 100
+    sid5:
+      cutoff:
+        from: 300
+        to: 150
+    sid8:
+      cutoff:
+        from: 250
+        to: 125
+  layers:
+    v1: p153
+    v13: p154
+    v3: p155
+    v15: p156
+    v4: p157
+    v19: p158
+    v22: p159
+    v23: p160
+    v24: p161
+    v6: p162
+    v9: p163
+    v10: p164
+- section: deck-7
+  bars: 2
+  levels:
+    v6:
+      from: 10
+      to: 9
+    v9:
+      from: 7
+      to: 6
+    v1:
+      from: 8
+      to: 7
+    v13:
+      from: 8
+      to: 7
+    v2:
+      from: 8
+      to: 7
+    v14:
+      from: 8
+      to: 7
+    v3:
+      from: 5
+      to: 4
+    v15:
+      from: 5
+      to: 4
+    v4:
+      from: 7
+      to: 6
+    v19:
+      from: 7
+      to: 6
+    v8:
+      from: 4
+      to: 3
+    v22:
+      from: 6
+      to: 5
+    v23:
+      from: 6
+      to: 5
+    v24:
+      from: 6
+      to: 5
+  filter:
+    sid1:
+      cutoff:
+        from: 100
+        to: 50
+    sid5:
+      cutoff:
+        from: 150
+        to: 0
+    sid8:
+      cutoff:
+        from: 125
+        to: 0
+  layers:
+    v1: p165
+    v13: p166
+    v3: p167
+    v15: p168
+    v4: p169
+    v19: p170
+    v22: p171
+    v23: p172
+    v24: p173
+    v6: p174
+    v9: p175
+    v21: p176
+    v10: p177
