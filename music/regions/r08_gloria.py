@@ -15,15 +15,15 @@ ANG_REF2 = ANG_MELISMA + " " + ANG_EXC + " A4:2 G4:2 F4:4"       # second ending
 ANG = " ".join([ANG_VERSE, ANG_VERSE, ANG_REF1, ANG_REF2])       # 84 beats
 
 ANG_PROG = (  # verse, verse reharmonised, refrain (first ending), refrain reharmonised (second ending)
-    "Fmaj9:2 Fmaj9/A:2 Dm9:1 C13sus4:1 Fmaj9:2 Fmaj9:2 Dm9:2 Gm9:1 C13sus4:1 Fmaj9:2 "
-    "Dm9:2 Bbmaj9:2 C13sus4:2 Fmaj9:2 Bbmaj9:2 Am7:2 Gm9:1 C13sus4:1 Fmaj9:2 "
-    "Fmaj9:2 Bbmaj9:2 Gm9:2 C13sus4:2 Fmaj9:2 Bbmaj9:2 Gm9:2 C13sus4:2 Dm9:2 Bbmaj9:2 C13sus4:2 C13:2 "
-    "Am7:2 Bbmaj9:2 Gm9:2 Ebmaj7#11:2 Dm9:2 Bbmaj9:2 Gm9:2 C13sus4:2 Fmaj9/A:2 Bbmaj9:2 Gm9/C:2 C13:2 Fmaj9:4")
+    "Fmaj9:2 Fmaj9/A:2 Dm9:1 C13sus4:1 Fmaj9:2 Fmaj9:2 Dm9:2 Gm9:1 C13sus4:1 F69:2 "
+    "Dm9:2 Bbmaj9:2 C13sus4:2 Fmaj9:2 Bbmaj9:2 Am7:2 Gm9:1 C13sus4:1 F69:2 "
+    "F69:2 Bb69:2 Gm9:2 C13:2 F69:2 Bb69:2 Gm9:2 C13:2 Dm9:2 Bb69:2 C13sus4:2 C13:2 "
+    "Am7:2 Bb69:2 Gm9:2 C13:2 Dm9:2 Bb69:2 Gm9:2 C13:2 Dm7:2 Bb69:2 Gm9/C:2 C13:2 F69:4")
 ANG_PROG2 = (  # second statement: new colours in the verses, the refrain as before but warmer at the cadences
-    "Bbmaj9:2 Fmaj9/A:2 Gm9:1 C13sus4:1 Fmaj9:2 Dm9:2 Bbmaj9:2 Gm9:1 C13sus4:1 Fmaj9:2 "
-    "Dm9:2 Bbmaj7#11:2 C13sus4:2 Fmaj9/A:2 Bbmaj9:2 Am7:2 Gm9:1 C13sus4:1 Fmaj9:2 "
-    "Fmaj9:2 Bbmaj9:2 Gm9:2 C13sus4:2 Dm9:2 Bbmaj9:2 Gm9:2 C13sus4:2 Dm9:2 Bbmaj9:2 C13sus4:2 C13:2 "
-    "Am7:2 Bbmaj9:2 Gm9:2 Ebmaj7#11:2 Dm9:2 Bbmaj9:2 Gm9:2 C13sus4:2 Fmaj9/A:2 Bbmaj9:2 Gm9/C:2 C13:2 Fmaj9:4")
+    "Bbmaj9:2 Fmaj9/A:2 Gm9:1 C13sus4:1 Fmaj9:2 Dm9:2 Bbmaj9:2 Gm9:1 C13sus4:1 F69:2 "
+    "Dm9:2 Bbmaj9#11:2 C13sus4:2 Fmaj9/A:2 Bbmaj9:2 Am7:2 Gm9:1 C13sus4:1 F69:2 "
+    "F69:2 Bb69:2 Gm9:2 C13:2 Dm9:2 Bb69:2 Gm9:2 C13:2 Dm9:2 Bb69:2 C13sus4:2 C13:2 "
+    "Am7:2 Bb69:2 Gm9:2 C13:2 Dm9:2 Bb69:2 Gm9:2 C13:2 Dm7:2 Bb69:2 Gm9/C:2 C13:2 F69:4")
 
 # It Came Upon the Midnight Clear (R. S. Willis, "Carol", 1850), written in B-flat 6/8 (eighth = 1/2 beat, one
 # 6/8 bar = one 3/4 bar here), transposed up a fifth to F. Bar 0 holds the pickup; the tune ends in bar 16.
@@ -37,24 +37,26 @@ _MID_BB = ("r:2.5 F4:0.5 "
            "D5:1 A4:0.5 C5:0.5 Bb4:0.5 G4:0.5 F4:1 G4:0.5 F4:1 F4:0.5 G4:1 G4:0.5 A4:0.5 G4:0.5 F4:0.5 "
            "Bb4:2.5 r:0.5")
 MID = transpose(_MID_BB, 7)  # C5..A5 (51 beats)
-MID_PROG = ("C13sus4:3 "
-            "Fmaj9:3 Bbmaj9:3 Dm9:1.5 Bbmaj9:1.5 C13sus4:3 "
-            "Fmaj9:3 Bbmaj9:3 Gm9:1.5 C13sus4:1.5 Fmaj9:3 "
-            "A9:3 Dm9:3 G13:3 C13sus4:3 "
-            "Fmaj9:3 Bbmaj9:3 Gm9:1.5 C13sus4:1.5 Fmaj9:3")
+MID_PROG = ("C9sus4:3 "
+            "Fmaj9:3 Bbmaj9:3 Dm9:1.5 Bbmaj9:1.5 C9sus4:3 "
+            "Fmaj9:3 Bbmaj9:3 Gm9:1.5 C9sus4:1.5 F69:3 "
+            "A9:3 Dm9:3 G9:3 C9sus4:3 "
+            "Fmaj9:3 Bbmaj9:3 Gm9:1.5 C9sus4:1.5 F69:3")
 MID_PROG2 = ("Gm9/C:3 "
-             "Dm9:3 Bbmaj9:3 Gm9:1.5 Bbmaj9/C:1.5 C13sus4:3 "
-             "Fmaj9/A:3 Bbmaj7#11:3 Gm9:1.5 C13:1.5 Fmaj9:3 "
-             "A13sus4:1.5 A9:1.5 Bbmaj7#11:3 G13:3 Gm9/C:3 "
-             "Dm9:3 Bbmaj9:3 Gm9:1.5 C13sus4:1.5 Fmaj9:3")
+             "Dm9:3 Bbmaj9:3 Gm9:1.5 Bbmaj9/C:1.5 C9sus4:3 "
+             "Fmaj9/A:3 Bbmaj9#11:3 Gm9:1.5 C13:1.5 F69:3 "
+             "A13sus4:1.5 A9:1.5 Bbmaj9#11:3 G9:3 Gm9/C:3 "
+             "Dm9:3 Bbmaj9:3 Gm9:1.5 C9sus4:1.5 F69:3")
 
-INTRO_PROG = "Fmaj9:4 Bbmaj7#11/F:4 Fmaj9:4 Dm9:4 Bbmaj9:4 C13sus4:4"
-INTER_PROG = "Dm9:4 Bbmaj7#11:4 Gm9:4 Bbmaj9/C:4 C13sus4:4"
+INTRO_PROG = "Fmaj9:4 Bbmaj9#11/F:4 Fmaj9:4 Bb69:4 Gm9:4 C13sus4:4"
+INTER_PROG = "Dm7:4 Bbmaj9#11:4 Gm7:4 Bbmaj9/C:4 C13sus4:4"
 OUTRO_PROG = "Fmaj9:4 Dm9:4 Bbmaj9:4 Dbmaj9:4 Eb13sus4:4 Eb13:4"   # bVI of F = IV of A-flat, then V of A-flat
-TAG_PROG = "Dm9:2 Bbmaj9:2 C13sus4:2 C13:2"
+TAG_PROG = "Dm9:2 Bb69:2 C13sus4:2 C13:2"
 
 SNOW = "G6:0.5 D6:0.5 E6:3"        # snow motif (Eb6 Bb5 C6 in D-flat) in F
 SNOW_AB = "Bb5:0.5 F5:0.5 G5:3"    # the same in A-flat, for the pivot
+# Alto of the Barnes refrain (first ending), a real counter-melody in octave 4.
+ANG_ALTO = "F4:1 A4:0.5 G4:0.5 F4:3 G4:0.5 F4:0.5 E4:3 F4:0.5 E4:0.5 D4:2 C4:1.5 C4:0.5 C4:2 C4:1 D4:1 F4:1 G4:1 F4:2 E4:2"
 JB_HEAD = "A5:1 A5:1 A5:2"         # "jingle bells" head motif in F
 
 
@@ -65,8 +67,56 @@ def interlock(line, roles=("bellL", "bellR"), k=0):
     out = []
     for side in (0, 1):
         mine = [n for i, n in enumerate(notes) if i % 2 == side]
-        rung = [(s, (mine[j + 1][0] if j + 1 < len(mine) else total) - s, t) for j, (s, d, t) in enumerate(mine)]
+        rung = []
+        for j, (s, d, t) in enumerate(mine):
+            end = mine[j + 1][0] if j + 1 < len(mine) else total
+            for s2, d2, t2 in notes:
+                if s < s2 < end and abs(midi(t2) - midi(t)) % 12 in (1, 11):
+                    end = s2
+                    break
+            rung.append((s, end - s, t))
         out.append(from_abs(rung, total))
+    return out
+
+
+SCALE_F = [0, 2, 4, 5, 7, 9, 11]
+
+
+def sixth_below(line, tonic=5):
+    """Diatonic sixth below every note (parallel sixths, the classic second voice of the Gloria)."""
+    out = []
+    for tok in line.split():
+        n, d = tok.split(":")
+        if n in ("r", "~"):
+            out.append(tok); continue
+        m = midi(n)
+        deg = SCALE_F.index((m - tonic) % 12)
+        steps = 5  # down a sixth = down five scale steps
+        k = deg - steps
+        target = tonic + SCALE_F[k % 7] + 12 * (k // 7) + 12 * ((m - tonic - SCALE_F[deg]) // 12)
+        out.append(f"{name(target)}:{d}")
+    return " ".join(out)
+
+
+def guide(prog, lo, hi, against):
+    """guide_line without major sevenths and thirteenths (they rub against roots and ninths in the pads)."""
+    items = progression(prog)
+    mel = to_abs(parse_line(against))[0]
+    prev, t, out = midi(lo) + 5, F(0), []
+    for sym, beats in items:
+        root, ivs, _ = parse_chord(sym)
+        pcs = [(root + i) % 12 for i in ivs if i % 12 in (3, 4, 10, 5)] or [(root + ivs[1]) % 12]
+        ms = [midi(n) for s, d, n in mel if s < t + beats and s + d > t]
+        cands = [n for n in range(midi(lo), midi(hi) + 1) if n % 12 in pcs
+                 and not any(abs(n - m) % 12 in (0, 1, 11) for m in ms)]
+        if not cands:  # any chord tone that does not rub against the melody
+            allpcs = [(root + i) % 12 for i in ivs]
+            cands = [n for n in range(midi(lo), midi(hi) + 1) if n % 12 in allpcs
+                     and not any(abs(n - m) % 12 in (1, 11) for m in ms)]
+        if not cands:
+            out.append(("r", beats)); t += beats; continue
+        n = min(cands, key=lambda c: (abs(c - prev), c))
+        out.append((name(n), beats)); prev = n; t += beats
     return out
 
 
@@ -115,7 +165,7 @@ def build():
     b.line("bellL", "r:1 " + SNOW + " r:4 " + SNOW + " r:11", human=1)
     b.line("bellR", "r:5 " + SNOW + " r:15", human=1)
     b.line("vib", "r:12 C6:2 D6:0.5 C6:0.5 Bb5:0.5 A5:0.5 Bb5:2 C6:0.5 Bb5:0.5 A5:0.5 G5:0.5 A5:4", human=1)
-    b.line("bass", two_feel("r:8 Fmaj9:4 Dm9:4 Bbmaj9:4 C13sus4:4", approach=0))
+    b.line("bass", two_feel("r:8 Fmaj9:4 Bbmaj9:4 Gm9:4 C13sus4:4", approach=0))
     b.dyn(KEYS, (0, 5), (6, 8)).dyn(PADS, (1, 2), (6, 6)).dyn("vib", (3, 6), (5, 8), (6, 6)).dyn("bass", (2, 7), (6, 9))
     b.dyn(["bellL", "bellR"], (0, 8), (6, 6))
 
@@ -130,13 +180,12 @@ def build():
     pads(b, ANG_PROG, against=[ANG])
     b.line("wind", "r:16 " + octave(v2, 1) + " r:52", inst="flute", human=1)
     b.line("lead", "r:32 " + ANG_REF1 + " " + ANG_REF2, human=1)
-    gl = guide_line(pslice(ANG_PROG, 32, 56), "F3", "D4", against=ANG_REF1)
-    b.line("brass", [("r", F(32))] + gl + [("r", F(28))], human=1)
+    b.line("brass", "r:32 " + ANG_ALTO + " r:28", human=1)
     bl, br = interlock(ANG_MELISMA, k=1)
     b.line("bellL", [("r", F(56))] + bl + [("r", F(12))], human=1)
     b.line("bellR", [("r", F(56))] + br + [("r", F(12))], human=1)
     b.line("lead2", v1 + " r:68", human=1)
-    b.line("vib", parse_line("r:12 " + JB_HEAD + " r:40") + canon(ANG_MELISMA, 2, k=-1) + [("r", F(12))], human=1)
+    b.line("vib", parse_line("r:12 " + JB_HEAD + " r:40 " + sixth_below(ANG_MELISMA) + " r:12"), human=1)
     later(b, 56, arp_pair, pslice(ANG_PROG, 56))
     b.line("bass", two_feel(ANG_PROG))
     b.line("percL", "r:56 " + "r:1 w:1 r:1 w:1 " * 7)
@@ -154,7 +203,7 @@ def build():
     b.fcurve("sid8", (0, -100), (12, 200), (17, 0))
     pads(b, MID_PROG, lo="Ab3", hi="Ab4", against=[MID])
     b.line("wind", MID, human=1)
-    b.line("lead2", guide_line(MID_PROG, "F3", "D4", against=MID), human=1)
+    b.line("lead2", guide(MID_PROG, "F3", "D4", against=MID), human=1)
     b.line("bass", two_feel(MID_PROG, meter=3))
     b.line("bellR", "r:12 " + octave("G5:0.5 F5:0.5 E5:2", 0) + " r:36", human=1)
     b.line("vib", "r:24 " + "A5:1 A5:1 A5:1" + " r:24", human=1)
@@ -171,7 +220,7 @@ def build():
     sparkle(b, INTER_PROG, against=[seq + " r:4"])
     b.fcurve("sid1", (0, 0), (5, -150)).fcurve("sid5", (0, 200), (5, -100)).fcurve("sid8", (0, 100), (5, -100))
     pads(b, INTER_PROG, against=[seq + " r:4"])
-    b.line("vib", canon(seq + " r:4", 2, k=-1), human=1)
+    b.line("vib", sixth_below(seq + " r:4"), human=1)
     b.line("lead2", "r:16 " + "r:2.5 C5:0.5 A5:1", human=1)  # the Midnight Clear pickup, as a call
     b.line("bass", [("D2", F(4)), ("Bb1", F(4)), ("G1", F(4)), ("C2", F(8))])
     b.line("percR", "r:4 " + "z:0.5 r:0.5 " * 12 + "r:4", human=1)
@@ -194,7 +243,7 @@ def build():
     b.line("vib", "r:15 " + m_b + " r:24", human=1)
     b.line("brass", "r:27 " + octave(m_c, -1) + " r:12", human=1)
     b.line("lead", "r:39 " + m_d, human=1)
-    b.line("wind", guide_line(MID_PROG2, "Bb3", "G4", against=MID), human=1)
+    b.line("wind", guide(MID_PROG2, "Bb3", "G4", against=MID), human=1)
     b.line("bass", two_feel(MID_PROG2, meter=3))
     b.line("percR", "r:3 " + "z:0.5 r:0.5 z:0.5 z:0.5 r:1 " * 15 + "r:3", human=1)
     b.dyn("lead2", (0, 9), (4, 11), (5, 9)).dyn("vib", (5, 9), (8, 10), (9, 8)).dyn("brass", (9, 10), (11, 12), (13, 10))
@@ -221,7 +270,7 @@ def build():
     bl2, br2 = interlock(ANG_MELISMA, k=1)
     b.line("bellL", [("r", F(32))] + bl1 + [("r", F(8))] + bl2 + [("r", F(20))], human=1)
     b.line("bellR", [("r", F(32))] + br1 + [("r", F(8))] + br2 + [("r", F(20))], human=1)
-    b.line("vib", [("r", F(32))] + canon(ANG_MELISMA, 2, k=-1) + [("r", F(8))] + canon(ANG_MELISMA, 2, k=-1)
+    b.line("vib", parse_line("r:32 " + sixth_below(ANG_MELISMA) + " r:8 " + sixth_below(ANG_MELISMA))
            + parse_line("r:12 " + octave(ANG_EXC + " A4:2 G4:2", 1)), human=1)
     later(b, 56, ostinato, pslice(prog2, 56))
     arp_pair(b, prog2)
