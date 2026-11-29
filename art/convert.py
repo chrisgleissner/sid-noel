@@ -23,13 +23,14 @@ PEPTO = np.frombuffer(bytes.fromhex(
 BAYER = (np.array([[0, 8, 2, 10], [12, 4, 14, 6],
                    [3, 11, 1, 9], [15, 7, 13, 5]]) + 0.5) / 16
 
-WOOD, WARM, TREE, WINDOW, HALO = range(5)
+WOOD, WARM, TREE, WINDOW, HALO, TIMBER = range(6)
 RAMPS = (
     (0, 9, 11, 8, 12, 15, 1),
     (0, 9, 2, 8, 10, 7, 1),
     (0, 11, 5, 13),
     (0, 6, 14, 3, 15, 1),
     (0, 9, 8, 10, 7, 1),
+    (0, 9, 8, 12, 15, 1),
 )
 
 # Display coordinates after cropping. Rectangles are right/bottom exclusive.
@@ -70,12 +71,12 @@ def load_source(path):
                             (320, 200), Image.Resampling.LANCZOS)
 
 
-def luminance(rgb):
+def display_luma(rgb):
     """Return normalized Rec. 709 luma from display RGB."""
     return (rgb @ np.array([.2126, .7152, .0722])) / 255
 
 
-PALETTE_LUMA = luminance(ULTIMATE)
+PALETTE_LUMA = display_luma(ULTIMATE)
 
 
 def region_mask(shape):
@@ -93,38 +94,44 @@ def grade(source, scene):
     """Keep the source falloff while lifting the candlelight and warm highlights."""
     rgb = np.asarray(source, dtype=np.float32)
     red, green, blue = rgb.transpose(2, 0, 1)
-    light = luminance(rgb)
+    light = display_luma(rgb)
     warm_hue = (red > green + 8) & (green > blue + 4)
     saturation = np.ptp(rgb, axis=2) / np.maximum(rgb.max(axis=2), 1)
     ramp_ids = np.full(light.shape, WOOD, dtype=np.uint8)
+    ramp_ids[warm_hue & (saturation > .64)] = TIMBER
     ramp_ids[warm_hue & (light > .58)] = WARM
     ramp_ids[(green > red) & (green > blue) & (saturation > .35)] = TREE
     ramp_ids[(blue > red + 14) & (blue >= green) & (saturation > .25)] = WINDOW
 
+    tree_lights = np.zeros_like(warm_hue)
     for ramp, shape in REGIONS.get(scene, ()):
         inside = region_mask(shape)
         if ramp == TREE:
             branches = inside & (green >= .67 * red)
             ramp_ids[branches] = TREE
-            ramp_ids[branches & warm_hue & (light > .36) & (saturation > .3)] = WARM
+            tree_lights |= branches & warm_hue & (light > .34) & (saturation > .3)
+            ramp_ids[tree_lights] = WARM
         else:
             ramp_ids[inside] = ramp
 
     y, x = np.ogrid[:200, :320]
     halo = np.zeros_like(light)
     for center_x, center_y in CANDLE_CENTERS.get(scene, ()):
-        spread = ((x - center_x) / 10) ** 2 + ((y - center_y) / 8) ** 2
+        spread = ((x - center_x) / 11) ** 2 + ((y - center_y) / 9) ** 2
         np.maximum(halo, np.exp(-.5 * spread), out=halo)
-    halo_wall = warm_hue & (ramp_ids == WOOD) & (halo > .10)
+    wall = (ramp_ids == WOOD) | (ramp_ids == TIMBER)
+    halo_wall = warm_hue & wall & (halo > .10)
     ramp_ids[halo_wall] = HALO
 
-    target = light ** 1.08 + .10 * light * (1 - light)
-    room = (ramp_ids == WOOD) | (ramp_ids == HALO) | (ramp_ids == WARM)
-    target += .14 * halo * (1 - light) * room
-    target += .055 * light ** 3 * (ramp_ids == WARM)
+    target = light ** 1.14 + .10 * light * (1 - light)
+    room = wall | (ramp_ids == WARM)
+    target += (.21 - .20 * light) * halo * (1 - light) * room
+    target += .11 * light ** 3 * (ramp_ids == WARM)
+    target[tree_lights] += .14 * (1 - light[tree_lights])
+    # Keep dim needles near the greys and reserve light green for the top end.
     branches = ramp_ids == TREE
     target[branches] = np.interp(target[branches], (0, .16, .34, .65, 1),
-                                (0, .23, .43, .59, .85))
+                                (0, .275, .49, .64, .86))
     return ramp_ids, target.clip(0, 1)
 
 

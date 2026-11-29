@@ -18,6 +18,7 @@ from capture_video import capture_video
 
 ROOT = Path(__file__).resolve().parents[1]
 TURBO = "U64 Specific Settings"
+SPEEDS = {"off": ("Off", " 1"), "turbo": ("C64U Turbo Registers", "64")}
 LOCK = Path("/tmp/sid-noel-c64u.lock")
 DEVICE_LOCK = Path("/tmp/1541ultimate-device-locks/c64u.lock")
 
@@ -71,6 +72,8 @@ def telemetry(host):
                 warm_peak=int.from_bytes(data[15:17], "little"), usb=chr(data[17]),
                 uci_status=data[18:20].decode("ascii", errors="replace"),
                 config_attempts=data[20:24].hex(" "),
+                disk_source={0: None, 1: "cwd", 2: "usb", 3: "sd"}.get(data[24], data[24]),
+                image_rejections=data[25], build_id=f"{int.from_bytes(data[26:30], 'little'):08x}",
                 env_matrix=[data[i:i + 10].hex(" ") for i in range(32, 132, 10)])
 
 
@@ -99,50 +102,66 @@ def stop_player(host):
         raise RuntimeError(f"could not stop native playback: {data}")
 
 
-def run(host, ip, seconds, usb, modes):
-    build = ROOT / "build"
-    output = ROOT / "capture/out"
-    output.mkdir(parents=True, exist_ok=True)
-    cfg = ConfigParser(interpolation=None)
-    cfg.optionxform = str
-    cfg.read(build / "sidnoel.cfg")
-    keys = {store: list(cfg[store]) for store in cfg.sections()}
-    keys[TURBO] = ["CPU Speed", "Turbo Control"]
-    original = snapshot(host, keys)
-    (output / "original-config.json").write_text(json.dumps(original, indent=2) + "\n")
-    for filename in ("sidnoel.cfg", "test.reu", "sidnoel.prg"):
-        destination = f"ftp://{host}/USB{usb}/sid-noel/{filename}"
+def upload_release(host, directory, prg, reu, cfg):
+    for source, filename in ((cfg, "sidnoel.cfg"), (reu, "sidnoel.reu"), (prg, "sidnoel.prg")):
+        destination = f"ftp://{host}{quote(directory)}/{filename}"
         subprocess.run(["curl", "-fsS", "--max-time", "30", "--ftp-create-dirs",
-                        "-T", str(build / filename), destination], check=True)
-    running = False
+                        "-T", str(source), destination], check=True)
+
+
+@contextmanager
+def playback_settings(host, cfg, speed):
+    config = ConfigParser(interpolation=None)
+    config.optionxform = str
+    with cfg.open() as source:
+        config.read_file(source)
+    keys = {store: list(config[store]) for store in config.sections()}
+    keys.setdefault(TURBO, [])
+    keys[TURBO] = set(keys[TURBO]) | {"CPU Speed", "Turbo Control"}
+    original = snapshot(host, keys)
+    mode, cpu_speed = SPEEDS[speed]
     try:
-        for name, mode, speed in (("off", "Off", " 1"), ("turbo", "C64U Turbo Registers", "64")):
-            if name not in modes:
-                continue
-            set_configs(host, {TURBO: {"CPU Speed": speed, "Turbo Control": mode}})
-            print(f"{name}: POST /v1/runners:run_prg", flush=True)
-            rest(host, "runners:run_prg", "POST", (build / "sidnoel.prg").read_bytes(),
-                 "application/octet-stream")
-            running = True
-            start = wait_for_player(host)
-            print(json.dumps(start), flush=True)
-            display_mode = "pal" if start["latch"] == 0x4cc7 else "ntsc"
-            audio = capture_audio(host, ip, 11001, output / f"{name}.wav", seconds, display_mode)
-            end = telemetry(host)
-            print(json.dumps(end), flush=True)
-            report = dict(start=start, end=end, audio=audio)
-            if name == "off":
-                report["video"] = capture_video(host, ip, 11000, output / "player.png", 1, display_mode)
-            (output / f"{name}.json").write_text(json.dumps(report, indent=2) + "\n")
-            stop_player(host)
-            running = False
+        set_configs(host, {TURBO: {"CPU Speed": cpu_speed, "Turbo Control": mode}})
+        yield original
     finally:
-        if running:
-            stop_player(host)
         set_configs(host, original)
         if snapshot(host, keys) != original:
             raise RuntimeError("RAM settings differ after restore")
         print("SID addressing, mixer and turbo RAM settings restored", flush=True)
+
+
+@contextmanager
+def playing(host, prg):
+    program = prg.read_bytes()
+    print("POST /v1/runners:run_prg", flush=True)
+    try:
+        rest(host, "runners:run_prg", "POST", program, "application/octet-stream")
+        start = wait_for_player(host)
+        print(json.dumps(start), flush=True)
+        yield start
+    finally:
+        stop_player(host)
+
+
+def run(host, ip, seconds, usb, modes, output=ROOT / "capture/out"):
+    build = ROOT / "build"
+    output.mkdir(parents=True, exist_ok=True)
+    image = build / "test.reu"
+    subprocess.run([str(ROOT / "native/build.sh"), str(image)], check=True)
+    prg, cfg = build / "sidnoel.prg", build / "sidnoel.cfg"
+    upload_release(host, f"/USB{usb}/sid-noel", prg, image, cfg)
+    for name in modes:
+        with playback_settings(host, cfg, name) as original:
+            (output / "original-config.json").write_text(json.dumps(original, indent=2) + "\n")
+            with playing(host, prg) as start:
+                mode = "pal" if start["latch"] == 0x4cc7 else "ntsc"
+                audio = capture_audio(host, ip, 11001, output / f"{name}.wav", seconds, mode)
+                end = telemetry(host)
+                print(json.dumps(end), flush=True)
+                report = dict(start=start, end=end, audio=audio)
+                if name == "off":
+                    report["video"] = capture_video(host, ip, 11000, output / "player.png", 1, mode)
+                (output / f"{name}.json").write_text(json.dumps(report, indent=2) + "\n")
 
 
 def interrupted(_signal, _frame):
@@ -155,9 +174,10 @@ if __name__ == "__main__":
     parser.add_argument("--ip")
     parser.add_argument("--usb", choices="0123", default="2")
     parser.add_argument("--seconds", type=float, default=45)
+    parser.add_argument("--output", type=Path, default=ROOT / "capture/out")
     parser.add_argument("--speed", choices=("both", "off", "turbo"), default="both")
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, interrupted)
     with device_lock():
         modes = ("off", "turbo") if args.speed == "both" else (args.speed,)
-        run(args.host, args.ip, args.seconds, args.usb, modes)
+        run(args.host, args.ip, args.seconds, args.usb, modes, args.output)

@@ -1,6 +1,6 @@
 # VIC-II artwork conversion
 
-[Prompts and source provenance](source/PROMPTS.md) · [Cycle 2 comparison](out/contact2.png) · [Cycle 1 archive](out/contact.png)
+[Prompts and source provenance](source/PROMPTS.md) · [Cycle 3 comparison](out/contact3.png) · [Cycle 2 comparison](out/contact2.png) · [Cycle 1 archive](out/contact.png)
 
 With Pillow and NumPy in the project virtual environment, run
 `.venv/bin/python art/convert.py art/source/candidate-c.jpg art/out/best`
@@ -10,12 +10,13 @@ the scene regions from the Candidate A and C filenames. Use `--mask a` or
 `--mask c` with renamed sources and `--mask none` for hue-based assignment alone.
 
 The converter center-crops the JPEG to 8:5 and downsamples to 320×200.
-Multicolour averages adjacent horizontal pixels to work at 160×200. Each pixel
-gets a colour ramp based on hue, saturation and the scene masks. Grade curves
-place the source's OKLab lightness along that ramp. The converter fits each
-multicolour cell to global black and three local colours from the Ultimate's
-`default.vpl`, with extra weight for bright warm accents. A 4×4 Bayer pattern
-mixes adjacent ramp colours in lit areas where both colours fit the cell.
+It grades the continuous source luma, with a gentle shadow curve and local
+adjustments for candle halos, flame highlights and tree lighting. Hue,
+saturation and scene masks determine the ramps. Multicolour averages
+horizontal pairs of graded samples to work at 160×200. A 4×4 Bayer pattern
+mixes adjacent colours by their display luma across the frame. The cell fit
+uses global black and three local colours from the Ultimate's `default.vpl`.
+It gives bright warm accents extra weight when choosing among competing colours.
 
 | File | Bytes | Format |
 | --- | ---: | --- |
@@ -26,7 +27,18 @@ mixes adjacent ramp colours in lit areas where both colours fit the cell.
 | `preview.png` | — | 640×400 nearest-neighbour rendering with the Ultimate default palette |
 | `preview-pepto.png` | — | Secondary 640×400 rendering of the same indices with Pepto PAL |
 
-The cycle 2 comparison puts Candidates A and C side by side. The middle row
+The cycle 3 comparison lays out the source, cycle 2 and cycle 3 for Candidates
+A and C. For each candidate, both cycles are measured against the same cycle 3
+graded source. The normalized Rec. 709 display luma and the graded target are
+blurred at 320×200 with a Gaussian of σ = 2 display pixels before taking mean
+absolute error.
+
+| Candidate | Cycle 2 MAE | Cycle 3 MAE |
+| --- | ---: | ---: |
+| A | 0.056691 | 0.007694 |
+| C | 0.053168 | 0.007780 |
+
+The cycle 2 comparison also puts Candidates A and C side by side. Its middle row
 replays the cycle 1 multicolour diffusion binaries with the Ultimate palette
 so both conversion rows use the same display colours. The cycle 1 archive
 shows the original Pepto previews.

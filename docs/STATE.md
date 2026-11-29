@@ -66,9 +66,10 @@ See `music/VOCABULARY.md` (to be written by the musical director).
 ## Best-known candidates
 
 - Music: none yet.
-- Visual: [Candidate C](../art/out/best/preview.png), multicolour with global black and the Ultimate default palette. [A/C comparison](../art/out/contact2.png)
-  C has the clearest white-hot fire and keeps the blue window and lit tree distinct against flat shadows. A remains an alternate.
-  Chair and stone detail drops out in deep shadow, and the reflected light on the rug has visible bands.
+- Visual: [Candidate C](../art/out/best/preview.png), cycle 3 multicolour with global black and the Ultimate default palette. [A/C comparison](../art/out/contact3.png)
+  C has the clearest white-hot fire and visible falloff across the hearth and rug. A remains an alternate.
+  Ordered dithering restores the candle halos and room gradients. The black/brown pattern remains visible in deep shadows.
+  C blurred display-luma MAE fell from 0.0532 to 0.0078 against the same graded source.
   Animation bounds are `(left, top, right, bottom)` in 320×200 display pixels, right and bottom exclusive.
   - Flames: `(100, 78, 220, 130)`.
   - Embers: `(103, 130, 218, 140)`.
@@ -88,30 +89,37 @@ See `music/VOCABULARY.md` (to be written by the musical director).
 
 ## Native
 
-`native/build.sh` assembles `build/sidnoel.prg` and copies `build/sidnoel.cfg`.
-For a USB launch, put those files and `build/test.reu` in a root folder named
-`sid-noel` and run `sidnoel.prg` from the Ultimate file browser. The PRG
-starts with `SYS 2061`. It probes `/USB2/sid-noel`, then USB0, USB1 and
-USB3, in that order. DOS `COPY_UI_PATH` is unimplemented, so arbitrary folder
-names and finding the PRG's own path are unsupported. A valid resident
-`SIDNOEL1` v1 stream takes precedence over `test.reu`. On a magic/version
-miss, DOS loads `test.reu` from the folder whose config loaded successfully.
-The loader checks the stream bounds and configured REU capacity. The image
-round-trip test checks the additive checksum.
+`native/build.sh [image.reu]` defaults to `build/music.reu` and produces a
+matching `build/sidnoel.prg`, `build/sidnoel.reu` and `build/sidnoel.cfg`.
+Put all three in a root folder named `sid-noel` on USB or SD and run the PRG
+from the Ultimate file browser. The PRG starts with `SYS 2061`. It tries
+the UCI DOS current directory first, then `/USB0/sid-noel/` through
+`/USB3/sid-noel/`, then `/SD/sid-noel/`. The physical C64U file-browser
+test used the USB2 fallback. SD and the other USB volume names were not
+exercised. The loader reuses a resident image only when its v1 magic and
+nonzero build ID match. A zero build ID always triggers a disk load, and a
+disk image must match the PRG's embedded ID. The loader checks stream bounds
+and configured REU capacity.
+
+The PRG embeds the current `art/out/best` assets at build time. During
+playback the VIC uses bank `$4000–$7FFF`, with screen at `$4400`, bitmap at
+`$6000`, and the converter's colour bytes in colour RAM. The border is black.
+Playback REU transfers belong to the IRQ. The idle foreground loop can later
+submit graphics work to the IRQ through a mailbox.
 
 The 1,000-frame proof score is PAL-tuned. Ten triangle/pulse voices enter at
 50-tick intervals and retrigger every 100 ticks while active. The chord returns
 to its opening voicing and nine releases are staggered before the boundary.
-SID 1 sustains across it. The IRQ parses up to 255 writes per frame, including
-the 250-write keyframe. It fetches 256-byte pages into a two-page RAM ring and
-restarts at `$FE` in the same tick. The initial keyframe runs with the volume
+SID 1 sustains across it. The IRQ parses up to 511 writes per frame, including
+the 295-write reference keyframe. It fetches 256-byte pages into a two-page
+RAM ring and restarts at `$FE` in the same tick. The initial keyframe runs with the volume
 nibbles at zero, then the startup volume ceiling rises by one per tick. The
 timer latch is `$4CC7` for PAL (50.124542 Hz) and `$4FB3` for NTSC
 (50.123848 Hz). REU page transfers during playback belong to the IRQ.
 
 ### REST telemetry
 
-The screen remains at `$0400`. Multi-byte fields below are little-endian.
+The startup and stop messages remain at `$0400`. Multi-byte fields are little-endian.
 Read using `curl -fsS 'http://c64u/v1/machine:readmem?address=C000&length=132' | xxd -g1`.
 
 | Address | Field |
@@ -126,15 +134,18 @@ Read using `curl -fsS 'http://c64u/v1/machine:readmem?address=C000&length=132' |
 | `$C00D` | 1 loaded via DOS UCI, 0 resident stream |
 | `$C00E` | Write 1 to stop and mute |
 | `$C00F–$C010` | Peak IRQ body duration after the first 200 frames, for settled turbo timing |
-| `$C011–$C017` | USB digit, latest two UCI status bytes, first status byte per USB candidate |
+| `$C011–$C017` | USB digit, latest two UCI status bytes, first status byte per USB fallback in order 0–3 |
+| `$C018` | Release source 1 DOS current directory, 2 USB fallback, 3 SD fallback |
+| `$C019` | Rejected disk images |
+| `$C01A–$C01D` | Accepted stream build ID |
 | `$C020–$C083` | Raw 10 × 10 ENV3 matrix, in stream SID order for both axes |
 
-### C64 Ultimate proof
+### Cycle 1 C64 Ultimate proof
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python3 tools/test_test_stream.py
 python3 tools/test_stream.py
-native/build.sh
+native/build.sh build/test.reu
 PYTHONDONTWRITEBYTECODE=1 python3 capture/prove.py --ip 192.168.1.185 --speed off
 PYTHONDONTWRITEBYTECODE=1 python3 capture/prove.py --ip 192.168.1.185 --speed turbo
 PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 capture/analyze_audio.py capture/out/off.json
@@ -157,8 +168,8 @@ python3 capture/capture_audio.py capture/out/manual.wav --ip 192.168.1.185 --sec
 python3 capture/capture_video.py capture/out/manual.png --ip 192.168.1.185
 ```
 
-Physical C64 Ultimate, firmware 1.2.1, FPGA 126, core 1.50, PAL, 16 MB REU,
-two ARMSIDs. Both runs returned `$03FF` with `$FF` on every diagonal and
+Cycle 1 baseline on the physical C64 Ultimate with firmware 1.2.1, FPGA 126,
+core 1.50, PAL, 16 MB REU and two ARMSIDs. Both runs returned `$03FF` with `$FF` on every diagonal and
 `$00` in every off-diagonal cell. The matrix order was
 `D400 D480 D500 D580 D420 D4A0 D520 D5A0 D440 D460`.
 
@@ -202,3 +213,42 @@ sidnoel.prg → Run. It reached playback with USB digit `2`, UCI status
 reused the loaded stream with DOS-loaded flag 0. The original SID addressing,
 mixer and turbo settings were restored and verified by REST after playback.
 NTSC latch selection is implemented. The physical proof covered PAL.
+
+
+### Cycle 2 reference capture
+
+```sh
+native/build.sh build/ref.reu
+PYTHONDONTWRITEBYTECODE=1 python3 capture/play.py --reu build/ref.reu --seconds 60 --video --speed turbo --output capture/out/cycle2-reference
+PYTHONDONTWRITEBYTECODE=1 python3 capture/prove.py --seconds 22 --speed off --output capture/out/cycle2-proof
+```
+
+`play.py` builds the matching PRG by default, accepts explicit `--prg` and
+`--cfg`, and uploads all three release files. It records stereo WAV and, with
+`--video`, a sequence of lossless indexed PNGs. The report includes host
+receive timestamps for both streams. The PNGs preserve the VIC colour indices
+and use the capture script's fixed RGB palette.
+
+- On the physical C64U, turbo readback was `$0F` and ENV3 was `$03FF`.
+  Build `79123ed3` replaced resident build `1b2f8a9a` via UCI. An earlier
+  capture reused the matching nonzero image. The 22-second Off-mode
+  proof loaded the zero-ID image, wrapped once and captured 5,499 consecutive
+  audio packets. The subsequent file-browser Run from `/USB2/sid-noel/`
+  loaded build `1b2f8a9a` through the fallback. SID mapping, mixer and turbo
+  RAM settings were restored and read back after the tests.
+- The 60-second turbo run captured 14,996 audio packets (60.005 s PCM)
+  and 204,517 video packets (3,007 complete frames across 59.987 s).
+  Both streams reported zero missing, late or malformed packets.
+  Recording ended partway through the next video frame.
+- All 3,007 complete frames were identical. The 320×200 picture matched the
+  embedded palette indices pixel for pixel, with a black border. The player
+  advanced from frame 215 to 3236 at about 50.13 Hz by timed REST reads.
+  The maximum settled IRQ body took 132 PHI2 cycles (0.134 ms).
+- The WAV contained music throughout, with zero clipping. The largest
+  adjacent-sample step was 12,563 of 32,768 at 59.34 s. The recording
+  did not establish whether that transient came from the score or playback.
+
+[Report](../capture/out/cycle2-reference/report.json) ·
+[WAV](../capture/out/cycle2-reference/audio.wav) ·
+[Video frame](../capture/out/cycle2-reference/frames/000000.png) ·
+[File-browser telemetry](../capture/out/ref-turbo-60/browser.json)

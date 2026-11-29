@@ -35,24 +35,32 @@ def write_png(output, blocks, height):
                        + chunk(b"IEND", b""))
 
 
-def capture_video(host, ip, port, output, count, mode):
-    if count <= 0:
+def capture_video(host, ip, port, output, count, mode, *, seconds=None, cancel=None):
+    if seconds is None and (count is None or count <= 0):
         raise ValueError("frame count must be positive")
+    if seconds is not None and seconds <= 0:
+        raise ValueError("capture seconds must be positive")
     height = HEIGHTS[mode]
     sequence = Sequence()
     frame = None
     blocks = {}
-    synchronized = False
-    complete = incomplete = missing_frames = malformed = frame_order = line_order = 0
-    output.parent.mkdir(parents=True, exist_ok=True)
+    first = last_saved = None
+    packets = complete = incomplete = missing_frames = malformed = frame_order = line_order = 0
+    if seconds is None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+    else:
+        output.mkdir(parents=True, exist_ok=True)
     with udp_stream(host, "video", ip, port) as (receiver, device_ip):
-        deadline = time.monotonic() + 5 + count / 20
-        while complete < count and (remaining := deadline - time.monotonic()) > 0:
-            receiver.settimeout(remaining)
+        deadline = time.monotonic() + 5 + (count or 0) / 20
+        while complete != count and (remaining := deadline - time.monotonic()) > 0:
+            if cancel is not None and cancel.is_set():
+                break
+            receiver.settimeout(min(remaining, 0.25) if cancel is not None else remaining)
             try:
                 packet, source = receiver.recvfrom(2048)
             except TimeoutError:
-                break
+                continue
+            now = time.monotonic()
             if source[0] != device_ip:
                 continue
             if len(packet) != 780:
@@ -67,10 +75,13 @@ def capture_video(host, ip, port, output, count, mode):
                 continue
             if sequence.accept(seq) < 0:
                 continue
-            if not synchronized:
+            packets += 1
+            if first is None:
                 if line != 0:
                     continue
-                synchronized = True
+                first = now
+                if seconds is not None:
+                    deadline = first + seconds
             if frame is not None and number != frame:
                 step = (number - frame) % 65536
                 if step > 32767:
@@ -84,16 +95,25 @@ def capture_video(host, ip, port, output, count, mode):
                 line_order += 1
             blocks[line] = packet[12:]
             if last and len(blocks) == height // 4:
-                name = output if count == 1 else output.with_stem(f"{output.stem}-{complete:04d}")
+                if seconds is not None:
+                    name = output / f"{complete:06d}.png"
+                else:
+                    name = output if count == 1 else output.with_stem(f"{output.stem}-{complete:04d}")
                 write_png(name, blocks, height)
                 complete += 1
+                last_saved = now
                 blocks.clear()
-    report = dict(**sequence.report(), complete=complete, incomplete=incomplete + bool(blocks),
+    report = dict(**sequence.report(), packets=packets, complete=complete, incomplete=incomplete,
+                  trailing_partial=bool(blocks),
                   missing_frames=missing_frames, malformed=malformed, frame_order=frame_order,
-                  line_order=line_order, last_frame=frame, width=WIDTH, height=height)
+                  line_order=line_order, last_frame=frame, width=WIDTH, height=height,
+                  first_monotonic=first, last_monotonic=last_saved,
+                  wall_seconds=last_saved - first if complete else 0)
     print(json.dumps(report), flush=True)
-    if complete != count:
+    if count is not None and complete != count:
         raise RuntimeError(f"wanted {count} complete frames, saved {complete}")
+    if not complete:
+        raise RuntimeError("no complete Ultimate video frames")
     return report
 
 

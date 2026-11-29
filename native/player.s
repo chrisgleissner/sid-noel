@@ -6,6 +6,7 @@ probe     = $3300
 reply_data = $3400
 file_cmd   = $3500
 write_count = $fb                    ; zero page reserved after BASIC SYS
+write_pages = $fc
 msg_ptr   = $fd
 sid_bases = [$d400,$d480,$d500,$d580,$d420,$d4a0,$d520,$d5a0,$d440,$d460]
 
@@ -305,6 +306,9 @@ print_store:
 find_release:
     .command path_cmd
     bcs fixed_paths
+    lda data_pages
+    cmp #4
+    bne fixed_paths
     lda reply_len
     beq fixed_paths
     cmp #240
@@ -376,7 +380,7 @@ copy_directory:
     bne copy_directory
     ; Start with OPEN_FILE. If the resident image matches, skip straight to cfg.
     lda resident_id
-    bne shift_to_config
+    bne resident_config
     ldx directory_len
     ldy #0
 copy_reu_name:
@@ -402,38 +406,32 @@ copy_reu_name:
     php
     .command close_cmd
     plp
-    bcs release_found
+    bcs wrong_image
     jsr read_header
     bne wrong_image
     jsr compare_id
     bne wrong_image
-    ; OPEN's path starts one byte later than LOAD_CONFIG's path.
-shift_to_config:
-    ldx #0
-shift_path:
-    lda file_cmd+3,x
-    sta file_cmd+2,x
-    inx
-    cpx directory_len
-    bne shift_path
 resident_config:
     ldx directory_len
     ldy #0
 copy_cfg_name:
     lda cfg_name,y
-    sta file_cmd+2,x
+    sta file_cmd+3,x
     inx
     iny
     cpy #size(cfg_name)
     bne copy_cfg_name
     lda #4
-    sta file_cmd
-    lda #$50
     sta file_cmd+1
+    lda #$50
+    sta file_cmd+2
     txa
     clc
     adc #2
-    jsr send_file_cmd
+    tay
+    lda #<(file_cmd+1)
+    ldx #>(file_cmd+1)
+    jsr uci
     bcs release_found
     lda resident_id
     bne release_found
@@ -458,6 +456,7 @@ id_byte:
     bne id_done
     dex
     bpl id_byte
+    lda #0
 id_done:
     rts
 
@@ -1025,6 +1024,8 @@ no_page:
 stream_frame:
     lda #0
     sta write_count
+    lda #2                           ; bound malformed frames, allow 295-write keyframes
+    sta write_pages
 frame_index:
 index_limit:
     cpy #0
@@ -1048,6 +1049,8 @@ write_sid:
     sta $ffff
     iny
     inc write_count
+    bne frame_index
+    dec write_pages
     bne frame_index
 bad_frame:
     sec

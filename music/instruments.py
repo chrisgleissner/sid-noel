@@ -1,17 +1,20 @@
 """Instrument library and ensemble layout for Christmas After Dark (SIDWave 1.5 instrument definitions)."""
 
+# Essential parts live on the eight UltiSIDs (SIDs 1-8), so the music is complete without socket SIDs.
+# SIDs 4 and 8 are centre-panned UltiSIDs; the socket SIDs 9-10 only add optional width and echo.
 ROLES = {
-    "keysL1": 1, "keysL2": 2, "keysL3": 3,
-    "padL1": 4, "padL2": 5, "padL3": 6,
-    "pluckL1": 7, "pluckL2": 8, "wind": 9,
-    "percL": 10, "bellL": 11, "vibL": 12,
-    "keysR1": 13, "keysR2": 14, "keysR3": 15,
-    "padR1": 16, "padR2": 17, "padR3": 18,
-    "pluckR1": 19, "pluckR2": 20, "brass": 21,
-    "percR": 22, "bellR": 23, "vibR": 24,
-    "bass": 25, "kick": 26, "lead2": 27,
-    "lead": 28, "echo": 29, "atmos": 30,
+    "keysL1": 1, "keysL2": 2, "keysL3": 3,          # sid1 L  electric piano
+    "pluckL1": 4, "bellL": 5, "wind": 6,            # sid2 L  (filter: wind)
+    "pluckL2": 7, "percL": 8, "lead2": 9,           # sid3 L
+    "bass": 10, "kick": 11, "lead": 12,             # sid4 C  (filter: bass)
+    "keysR1": 13, "keysR2": 14, "keysR3": 15,       # sid5 R  electric piano
+    "pluckR1": 16, "bellR": 17, "brass": 18,        # sid6 R  (filter: brass)
+    "pluckR2": 19, "percR": 20, "vib": 21,          # sid7 R
+    "padL1": 22, "padL2": 23, "padL3": 24,          # sid8 C  strings
+    "padR1": 25, "padR2": 26, "padR3": 27,          # sid9 socket, optional: detuned string doubling
+    "echo": 28, "atmos": 29, "spare": 30,           # sid10 socket, optional: lead echo
 }
+ESSENTIAL_SIDS = 8
 
 
 def _sid(pan, owner=None, route=None, volume=15):
@@ -25,14 +28,14 @@ SIDS = {
     "layout": "ultisid8+sockets",
     "overrides": {
         "sid1": _sid("Left 3", "v1", [1, 2, 3], volume=5),
-        "sid2": _sid("Left 3", "v4", [1, 2, 3], volume=10),
-        "sid3": _sid("Left 3", "v9", [3]),
-        "sid4": _sid("Left 3", volume=11),
+        "sid2": _sid("Left 3", "v6", [3]),
+        "sid3": _sid("Left 3"),
+        "sid4": _sid("Center", "v10", [1]),
         "sid5": _sid("Right 3", "v13", [1, 2, 3], volume=5),
-        "sid6": _sid("Right 3", "v16", [1, 2, 3], volume=10),
-        "sid7": _sid("Right 3", "v21", [3]),
-        "sid8": _sid("Right 3", volume=11),
-        "sid9": _sid("Center", "v25", [1]),
+        "sid6": _sid("Right 3", "v18", [3]),
+        "sid7": _sid("Right 3"),
+        "sid8": _sid("Center", "v22", [1, 2, 3], volume=10),
+        "sid9": _sid("Center", volume=10),
         "sid10": _sid("Center"),
     },
 }
@@ -130,6 +133,6 @@ LEVELS = {
     "keysL1": 9, "keysL2": 9, "keysL3": 9, "keysR1": 9, "keysR2": 9, "keysR3": 9,
     "padL1": 7, "padL2": 7, "padL3": 7,
     "pluckL1": 10, "pluckL2": 10, "pluckR1": 10, "pluckR2": 10,
-    "wind": 12, "brass": 11, "percL": 7, "percR": 7, "bellL": 9, "bellR": 9, "vibL": 10, "vibR": 10,
+    "wind": 12, "brass": 11, "percL": 7, "percR": 7, "bellL": 9, "bellR": 9, "vib": 10,
     "bass": 14, "kick": 10, "lead2": 10, "lead": 15, "atmos": 6,
 }

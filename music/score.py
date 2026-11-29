@@ -22,7 +22,7 @@ DEFAULT_INST = {
     **{f"keys{s}{i}": "ep" for s in "LR" for i in (1, 2, 3)},
     **{f"padL{i}": "strings" for i in (1, 2, 3)},
     "pluckL1": "pluck", "pluckL2": "pluck", "pluckR1": "pluck", "pluckR2": "pluck",
-    "wind": "flute", "brass": "brass", "bellL": "bell", "bellR": "bell", "vibL": "vibes", "vibR": "vibes",
+    "wind": "flute", "brass": "brass", "bellL": "bell", "bellR": "bell", "vib": "vibes",
     "bass": "upright", "lead": "flute", "lead2": "vox", "atmos": "strings",
 }
 for role, inst in DEFAULT_INST.items():
@@ -156,7 +156,7 @@ s.part("bellL", "r:25 Eb6:0.5 Bb5:0.5 C6:3 r:3")
 s = S.section("embers-c", 8, level="mf")
 keys(s, H_PROG, "x:3 x:3 x:2", n=4)
 pads(s, "r:16 Bbm9:4 Cbmaj7#11:4 Bbm11:2 Eb9:2 Gbmaj9/Ab:4")
-s.part("vibR", "r:1 Ab5:0.5 Db6:0.5 F6:2 Eb6:1.5 Db6:0.5 C6:1 Ab5:1 r:24")
+s.part("vib", "r:1 Ab5:0.5 Db6:0.5 F6:2 Eb6:1.5 Db6:0.5 C6:1 Ab5:1 r:24")
 s.part("lead", "r:16 F5:1.5 Eb5:0.5 Db5:1 Bb4:1 Bb4:1 Db5:0.5 Eb5:0.5 Gb5:2 F5:1 Eb5:1 Db5:1 C5:0.5 Db5:0.5 Ab4:4")
 s.part("bass", "Db2:2 Ab1:2 Gb1:2 Bb1:1 C2:1 Eb2:2 Bb1:2 Ab1:2 Eb2:1 A1:1 Bb1:2 F1:2 Cb2:2 Gb1:2 Bb1:2 Eb2:2 Ab1:4")
 drums(s, "percL", "w:2 w:2 w:2 w:2")
@@ -183,7 +183,7 @@ H2_PROG = "Dbmaj9:4 Gbmaj7#11:4 Ebm9:4 Ab9sus4:2 Ab13:2 Bbm9:4 Cbmaj7#11:4 Ebm9:
 s.part("lead", "r:1 Ab4:0.5 Db5:0.5 F5:1.5 Gb5:0.5 F5:1 Eb5:0.5 Db5:0.5 C5:1 Ab4:1 Bb4:2 Db5:1 Bb4:0.5 Ab4:0.5 "
                "Gb4:1 Ab4:0.5 Bb4:0.5 Eb5:1 C5:1 F5:1.5 Eb5:0.5 Db5:1 Bb4:1 Bb4:1 Db5:0.5 Eb5:0.5 Gb5:1.5 Ab5:0.5 "
                "F5:1 Eb5:1 Db5:1 Bb4:0.5 C5:0.5 Db5:4")
-s.part("vibL", "r:4 Ab5:2 Gb5:2 F5:3 Eb5:1 Eb5:2 F5:2 Db6:3 C6:1 Bb5:2 Ab5:2 Gb5:2 F5:2 F5:4")
+s.part("vib", "r:4 Ab5:2 Gb5:2 F5:3 Eb5:1 Eb5:2 F5:2 Db6:3 C6:1 Bb5:2 Ab5:2 Gb5:2 F5:2 F5:4")
 keys(s, H2_PROG, "x:3 x:3 x:2", n=4, hi="Ab4")
 pads(s, H2_PROG, lo="Eb3", hi="Eb4")
 s.part("bass", "Db2:1 C2:1 Bb1:1 G1:1 Gb1:1 Ab1:1 Bb1:1 D2:1 Eb2:1 Db2:1 Bb1:1 Gb1:1 Ab1:2 C2:1 A1:1 "
@@ -195,7 +195,7 @@ s = S.section("hearth-bridge", 8, level="mf")
 BR = "Amaj9:4 Dmaj7#11:4 C#m11:4 F#m9:2 B13:2 Emaj9:4 Gm9:2 C13:2 Fm11:2 Bb7b9:2 Ebm9:2 Ab13:2"
 s.part("brass", "C#5:1.5 E5:0.5 G#5:2 F#5:1 E5:0.5 C#5:0.5 B4:2 G#4:1 B4:1 E5:1.5 D#5:0.5 C#5:2 G#4:2 "
                 "B4:1.5 D#5:0.5 F#5:2 F5:1 D5:1 E5:2 Ab5:1.5 G5:0.5 F5:1 D5:1 Db5:1 Bb4:1 C5:1 Eb5:1")
-s.part("vibR", "r:6 A5:0.5 F#5:0.5 E5:1 r:6 F#5:0.5 D#5:0.5 B4:1 r:6 G5:0.5 E5:0.5 Bb5:1 r:6 Bb5:0.5 Ab5:0.5 Gb5:1")
+s.part("vib", "r:6 A5:0.5 F#5:0.5 E5:1 r:6 F#5:0.5 D#5:0.5 B4:1 r:6 G5:0.5 E5:0.5 Bb5:1 r:6 Bb5:0.5 Ab5:0.5 Gb5:1")
 keys(s, BR, "x:2 r:1 x:3 r:2", n=4, hi="A4")
 pads(s, BR, lo="E3", hi="E4")
 s.part("bass", "A1:2 E2:2 D2:2 A1:2 C#2:2 G#1:2 F#1:2 B1:2 E2:2 B1:2 G1:2 C2:2 F1:2 Bb1:2 Eb2:2 Ab1:2")
@@ -237,7 +237,7 @@ s = S.section("conv-b", 4, meter=M128, level="mf")
 CB = "Gbmaj9:3 Ebm9:3 Fm11:3 Bbm9:3 Cbmaj7#11:3 Gbmaj9:3 Ebm9/Ab:3 Dbmaj9/F:3"
 s.part("wind", "Bb4:2 Bb4:1 Db5:1.5 C5:0.5 Bb4:1 Ab4:1.5 Bb4:0.5 Ab4:1 F4:3 Bb4:2 Bb4:1 Db5:1.5 C5:0.5 Bb4:1 "
                "Ab4:1.5 Bb4:0.5 Ab4:1 F4:3", inst="reed")
-s.part("vibR", "r:4 F5:0.5 Eb5:0.5 Db5:1 r:4 Eb5:0.5 Db5:0.5 C5:1 r:4 Gb5:0.5 F5:0.5 Eb5:1 r:4 Ab5:0.5 Gb5:0.5 F5:1")
+s.part("vib", "r:4 F5:0.5 Eb5:0.5 Db5:1 r:4 Eb5:0.5 Db5:0.5 C5:1 r:4 Gb5:0.5 F5:0.5 Eb5:1 r:4 Ab5:0.5 Gb5:0.5 F5:1")
 keys(s, CB, "x:1.5 x:1.5 r:1 x:2", n=4, hi="Ab4", unit=F(1))
 arp(s, CB, "pluckL2")
 pads(s, CB)
@@ -281,7 +281,7 @@ drums(s, "percL", "z:0.5 z:0.5 z:0.5 z:0.5 z:0.5 z:0.5 z:0.5 z:0.5 z:0.5 z:0.5 z
 
 s = S.section("noel-a", 8, level="mf", swing=0.6)
 NA = "Fmaj9:4 Fmaj9:2 Gm9:2 Am11:4 Dm9:2 Bbmaj7#11:2 Gm11:2 C13:2 Fmaj9/A:2 Bbmaj9:2 Am11:2 Dm9:2 Gm9:2 C9sus4:2"
-s.part("vibR", "r:9 G5:0.5 A5:0.5 E6:0.5 r:7 F5:0.5 A5:0.5 E6:1 r:12.5")
+s.part("vib", "r:9 G5:0.5 A5:0.5 E6:0.5 r:7 F5:0.5 A5:0.5 E6:1 r:12.5")
 s.part("lead", "r:3 A4:0.5 G4:0.5 F4:1.5 G4:0.5 A4:0.75 Bb4:1.25 C5:2.5 D5:0.75 E5:0.75 F5:1 E5:1 D5:2 "
                "C5:3 D5:0.5 E5:0.5 F5:1 E5:1 D5:2 C5:1.5 D5:1 E5:1.5 F5:1.5 C5:1 Bb4:1.5", inst="vox")
 keys(s, NA, "r:1 x:1 r:0.75 x:1.25", n=4, lo="F3", hi="C5", unit=F(1))
