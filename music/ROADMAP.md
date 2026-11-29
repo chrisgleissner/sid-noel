@@ -26,6 +26,10 @@ Character of each region (user, 2026-11-29: "some part of the song to be spheric
 parts are comforting and feature very deep base line, others meanwhile bring more orchestra and yet others
 reminiscent of a quiet piano bar or a private audience in a concert hall, yet all christmassy"):
 
+The cycle must excel in its contrasts and be a showcase of what the C64 SID can do, while staying immersive and
+Christmassy (user). Contrast between neighbouring regions in density, register, timbre and space is a goal in
+itself.
+
 | Region | Character |
 | --- | --- |
 | 1 Embers | intimate, quiet piano bar (approved v4, keep) |
