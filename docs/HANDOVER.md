@@ -56,6 +56,11 @@ Update 23:20: all regions done and rendered to build/cycle.reu (render it again 
 running: fire/window/captures (Opus), release exporter capture/release_export.py (Sonnet), test infrastructure
 (Sonnet). Window feedback: blue-hour evening, moon backlighting trees.
 
+Update 23:40: adversarial reviews running (docs/reviews/: render-fidelity, composition-r01-r05,
+composition-r06-r10). Next: Fable 5.2 agents (Agent model "fable") refine the regions from those reviews toward the
+character map and contrast goal in music/ROADMAP.md (user request). The 4.5 h master capture waits for the
+final music.
+
 Remaining work, in order:
 1. Regions 2-9 (`music/regions/r02..r09`): check whether each exists and builds. If one is missing or broken,
    compose it per `docs/briefs/regions.md`.
