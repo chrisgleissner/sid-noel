@@ -47,6 +47,10 @@ Pipeline (commands):
   `capture/upic_export.py` (see docs/STATE.md, uPic section). Verify audio by correlating the capture's
   log-energy envelope with the host preview (whole run at least 0.8).
 
+State at 2026-11-29 22:30: five background agents were running when this was written. Four were composing
+regions 2-3, 4-5, 6-7 and 8-9; one was working on the uPic fire round 3 and the REU layout. They commit their
+own files as they go. Check `git log` and `music/regions/NOTES-r*.md` to see how far each got.
+
 Remaining work, in order:
 1. Regions 2-9 (`music/regions/r02..r09`): check whether each exists and builds. If one is missing or broken,
    compose it per `docs/briefs/regions.md`.
