@@ -22,9 +22,9 @@ ADESTE_PROG = ("Eb13sus4:4 "
                "Db69:2 Bbm9:2 Eb13:2 Fm9:1 Db69:1 Ab69/Eb:2 Eb13sus4:2 Ab69:4")
 ADESTE_PROG2 = ("Bbm9/Eb:4 "
                 "Ab69:2 Fm9:2 Db69:2 Eb13sus4:2 Fm9:2 Db69:2 Ab69/C:2 Fm9:2 "
-                "Db69:2 Bb13:2 Eb6:2 Ab69:2 Cm7:2 Bb9sus4:2 Gbmaj9#11:2 Eb9sus4:2 "
+                "Db69:2 Eb6:2 Cm7:2 Ab69:2 Cm7:2 Bb9sus4:2 Gbmaj9#11:2 Eb9sus4:2 "
                 "Ab69/C:2 Gbmaj9:2 Bbm9:2 Ab69/C:2 Bbm9:2 Db69:2 Eb13:2 Eb9sus4:2 "
-                "Ab69:4 Fm9:2 Db69:2 Bbm9:2 Db69:2 Ab69/C:2 Eb13sus4:2 "
+                "Ab69:4 Fm9:2 Db69:2 Fm9:2 Db69:2 Ab69/C:2 Ab69/Eb:2 "
                 "Db69:2 Gbmaj9#11:2 Eb13:2 Fm9:1 Db69:1 Ab69/Eb:2 Eb13sus4:2 Ab69:4")
 
 # Away in a Manger (W. J. Kirkpatrick, "Cradle Song", 1895), from F up a minor third, 3/4. Bar 0 holds the pickup;
