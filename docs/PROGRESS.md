@@ -72,6 +72,11 @@ and are labelled as such.
 
 ## Log
 
+- 2026-11-29 22:55: Regions 2-5, 8, 9 delivered by the agents (6-7 finishing). Full cycle builds: 3064 beats,
+  2690 s (44.8 min); full render running. YouTube kit drafted (docs/YOUTUBE.md). Fire glitch every 3-5 s (user)
+  with the fire agent. Plan for the master: one continuous 4.5 h C64U capture (about 13 GB of frames, no joins);
+  fallback 6x the 45-minute capture.
+
 - 2026-11-29 22:15: User approved v4 ("let's use that"), asked to continue to the end without stopping or
   asking. Full cycle restructured: music/kit.py, music/regions/ (r01, r10 from v4, bit-identical), music/cycle.py,
   ROADMAP revision 3. Four Opus agents compose regions 2-9 (two each, brief docs/briefs/regions.md). uPic agent:
