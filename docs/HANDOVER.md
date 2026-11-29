@@ -20,6 +20,8 @@ Read first, in this order:
 5. `~/.claude/CLAUDE.md` and `/home/chris/.agents/memories/c64-cross-firmware.md` for hardware rules.
 
 Binding rules:
+- Work fully autonomously and make all decisions like a principal engineer (user). Never ask; record decisions
+  and their reasons in the docs.
 - Never use or switch the outlet "Mickey" (formerly "C64"). No power cycle, reboot, flash, outlet switching or
   saving configuration to flash. RAM-only configuration changes, restored afterwards. Hardware lock
   `/tmp/sid-noel-c64u.lock` (the capture scripts take it).
