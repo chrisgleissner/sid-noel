@@ -14,8 +14,8 @@ ROLES = {
 }
 
 
-def _sid(pan, owner=None, route=None):
-    s = {"model": "8580", "pan": pan}
+def _sid(pan, owner=None, route=None, volume=15):
+    s = {"model": "8580", "pan": pan, "volume": volume}
     if owner:
         s["filter"] = {"owner": owner, "route": route}
     return s
@@ -24,14 +24,14 @@ def _sid(pan, owner=None, route=None):
 SIDS = {
     "layout": "ultisid8+sockets",
     "overrides": {
-        "sid1": _sid("Left 3", "v1", [1, 2, 3]),
-        "sid2": _sid("Left 3", "v4", [1, 2, 3]),
+        "sid1": _sid("Left 3", "v1", [1, 2, 3], volume=5),
+        "sid2": _sid("Left 3", "v4", [1, 2, 3], volume=10),
         "sid3": _sid("Left 3", "v9", [3]),
-        "sid4": _sid("Left 3"),
-        "sid5": _sid("Right 3", "v13", [1, 2, 3]),
-        "sid6": _sid("Right 3", "v16", [1, 2, 3]),
+        "sid4": _sid("Left 3", volume=11),
+        "sid5": _sid("Right 3", "v13", [1, 2, 3], volume=5),
+        "sid6": _sid("Right 3", "v16", [1, 2, 3], volume=10),
         "sid7": _sid("Right 3", "v21", [3]),
-        "sid8": _sid("Right 3"),
+        "sid8": _sid("Right 3", volume=11),
         "sid9": _sid("Center", "v25", [1]),
         "sid10": _sid("Center"),
     },
@@ -64,7 +64,7 @@ INSTRUMENTS = {
     },
     # Flute: triangle with a breath chiff and delayed, fading vibrato.
     "flute": {
-        "waveform": "triangle", "adsr": [3, 6, 11, 7],
+        "waveform": "triangle", "adsr": [3, 6, 14, 7],
         "wavetable": [{"wave": "noise", "note": "+24", "frames": 1}, {"wave": "tri", "note": "+0"}],
         "vibrato": {"depth": 0.16, "rate": 5.2, "delay": 16, "fade": 30},
         "filtertable": [{"cutoff": "6000Hz", "resonance": 0, "type": "lowpass"}],
@@ -131,5 +131,5 @@ LEVELS = {
     "padL1": 7, "padL2": 7, "padL3": 7,
     "pluckL1": 10, "pluckL2": 10, "pluckR1": 10, "pluckR2": 10,
     "wind": 12, "brass": 11, "percL": 7, "percR": 7, "bellL": 9, "bellR": 9, "vibL": 10, "vibR": 10,
-    "bass": 14, "kick": 10, "lead2": 10, "lead": 13, "atmos": 6,
+    "bass": 14, "kick": 10, "lead2": 10, "lead": 15, "atmos": 6,
 }

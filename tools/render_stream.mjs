@@ -230,6 +230,11 @@ function main() {
   const put24 = (off, v) => { header[off] = v & 255; header[off + 1] = (v >> 8) & 255; header[off + 2] = (v >> 16) & 255; };
   put24(9, totalFrames); put24(12, STREAM_OFFSET); put24(15, stream.length); put24(18, 0x100); put24(21, 0);
   header[24] = stream.reduce((s, b) => (s + b) & 255, 0);
+  // build id: CRC32 of the stream, little endian, at offset 25 (the player reloads the image when it differs)
+  let crc = ~0;
+  for (const b of stream) { crc ^= b; for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1)); }
+  crc = ~crc >>> 0;
+  header[25] = crc & 255; header[26] = (crc >>> 8) & 255; header[27] = (crc >>> 16) & 255; header[28] = crc >>> 24;
   image.set(stream, STREAM_OFFSET);
   if (stream.length > 0xf00000) throw new Error(`stream ${stream.length} bytes exceeds 15 MB`);
   mkdirSync(dirname(o.out), { recursive: true });

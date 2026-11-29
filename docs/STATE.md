@@ -37,7 +37,7 @@ running natively from the REU on a C64 Ultimate. Phase A (capability proof) in p
 
 | REU offset | Content |
 | --- | --- |
-| `$000000` | 256-byte header: magic `SIDNOEL1` (ASCII), version byte `1`, frame count (3 bytes LE), stream offset (3 bytes LE), stream length (3 bytes LE), graphics offset (3 bytes LE), graphics length (3 bytes LE), 8-bit additive checksum of the stream, rest zero |
+| `$000000` | 256-byte header: magic `SIDNOEL1` (ASCII), version byte `1`, frame count (3 bytes LE), stream offset (3 bytes LE), stream length (3 bytes LE), graphics offset (3 bytes LE), graphics length (3 bytes LE), 8-bit additive checksum of the stream, build id = CRC32 of the stream (4 bytes LE, offset 25), rest zero |
 | `$000100`.. | graphics and animation assets (layout owned by the graphics engine) |
 | `$100000`.. | music stream (up to 15 MB) |
 
