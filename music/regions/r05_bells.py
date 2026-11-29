@@ -27,7 +27,7 @@ DDR_PROG = "Bb69:2 Ebmaj9:2 Cm7:2 F9sus4:2 Gm7:2 Ebmaj9:2 Cm7:2 F9:2 Ebmaj9:2 Bb
 # Second statement: minor-third relations and slash chords, no chord with an A against the ostinato's B-flat.
 DD2_V = ("Gm7:2 Ebmaj9:2 Cm7:2 F13sus4:2 Ebmaj9:2 Cm7:2 Bb69:2 Ebmaj9/F:2 "
          "Bb69/D:2 Ebmaj9:2 Bb69/F:2 Gm7:2 Ebmaj9:2 Gm7:2 Cm7:2 F13sus4:2")
-DD2_R = "Bb69:2 Ebmaj9:2 Cm7:2 F9sus4:2 Gm7:2 Ebmaj9:2 Cm7:2 F13sus4:2 Ebmaj9:2 Bb69/D:2 Ebmaj9/F:2 Bb69:2"
+DD2_R = "Bb69:2 Ebmaj9:2 Cm7:2 F9sus4:2 Gm7:2 Ebmaj9:2 Cm7:2 F9:2 Ebmaj9:2 Bb69/D:2 Ebmaj9/F:2 Bb69:2"
 
 # Snow motif (Eb6 Bb5 C6 in D-flat) in B-flat, and in E-flat for the hand-over to Region 6.
 SNOW_BB = "C6:0.5 G5:0.5 A5"
@@ -48,6 +48,11 @@ OUTRO_PROG = "Bb69:4 Gm7:4 Fm9:4 Bb13sus4:2 Bb13:2"
 DD_HEAD_34 = "Bb4:1 Bb4:1 C5:0.5 Bb4:0.5 A4:0.5 G4:0.5 F4:2"
 
 
+def roots(prog):
+    """Bass on the chord's bass note only (no fifths: a fifth A under the ostinato's B-flat would clash)."""
+    return [("r", d) if s == "r" else (name(bass_of(s, 31)), d) for s, d in progression(prog)]
+
+
 def rep(cell, n, tail=""):
     return " ".join([cell] * n) + (" " + tail if tail else "")
 
@@ -61,7 +66,7 @@ def build():
     b.line("bellR", f"{SNOW_BB}:2 r:21")
     b.line("bellL", "r:3 " + rep(octave(OST, 1), 7), human=1)
     b.line("bass", "r:12 G2:3 F2:3 Eb2:3 D2:3")
-    b.line("atmos", "r:6 D5:9 Eb5:6 D5:3")
+    b.line("atmos", "r:6 D5:3 G4:3 D5:6 G4:3 D5:3")
     b.fcurve("sid1", (0, -300), (8, -50)).fcurve("sid5", (0, -250), (8, 50)).fcurve("sid8", (0, -300), (8, -50))
     b.dyn("bellR", (0, 8), (2, 7)).dyn("bellL", (1, 7), (8, 9)).dyn(["keysL1", "keysR1"], (2, 4), (8, 7))
     b.dyn(PADS, (1, 2), (8, 5)).dyn("bass", (4, 8), (8, 10)).dyn("atmos", (2, 3), (8, 5))
@@ -96,7 +101,7 @@ def build():
     b.line("vib", rep(UPPER, 8) + " r:24", human=1)
     b.line("lead", lead, human=1)
     b.line("lead2", guide_line(B2_PROG, "Eb4", "C5", against=lead), human=1)
-    b.line("bass", two_feel(B2_PROG, meter=3))
+    b.line("bass", roots(B2_PROG))
     b.line("percR", "r:24 " + "z:0.5 r:0.5 z:0.5 z:0.5 r:0.5 z:0.5 " * 8, human=1)
     b.fcurve("sid1", (0, 150), (8, 300), (16, 100)).fcurve("sid5", (0, 200), (12, 400), (16, 100))
     b.fcurve("sid8", (0, 100), (12, 350), (16, 50))
@@ -112,7 +117,7 @@ def build():
     pads(b, INTERLUDE_PROG, lo="F3", hi="F4", against=[rep(OST, 10, "r:2")])
     b.line("vib", rep(OST, 10, "r:2"), human=1)
     b.line("bellR", "r:24 Bb5:1 Bb5:1 C6:0.5 Bb5:0.5 A5:0.5 G5:0.5 F5:4", human=1)
-    b.line("bass", two_feel(INTERLUDE_PROG, approach=0.5))
+    b.line("bass", roots(INTERLUDE_PROG))
     b.fcurve("sid8", (0, 50), (4, -150), (8, 50))
     b.dyn(["pluckL2", "pluckR1"], (0, 8), (4, 9), (8, 7)).dyn(PADS, (0, 5), (4, 4), (8, 7)).dyn("vib", (0, 8), (6, 9), (8, 7))
     b.dyn("bellR", (6, 8), (8, 9)).dyn("bass", (0, 9), (8, 10))
@@ -172,8 +177,7 @@ def build():
     b.line("bellL", rep(octave(OST, 1), 12), human=1)
     b.line("vib", vibl, human=1)
     b.line("lead2", "r:6 " + octave(DD_HEAD_34, -1) + " r:6 " + octave(DD_HEAD_34, -1) + " r:12", human=1)
-    b.line("bass", two_feel(B3_PROG[:B3_PROG.index("Ebmaj9:3 Bb69/D:3 Cm9:3 Ebmaj9/F")], meter=3)
-           + [("Eb2", F(6)), ("C2", F(3)), ("F1", F(3))])
+    b.line("bass", roots(B3_PROG))
     b.fcurve("sid1", (0, 150), (8, 0), (12, -200)).fcurve("sid5", (0, 200), (8, 50), (12, -150))
     b.fcurve("sid8", (0, 100), (8, 0), (12, -200))
     b.dyn(["keysL1", "keysR1"], (0, 8), (8, 7), (12, 5)).dyn(["keysL3", "keysR3"], (0, 5), (8, 3))
