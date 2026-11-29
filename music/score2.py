@@ -62,7 +62,7 @@ def keys(b, prog, rhythms, n=4, lo="E3", hi="Bb4", roll=1, spread=1, against=())
 
 
 def arp_keys(b, prog, n=4, lo="Ab3", hi="Eb5", speeds=(2, 3), roles=("keysL1", "keysR1"), octave=0, against=(),
-             key="arp_keys"):
+             key="arp_keys", min_beats=0):
     """C64 chord arpeggios: the same voicing on a left and a right voice, opposite tone order, different speeds."""
     avoid = sounding_per_chord(prog, [parse_line(a) for a in against]) if against else None
     v = voice_progression(progression(prog), n, midi(lo), midi(hi), start=st.get(key), avoid=avoid)
@@ -71,6 +71,10 @@ def arp_keys(b, prog, n=4, lo="Ab3", hi="Eb5", speeds=(2, 3), roles=("keysL1", "
     for sym, beats, notes in v:
         if notes is None:
             left.append(("r", beats)); right.append(("r", beats)); continue
+        if beats < min_beats and left and left[-1][0] != "r":
+            # short passing chords: the previous arpeggio keeps sounding (fewer SIDWave instrument variants)
+            left[-1] = (left[-1][0], left[-1][1] + beats); right[-1] = (right[-1][0], right[-1][1] + beats)
+            continue
         pc = notes[0] % 12
         root3 = 48 + pc
         offs = [x - root3 + 12 * octave for x in notes]
@@ -83,7 +87,7 @@ def arp_keys(b, prog, n=4, lo="Ab3", hi="Eb5", speeds=(2, 3), roles=("keysL1", "
 def sparkle(b, prog, against=()):
     """High, soft arpeggio layer an octave above the main one (sockets-free: keysL3/keysR3 on SIDs 1 and 5)."""
     arp_keys(b, prog, n=3, lo="Db4", hi="Ab5", speeds=(1, 1), roles=("keysL3", "keysR3"), against=against,
-             key="sparkle")
+             key="sparkle", min_beats=2)
 
 
 def ostinato(b, prog, unit=F(3, 4), roles=("pluckL1", "pluckR2"), lo="Ab3", hi="Ab4"):

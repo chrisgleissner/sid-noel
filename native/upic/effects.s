@@ -14,7 +14,7 @@ dma_r   = $1c                        ; REU address, 3 bytes
 dma_n   = $1f                        ; length, 1-256 (0 = 256)
 fire_cur = $20                       ; 16-bit
 fire_next = $22
-fire_hdr = $24                       ; level, jump lo, jump hi, 0
+fire_hdr = $3c                       ; level, successor a (2), successor b (2), 0
 lamp_p  = $28
 out_q   = $29                        ; 16-bit, high byte indexes the outdoor table
 wind    = $2b                        ; signed 8.8
@@ -54,6 +54,9 @@ fire_skipped = $0284
 snow_skipped = $0286
 pal_done_late = $0288
 work_lines = $028a                   ; raster line at the end of the last frame's work
+effects_peak = $028c                 ; 16-bit PHI2, frame work without the palette wait
+pal_missed = $028e                   ; 16-bit, palette reply not in by the deadline
+fx_t0   = $3a                        ; 2
 
 win_x0 = 318
 win_y0 = 12
@@ -231,12 +234,15 @@ too_late:
 frame_work:
     lda vframes
     sta work_frame
+    jsr read_timer
+    sta fx_t0
+    stx fx_t0+1
     jsr palette_collect
     jsr fire_choose
     jsr palette_compose
     jsr palette_push
-    jsr too_late
-    bcs fw_skip_fire
+    bit $d011                        ; the fire needs about 20 lines: start below line 256 only
+    bpl fw_skip_fire
     jsr fire_dma
     jsr candles
     jmp fw_snow
@@ -255,11 +261,35 @@ fw_skip_snow:
     bne fw_poll
     inc snow_skipped+1
 fw_poll:
+    jsr read_timer
+    sta tmp
+    stx tmp2
+    lda warmed
+    beq fw_wait
+    sec
+    lda fx_t0
+    sbc tmp
+    tay
+    lda fx_t0+1
+    sbc tmp2
+    cmp effects_peak+1
+    bcc fw_wait
+    bne +
+    cpy effects_peak
+    bcc fw_wait
++   sty effects_peak
+    sta effects_peak+1
+fw_wait:
 -   lda pal_pending
     beq +
     jsr palette_collect
+    lda pal_pending
+    beq +
     jsr too_late
     bcc -
+    inc pal_missed
+    bne +
+    inc pal_missed+1
 +   lda $d012
     sta work_lines
     lda vframes
@@ -452,18 +482,20 @@ fire_choose:
     sta dma_c
     lda #0
     sta dma_c+1
-    lda #4
+    lda #6
     sta dma_n
     jsr dma_go
-    jsr rand_fire
-    and #jump_mask
-    bne fc_seq
-    lda fire_hdr+2
-    cmp #$ff
+    jsr rand_fire                    ; one PRNG step per frame, as the replay
+    ldx fire_hdr+2
+    cpx #$ff
     beq fc_seq
-    sta fire_next+1
-    lda fire_hdr+1
+    and #jump_mask                   ; segment end: bit 0 picks the successor
+    asl a
+    tax
+    lda fire_hdr+1,x
     sta fire_next
+    lda fire_hdr+2,x
+    sta fire_next+1
     inc jumps_taken
     bne +
     inc jumps_taken+1
@@ -487,26 +519,35 @@ fc_seq:
 +   rts
 
 fire_dma:
+    ; One REU address setup, then per column only the C64 address, the length and the
+    ; command: the REU address advances by itself after each transfer. Interrupts stay
+    ; masked for the whole loop, so the music fetch cannot move the REU address.
     jsr fire_base
-    lda #4
-    sta dma_r
+    php
+    sei
+    lda #6
+    sta $df04
+    lda dma_r+1
+    sta $df05
+    lda dma_r+2
+    sta $df06
+    lda #0
+    sta $df08
+    sta $df09
+    sta $df0a
     ldy #0
 -   lda fire_col_page,y
-    sta dma_c+1
+    sta $df03
     lda fire_col_row,y
-    sta dma_c
+    sta $df02
     lda fire_col_len,y
-    sta dma_n
-    jsr dma_go
-    lda dma_r
-    clc
-    adc fire_col_len,y
-    sta dma_r
-    bcc +
-    inc dma_r+1
-+   iny
+    sta $df07
+    lda #$91
+    sta $df01
+    iny
     cpy #fire_columns
     bne -
+    plp
     rts
 
 ; ---- candles: sway 0-7 and height 0-3 random walks; frame = height*8 + sway ----
@@ -574,24 +615,31 @@ cd_draw:
     lda #candle_base_bank
     adc #0
     sta dma_r+2
-    lda candle_page,x
-    sta dma_c+1
-    lda #candle_cols
-    sta pix_c
--   lda candle_row,x
-    sta dma_c
-    lda #candle_rows
-    sta dma_n
-    jsr dma_go
+    php
+    sei
     lda dma_r
-    clc
-    adc #candle_rows
-    sta dma_r
-    bcc +
-    inc dma_r+1
-+   inc dma_c+1
-    dec pix_c
+    sta $df04
+    lda dma_r+1
+    sta $df05
+    lda dma_r+2
+    sta $df06
+    lda #0
+    sta $df08
+    lda candle_page,x
+    sta pix_c
+    ldy #candle_cols
+-   lda pix_c
+    sta $df03
+    lda candle_row,x
+    sta $df02
+    lda #candle_rows
+    sta $df07
+    lda #$91
+    sta $df01
+    inc pix_c
+    dey
     bne -
+    plp
     ldx cand_i
     dex
     bpl cd_loop

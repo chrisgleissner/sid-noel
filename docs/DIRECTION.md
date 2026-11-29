@@ -31,8 +31,22 @@ The user's verdicts so far:
   less "on the nose", more typical C64 sound such as arpeggios, and less MIDI. The user also wants better use of
   the ten SIDs, with more complexity and smartness while staying warm and relaxing.
 
+- On Christmas character (2026-11-29): "We are not getting Christmas vibes from the songs. The song sounds too
+  generic. There need to be more themes and references of traditional Christmas songs, or even modern Christmas
+  songs like Last Christmas or Jingle Bells or similar."
+
 Resulting direction:
 
+- **Christmas identity first:** every region is built on recognisable Christmas melodies, not original themes
+  with occasional hints. Carols are quoted clearly, reharmonised, passed between instruments, and combined in
+  counterpoint (two carols at once where their harmonies fit). Original material only links them.
+- **Copyright:** only public-domain melodies are quoted (traditional carols and 19th-century songs such as
+  Jingle Bells, Deck the Halls, O Tannenbaum, Silent Night, Joy to the World, Hark the Herald, O Holy Night,
+  God Rest Ye, Good King Wenceslas, We Wish You a Merry Christmas, Carol of the Bells/Shchedryk, The First Noel,
+  O Come All Ye Faithful, Away in a Manger, Angels We Have Heard on High, Jolly Old St Nicholas, Up on the
+  Housetop). Modern songs such as Last Christmas are still under copyright: quoting their melodies would make
+  the YouTube video liable to Content ID claims. Their sound is evoked instead (80s synth-pop chord colour,
+  sleigh bells, warm bell-like leads) without using their melodies.
 - **Mood:** calm, reflective, relaxing, warm, Christmassy and positive. Never elevator music, never negative.
 - **Pace and harmony:** tempo 62-84 BPM. Major, Lydian and bright Dorian colours.
 - **C64 idiom first:**

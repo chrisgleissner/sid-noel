@@ -173,16 +173,23 @@ function main() {
     // The SIDWave player occasionally runs into data (illegal opcode) for some combinations of entries; the
     // failure depends on where the window starts. Retry with a shorter pre-roll, then a shorter post-roll.
     let trace = null, lastErr = null;
-    const attempts = [];
-    for (let dp = 0; dp < pre.length; dp++) attempts.push([dp, 0]);
+    // Attempts: [entries dropped from the pre-roll start, entries dropped from the post-roll end]; negative values
+    // add entries (a longer pre-roll or post-roll), which changes the player's data layout as well.
+    const attempts = [[0, 0]];
+    for (let dp = 1; dp < pre.length; dp++) attempts.push([dp, 0]);
     for (let dq = 1; dq <= post.length; dq++) attempts.push([0, dq]);
-    if (!attempts.length) attempts.push([0, 0]);
+    if (circular || a - pre.length > lo) attempts.push([-1, 0], [-2, 0]);
+    if (circular || b + post.length < hi) attempts.push([0, -1], [0, -2], [-1, -1]);
     for (const [dp, dq] of attempts) {
-      const pr = pre.slice(dp), po = post.slice(0, post.length - dq);
+      const extraPre = [], extraPost = [];
+      for (let k = 1; k <= -dp; k++) extraPre.unshift(at(a - pre.length - k));
+      for (let k = 0; k < -dq; k++) extraPost.push(at(b + post.length + k));
+      const pr = dp >= 0 ? pre.slice(dp) : [...extraPre, ...pre];
+      const po = dq >= 0 ? post.slice(0, post.length - dq) : [...post, ...extraPost];
       const idx = [...pr, ...Array.from({ length: b - a }, (_, k) => a + k), ...po];
       try {
         trace = traceWindow(master, idx.map((i) => all[i]), `window ${w} [${a},${b})`);
-        pre.splice(0, dp); post.splice(post.length - dq, dq);
+        pre.splice(0, pre.length, ...pr); post.splice(0, post.length, ...po);
         if (dp || dq) process.stderr.write(`window ${w}: player fault avoided with pre -${dp} post -${dq}\n`);
         break;
       } catch (e) { lastErr = e; }

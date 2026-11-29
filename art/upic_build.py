@@ -31,7 +31,7 @@ FIRE_STRIDE = 0x2000
 CANDLE_FRAMES = 32
 CANDLE_STRIDE = 128
 LEVELS = 64
-JUMP_MASK = 7                       # jump with probability 1/8 where a link exists
+JUMP_MASK = 1                       # at a segment end, bit 0 of the PRNG picks the successor
 CANDLE_CENTRES = [(133, 45), (194, 44), (255, 47)]   # flame core x, y
 CANDLE_RECT = (-4, -13, 4, 6)       # around the centre: x0, y0, x1, y1 (x even-aligned)
 
@@ -49,17 +49,26 @@ def lfsr32_step(state):
 
 
 def fire_sequence(jumps, n_frames, count, seed=0x2F6E2B1A):
-    """Replay the engine's fire frame choice for video frames 0..count-1."""
+    """Replay the engine's fire frame choice for work frames 0..count-1.
+    jumps[t] = (a, b) at the last frame of a segment, else None."""
     state, cur, seq = seed, 0, []
     for _ in range(count):
         seq.append(cur)
         state, r = lfsr32_step(state)
         j = jumps[cur]
-        if j >= 0 and (r & JUMP_MASK) == 0:
-            cur = j
+        if j is not None and j[0] >= 0:
+            cur = j[r & 1]
         else:
             cur = (cur + 1) % n_frames
     return seq
+
+
+def segment_jumps(n_frames):
+    jumps = [None] * n_frames
+    for seg in range(n_frames // uf.SEGMENT):
+        a, b = uf.successors(seg)
+        jumps[seg * uf.SEGMENT + uf.SEGMENT - 1] = (a * uf.SEGMENT, b * uf.SEGMENT)
+    return jumps
 
 
 def remove_painted_snow(lin, glass):
@@ -183,22 +192,29 @@ def pack_columns(idx):
     return pairs.T.copy().tobytes()
 
 
-def jump_links(feats, min_gap=120, factor=1.15):
+def jump_links(feats, min_gap=120, quantile=0.15, cap=2.5):
+    """Link frame i to j when frame j looks like the successor of i: the best candidate
+    per frame, kept for the closest `quantile` of frames and under `cap` x the typical step."""
     n = len(feats)
     f = feats.reshape(n, -1)
     sq = (f * f).sum(1)
     d = np.sqrt(np.maximum(sq[:, None] + sq[None, :] - 2 * f @ f.T, 0))
     step = np.array([d[i, (i + 1) % n] for i in range(n)])
-    typical = np.median(step)
-    jumps = np.full(n, -1)
+    typical = float(np.median(step))
+    best_j = np.zeros(n, int)
+    best_c = np.zeros(n)
+    idx = np.arange(n)
     for i in range(n):
         nxt = d[(i + 1) % n].copy()
-        gap = np.minimum(np.abs(np.arange(n) - i), n - np.abs(np.arange(n) - i))
+        gap = np.minimum(np.abs(idx - i), n - np.abs(idx - i))
         nxt[gap < min_gap] = np.inf
-        j = int(np.argmin(nxt))
-        if nxt[j] < factor * typical:
-            jumps[i] = j
-    return jumps, float(typical), d
+        best_j[i] = int(np.argmin(nxt))
+        best_c[i] = nxt[best_j[i]]
+    limit = min(np.quantile(best_c, quantile), cap * typical)
+    jumps = np.where(best_c <= limit, best_j, -1)
+    print(json.dumps(dict(typical_step=typical, best_ratio_quantiles=np.quantile(best_c / typical, [0, .1, .15, .5]).tolist(),
+                          links=int((jumps >= 0).sum()))))
+    return jumps, typical, d
 
 
 def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
@@ -213,7 +229,7 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     idx = dith.apply(lin, region, sets, thresh)
 
     # fire
-    fm = uf.FireModel(lin, masks, n=n_frames)
+    fm = uf.FlameModel(lin, masks, n=n_frames)
     fx0, fy0, fx1, fy1 = sc.FIREBOX
     bx0 = fx0 & ~1
     bx1 = (fx1 + 1) & ~1
@@ -237,13 +253,16 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
         rows = np.nonzero(col_changed[:, k])[0]
         if len(rows):
             columns.append(((bx0 >> 1) + k, fy0 + int(rows[0]), int(rows[-1] - rows[0] + 1)))
-    jumps, typical, _ = jump_links(feats)
+    jumps = segment_jumps(n_frames)
+    _, typical, dmat = jump_links(feats)
+    junction_ratio = [float(dmat[t, j[k]] / typical) for t, j in enumerate(jumps) if j for k in (0, 1)]
     lo, hi = np.quantile(emission, [0.01, 0.99])
     levels = np.clip(np.round((emission - lo) / (hi - lo) * (LEVELS - 1)), 0, LEVELS - 1).astype(int)
     fire_blob = bytearray()
     for t in range(n_frames):
-        rec = bytearray([levels[t], jumps[t] & 0xFF if jumps[t] >= 0 else 0xFF,
-                         (jumps[t] >> 8) & 0xFF if jumps[t] >= 0 else 0xFF, 0])
+        j = jumps[t]
+        rec = bytearray([levels[t]]) + (bytes([j[0] & 255, j[0] >> 8, j[1] & 255, j[1] >> 8]) if j
+                                         else b"\xff\xff\xff\xff") + b"\0"
         for col, y, n in columns:
             k = col - (bx0 >> 1)
             seg = fire_idx[t, y - fy0:y - fy0 + n, 2 * k:2 * k + 2]
@@ -254,10 +273,11 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
 
     # candles
     rng = np.random.default_rng(5)
-    candle_rects, candle_blob = [], bytearray()
+    candle_rects, candle_blob, candle_all = [], bytearray(), []
     for c, centre in enumerate(CANDLE_CENTRES):
         rect, frames = candle_frames(lin, dith, region, thresh, centre, rng)
         candle_rects.append(rect)
+        candle_all.append(np.stack(frames))
         x0, y0, x1, y1 = rect
         idx[y0:y1, x0:x1] = frames[12]               # neutral sway, middle height
         for fr in frames:
@@ -317,8 +337,10 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
 
     np.save(out_dir / "scene.indices.npy", idx)
     np.save(out_dir / "fire.indices.npy", fire_idx)
+    np.save(out_dir / "candles.npy", np.stack(candle_all))
     meta = dict(info=info, fire_columns=columns, fire_bytes_per_frame=fire_bytes, levels=levels.tolist(),
-                jumps=jumps.tolist(), jump_links=int((jumps >= 0).sum()), typical_step=typical,
+                jumps=jumps, jump_links=sum(1 for j in jumps if j), typical_step=typical,
+                junction_step_ratio=junction_ratio,
                 candle_rects=candle_rects, lamps=lamps, firebox=[bx0, fy0, bx1, fy1],
                 base_palette=sc.to_rgb8(base).tolist(), palette=sc.to_rgb8(pal).tolist(),
                 fire_palette=[sc.to_rgb8(fire_t[lv]).tolist() for lv in range(LEVELS)],

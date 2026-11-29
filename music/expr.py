@@ -206,6 +206,10 @@ class Block:
             filt = {}
             for sid in self.fcurves:
                 a, b = round(self.level_at(sid, start, self.fcurves)), round(self.level_at(sid, start + n, self.fcurves))
+                # SIDWave player bug: a section cutoff ramp on SID 1 makes the player run away. SID 1 gets
+                # the section's mean offset as a constant instead.
+                if sid == "sid1":
+                    a = b = round((a + b) / 2)
                 filt[sid] = {"cutoff": a if a == b else {"from": a, "to": b}}
             sec = score.section(f"{self.name}-{k}", n, meter=self.meter, levels=levels or None, filt=filt or None,
                                 **self.section_opts)

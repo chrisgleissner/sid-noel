@@ -72,6 +72,10 @@ and are labelled as such.
 
 ## Log
 
+- 2026-11-29 21:00: v3 sound built (C64 chord arpeggios, PWM pads, ping-pong echoes, sparkle layer,
+  cross-rhythm ostinato, per-SID filter motion); SID 1 cutoff ramps hang SIDWave's player, so SID 1 uses constant
+  per-section offsets. User: needs far more Christmas identity (carol quotes). v4 = carol-driven rewrite.
+
 - 2026-11-29 20:05: Renderer traces each window in a child process with a time limit (SIDWave player runaways
   are retried with a shorter pre-roll). v2 emulated preview sent to the user.
 

@@ -48,7 +48,9 @@ def telemetry(host):
         restore_status=d[0xbe:0xc0].decode("ascii", errors="replace"),
         warmed=v[0x3c], fire_frame=u16(v, 0x3d), vars=v.hex(),
         u1_tick_hist=[u16(v, 0x40 + 2 * i) for i in range(16)], u1_tick_max=u16(v, 0x60),
-        u1_deferred=u16(v, 0x62), u1_readback_ok=v[0x64], u1_readback_len=v[0x65])
+        u1_deferred=u16(v, 0x62), u1_readback_ok=v[0x64], u1_readback_len=v[0x65],
+        pal_late=u16(v, 0x40), jumps_taken=u16(v, 0x42), fire_skipped=u16(v, 0x44), snow_skipped=u16(v, 0x46),
+        pal_done_late=u16(v, 0x48), work_line=v[0x4a], effects_peak=u16(v, 0x4c), pal_missed=u16(v, 0x4e))
 
 
 def wait_for_engine(host, frames=260):

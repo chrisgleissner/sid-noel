@@ -520,3 +520,40 @@ adopted because it needs per-region raster mode splits.
 [Four-way still with source](../capture/out/anim4/comparison.png) · [Zoom crops](../capture/out/anim4/zoom/) ·
 [Quality](../capture/out/anim4/quality.json) · [Motion](../capture/out/anim4/motion.json) ·
 [Lossless clip](../capture/out/anim4/fireplace-lossless.mkv) · [MP4 preview](../capture/out/anim4/fireplace-preview.mp4)
+
+## uPic scene (brief `docs/briefs/upic-scene.md`, in progress 2026-11-29)
+
+A second engine in `native/upic/` (see its README; uPic technique credited to Aleksi
+Eeben, independent implementation, no GPLv3 code). The multicolour engine is unchanged.
+Scene data: `art/upic_scene.py` (still, palette, dither), `art/upic_fire.py` (flames),
+`art/upic_build.py` (REU image and `build/upic/scene_tables.s`). Hardware tools:
+`capture/upic_play.py` (run and capture), `capture/upic_check.py` (exact per-frame
+check plus palette reconstruction), `capture/upic_export.py`.
+
+```sh
+.venv/bin/python art/upic_build.py build/ref.reu build/upic/scene.reu
+native/upic/build.sh build/upic/scene.reu build/upic/scene.prg
+.venv/bin/python capture/upic_play.py --reu build/upic/scene.reu --prg build/upic/scene.prg --seconds 20 --video --output capture/out/upic/u3-try3
+.venv/bin/python capture/upic_check.py capture/out/upic/u3-try3/frames --palettes capture/out/upic/u3-try3/palettes.npy
+```
+
+- **U1 done** (`capture/out/upic/u1-try3`): 1,504 frames / 30 s, 0 missing, 0 wrong
+  pixels, edges correct. Picture IRQ about 16,316 of 19,656 PHI2 ticks per frame; free
+  about 3,340. Music frame 105-123 ticks, 512-byte REU fetch 129-137 ticks.
+  Firmware 1.2.1 accepts palette commands `$04 $51/$52/$53`; read-back verified;
+  blocking `$52` 202-211 ticks, `$53` 112-439; reply usually under 256 ticks after
+  the push, worst seen 2,206. The firmware writes the palette at once, so a push must
+  land in the vertical blank. The startup palette is saved and restored on stop.
+- **U2**: still approved by the user. Metrics (σ 0.8 blur): OKLab ΔE 0.025, SSIM 0.92.
+- **U3**: candles, snow (3 depths, gusts), 28 tree lamps, outdoor drift and one `$52`
+  per frame work on hardware (`u3-try3`: 1,285 frames, 0 late IRQs, 0 overruns,
+  1,285/1,285 palettes OK, effects peak 2,628 ticks; 1,002 captured frames all exact,
+  fire sequence matches the PRNG replay with 0 mismatches). The fire is a 1,024-frame
+  video texture in 8 segments of 128 frames between 4 keyframe states; at each segment
+  end the PRNG picks one of two successors, so the order never repeats.
+- **Fire rework (user feedback)**: the first fire warped the painted flames and was
+  rejected ("looks distorted, not burning"). It is being replaced by `FlameModel`:
+  procedural flame tongues rendered at 3× and area-averaged, rising from the log
+  tops with a white-yellow core, orange body and red tips, logs in front, the painted
+  flames not used. To verify on a 16-frame 2× strip before streaming to hardware.
+- Remaining: U4 120 s capture and export into `capture/out/upic/`.
