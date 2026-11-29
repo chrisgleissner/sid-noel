@@ -36,6 +36,8 @@ def events(doc):
             vid = int(layer[1:])
             pat = voices[vid]["patterns"][pname]
             step = pat.get("length", 1)
+            if not isinstance(pat["groove"], str):
+                continue  # chord-arpeggio grooves: chord tones of the written progression
             toks = pat["groove"].replace("(", " ").replace(")", " ").split()
             pos, cur = 0.0, None
             while pos < length - 1e-9:

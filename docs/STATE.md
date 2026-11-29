@@ -552,8 +552,18 @@ native/upic/build.sh build/upic/scene.reu build/upic/scene.prg
   video texture in 8 segments of 128 frames between 4 keyframe states; at each segment
   end the PRNG picks one of two successors, so the order never repeats.
 - **Fire rework (user feedback)**: the first fire warped the painted flames and was
-  rejected ("looks distorted, not burning"). It is being replaced by `FlameModel`:
-  procedural flame tongues rendered at 3× and area-averaged, rising from the log
-  tops with a white-yellow core, orange body and red tips, logs in front, the painted
-  flames not used. To verify on a 16-frame 2× strip before streaming to hardware.
-- Remaining: U4 120 s capture and export into `capture/out/upic/`.
+  rejected. `FlameModel` (`art/upic_fire.py`) now renders procedural flame tongues at
+  3x and area-averages them: turbulent noise advected upward through a flame envelope
+  taken from the painting (base on the log tops, tip height per column), white-yellow
+  core, orange body, red tips, a sooty back wall, the painted logs in front. The
+  painted flame pixels are not used. Checked on 16-frame 2x strips before hardware.
+  Segment junctions differ by 0.61-0.87x a normal frame step.
+- **U4 done** (`capture/out/upic/u4`, 120 s PAL): 6,015 captured frames, 0 missing,
+  0 incomplete; 29,992 audio packets, 0 missing; 6,294 engine frames, 0 late IRQs,
+  0 overruns, music in step (vframes = stream frames); 6,294/6,294 palettes OK;
+  `upic_check.py`: 0 bad frames, fire order matches the PRNG replay (0 mismatches,
+  1,020 distinct fire frames). Peaks: picture IRQ 16,840, music 141, effects 2,973
+  PHI2 ticks. 2 of 6,294 palette replies missed the deadline (colour could change
+  inside that frame; indices stay exact). Exports in `capture/out/upic/`
+  (`fireplace-lossless.mkv`, `fireplace-x4.mp4`, `still.png`, `still-x4.png`,
+  `zoom-*.png`, `contact.png`).

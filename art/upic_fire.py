@@ -194,7 +194,7 @@ class FlameModel:
         tex = np.clip(1 + 0.6 * detail, 0.6, 1.5)
         rows = np.linspace(0.8, 1.15, h)[:, None]
         soot = np.array([0.030, 0.0105, 0.0035])
-        self.base = np.clip(soot * (tex * rows)[..., None] + glow[..., None] * np.array([0.05, 0.012, 0.001]), 0, 1)
+        self.base = np.clip(soot * (tex * rows)[..., None] + glow[..., None] * np.array([0.012, 0.003, 0.0003]), 0, 1)
         self.glow = glow
         # envelope: per column the base (log tops) and tip rows of the painted flames
         burning = emis > 0.25
