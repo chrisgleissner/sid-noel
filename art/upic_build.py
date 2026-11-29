@@ -63,18 +63,27 @@ def fire_sequence(jumps, n_frames, count, seed=0x2F6E2B1A):
 
 
 def remove_painted_snow(lin, glass):
-    """The painting has static snow streaks in the sky; the engine draws moving snow."""
+    """The painting has static snow streaks in the sky; the engine draws moving snow.
+    Only small isolated bright specks on dark sky are replaced; the snowy pines stay."""
     lab = sc.oklab(lin)
     L = lab[..., 0]
     opened = ndimage.grey_opening(L, size=(3, 3))
-    speck = glass & (L - opened > 0.06)
+    cand = glass & (L - opened > 0.05)
+    lbl, n = ndimage.label(cand)
+    sizes = ndimage.sum(cand, lbl, range(1, n + 1))
+    surround = ndimage.median_filter(L, size=9)
+    speck = np.zeros_like(cand)
+    for k in range(n):
+        if sizes[k] <= 6:
+            m = lbl == k + 1
+            if surround[m].mean() < 0.40:
+                speck |= m
     speck = ndimage.binary_dilation(speck) & glass
     out = lin.copy()
     for c in range(3):
         ch = lin[..., c]
-        med = ndimage.median_filter(np.where(speck, np.nan, ch), size=5, mode="nearest")
-        fill = ndimage.grey_opening(ch, size=(3, 3))
-        out[..., c] = np.where(speck, np.where(np.isnan(med), fill, med), ch)
+        fill = ndimage.median_filter(np.where(speck, 0, ch), size=7)
+        out[..., c] = np.where(speck, fill, ch)
     return out
 
 

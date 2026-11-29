@@ -50,10 +50,10 @@ vol_applied  = vars+$28          ; 10
 vol_target   = vars+$32          ; 10
 warmed       = vars+$3c
 fire_frame   = vars+$3d          ; 2
-sm_cmd       = $0c00             ; 64-byte UCI command buffer (IRQ state machine)
-blk_cmd      = $0c40             ; 64-byte UCI command buffer (blocking)
+base_palette = $0c00             ; 48 bytes initial palette (REU low block, 1 KiB at $0c00)
+sm_cmd       = $0c80             ; 64-byte UCI command buffer (palette updates)
+blk_cmd      = $0cc0             ; 64-byte UCI command buffer (blocking)
 scratch      = $0e00             ; 512 bytes, U1 hook fetch target
-base_palette = $0400             ; 48 bytes initial palette from the REU
 
 ; ---- code ----
 resident_init:
@@ -62,7 +62,7 @@ resident_init:
 -   sta vars,x
     dex
     bpl -
-    ; picture: REU $010000 -> $1000, 48 KiB; low block: REU $01c000 -> $0400, 3 KiB
+    ; picture: REU $010000 -> $1000, 48 KiB; low block: REU $01c000 -> $0c00, 1 KiB
     lda #$00
     sta $df02
     lda #$10
@@ -85,7 +85,7 @@ resident_init:
     nop
     lda #$00
     sta $df02
-    lda #$04
+    lda #$0c
     sta $df03
     lda #$00
     sta $df04
@@ -95,7 +95,7 @@ resident_init:
     sta $df06
     lda #$00
     sta $df07
-    lda #$0c
+    lda #$04
     sta $df08
     lda #$91
     sta $df01
@@ -443,8 +443,8 @@ mp_set:
 .if upic_test != 0
     jsr hook_fetch_test
     jsr pal_hook_test
-.endif
     jsr uci_step
+.endif
     inc vframes
     bne +
     inc vframes+1

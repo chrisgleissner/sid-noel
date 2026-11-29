@@ -326,6 +326,9 @@ class PairDither:
         self.tables = {}
 
     def table(self, entries):
+        contrast = self.contrast
+        if set(entries) <= set(OUTDOOR + [BLACK]):
+            contrast = 0.12                         # the window keeps its texture
         key = tuple(sorted(entries))
         if key in self.tables:
             return self.tables[key]
@@ -352,7 +355,7 @@ class PairDither:
                 mix = alpha[:, None] * ci + (1 - alpha[:, None]) * cj
                 err = ((oklab(mix) - t_lab) ** 2).sum(1)
                 dl = ((self.lab[e[x]] - self.lab[e[y]]) ** 2).sum()
-                err += self.contrast * alpha * (1 - alpha) * dl
+                err += contrast * alpha * (1 - alpha) * dl
                 better = err < best
                 best[better] = err[better]
                 bi[better], bj[better], ba[better] = e[x], e[y], alpha[better]

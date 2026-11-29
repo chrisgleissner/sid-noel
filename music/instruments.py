@@ -44,7 +44,6 @@ INSTRUMENTS = {
     # Electric piano: pulse tine with a one-frame octave triangle strike, slow pulse-width chorus, low-pass.
     "ep": {
         "waveform": "pulse", "pulse_width": 0.22, "adsr": [0, 10, 5, 9],
-        "wavetable": [{"wave": "tri", "note": "+12", "frames": 1}, {"wave": "pulse", "note": "+0"}],
         "pulsetable": {"loop": 1, "steps": [{"set": 0.22}, {"add": 5, "frames": 70}, {"add": -5, "frames": 70}]},
         "filtertable": [{"cutoff": "2200Hz", "resonance": 3, "type": "lowpass"}, {"add": -3, "frames": 40}],
     },
@@ -101,8 +100,7 @@ INSTRUMENTS = {
     },
     # Upright bass: pulse attack, triangle body.
     "upright": {
-        "waveform": "triangle", "adsr": [0, 9, 6, 3], "pulse_width": 0.45,
-        "wavetable": [{"wave": "pulse", "frames": 2}, {"wave": "tri"}],
+        "waveform": "triangle", "adsr": [1, 9, 6, 3], "pulse_width": 0.45,
         "hard_restart": {"frames": 2, "test": True},
         "filtertable": [{"cutoff": "1600Hz", "resonance": 2, "type": "lowpass"}],
     },
