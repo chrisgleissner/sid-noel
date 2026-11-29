@@ -8,8 +8,9 @@
 ;   (the loader runs with the KERNAL: only $0334-$03ff may be cleared before the switch)
 ;   $0400-$0fff effect tables and state (loaded from the REU)
 ;   $1000-$cfff picture, byte column c at $1000 + c*256, rows 0-255
-;   $e000-$e9ff generated line renderer   $ea00 nybble table
-;   $eb00-$ecff music ring                $ed00/$ee00 register tables
+;   $e000-$e9ff generated line renderer   $ea00-$ebff music ring
+;   $ec00 nybble table                    $ed00/$ee00 register tables
+;   The ring must start on an even page: next_page flips pages with EOR #1.
 ;   $ef00-$fff9 resident code             $0200 header copy, $0300 variables
 
 telemetry   = $0340
@@ -51,9 +52,10 @@ block_52    = telemetry+$af          ; 5 x 24-bit PHI2, blocking $04 $52
 pal_restore_status = telemetry+$be   ; 2 bytes, ends at $03ff
 
 screen    = $0400
-ring      = $eb00
+ring      = $ea00
 renderer  = $e000
-nyb       = $ea00
+nyb       = $ec00
+    .cerror ((>ring) & 1) != 0, "ring must start on an even page"
 reg_lo    = $ed00
 reg_hi    = $ee00
 header    = $3200                    ; loader only

@@ -48,7 +48,7 @@ the image's build and graphics IDs.
 
 `$0200` header copy, `$0240` variables, `$0280` effect counters, `$0340` telemetry,
 `$0400-$08FF` snow and lamp state, `$0C00` base palette and UCI buffers,
-`$1000-$CFFF` picture, `$E000` renderer, `$EA00` nybble table, `$EB00` music ring,
+`$1000-$CFFF` picture, `$E000` renderer, `$EA00` music ring (even page), `$EC00` nybble table,
 `$ED00` register tables and resident code. Read telemetry with
 `capture/upic_play.py`. REST memory reads stall the CPU for DMA and displace the
 uPic picture, so captures read telemetry only before and after recording.

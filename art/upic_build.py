@@ -2,7 +2,7 @@
 """Build the uPic fireplace scene: still, fire video texture, candles, tree lamps,
 palette tables, the UPC1 REU image and the engine's generated tables.
 
-  .venv/bin/python art/upic_build.py build/ref.reu build/upic/scene.reu
+  .venv/bin/python art/upic_build.py build/ref4.reu build/upic/scene.reu
 
 REU layout (UPC1, see art/upic.py):
   $010000  picture (49152)            $01C000  low block -> $0C00 (base palette, 1 KiB)
@@ -122,7 +122,9 @@ def palette_tables(base_lin):
         f = 0.92 + 0.12 * u
         fire[lv, 0] = np.clip(base_lin[sc.GLOW] * g, 0, 1)
         for k, e in enumerate(sc.FIRE):
-            fire[lv, 1 + k] = np.clip(base_lin[e] * (f if k < 3 else 0.97 + 0.03 * u), 0, 1)
+            # entries 8-9 also light the hearth stone: they follow the fire level more strongly
+            gain = 0.80 + 0.36 * u if k < 2 else (f if k < 3 else 0.97 + 0.03 * u)
+            fire[lv, 1 + k] = np.clip(base_lin[e] * gain, 0, 1)
     dim = base_lin[sc.ROOM[2]]                       # lamp "off": a dark needle tone
     bright = base_lin[sc.LAMPS[0]]
     lamps = np.zeros((256, 2, 3))
@@ -229,7 +231,7 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     idx = dith.apply(lin, region, sets, thresh)
 
     # fire
-    fm = uf.FlameModel(lin, masks, n=n_frames)
+    fm = uf.HearthFire(lin, masks, n=n_frames)
     fx0, fy0, fx1, fy1 = sc.FIREBOX
     bx0 = fx0 & ~1
     bx1 = (fx1 + 1) & ~1

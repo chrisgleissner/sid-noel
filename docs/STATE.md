@@ -558,7 +558,7 @@ native/upic/build.sh build/upic/scene.reu build/upic/scene.prg
   core, orange body, red tips, a sooty back wall, the painted logs in front. The
   painted flame pixels are not used. Checked on 16-frame 2x strips before hardware.
   Segment junctions differ by 0.61-0.87x a normal frame step.
-- **U4 done** (`capture/out/upic/u4`, 120 s PAL): 6,015 captured frames, 0 missing,
+- **U4 first run** (`capture/out/upic/u4`, 120 s PAL; its audio had the ring bug below): 6,015 captured frames, 0 missing,
   0 incomplete; 29,992 audio packets, 0 missing; 6,294 engine frames, 0 late IRQs,
   0 overruns, music in step (vframes = stream frames); 6,294/6,294 palettes OK;
   `upic_check.py`: 0 bad frames, fire order matches the PRNG replay (0 mismatches,
@@ -567,3 +567,37 @@ native/upic/build.sh build/upic/scene.reu build/upic/scene.prg
   inside that frame; indices stay exact). Exports in `capture/out/upic/`
   (`fireplace-lossless.mkv`, `fireplace-x4.mp4`, `still.png`, `still-x4.png`,
   `zoom-*.png`, `contact.png`).
+- **Audio bug found and fixed (2026-11-29)**: the scene played clicks instead of
+  music. Cause: the music ring was at `$EB00`, an odd page. `next_page` flips the
+  ring page with `EOR #1`, so it alternated `$EC00`/`$ED00`, and every second
+  256-byte stream page was DMA'd over the register address table `reg_lo` at
+  `$ED00`. After that, SID writes went to random registers. The ring is now at `$EA00`
+  (pages `$EA`/`$EB`), the nybble table moved to `$EC00`, and an assembly-time check
+  rejects an odd ring page. Envelope correlation against `tools/preview.py` on the
+  same image: u4 (before) 0.41 best lag, 30 s windows -0.04 to 0.18; the fixed
+  40 s run 0.90 (window 0-30 s 0.90). The multicolour anim4 capture gives 0.86
+  on the same check. The U1 run also had the bug (0.75), so U1's audio check only
+  counted packets and frames, not content.
+- **Fire, round 3 (user feedback)**: `HearthFire` replaces the painted logs with
+  procedural round logs (bark streaks, charred patches, glowing cracks underneath,
+  charred ends with an ember ring, flame-lit top edge, anti-aliased), an ember bed,
+  and flames tapered from tall in the centre to low licks at the sides. `FIREBOX`
+  now ends at row 177 (the inner floor), so the front hearth stone is static and
+  never shows flame pixels. Palette entries 8-9, which also light the hearth stone,
+  follow the fire level more strongly (gain 0.80-1.16), so the stone glow flickers
+  with the fire. Music for all further builds: `build/ref4.reu`.
+- **U4 rerun with fix, HearthFire and ref4** (`capture/out/upic/u4b`, 120 s PAL):
+  6,015 frames, 0 missing; 29,991 audio packets, 0 missing; 6,294 engine frames,
+  0 late IRQs, 0 overruns, 6,294/6,294 palettes OK (1 reply past the deadline);
+  `upic_check.py` 0 bad frames, fire order 0 mismatches. Peaks: IRQ 16,401, music
+  136, effects 2,904 PHI2 ticks. Exports in `capture/out/upic/` are from this run.
+  Audio envelope correlation against `tools/preview.py build/ref4.reu`
+  (`u4b/audio-correlation.json`), at 20 ms / 100 ms envelope frames: whole run 0.873 / 0.917
+  (the multicolour player on the same stream: 0.886 / 0.899); song 10-40 s 0.886 /
+  0.908 (0.887 / 0.902); song 45-75 s 0.648 / 0.725 (0.792 / 0.768); song 85-115 s
+  0.695 / 0.938 (0.750 / 0.711). The middle window is below 0.8 for both engines.
+  Per-window RMS of the uPic and multicolour captures agrees within about 1-2 %. Two
+  multicolour runs differ from each other by the same order as uPic does
+  (mean 50 ms log-envelope difference 0.02-0.10 for both). The weaker middle window
+  is therefore hardware-to-emulation difference and run-to-run variation, not an
+  engine fault. Captures: `capture/out/upic/baseline-ref4{,-b}`.

@@ -31,7 +31,7 @@ OUTDOOR = [14, 15]               # night sky, snow light
 ROOM_SET = [BLACK] + ROOM + [GLOW]
 
 # Rectangles in picture pixels (x0, y0, x1, y1), right/bottom exclusive.
-FIREBOX = (112, 97, 277, 182)
+FIREBOX = (112, 97, 277, 177)   # inner opening; the hearth lip starts at row 177
 WINDOW = (318, 12, 384, 160)
 TREE = (0, 4, 96, 176)
 CANDLES = [(129, 34, 139, 54), (190, 33, 199, 53), (251, 36, 260, 56)]
