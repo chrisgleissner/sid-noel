@@ -117,6 +117,22 @@ def interlock(sec, prog, lo="C4", hi="C6", n=4):
     sec.part("pluckR1", right)
 
 
+def arp(sec, prog, role, pattern=(0, 1, 2, 3, 2, 1), unit=F(1, 2), lo="Ab3", hi="Eb5", inst="nylon", n=4):
+    """Broken-chord figure on one plucked voice: chord tones (by index in the voicing) one per `unit`."""
+    v = voice_progression(progression(prog), n, midi(lo), midi(hi), start=state.get(("arp", role)))
+    state[("arp", role)] = v[-1][2]
+    out = []
+    for sym, beats, notes in v:
+        pos, k = F(0), 0
+        while pos < beats:
+            if notes is None:
+                out.append(("r", beats)); break
+            d = min(unit, beats - pos)
+            out.append((name(notes[pattern[k % len(pattern)]]), d))
+            pos += d; k += 1
+    sec.part(role, out, inst=inst)
+
+
 # =====================================================================================================================
 # Region 1, "Embers": electric piano alone, snow motif bells, strings, then bass; the Hearth theme glimpsed.
 
@@ -139,7 +155,7 @@ s.part("bellL", "r:25 Eb6:0.5 Bb5:0.5 C6:3 r:3")
 
 s = S.section("embers-c", 8, level="mf")
 keys(s, H_PROG, "x:3 x:3 x:2", n=4)
-pads(s, H_PROG)
+pads(s, "r:16 Bbm9:4 Cbmaj7#11:4 Bbm11:2 Eb9:2 Gbmaj9/Ab:4")
 s.part("vibR", "r:1 Ab5:0.5 Db6:0.5 F6:2 Eb6:1.5 Db6:0.5 C6:1 Ab5:1 r:24")
 s.part("lead", "r:16 F5:1.5 Eb5:0.5 Db5:1 Bb4:1 Bb4:1 Db5:0.5 Eb5:0.5 Gb5:2 F5:1 Eb5:1 Db5:1 C5:0.5 Db5:0.5 Ab4:4")
 s.part("bass", "Db2:2 Ab1:2 Gb1:2 Bb1:1 C2:1 Eb2:2 Bb1:2 Ab1:2 Eb2:1 A1:1 Bb1:2 F1:2 Cb2:2 Gb1:2 Bb1:2 Eb2:2 Ab1:4")
@@ -156,7 +172,6 @@ H_MEL = ("r:1 Ab4:0.5 Db5:0.5 F5:2 Eb5:1.5 Db5:0.5 C5:1 Ab4:1 Bb4:3 r:0.5 Ab4:0.
 s = S.section("hearth-a", 8, level="mf")
 s.part("lead", H_MEL)
 keys(s, H_PROG, "x:3 x:5", n=4, hi="Ab4")
-pads(s, H_PROG, lo="Eb3", hi="Eb4")
 s.part("bass", "Db2:2 Ab1:2 Gb1:2 Db2:1 F1:1 Eb1:2 Bb1:2 Ab1:2 Ab1:1 A1:1 Bb1:2 F1:2 Cb2:2 Gb1:1 Bb1:1 Bb1:2 Eb2:2 Ab1:3 C2:1")
 s.part("bellL", "r:9.5 Gb6:0.5 Db6:0.5 F6:1.5 r:20")
 s.part("bellR", "r:28.5 Eb6:0.5 Bb5:0.5 C6:2.5")
@@ -191,6 +206,7 @@ s = S.section("hearth-a3", 8, level="f")
 s.part("lead", "r:1 Ab4:0.5 /Db5:0.5 F5:2 Eb5:1.5 Db5:0.5 C5:1 Ab4:1 Bb4:2.5 Db5:0.5 Bb4:0.5 Ab4:0.5 "
                "Gb4:1 Ab4:0.5 Bb4:0.5 C5:1.5 Eb5:0.5 F5:1.5 Eb5:0.5 Db5:1 Bb4:1 Bb4:1 Db5:0.5 Eb5:0.5 Gb5:2 "
                "Ab5:1 Gb5:0.5 F5:0.5 Eb5:1 Db5:1 Eb5:4", inst="vox")
+s.part("bellR", "r:5 Eb6:0.5 Bb5:0.5 C6:2 r:24")
 s.part("lead2", "r:16 Ab4:1.5 Ab4:0.5 F4:1 Db4:1 Db4:1 F4:0.5 Gb4:0.5 Bb4:2 C5:1 Bb4:0.5 Ab4:0.5 G4:1 F4:1 Gb4:4")
 keys(s, H_PROG, "x:3 x:5", n=4, hi="Ab4")
 pads(s, H_PROG, lo="Ab3", hi="Ab4")
@@ -210,7 +226,7 @@ CA = "Dbmaj9:3 Bbm9:3 Gbmaj7#11:3 Fm11:3 Cbmaj7#11:3 Ab13:3 Bbm11:3 Ebm9/Ab:3"
 s.part("bellL", "Ab5:1.5 Bb5:0.5 Ab5:1 F5:3 Ab5:1.5 Bb5:0.5 Ab5:1 F5:3 Eb6:2 Eb6:1 C6:3 Db6:2 Db6:1 Ab5:3")
 s.part("brass", "r:3.5 Ab4:0.5 Db5:0.5 F5:1.5 r:3.5 Ab4:0.5 Db5:0.5 Eb5:1.5 r:3.5 Gb4:0.5 Ab4:0.5 C5:1.5 r:3 Bb4:1 Ab4:2")
 keys(s, CA, "x:1.5 x:1.5 r:1 x:2", n=4, hi="Ab4", unit=F(1))
-pads(s, CA)
+arp(s, CA, "pluckL2")
 s.part("bass", "Db2:1.5 r:1 Ab1:0.5 Bb1:1.5 r:1 F1:0.5 Gb1:1.5 r:1 Db2:0.5 F1:1.5 r:1 C2:0.5 "
                "Cb2:1.5 r:1 Gb1:0.5 Ab1:1.5 r:1 Eb2:0.5 Bb1:1.5 r:1 F1:0.5 Ab1:3")
 drums(s, "kick", "k:1.5 r:1.5 r:1 k:0.5 r:1.5", unit=F(1))
@@ -223,6 +239,7 @@ s.part("wind", "Bb4:2 Bb4:1 Db5:1.5 C5:0.5 Bb4:1 Ab4:1.5 Bb4:0.5 Ab4:1 F4:3 Bb4:
                "Ab4:1.5 Bb4:0.5 Ab4:1 F4:3", inst="reed")
 s.part("vibR", "r:4 F5:0.5 Eb5:0.5 Db5:1 r:4 Eb5:0.5 Db5:0.5 C5:1 r:4 Gb5:0.5 F5:0.5 Eb5:1 r:4 Ab5:0.5 Gb5:0.5 F5:1")
 keys(s, CB, "x:1.5 x:1.5 r:1 x:2", n=4, hi="Ab4", unit=F(1))
+arp(s, CB, "pluckL2")
 pads(s, CB)
 s.part("bass", "Gb1:1.5 r:1 Db2:0.5 Eb2:1.5 r:1 Bb1:0.5 F1:1.5 r:1 C2:0.5 Bb1:1.5 r:1 F1:0.5 "
                "Cb2:1.5 r:1 Gb1:0.5 Gb1:1.5 r:1 Db2:0.5 Ab1:1.5 r:1 Eb2:0.5 F1:1.5 r:1 Ab1:0.5")
@@ -236,6 +253,7 @@ s.part("lead", "r:1.5 Ab4:0.5 Db5:1 F5:3 Eb5:1.5 Db5:0.5 C5:1 Ab4:3 Bb4:3 Gb4:1 
                "F5:1.5 Eb5:0.5 Db5:1 Bb4:1 Db5:0.5 Eb5:0.5 Gb5:1", inst="vox")
 s.part("wind", "r:3 F4:1 Ab4:1 Db5:1 r:3 Eb4:1 Gb4:1 C5:1 r:6 r:3 Gb4:1 Bb4:1 Eb5:1", inst="reed")
 keys(s, CC, "x:1.5 x:1.5 r:1 x:2", n=4, hi="Ab4", unit=F(1))
+arp(s, CC, "pluckR2", pattern=(0, 2, 1, 3, 2, 1))
 pads(s, CC)
 s.part("bass", "Db2:1.5 r:1 Ab1:0.5 Db2:1.5 C2:1.5 Gb1:1.5 r:1 Db2:0.5 Gb1:1.5 F1:1.5 "
                "Eb1:1.5 r:1 Bb1:0.5 Ab1:1.5 r:1 Eb2:0.5 Bb1:1.5 r:1 F1:0.5 Cb2:1.5 r:1 Gb1:0.5")
@@ -249,7 +267,8 @@ s.part("lead", "F5:1.5 Eb5:1.5 Db5:1.5 C5:0.5 Db5:1 Ab4:6 r:12", inst="vox")
 s.part("bellR", "Eb6:2 Eb6:1 Gb6:1.5 Eb6:0.5 C6:1 Db6:3 F6:3 Db6:1.5 Ab5:0.5 F5:1 Ab5:1.5 Gb5:0.5 Eb5:1 r:6")
 s.part("brass", "r:12 r:6 Bb4:1.5 A4:1.5 G4:1 F4:0.5 E4:1.5")
 keys(s, CD, "x:1.5 x:1.5 r:1 x:2", n=4, hi="Ab4", unit=F(1))
-pads(s, CD)
+arp(s, CD, "pluckR2", pattern=(0, 2, 1, 3, 2, 1))
+arp(s, CD, "pluckL2")
 s.part("bass", "Bb1:1.5 r:1 F1:0.5 Eb2:1.5 r:1 Bb1:0.5 Ab1:3 Ab1:1.5 Eb2:1.5 Db2:1.5 r:1 Ab1:0.5 Eb2:1.5 r:1 Bb1:0.5 "
                "G1:1.5 r:1 D2:0.5 C2:1.5 Bb1:1 G1:0.5")
 drums(s, "kick", "k:1.5 r:1.5 r:1 k:0.5 r:1.5", unit=F(1))
@@ -262,6 +281,7 @@ drums(s, "percL", "z:0.5 z:0.5 z:0.5 z:0.5 z:0.5 z:0.5 z:0.5 z:0.5 z:0.5 z:0.5 z
 
 s = S.section("noel-a", 8, level="mf", swing=0.6)
 NA = "Fmaj9:4 Fmaj9:2 Gm9:2 Am11:4 Dm9:2 Bbmaj7#11:2 Gm11:2 C13:2 Fmaj9/A:2 Bbmaj9:2 Am11:2 Dm9:2 Gm9:2 C9sus4:2"
+s.part("vibR", "r:9 G5:0.5 A5:0.5 E6:0.5 r:7 F5:0.5 A5:0.5 E6:1 r:12.5")
 s.part("lead", "r:3 A4:0.5 G4:0.5 F4:1.5 G4:0.5 A4:0.75 Bb4:1.25 C5:2.5 D5:0.75 E5:0.75 F5:1 E5:1 D5:2 "
                "C5:3 D5:0.5 E5:0.5 F5:1 E5:1 D5:2 C5:1.5 D5:1 E5:1.5 F5:1.5 C5:1 Bb4:1.5", inst="vox")
 keys(s, NA, "r:1 x:1 r:0.75 x:1.25", n=4, lo="F3", hi="C5", unit=F(1))
@@ -297,6 +317,7 @@ WA = "Cm9:4 Fm9:4 Bb13:4 Ebmaj9:4 Abmaj7#11:4 Dm7b5:2 G7b13:2 Cm9:4 Cm9/Bb:4"
 s.part("wind", "G4:1.5 Ab4:0.5 G4:1 Eb4:1 Ab4:2 G4:0.5 F4:0.5 Eb4:1 D4:1.5 Eb4:0.5 F4:1 G4:1 Bb4:3 r:1 "
                "C5:1.5 Bb4:0.5 G4:1 D5:1 C5:1 Ab4:1 B4:1 Eb5:1 D5:1.5 C5:0.5 G4:2 r:4", inst="reed")
 interlock(s, WA, lo="G3", hi="G5")
+s.part("bellR", "r:13 G6:0.5 D6:0.5 F6:2 r:16")
 keys(s, WA, "x:3 r:5", n=3, lo="G3", hi="Bb4")
 s.part("bass", tresillo_bass(WA))
 drums(s, "percL", "z:0.5 z:0.5 z:0.5 z:0.5 z:0.5 z:0.5 z:0.5 z:0.5", unit=F(1))
