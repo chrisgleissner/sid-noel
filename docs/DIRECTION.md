@@ -93,6 +93,10 @@ The user's verdicts:
 - The window: "the wintry scene outside ... looks too bright. think about a winter evening, just as evening
   transitions to night."
 
+- Details (user): the window frame's top shows a dark blue area as if transparent; the frame must be solid wood.
+  The fire's glow on the hearth and mantel is "great"; the round tree ornaments should gently reflect the fire's
+  glow too, without becoming a distraction.
+
 Resulting direction:
 
 - **Display:** full-frame uPic, PAL 50 Hz. uPic is PAL only, so there is no NTSC version.
