@@ -72,6 +72,11 @@ and are labelled as such.
 
 ## Log
 
+- 2026-11-29 22:15: User approved v4 ("let's use that"), asked to continue to the end without stopping or
+  asking. Full cycle restructured: music/kit.py, music/regions/ (r01, r10 from v4, bit-identical), music/cycle.py,
+  ROADMAP revision 3. Four Opus agents compose regions 2-9 (two each, brief docs/briefs/regions.md). uPic agent:
+  fire round 3 and an REU layout that fits 45 minutes of music.
+
 - 2026-11-29 21:30: uPic audio fixed (music buffer on an odd page overwrote the SID address table at $ED00).
   Hardware capture with v4: whole-run envelope correlation 0.87-0.92 against emulation. Fire centred, logs
   generated, fire clipped at the hearth stone. Video sent. Next fire round: remove the detached streaks at the
