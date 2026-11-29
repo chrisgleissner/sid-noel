@@ -284,6 +284,11 @@ class HearthFire(FlameModel):
         height = 9 + 40 * np.exp(-((xs - cx) / 30) ** 2)
         self.tip = self.bottom - height
         self.fuel = np.clip(np.minimum(xs - 6, w - 7 - xs) / 14, 0, 1)
+        # plain sooty back wall: procedural texture only (the painting's wall still carries
+        # ghosts of the painted flames)
+        wall = periodic_noise((1, h, w), (1, 2.0, 3.0), 59)[0]
+        rows = np.linspace(0.8, 1.15, h)[:, None]
+        self.base = np.array([0.030, 0.0105, 0.0035]) * (rows * (1 + 0.18 * wall))[..., None]
         self.log_layers = []
         bark = periodic_noise((1, 64, 256), (1, 1.5, 10), 51)[0]
         crack = periodic_noise((1, 64, 256), (1, 1.2, 16), 52)[0]
@@ -311,8 +316,8 @@ class HearthFire(FlameModel):
             wood = (np.array([0.030, 0.012, 0.0045]) * (1 - char)[..., None]
                     + np.array([0.007, 0.004, 0.003]) * char[..., None]) \
                 * (0.70 + 0.30 * shade)[..., None] * (0.6 + 0.4 * np.tanh(1.5 * b))[..., None]
-            rim = np.clip((top - 0.35) / 0.65, 0, 1) ** 1.3 * np.clip(0.55 + 0.6 * lt, 0, 1.3)
-            glow = np.clip((c - 1.3) * 2.0, 0, 1) * (0.1 + 0.9 * under ** 0.7)
+            rim = top ** 2.5 * np.clip(0.45 + 0.7 * lt, 0, 1.3)
+            glow = np.clip((c - 1.3) * 2.0, 0, 1) * (0.1 + 0.9 * under ** 0.7) * (1 - under ** 6)
             endd = np.maximum(-u, u - length)
             ends = np.clip(endd / 1.5 + 0.5, 0, 1) * (alpha > 0)
             ring = np.clip(1 - np.abs(dist - r + 0.9) / 0.8, 0, 1) * ends
@@ -341,7 +346,7 @@ class HearthFire(FlameModel):
         height = (self.bottom[xi] - self.tip[xi]) * (1.0 + 0.15 * flick)
         hgt = (self.bottom[xi] - Y) / np.maximum(height, 4)
         hc = np.clip(hgt, 0, 2)
-        v = 0.85 - 1.5 * hc + (0.50 + 0.15 * np.minimum(hc, 1)) * n1 + 0.25 * n2
+        v = 0.72 - 1.5 * hc + (0.50 + 0.15 * np.minimum(hc, 1)) * n1 + 0.25 * n2
         v -= 3.0 * np.clip(hgt - 0.9, 0, None) ** 2                    # wisps die just above the tips
         v *= self.fuel[xi]
         v = np.where(hgt < 0, np.clip(v, 0, 1.1) * np.clip(1 + hgt * 2.5, 0, 1), v)
@@ -360,10 +365,10 @@ class HearthFire(FlameModel):
         def put_log(img, lg):
             a = lg["alpha"][..., None]
             lv = level * (1 + 0.15 * np.sin(2 * np.pi * (t / 37.0 + lg["phase"])))
-            col = lg["wood"] + (lg["rim"] * 0.5 * lv)[..., None] * np.array([1.0, 0.22, 0.02])
+            col = lg["wood"] + (lg["rim"] * 0.35 * lv)[..., None] * np.array([1.0, 0.24, 0.025])
             col = col + (lg["glow"] * (0.6 + 0.4 * lv))[..., None] * np.array([1.0, 0.30, 0.03])
             en = lg["ends"][..., None]
-            ring = lg["ring"][..., None] * (0.5 + 0.3 * lv)
+            ring = lg["ring"][..., None] * (0.25 + 0.2 * lv)
             col = col * (1 - en) + np.array([0.012, 0.006, 0.003]) * en
             col = col * (1 - ring) + np.array([0.9, 0.18, 0.01]) * ring
             return img * (1 - a) + col * a
@@ -375,7 +380,7 @@ class HearthFire(FlameModel):
         for lg in self.log_layers:
             if lg["layer"] == 1:
                 img = put_log(img, lg)
-                wrap = (alpha * np.clip(lg["top"] * 1.6 - 0.2, 0, 1) * 0.85)[..., None]   # flames over the log
-                img = img * (1 - wrap) + flame * wrap
+                wrap = (alpha * np.clip(lg["top"] * 1.6 - 0.5, 0, 1) * 0.6)[..., None]   # flames over the log
+                img = img * (1 - wrap) + flame_colour(inten * 0.75) * wrap
         out = img.reshape(self.h, S, self.w, S, 3).mean((1, 3))
         return np.clip(out, 0, 1), float(inten.mean())
