@@ -66,7 +66,15 @@ See `music/VOCABULARY.md` (to be written by the musical director).
 ## Best-known candidates
 
 - Music: none yet.
-- Visual: none yet.
+- Visual: [Candidate C](../art/out/best/preview.png), multicolour with global black and the Ultimate default palette. [A/C comparison](../art/out/contact2.png)
+  C has the clearest white-hot fire and keeps the blue window and lit tree distinct against flat shadows. A remains an alternate.
+  Chair and stone detail drops out in deep shadow, and the reflected light on the rug has visible bands.
+  Animation bounds are `(left, top, right, bottom)` in 320×200 display pixels, right and bottom exclusive.
+  - Flames: `(100, 78, 220, 130)`.
+  - Embers: `(103, 130, 218, 140)`.
+  - Candle flames, left to right: `(109, 31, 118, 42)`, `(157, 30, 165, 42)`, `(205, 31, 214, 43)`.
+  - Tree lights: `(18, 29, 71, 117)`.
+  - Window glass: `(261, 9, 320, 123)`. Mask inside the sloped upper edge and around the chair.
 
 ## Prioritised defects
 
@@ -77,3 +85,120 @@ See `music/VOCABULARY.md` (to be written by the musical director).
 1. Codex: native REU stream player proof on the C64U (10-SID ENV3 check, stream playback, wrap).
 2. Codex: source artwork (lossless master) and native conversion experiments.
 3. Claude: vocabulary, arrangement tool, renderer; 5-10 minute reference passage.
+
+## Native
+
+`native/build.sh` assembles `build/sidnoel.prg` and copies `build/sidnoel.cfg`.
+For a USB launch, put those files and `build/test.reu` in a root folder named
+`sid-noel` and run `sidnoel.prg` from the Ultimate file browser. The PRG
+starts with `SYS 2061`. It probes `/USB2/sid-noel`, then USB0, USB1 and
+USB3, in that order. DOS `COPY_UI_PATH` is unimplemented, so arbitrary folder
+names and finding the PRG's own path are unsupported. A valid resident
+`SIDNOEL1` v1 stream takes precedence over `test.reu`. On a magic/version
+miss, DOS loads `test.reu` from the folder whose config loaded successfully.
+The loader checks the stream bounds and configured REU capacity. The image
+round-trip test checks the additive checksum.
+
+The 1,000-frame proof score is PAL-tuned. Ten triangle/pulse voices enter at
+50-tick intervals and retrigger every 100 ticks while active. The chord returns
+to its opening voicing and nine releases are staggered before the boundary.
+SID 1 sustains across it. The IRQ parses up to 255 writes per frame, including
+the 250-write keyframe. It fetches 256-byte pages into a two-page RAM ring and
+restarts at `$FE` in the same tick. The initial keyframe runs with the volume
+nibbles at zero, then the startup volume ceiling rises by one per tick. The
+timer latch is `$4CC7` for PAL (50.124542 Hz) and `$4FB3` for NTSC
+(50.123848 Hz). REU page transfers during playback belong to the IRQ.
+
+### REST telemetry
+
+The screen remains at `$0400`. Multi-byte fields below are little-endian.
+Read using `curl -fsS 'http://c64u/v1/machine:readmem?address=C000&length=132' | xxd -g1`.
+
+| Address | Field |
+| --- | --- |
+| `$C000` | State 0 startup, 1 ENV3 test, 2 playing, 3 stopped. Errors `$81` REU disabled, `$82` UCI disabled, `$83` config, `$84` REU file, `$85` header, `$86` REU capacity, `$87` ENV3, `$88` stream |
+| `$C001–$C003` | Played frames |
+| `$C004–$C005` | Wraps |
+| `$C006–$C007` | Peak measured IRQ body duration in PHI2 cycles, including REU stalls |
+| `$C008–$C009` | ENV3 identity bitmap, one bit per passing row |
+| `$C00A–$C00B` | CIA 1 timer A latch |
+| `$C00C` | Turbo register readback, `$FF` in Off mode and index `$0F` for 64 MHz in registers mode |
+| `$C00D` | 1 loaded via DOS UCI, 0 resident stream |
+| `$C00E` | Write 1 to stop and mute |
+| `$C00F–$C010` | Peak IRQ body duration after the first 200 frames, for settled turbo timing |
+| `$C011–$C017` | USB digit, latest two UCI status bytes, first status byte per USB candidate |
+| `$C020–$C083` | Raw 10 × 10 ENV3 matrix, in stream SID order for both axes |
+
+### C64 Ultimate proof
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3 tools/test_test_stream.py
+python3 tools/test_stream.py
+native/build.sh
+PYTHONDONTWRITEBYTECODE=1 python3 capture/prove.py --ip 192.168.1.185 --speed off
+PYTHONDONTWRITEBYTECODE=1 python3 capture/prove.py --ip 192.168.1.185 --speed turbo
+PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 capture/analyze_audio.py capture/out/off.json
+PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 capture/analyze_audio.py capture/out/turbo.json
+```
+
+`capture/prove.py` takes the device lock and the project PID lock, snapshots the
+affected REST config items, and uploads the USB release with
+`curl -fsS --ftp-create-dirs -T build/<file> ftp://c64u/USB2/sid-noel/<file>`.
+For each mode it runs the equivalent of
+`curl -fsS -H 'Content-Type: application/octet-stream' --data-binary @build/sidnoel.prg http://c64u/v1/runners:run_prg`.
+It calls the two capture scripts after the player and turbo warmup, using
+`PUT /v1/streams/audio:start?ip=192.168.1.185:11001` and
+`PUT /v1/streams/video:start?ip=192.168.1.185:11000`, and stops both
+streams. The script mutes the player, restores the changed SID/mixer/turbo RAM
+settings, and reads them back. The capture primitives can also run on their own.
+
+```sh
+python3 capture/capture_audio.py capture/out/manual.wav --ip 192.168.1.185 --seconds 45
+python3 capture/capture_video.py capture/out/manual.png --ip 192.168.1.185
+```
+
+Physical C64 Ultimate, firmware 1.2.1, FPGA 126, core 1.50, PAL, 16 MB REU,
+two ARMSIDs. Both runs returned `$03FF` with `$FF` on every diagonal and
+`$00` in every off-diagonal cell. The matrix order was
+`D400 D480 D500 D580 D420 D4A0 D520 D5A0 D440 D460`.
+
+| Measurement | Turbo Off | C64U Turbo Registers, 64 MHz |
+| --- | ---: | ---: |
+| `$D031` | `$FF` | `$0F` |
+| CIA timer latch | `$4CC7` | `$4CC7` |
+| Frames across timed REST reads | 212 → 2475 | 212 → 2477 |
+| Wraps in the capture | 2 | 2 |
+| Tick rate from REST counters and host clock | 50.125 Hz | 50.114 Hz |
+| Loop duration from repeated SID 2 entry in PCM | 19.950404 s | 19.950467 s |
+| Maximum IRQ body, including startup | 15,979 PHI2 cycles | 15,979 PHI2 cycles |
+| Maximum IRQ body after 200 frames, including wraps | 15,545 cycles (15.78 ms) | 426 cycles (0.43 ms) |
+| Audio packets in 45 s | 11,247 | 11,249 |
+| UDP audio loss, late packets, malformed packets | 0, 0, 0 | 0, 0, 0 |
+
+The designed loop is 19.950307 s. Turbo advances the IRQ faster after the
+firmware's startup hold and leaves the audio loop period within 0.063 ms
+of the 1 MHz measurement. The rest-of-loop counter measurement is limited
+by REST request timing and tick quantization.
+
+Spectral checks found 109.993, 164.842, 233.081, 293.686, 369.970, 493.880,
+554.367, 622.254, 830.611 and 1046.486 Hz. On both captures the nine
+staggered entries gained at least 16 dB at their fundamentals and SID 1
+stayed within 0.01 dB across the wrap. There was no clipping. Across the
+four measured wrap windows, the minimum 10 ms RMS stayed within 0.40 dB of
+the adjacent audio. The largest adjacent-sample step in a wrap window was
+33 of 32,768, versus 31–32 nearby. The capture found no gap or click at
+the wrap.
+
+The [video frame](../capture/out/player.png) is a lossless 384 × 272 indexed
+PNG from 68 consecutive packets, sequence 0–67. Both 45-second WAVs and
+their packet and analysis reports are in `capture/out/`.
+
+The USB cold path was also exercised on this unit. After clearing byte zero
+of the already-identified proof image in REU, the physical Ultimate menu
+was opened with `PUT /v1/machine:menu_button` and driven with keyboard taps
+via `POST /v1/machine:input` to Disk File Browser → USB2 → sid-noel →
+sidnoel.prg → Run. It reached playback with USB digit `2`, UCI status
+`00`, DOS-loaded flag 1 and ENV3 bitmap `$03FF`. The POST capture runs
+reused the loaded stream with DOS-loaded flag 0. The original SID addressing,
+mixer and turbo settings were restored and verified by REST after playback.
+NTSC latch selection is implemented. The physical proof covered PAL.

@@ -1,0 +1,135 @@
+"""Instrument library and ensemble layout for Christmas After Dark (SIDWave 1.5 instrument definitions)."""
+
+ROLES = {
+    "keysL1": 1, "keysL2": 2, "keysL3": 3,
+    "padL1": 4, "padL2": 5, "padL3": 6,
+    "pluckL1": 7, "pluckL2": 8, "wind": 9,
+    "percL": 10, "bellL": 11, "vibL": 12,
+    "keysR1": 13, "keysR2": 14, "keysR3": 15,
+    "padR1": 16, "padR2": 17, "padR3": 18,
+    "pluckR1": 19, "pluckR2": 20, "brass": 21,
+    "percR": 22, "bellR": 23, "vibR": 24,
+    "bass": 25, "kick": 26, "lead2": 27,
+    "lead": 28, "echo": 29, "atmos": 30,
+}
+
+
+def _sid(pan, owner=None, route=None):
+    s = {"model": "8580", "pan": pan}
+    if owner:
+        s["filter"] = {"owner": owner, "route": route}
+    return s
+
+
+SIDS = {
+    "layout": "ultisid8+sockets",
+    "overrides": {
+        "sid1": _sid("Left 3", "v1", [1, 2, 3]),
+        "sid2": _sid("Left 3", "v4", [1, 2, 3]),
+        "sid3": _sid("Left 3", "v9", [3]),
+        "sid4": _sid("Left 3"),
+        "sid5": _sid("Right 3", "v13", [1, 2, 3]),
+        "sid6": _sid("Right 3", "v16", [1, 2, 3]),
+        "sid7": _sid("Right 3", "v21", [3]),
+        "sid8": _sid("Right 3"),
+        "sid9": _sid("Center", "v25", [1]),
+        "sid10": _sid("Center"),
+    },
+}
+
+INSTRUMENTS = {
+    # Electric piano: pulse tine with a one-frame octave triangle strike, slow pulse-width chorus, low-pass.
+    "ep": {
+        "waveform": "pulse", "pulse_width": 0.22, "adsr": [0, 10, 5, 9],
+        "wavetable": [{"wave": "tri", "note": "+12", "frames": 1}, {"wave": "pulse", "note": "+0"}],
+        "pulsetable": {"loop": 1, "steps": [{"set": 0.22}, {"add": 5, "frames": 70}, {"add": -5, "frames": 70}]},
+        "filtertable": [{"cutoff": "2200Hz", "resonance": 3, "type": "lowpass"}, {"add": -3, "frames": 40}],
+    },
+    # Strings: sawtooth through a soft low-pass, slow attack, delayed vibrato; legato inside phrases.
+    "strings": {
+        "waveform": "sawtooth", "adsr": [10, 8, 11, 10], "legato": True, "hard_restart": {"frames": 0},
+        "vibrato": {"depth": 0.08, "rate": 4.5, "delay": 30, "fade": 60},
+        "filtertable": [{"cutoff": "1300Hz", "resonance": 5, "type": "lowpass"}],
+    },
+    # Plucked voice (kora / guitar): a one-frame sawtooth bite, then a narrow pulse that decays to silence.
+    "pluck": {
+        "waveform": "pulse", "pulse_width": 0.32, "adsr": [0, 8, 0, 8],
+        "wavetable": [{"wave": "saw", "frames": 1}, {"wave": "pulse"}],
+        "pulsetable": [{"set": 0.32}, {"add": 3, "frames": 30}],
+    },
+    # Nylon guitar: softer, rounder pluck.
+    "nylon": {
+        "waveform": "triangle", "adsr": [0, 9, 0, 9],
+        "wavetable": [{"wave": "pulse", "frames": 1}, {"wave": "tri"}], "pulse_width": 0.4,
+    },
+    # Flute: triangle with a breath chiff and delayed, fading vibrato.
+    "flute": {
+        "waveform": "triangle", "adsr": [3, 6, 11, 7],
+        "wavetable": [{"wave": "noise", "note": "+24", "frames": 1}, {"wave": "tri", "note": "+0"}],
+        "vibrato": {"depth": 0.16, "rate": 5.2, "delay": 16, "fade": 30},
+        "filtertable": [{"cutoff": "6000Hz", "resonance": 0, "type": "lowpass"}],
+    },
+    # Woodwind (clarinet colour): square wave through the SID's own low-pass.
+    "reed": {
+        "waveform": "pulse", "pulse_width": 0.5, "adsr": [3, 6, 10, 6],
+        "vibrato": {"depth": 0.1, "rate": 5, "delay": 20, "fade": 30},
+        "filtertable": [{"cutoff": "1100Hz", "resonance": 4, "type": "lowpass"}],
+    },
+    # Soft brass (flugelhorn): sawtooth whose filter swells open on each note.
+    "brass": {
+        "waveform": "sawtooth", "adsr": [4, 7, 10, 6],
+        "vibrato": {"depth": 0.12, "rate": 5, "delay": 22, "fade": 30},
+        "filtertable": [{"cutoff": "400Hz", "resonance": 4, "type": "lowpass"}, {"add": 22, "frames": 10}, {"add": -3, "frames": 40}],
+    },
+    # Celeste / bell: triangle with an octave strike, long free decay.
+    "bell": {
+        "waveform": "triangle", "adsr": [0, 10, 0, 10],
+        "wavetable": [{"note": "+12", "frames": 1}, {"note": "+0"}],
+    },
+    # Vibraphone: triangle, long decay, slight motor shimmer.
+    "vibes": {
+        "waveform": "triangle", "adsr": [0, 11, 0, 10], "vibrato": {"depth": 0.05, "rate": 6},
+    },
+    # Soul lead: pulse with a slowly moving width, singing vibrato and glides.
+    "vox": {
+        "waveform": "pulse", "pulse_width": 0.42, "adsr": [2, 6, 11, 7], "portamento": 3,
+        "pulsetable": {"loop": 1, "steps": [{"set": 0.42}, {"add": -4, "frames": 40}, {"add": 4, "frames": 40}]},
+        "vibrato": {"depth": 0.2, "rate": 5.4, "delay": 14, "fade": 35},
+    },
+    # Upright bass: pulse attack, triangle body.
+    "upright": {
+        "waveform": "triangle", "adsr": [0, 9, 6, 3], "pulse_width": 0.45,
+        "wavetable": [{"wave": "pulse", "frames": 2}, {"wave": "tri"}],
+        "hard_restart": {"frames": 2, "test": True},
+        "filtertable": [{"cutoff": "1600Hz", "resonance": 2, "type": "lowpass"}],
+    },
+    # Electric bass: pulse through a resonant low-pass that closes after the attack.
+    "ebass": {
+        "waveform": "pulse", "pulse_width": 0.5, "adsr": [0, 8, 9, 3],
+        "filtertable": [{"cutoff": "900Hz", "resonance": 6, "type": "lowpass"}, {"add": -6, "frames": 20}],
+        "hard_restart": {"frames": 2, "test": True},
+    },
+    # Percussion (kit instruments play at C3; pitches come from absolute wavetable notes).
+    "brush": {"waveform": "noise", "adsr": [2, 6, 0, 6], "wavetable": [{"wave": "noise", "note": "A6"}]},
+    "hat": {"waveform": "noise", "adsr": [0, 3, 0, 3], "wavetable": [{"wave": "noise", "note": "C7"}]},
+    "shaker": {"waveform": "noise", "adsr": [1, 4, 0, 4], "wavetable": [{"wave": "noise", "note": "G6"}]},
+    "rim": {"waveform": "pulse", "adsr": [0, 4, 0, 4], "pulse_width": 0.5,
+            "wavetable": [{"wave": "noise", "note": "C6", "frames": 1}, {"wave": "pulse", "note": "D5"}]},
+    "kick": {"waveform": "triangle", "adsr": [0, 7, 0, 0],
+             "wavetable": [{"wave": "tri", "note": "E3", "slide_to": "G#1", "frames": 5}, {"wave": "tri", "note": "G#1"}],
+             "hard_restart": {"frames": 2, "test": True}},
+    "conga": {"waveform": "triangle", "adsr": [0, 6, 0, 6],
+              "wavetable": [{"wave": "noise", "note": "C6", "frames": 1}, {"wave": "tri", "note": "D4", "slide_to": "A3", "frames": 4}, {"wave": "tri", "note": "A3"}]},
+    "congalo": {"waveform": "triangle", "adsr": [0, 7, 0, 7],
+                "wavetable": [{"wave": "noise", "note": "C6", "frames": 1}, {"wave": "tri", "note": "G3", "slide_to": "D3", "frames": 5}, {"wave": "tri", "note": "D3"}]},
+}
+
+KIT = {"k": "kick", "h": "hat", "z": "shaker", "w": "brush", "t": "rim", "q": "conga", "o": "congalo"}
+
+LEVELS = {
+    "keysL1": 9, "keysL2": 9, "keysL3": 9, "keysR1": 9, "keysR2": 9, "keysR3": 9,
+    "padL1": 7, "padL2": 7, "padL3": 7,
+    "pluckL1": 10, "pluckL2": 10, "pluckR1": 10, "pluckR2": 10,
+    "wind": 12, "brass": 11, "percL": 7, "percR": 7, "bellL": 9, "bellR": 9, "vibL": 10, "vibR": 10,
+    "bass": 14, "kick": 10, "lead2": 10, "lead": 13, "atmos": 6,
+}

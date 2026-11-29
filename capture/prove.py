@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Run the C64U native-player proof, then verify restoration of RAM settings."""
+
+import argparse
+from configparser import ConfigParser
+from contextlib import contextmanager
+import fcntl
+import json
+import os
+import signal
+from pathlib import Path
+import subprocess
+import time
+from urllib.parse import quote
+
+from capture_audio import capture_audio, rest
+from capture_video import capture_video
+
+ROOT = Path(__file__).resolve().parents[1]
+TURBO = "U64 Specific Settings"
+LOCK = Path("/tmp/sid-noel-c64u.lock")
+DEVICE_LOCK = Path("/tmp/1541ultimate-device-locks/c64u.lock")
+
+
+@contextmanager
+def device_lock():
+    DEVICE_LOCK.parent.mkdir(exist_ok=True)
+    with DEVICE_LOCK.open("a+") as device:
+        fcntl.flock(device, fcntl.LOCK_EX)
+        while True:
+            try:
+                with LOCK.open("x") as marker:
+                    marker.write(f"{os.getpid()}\n")
+                break
+            except FileExistsError:
+                try:
+                    pid = int(LOCK.read_text().strip())
+                    if pid > 0:
+                        os.kill(pid, 0)
+                except ProcessLookupError:
+                    LOCK.unlink(missing_ok=True)
+                except (ValueError, FileNotFoundError, PermissionError):
+                    pass
+                time.sleep(1)
+        try:
+            yield
+        finally:
+            LOCK.unlink()
+
+
+def snapshot(host, keys):
+    settings = {}
+    for store, items in keys.items():
+        values = json.loads(rest(host, f"configs/{quote(store)}"))[store]
+        settings[store] = {item: values[item] for item in items}
+    return settings
+
+
+def set_configs(host, settings):
+    rest(host, "configs", "POST", json.dumps(settings).encode(), "application/json")
+
+
+def telemetry(host):
+    begin = time.monotonic()
+    data = rest(host, "machine:readmem?address=C000&length=132")
+    end = time.monotonic()
+    return dict(when=(begin + end) / 2, request_seconds=end - begin, state=data[0],
+                frames=int.from_bytes(data[1:4], "little"), wraps=int.from_bytes(data[4:6], "little"),
+                peak=int.from_bytes(data[6:8], "little"), env=f"{int.from_bytes(data[8:10], 'little'):04x}",
+                latch=int.from_bytes(data[10:12], "little"), turbo=data[12], loaded=data[13],
+                warm_peak=int.from_bytes(data[15:17], "little"), usb=chr(data[17]),
+                uci_status=data[18:20].decode("ascii", errors="replace"),
+                config_attempts=data[20:24].hex(" "),
+                env_matrix=[data[i:i + 10].hex(" ") for i in range(32, 132, 10)])
+
+
+def wait_for_player(host):
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        data = telemetry(host)
+        if data["state"] >= 128:
+            raise RuntimeError(f"native startup failed: {data}")
+        if data["state"] == 2 and data["frames"] >= 205:
+            return data
+        time.sleep(0.25)
+    raise RuntimeError(f"player readiness timed out: {data}")
+
+
+def stop_player(host):
+    data = telemetry(host)
+    if data["state"] in (0, 1, 2):
+        rest(host, "machine:writemem?address=C00E&data=01", "PUT")
+        deadline = time.monotonic() + 35
+        while time.monotonic() < deadline:
+            data = telemetry(host)
+            if data["state"] == 3 or data["state"] >= 128:
+                return
+            time.sleep(0.05)
+        raise RuntimeError(f"could not stop native playback: {data}")
+
+
+def run(host, ip, seconds, usb, modes):
+    build = ROOT / "build"
+    output = ROOT / "capture/out"
+    output.mkdir(parents=True, exist_ok=True)
+    cfg = ConfigParser(interpolation=None)
+    cfg.optionxform = str
+    cfg.read(build / "sidnoel.cfg")
+    keys = {store: list(cfg[store]) for store in cfg.sections()}
+    keys[TURBO] = ["CPU Speed", "Turbo Control"]
+    original = snapshot(host, keys)
+    (output / "original-config.json").write_text(json.dumps(original, indent=2) + "\n")
+    for filename in ("sidnoel.cfg", "test.reu", "sidnoel.prg"):
+        destination = f"ftp://{host}/USB{usb}/sid-noel/{filename}"
+        subprocess.run(["curl", "-fsS", "--max-time", "30", "--ftp-create-dirs",
+                        "-T", str(build / filename), destination], check=True)
+    running = False
+    try:
+        for name, mode, speed in (("off", "Off", " 1"), ("turbo", "C64U Turbo Registers", "64")):
+            if name not in modes:
+                continue
+            set_configs(host, {TURBO: {"CPU Speed": speed, "Turbo Control": mode}})
+            print(f"{name}: POST /v1/runners:run_prg", flush=True)
+            rest(host, "runners:run_prg", "POST", (build / "sidnoel.prg").read_bytes(),
+                 "application/octet-stream")
+            running = True
+            start = wait_for_player(host)
+            print(json.dumps(start), flush=True)
+            display_mode = "pal" if start["latch"] == 0x4cc7 else "ntsc"
+            audio = capture_audio(host, ip, 11001, output / f"{name}.wav", seconds, display_mode)
+            end = telemetry(host)
+            print(json.dumps(end), flush=True)
+            report = dict(start=start, end=end, audio=audio)
+            if name == "off":
+                report["video"] = capture_video(host, ip, 11000, output / "player.png", 1, display_mode)
+            (output / f"{name}.json").write_text(json.dumps(report, indent=2) + "\n")
+            stop_player(host)
+            running = False
+    finally:
+        if running:
+            stop_player(host)
+        set_configs(host, original)
+        if snapshot(host, keys) != original:
+            raise RuntimeError("RAM settings differ after restore")
+        print("SID addressing, mixer and turbo RAM settings restored", flush=True)
+
+
+def interrupted(_signal, _frame):
+    raise KeyboardInterrupt
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", default="c64u")
+    parser.add_argument("--ip")
+    parser.add_argument("--usb", choices="0123", default="2")
+    parser.add_argument("--seconds", type=float, default=45)
+    parser.add_argument("--speed", choices=("both", "off", "turbo"), default="both")
+    args = parser.parse_args()
+    signal.signal(signal.SIGTERM, interrupted)
+    with device_lock():
+        modes = ("off", "turbo") if args.speed == "both" else (args.speed,)
+        run(args.host, args.ip, args.seconds, args.usb, modes)

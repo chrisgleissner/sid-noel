@@ -1,12 +1,15 @@
 {
-  "nodeCount": 0,
-  "edgeCount": 0,
-  "languages": [],
-  "totalCount": 0,
+  "nodeCount": 106,
+  "edgeCount": 282,
+  "languages": [
+    "javascript",
+    "python"
+  ],
+  "totalCount": 106,
   "readyCount": 0,
   "staleCount": 0,
-  "dirty": true,
+  "dirty": false,
   "syncing": false,
-  "syncedAt": null,
-  "lastFile": "art-source.md"
+  "syncedAt": "2026-11-29T17:17:39.345Z",
+  "lastFile": "analyze_score.py"
 }

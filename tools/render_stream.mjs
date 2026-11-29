@@ -1,0 +1,250 @@
+#!/usr/bin/env node
+// Render a circular SIDWave master score into a per-frame ten-SID register stream (docs/STATE.md, version 1).
+//
+// The master score is too long to compile as one PRG, so its timeline is cut into windows. Each window is
+// compiled by the unmodified SIDWave compiler together with pre-roll entries (taken cyclically, so window 0's
+// pre-roll is the end of the cycle) and a short tail, and traced on SIDWave's 6502 emulation of its own player.
+// Windows are spliced at a frame where both traces hold the same register state.
+//
+// Usage: node tools/render_stream.mjs <master.yaml> [-o build/music.reu] [--window-bars 48] [--pre-bars 16]
+//        [--post-bars 4] [--stats build/stream-stats.json] [--from N --to M]   (entry range: excerpt, not circular)
+
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+
+const SIDWAVE = resolve(process.env.SIDWAVE_DIR ?? new URL("../../sidwave/sidwave", import.meta.url).pathname);
+const { parseSidwave } = await import(`${SIDWAVE}/dist/sidwave.js`);
+const { traceDocument } = await import(`${SIDWAVE}/dist/compose/trace.js`);
+const { compileSidwaveToPrg } = await import(`${SIDWAVE}/dist/sidwaveCompiler.js`);
+const { Cpu6502 } = await import(`${SIDWAVE}/dist/sidwaveEmulator.js`);
+const { parse: yamlParse } = await import(`${SIDWAVE}/../node_modules/yaml/dist/index.js`);
+
+const PAL_FPS = 985248 / 19656;
+const BASES = [0xd400, 0xd480, 0xd500, 0xd580, 0xd420, 0xd4a0, 0xd520, 0xd5a0, 0xd440, 0xd460];
+const NREG = 250;
+// index = sid * 25 + reg, from a write offset relative to $D400
+const OFFSET_TO_INDEX = new Int16Array(0x400).fill(-1);
+BASES.forEach((base, sid) => { for (let r = 0; r < 25; r++) OFFSET_TO_INDEX[base - 0xd400 + r] = sid * 25 + r; });
+
+function args(argv) {
+  const o = { out: "build/music.reu", windowBars: 48, preBars: 16, postBars: 4, stats: null, from: null, to: null };
+  const rest = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "-o") o.out = argv[++i];
+    else if (a === "--window-bars") o.windowBars = +argv[++i];
+    else if (a === "--pre-bars") o.preBars = +argv[++i];
+    else if (a === "--post-bars") o.postBars = +argv[++i];
+    else if (a === "--stats") o.stats = argv[++i];
+    else if (a === "--from") o.from = +argv[++i];
+    else if (a === "--to") o.to = +argv[++i];
+    else rest.push(a);
+  }
+  o.input = rest[0];
+  if (!o.input) throw new Error("usage: render_stream.mjs <master.yaml> [options]");
+  return o;
+}
+
+function beatsPerBar(meter) {
+  if (meter === undefined) return 4;
+  const sig = typeof meter === "object" ? meter.sig : meter;
+  if (typeof sig === "number") return sig;
+  const [n, d] = String(sig).split("/").map(Number);
+  return (n * 4) / d;
+}
+
+/** Frames of one timeline entry; refuses tempos that do not give a whole number of frames. */
+function entryFrames(master, entry) {
+  if (typeof entry !== "object" || entry.bars === undefined) throw new Error("timeline entries must be inline objects with bars");
+  const tempo = entry.tempo ?? master.tempo;
+  if (typeof tempo !== "number") throw new Error("tempo ramps are not supported by the window renderer");
+  const beats = entry.bars * beatsPerBar(entry.meter ?? master.meter);
+  const frames = (beats * 60 / tempo) * PAL_FPS;
+  if (Math.abs(frames - Math.round(frames)) > 0.01) throw new Error(`entry ${entry.section ?? "?"}: ${frames.toFixed(3)} frames is not whole; use a grid tempo`);
+  return Math.round(frames);
+}
+
+function traceWindow(master, entries, label) {
+  const doc = { ...master, timeline: entries };
+  delete doc.loop_to; delete doc.length_bars; delete doc.end;
+  let parsed;
+  try { parsed = parseSidwave(doc); } catch (e) { throw new Error(`${label}: ${e.message}`); }
+  const total = entries.reduce((s, e) => s + entryFrames(master, e), 0);
+  const compiled = compileSidwaveToPrg(parsed, { loop: true });
+  const t = traceDocument(parsed, { calls: total, loop: true, compiled });
+  if (t.callCount < total) throw new Error(`${label}: traced ${t.callCount} of ${total} frames`);
+  // traceDocument drops the init writes; replay init alone to get them (routing, filter, volume set once).
+  const mem = new Uint8Array(0x10000);
+  mem.set(compiled.prg.subarray(2), compiled.loadAddress);
+  mem[0xea31] = 0x60; mem[0x02a6] = 1;
+  const init = new Uint8Array(NREG);
+  new Cpu6502(mem, { write(a, v) { if (a >= 0xd400 && a < 0xd800) { const i = OFFSET_TO_INDEX[a - 0xd400]; if (i >= 0) init[i] = v; } } }).call(compiled.initAddress, {}, 50_000_000);
+  t.initState = init;
+  return t;
+}
+
+/** Register state before each requested frame of a trace (state includes the init writes). */
+function stateAt(trace, frame, initState) {
+  const s = Uint8Array.from(initState);
+  for (let i = trace.starts[0]; i < trace.starts[frame]; i++) {
+    const idx = OFFSET_TO_INDEX[trace.writes[i] >> 8];
+    if (idx >= 0) s[idx] = trace.writes[i] & 255;
+  }
+  return s;
+}
+
+function framesWrites(trace, frame) {
+  const out = [];
+  for (let i = trace.starts[frame]; i < trace.starts[frame + 1]; i++) {
+    const idx = OFFSET_TO_INDEX[trace.writes[i] >> 8];
+    if (idx >= 0) out.push([idx, trace.writes[i] & 255]);
+  }
+  return out;
+}
+
+// Safe order for a full write: per SID, filter and volume last; per voice, gate (control) last.
+const SAFE_ORDER = [];
+for (let sid = 0; sid < 10; sid++) {
+  for (let v = 0; v < 3; v++) for (const r of [0, 1, 2, 3, 5, 6, 4]) SAFE_ORDER.push(sid * 25 + v * 7 + r);
+  for (const r of [21, 22, 23, 24]) SAFE_ORDER.push(sid * 25 + r);
+}
+
+function main() {
+  const o = args(process.argv.slice(2));
+  const master = yamlParse(readFileSync(o.input, "utf8"));
+  const all = master.timeline;
+  const circular = o.from === null;
+  const lo = o.from ?? 0, hi = o.to ?? all.length;
+  const frames = all.map((e) => entryFrames(master, e));
+  const bars = all.map((e) => e.bars * beatsPerBar(e.meter ?? master.meter) / 4); // in 4/4 bar units
+  const at = (i) => ((i % all.length) + all.length) % all.length;
+
+  // Windows over [lo, hi)
+  const windows = [];
+  for (let i = lo; i < hi;) {
+    let j = i, b = 0;
+    while (j < hi && (b < o.windowBars || j === i)) b += bars[j++];
+    windows.push([i, j]);
+    i = j;
+  }
+  const globalStart = [];
+  let acc = 0;
+  for (let i = lo; i <= hi; i++) { globalStart[i] = acc; if (i < hi) acc += frames[i]; }
+  const totalFrames = acc;
+
+  const traced = windows.map(([a, b], w) => {
+    const pre = [], post = [];
+    let pb = 0;
+    for (let i = a - 1; pb < o.preBars && (circular || i >= lo) && pre.length < all.length; i--) { pre.unshift(at(i)); pb += bars[at(i)]; }
+    let qb = 0;
+    for (let i = b; qb < o.postBars && (circular || i < hi) && post.length < all.length; i++) { post.push(at(i)); qb += bars[at(i)]; }
+    const idx = [...pre, ...Array.from({ length: b - a }, (_, k) => a + k), ...post];
+    const t0 = Date.now();
+    const trace = traceWindow(master, idx.map((i) => all[i]), `window ${w} [${a},${b})`);
+    const preFrames = pre.reduce((s, i) => s + frames[i], 0);
+    // init state: writes made by init are not in the trace; the player clears the SIDs at init, so start from 0
+    const init = trace.initState;
+    process.stderr.write(`window ${w}: entries [${a},${b}) pre ${pre.length} post ${post.length}, ${trace.callCount} frames, ${Date.now() - t0} ms, PRG ${trace.compile.prg.length} B\n`);
+    return { a, b, trace, preFrames, init, startGlobal: globalStart[a] - preFrames };
+  });
+
+  function quiet(w, lf, ctlIdx) {
+    const t = traced[w].trace;
+    for (let f = Math.max(0, lf - 150); f < lf; f++) {
+      for (let i = t.starts[f]; i < t.starts[f + 1]; i++) {
+        if (OFFSET_TO_INDEX[t.writes[i] >> 8] === ctlIdx && (t.writes[i] & 1)) return false;
+      }
+    }
+    return lf >= 150;
+  }
+  // local frame of global frame g in window w
+  const local = (w, g) => g - traced[w].startGlobal;
+  const spliceReport = [];
+  const splices = new Map(); // global frame -> window that takes over
+  for (let w = 1; w < traced.length; w++) {
+    const B = globalStart[traced[w].a];
+    let best = null;
+    // search the overlap: both windows must have traced the frame
+    const first = Math.max(traced[w].startGlobal + 1, B - 4 * 40), last = B + 2 * 40;
+    for (let d = 0; d <= Math.max(B - first, last - B); d++) {
+      for (const g of [B - d, B + d]) {
+        if (g < first || g > last) continue;
+        const lp = local(w - 1, g), ln = local(w, g);
+        if (lp >= traced[w - 1].trace.callCount || ln < 0) continue;
+        const sp = stateAt(traced[w - 1].trace, lp, traced[w - 1].init), sn = stateAt(traced[w].trace, ln, traced[w].init);
+        let diff = 0;
+        const regs = [];
+        for (let k = 0; k < NREG; k++) {
+          if (sp[k] === sn[k]) continue;
+          // a silent voice (gate off in both traces) does not count; its registers are rewritten before its next note
+          const r = k % 25, v = r < 21 ? Math.floor(r / 7) : -1, ctl = Math.floor(k / 25) * 25 + v * 7 + 4;
+          if (v >= 0 && !(sp[ctl] & 1) && !(sn[ctl] & 1) && quiet(w - 1, lp, ctl) && quiet(w, ln, ctl)) continue;
+          diff++;
+          regs.push(`sid${Math.floor(k / 25) + 1}.r${r}:${sp[k]}->${sn[k]}`);
+        }
+        if (best === null || diff < best.diff) best = { g, diff, regs: regs.slice(0, 16) };
+        if (diff === 0) break;
+      }
+      if (best && best.diff === 0) break;
+    }
+    splices.set(best.g, w);
+    spliceReport.push({ window: w, boundary: B, splice: best.g, stateDiff: best.diff, regs: best.regs });
+  }
+
+  // Emit
+  const out = [];
+  const emitted = new Uint8Array(NREG);
+  let owner = 0;
+  const frameBytes = new Uint32Array(totalFrames);
+  for (let g = 0; g < totalFrames; g++) {
+    const startLen = out.length;
+    if (splices.has(g)) owner = splices.get(g);
+    const tw = traced[owner];
+    const lf = local(owner, g);
+    if (g === 0 || splices.has(g)) {
+      const want = stateAt(tw.trace, lf, tw.init);
+      for (const idx of SAFE_ORDER) if (g === 0 || want[idx] !== emitted[idx]) { out.push(idx, want[idx]); emitted[idx] = want[idx]; }
+    }
+    for (const [idx, v] of framesWrites(tw.trace, lf)) if (emitted[idx] !== v) { out.push(idx, v); emitted[idx] = v; }
+    out.push(0xff);
+    frameBytes[g] = out.length - startLen;
+  }
+  out.push(0xfe);
+
+  // Wrap check: state the last window reaches at the end of the cycle vs the keyframe state.
+  let wrapDiff = null;
+  if (circular) {
+    const tl = traced[traced.length - 1];
+    const endState = stateAt(tl.trace, local(traced.length - 1, totalFrames), tl.init);
+    const startState = stateAt(traced[0].trace, local(0, 0), traced[0].init);
+    wrapDiff = [];
+    for (let k = 0; k < NREG; k++) if (endState[k] !== startState[k]) wrapDiff.push(`sid${Math.floor(k / 25) + 1}.r${k % 25}:${endState[k]}->${startState[k]}`);
+  }
+
+  const stream = Uint8Array.from(out);
+  const STREAM_OFFSET = 0x100000;
+  const image = new Uint8Array(STREAM_OFFSET + stream.length);
+  const header = image.subarray(0, 256);
+  header.set([..."SIDNOEL1"].map((c) => c.charCodeAt(0)), 0);
+  header[8] = 1;
+  const put24 = (off, v) => { header[off] = v & 255; header[off + 1] = (v >> 8) & 255; header[off + 2] = (v >> 16) & 255; };
+  put24(9, totalFrames); put24(12, STREAM_OFFSET); put24(15, stream.length); put24(18, 0x100); put24(21, 0);
+  header[24] = stream.reduce((s, b) => (s + b) & 255, 0);
+  image.set(stream, STREAM_OFFSET);
+  if (stream.length > 0xf00000) throw new Error(`stream ${stream.length} bytes exceeds 15 MB`);
+  mkdirSync(dirname(o.out), { recursive: true });
+  writeFileSync(o.out, image);
+
+  const sorted = Array.from(frameBytes).sort((x, y) => x - y);
+  const stats = {
+    frames: totalFrames, seconds: +(totalFrames / PAL_FPS).toFixed(2), streamBytes: stream.length,
+    bytesPerFrame: { mean: +(stream.length / totalFrames).toFixed(1), p99: sorted[Math.floor(sorted.length * 0.99)], max: sorted[sorted.length - 1] },
+    windows: traced.map((t) => ({ entries: [t.a, t.b], prgBytes: t.trace.compile.prg.length, worstCycles: Math.max(...t.trace.cycles) })),
+    splices: spliceReport, wrapStateDiff: wrapDiff,
+  };
+  if (o.stats) writeFileSync(o.stats, JSON.stringify(stats, null, 1));
+  const bad = spliceReport.filter((s) => s.stateDiff > 0);
+  console.log(JSON.stringify({ ...stats, windows: stats.windows.length, splices: `${spliceReport.length} (${bad.length} with state differences)`, wrapStateDiff: wrapDiff && wrapDiff.slice(0, 12) }, null, 1));
+}
+
+main();
