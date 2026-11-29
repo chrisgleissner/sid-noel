@@ -39,6 +39,11 @@ The user's verdicts so far:
   SID can accomplish whilst being truly immersive and Christmassy"; "truly astonishing, almost breathtakingly
   beautiful contrasts and truly innovative combinations"; "ensure nothing is trite, nothing is kitschy".
 
+- North star (user): "the best, most sophisticated Christmas music ever composed for the C64 - truly out of this
+  world, truly exceptional in terms of sophistication, mastery of instruments, deeply familiar with the SID music
+  history as well as the entirety of musical expression, but also approachable and immediately haunting".
+  Refinement brief: docs/briefs/refine.md.
+
 Resulting direction:
 
 - **Nothing trite, nothing kitschy:** no sleigh-bell-on-every-beat clichés, no sugary parallel thirds stacked
