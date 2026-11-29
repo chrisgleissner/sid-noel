@@ -16,6 +16,12 @@ PALETTE = bytes.fromhex(
     "000000 FFFFFF 9F4E44 6ABFC6 A057A3 5CAB5E 50459B C9D487 "
     "A1683C 6D5412 CB7E75 626262 898989 9AE29B 887ECB ADADAD"
 )
+ULTIMATE_PALETTE = bytes.fromhex(
+    "000000 f7f7f7 8d2f34 6ad4cd 9835a4 4cb442 2c29b1 efef5d "
+    "984e20 5b3800 d1676d 4a4a4a 7b7b7b 9fef93 6d6aef b2b2b2"
+)
+PALETTES = {"capture": PALETTE, "ultimate": ULTIMATE_PALETTE}
+
 # The VIC sends the left pixel in the low nibble. PNG packs it in the high nibble.
 SWAP_NIBBLES = bytes(((i & 15) << 4) | (i >> 4) for i in range(256))
 
@@ -25,17 +31,17 @@ def chunk(kind, payload):
             + struct.pack(">I", zlib.crc32(kind + payload)))
 
 
-def write_png(output, blocks, height):
+def write_png(output, blocks, height, palette=PALETTE):
     pixels = b"".join(blocks[i] for i in range(0, height, 4)).translate(SWAP_NIBBLES)
     row_bytes = WIDTH // 2
     rows = b"".join(b"\x00" + pixels[i:i + row_bytes] for i in range(0, len(pixels), row_bytes))
     header = struct.pack(">IIBBBBB", WIDTH, height, 4, 3, 0, 0, 0)
     output.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
-                       + chunk(b"PLTE", PALETTE) + chunk(b"IDAT", zlib.compress(rows))
+                       + chunk(b"PLTE", palette) + chunk(b"IDAT", zlib.compress(rows))
                        + chunk(b"IEND", b""))
 
 
-def capture_video(host, ip, port, output, count, mode, *, seconds=None, cancel=None):
+def capture_video(host, ip, port, output, count, mode, *, seconds=None, cancel=None, palette=PALETTE):
     if seconds is None and (count is None or count <= 0):
         raise ValueError("frame count must be positive")
     if seconds is not None and seconds <= 0:
@@ -99,7 +105,7 @@ def capture_video(host, ip, port, output, count, mode, *, seconds=None, cancel=N
                     name = output / f"{complete:06d}.png"
                 else:
                     name = output if count == 1 else output.with_stem(f"{output.stem}-{complete:04d}")
-                write_png(name, blocks, height)
+                write_png(name, blocks, height, palette)
                 complete += 1
                 last_saved = now
                 blocks.clear()

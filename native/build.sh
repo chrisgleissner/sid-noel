@@ -3,7 +3,7 @@ set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 image=${1:-"$root/build/music.reu"}
 image=$(realpath -e -- "$image")
-build_id=$(python3 - "$image" <<'PY'
+defines=$(python3 - "$image" <<'PY'
 from pathlib import Path
 import sys
 
@@ -11,12 +11,30 @@ with Path(sys.argv[1]).open("rb") as image:
     header = image.read(256)
 if len(header) != 256 or header[:9] != b"SIDNOEL1\x01":
     sys.exit("Expected a complete SIDNOEL1 v1 header")
-print(int.from_bytes(header[25:29], "little"))
+graphics_offset = int.from_bytes(header[18:21], "little")
+graphics_length = int.from_bytes(header[21:24], "little")
+animation = bool(graphics_length)
+if animation:
+    stream_offset = int.from_bytes(header[12:15], "little")
+    if (header[29:33] != b"ANM1" or graphics_offset != 0x10000
+            or graphics_length not in (0x10000, 0x810000)
+            or graphics_offset + graphics_length > stream_offset):
+        sys.exit("Unsupported animation layout")
+values = dict(expected_id=int.from_bytes(header[25:29], "little"),
+              animation=int(animation), graphics_length=graphics_length,
+              graphics_id=int.from_bytes(header[33:37], "little"),
+              stream_sum=header[24], border_index=0)
+print(" ".join(f"{key}={value}" for key, value in values.items()))
 PY
 )
 cd -- "$root"
 mkdir -p build
-64tass --cbm-prg --long-branch -Wall -D "expected_id=$build_id" -o build/sidnoel.prg native/player.s
+read -r -a definitions <<< "$defines"
+assembler_args=()
+for definition in "${definitions[@]}"; do
+    assembler_args+=(-D "$definition")
+done
+64tass --cbm-prg --long-branch -Wall "${assembler_args[@]}" -o build/sidnoel.prg native/player.s
 cp native/sidnoel.cfg build/sidnoel.cfg
 if [[ ! "$image" -ef build/sidnoel.reu ]]; then
     cp -- "$image" build/sidnoel.reu

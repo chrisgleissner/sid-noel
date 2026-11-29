@@ -160,7 +160,7 @@ def palette_choices(multicolor, background):
     return np.array(list(combinations(range(16), 2)))
 
 
-def fit_cells(ramp_ids, target, desired, cell_width, background):
+def fit_cells(ramp_ids, target, desired, cell_width, background, ramps=RAMPS):
     """Fit the ordered samples within each VIC-II cell's colour budget."""
     def as_cells(pixels):
         return pixels.reshape(25, 8, 40, cell_width, -1).transpose(0, 2, 1, 3, 4).reshape(
@@ -168,8 +168,8 @@ def fit_cells(ramp_ids, target, desired, cell_width, background):
 
     # When a cell cannot hold all intended colours, favour a close substitute
     # on the same ramp. Bright warm accents carry extra weight in shared cells.
-    on_ramp = np.zeros((len(RAMPS), 16), dtype=bool)
-    for index, ramp in enumerate(RAMPS):
+    on_ramp = np.zeros((len(ramps), 16), dtype=bool)
+    for index, ramp in enumerate(ramps):
         on_ramp[index, list(ramp)] = True
     palette = ULTIMATE.astype(float) / 255
     chroma = palette - PALETTE_LUMA[:, None]

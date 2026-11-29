@@ -26,6 +26,8 @@ uci_status  = $c012                  ; first two bytes from latest command
 disk_source = $c018                  ; 1 = DOS cwd, 2 = USB, 3 = SD
 rejections  = $c019                  ; candidates with an invalid/mismatched image
 active_id   = $c01a                  ; four bytes copied from the accepted header
+late_music  = $c084
+dispatch_peak = $c086
 env_matrix  = $c020                  ; ten rows of ten raw ENV3 values
 
 * = $0801
@@ -43,7 +45,7 @@ start:
 clear_debug:
     sta state,x
     inx
-    cpx #$84
+    cpx #$a0
     bne clear_debug
     ldx #0
     lda #$20
@@ -175,9 +177,11 @@ turbo_set:
     lda #0
     sta $d01a
     sta $dc0e
-    sta $dd0f
-    lda #$02
+    lda #$7f
     sta $dd0d
+    lda $dd0d
+    lda #0
+    sta $dd0f
     lda #$ff
     sta $dd06
     sta $dd07
@@ -194,6 +198,9 @@ turbo_set:
     lda #>nmi
     sta $fffb
     jsr show_picture
+.if animation != 0
+    jsr anim_init
+.endif
     ; Initial DMA is done by the first IRQ.
     lda #1
     sta first_page
@@ -209,11 +216,15 @@ turbo_set:
     sta state
     cli
 foreground:
+.if animation != 0
+    jsr animate
+.endif
     lda stop
     beq foreground
     sei
     lda #0
     sta $dc0e
+    sta $d01a
     lda $dc0d
     jsr mute
     jsr hide_picture
@@ -456,11 +467,28 @@ id_byte:
     bne id_done
     dex
     bpl id_byte
+.if animation != 0
+    ldx #18
+check_animation_id:
+    lda header+18,x
+    cmp animation_id,x
+    bne id_done
+    dex
+    bpl check_animation_id
+.else
+    lda header+21
+    ora header+22
+    ora header+23
+    bne id_done
+.endif
     lda #0
 id_done:
     rts
 
 show_picture:
+.if animation != 0
+    jsr load_art
+.endif
     ldx #5
 save_vic:
     lda picture_registers_lo,x
@@ -875,7 +903,8 @@ irq:
     pha
     lda $dc0d
     and #1
-    beq irq_exit
+    beq irq_video
+    jsr measure_dispatch
     jsr read_cycles
     stx started_lo
     sta started_hi
@@ -928,18 +957,40 @@ warm_test:
     bne compare_warm
     ldy frames
     cpy #200
-    bcc irq_exit
+    bcc irq_video
     inc warmed
-    bne irq_exit
+    bne irq_video
 compare_warm:
     cmp warm_peak+1
-    bcc irq_exit
+    bcc irq_video
     bne update_warm
     cpx warm_peak
-    bcc irq_exit
+    bcc irq_video
 update_warm:
     stx warm_peak
     sta warm_peak+1
+irq_video:
+.if animation != 0
+    lda $d019
+    and #1
+    beq irq_exit
+    sta $d019
+    lda warmed
+    beq irq_exit
+    lda raster_pending
+    beq raster_ready
+    inc video_missed
+    bne raster_ready
+    inc video_missed+1
+raster_ready:
+    lda #1
+    sta raster_pending
+    inc video_ticks
+    bne irq_exit
+    inc video_ticks+1
+    bne irq_exit
+    inc video_ticks+2
+.endif
 irq_exit:
     pla
     tay
@@ -952,7 +1003,44 @@ irq_bad_stream:
     lda #$88
     sta state
     sta stop
-    bne irq_exit
+    bne irq_video
+
+; The count is sampled shortly after IRQ entry. One raster line (64 PHI2
+; ticks) is the late threshold, including IRQ entry and telemetry overhead.
+measure_dispatch:
+    lda warmed
+    beq dispatch_done
+sample_dispatch:
+    lda $dc05
+    ldx $dc04
+    cmp $dc05
+    bne sample_dispatch
+    sta dispatch_hi
+    txa
+    sta dispatch_lo
+    sec
+    lda latch
+    sbc dispatch_lo
+    tay
+    lda latch+1
+    sbc dispatch_hi
+    bne dispatch_saturate
+    cpy dispatch_peak
+    bcc dispatch_threshold
+    sty dispatch_peak
+dispatch_threshold:
+    cpy #64
+    bcs dispatch_late
+    rts
+dispatch_saturate:
+    lda #$ff
+    sta dispatch_peak
+dispatch_late:
+    inc late_music
+    bne dispatch_done
+    inc late_music+1
+dispatch_done:
+    rts
 
 read_cycles:
     lda $dd07
@@ -1222,6 +1310,12 @@ started_hi:        .byte 0
 ended_lo:          .byte 0
 ended_hi:          .byte 0
 warmed:            .byte 0
+dispatch_lo:       .byte 0
+dispatch_hi:       .byte 0
+
+.if animation != 0
+    .include "animation.s"
+.endif
 
 
 ; Set D011 last so the picture becomes visible after color RAM is filled.
@@ -1231,14 +1325,19 @@ picture_registers_hi: .byte >picture_registers
 picture_masks:  .byte 0,0,0,0,$fc,0
 picture_values:
     .binary "../art/out/best/background.bin"
-    .byte 0,$18,$18,2,$0b
+    .byte border_index,$18,$18,2,$0b
     .cerror * - picture_values != 6, "Expected one background byte"
 vic_saved: .fill 6,0
+.if animation != 0
+picture_color = $b800
+.else
 picture_color:
     .binary "../art/out/best/color.bin"
     .cerror * - picture_color != 1000, "Expected 1000 color bytes"
+.endif
     .cerror * > ring, "Player overlaps REU buffers"
 
+.if animation == 0
 * = $4400
 picture_screen:
     .binary "../art/out/best/screen.bin"
@@ -1248,3 +1347,4 @@ picture_screen:
 picture_bitmap:
     .binary "../art/out/best/bitmap.bin"
     .cerror * - picture_bitmap != 8000, "Expected 8000 bitmap bytes"
+.endif

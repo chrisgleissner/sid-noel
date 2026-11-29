@@ -101,11 +101,17 @@ nonzero build ID match. A zero build ID always triggers a disk load, and a
 disk image must match the PRG's embedded ID. The loader checks stream bounds
 and configured REU capacity.
 
-The PRG embeds the current `art/out/best` assets at build time. During
-playback the VIC uses bank `$4000–$7FFF`, with screen at `$4400`, bitmap at
-`$6000`, and the converter's colour bytes in colour RAM. The border is black.
-Playback REU transfers belong to the IRQ. The idle foreground loop can later
-submit graphics work to the IRQ through a mailbox.
+Music-only images use the embedded `art/out/best` artwork. A release
+packaged with `art/animate.py` loads the graded artwork and effects from
+REU. Both use VIC bank `$4000–$7FFF`, screen `$4400`, bitmap `$6000`, and
+colour RAM. In an animated release, raster line 251 posts work to the main
+loop after the 200-tick music warmup. The CIA music IRQ preempts the work
+and services music first if both sources assert. Graphics masks IRQs only
+for the 512-byte REU transfer and setup, with at least 1,024 PHI2 ticks left
+on the CIA timer and a guard interval after reload. The bitmap updates
+finish in vertical blank. Select `C64U Turbo Registers` on the C64U or
+`U64 Turbo Registers` on Ultimate 64. Without register turbo the animated
+image displays its static base.
 
 The 1,000-frame proof score is PAL-tuned. Ten triangle/pulse voices enter at
 50-tick intervals and retrigger every 100 ticks while active. The chord returns
@@ -115,12 +121,12 @@ the 295-write reference keyframe. It fetches 256-byte pages into a two-page
 RAM ring and restarts at `$FE` in the same tick. The initial keyframe runs with the volume
 nibbles at zero, then the startup volume ceiling rises by one per tick. The
 timer latch is `$4CC7` for PAL (50.124542 Hz) and `$4FB3` for NTSC
-(50.123848 Hz). REU page transfers during playback belong to the IRQ.
+(50.123848 Hz). The music IRQ owns its REU page transfers.
 
 ### REST telemetry
 
 The startup and stop messages remain at `$0400`. Multi-byte fields are little-endian.
-Read using `curl -fsS 'http://c64u/v1/machine:readmem?address=C000&length=132' | xxd -g1`.
+Read using `curl -fsS 'http://c64u/v1/machine:readmem?address=C000&length=152' | xxd -g1`.
 
 | Address | Field |
 | --- | --- |
@@ -139,6 +145,9 @@ Read using `curl -fsS 'http://c64u/v1/machine:readmem?address=C000&length=132' |
 | `$C019` | Rejected disk images |
 | `$C01A–$C01D` | Accepted stream build ID |
 | `$C020–$C083` | Raw 10 × 10 ENV3 matrix, in stream SID order for both axes |
+| `$C084–$C086` | 16-bit settled music IRQ lateness count (≥64 PHI2 ticks) followed by peak sampled dispatch delay, saturating at 255 |
+| `$C087–$C08F` | Pending raster flag, 24-bit raster posts, 24-bit completed graphics updates, and 16-bit replaced posts |
+| `$C090–$C097` | 16-bit peak elapsed render time, best 512-byte REU fetch, 1,024-store CPU benchmark, and render completions inside the visible picture |
 
 ### Cycle 1 C64 Ultimate proof
 
@@ -252,3 +261,49 @@ and use the capture script's fixed RGB palette.
 [WAV](../capture/out/cycle2-reference/audio.wav) ·
 [Video frame](../capture/out/cycle2-reference/frames/000000.png) ·
 [File-browser telemetry](../capture/out/ref-turbo-60/browser.json)
+
+### Animated release layout
+
+`art/animate.py` takes a music REU image and repacks its stream byte for
+byte. A normal reference render can still target `$100000`. The standalone
+packager moves the stream to `$820000`, updates the v1 header offsets, and
+preserves its stream checksum and build ID. `ANM1` at header offset 29
+and the graphics CRC32 at 33 identify the artwork for resident-image reuse.
+
+| REU range | Content |
+| --- | --- |
+| `$000000–$0000FF` | SIDNOEL1 v1 header |
+| `$010000–$01FFFF` | Artwork planes, fire scatter addresses, window mask, candle and tree tables, and weather thresholds |
+| `$020000–$81FFFF` | 64 directed fire clips × 256 frames × 512 bytes |
+| `$820000–$E1FFFF` | Capacity for up to 6 MiB of SID stream, with 1.875 MiB left in a 16 MiB REU |
+
+The header records graphics offset `$010000` and length `$810000`. Each
+frame sits on a 512-byte boundary, avoiding the REU 512 KiB rollover. The
+snow-only hardware probe has no fire clips and leaves music at `$100000`.
+
+## Visual
+
+Candidate C remains the source. The animated grade uses a fixed
+screen-space threshold tile, a compressed shadow curve and a brown/green
+needle ramp. It removes the brightest painted streaks from the open sky.
+Three procedural snow layers use fractional positions, differing fall
+speeds, a drifting wind target, and a 32-bit Galois LFSR. The window and
+chair mask clips every flake. The nearest layer has a two-row trail.
+
+Fire curls and rises in a 640×400 source crop before quantisation to its
+VIC cells. The REU stores 16,384 texture frames, about 327 seconds at 50 fps.
+The player chooses between eight compatible successor clips at each branch.
+The packer checks exact agreement at every join, including the precomputed
+hearth, rug and mantel light levels. The fire quantiser has a fixed spatial
+threshold and a small temporal deadband. Candles have independent
+interpolated noise traces for sway and brightness, with changing phase
+speeds. Fifteen tree lights run on independent phases, and moonlight
+advances through fixed window-cell thresholds over about four minutes.
+
+The C64U's black hardware border uses the dominant edge tone. The board's
+REST video settings and the published C64U/U64 video controls expose scan
+resolution and scanlines, with no documented 320×200 crop. The release
+capture crops the 384×272 VIC stream at `(32, 35)` to 320×200 and scales
+it 4× with nearest neighbour. No overscan sprites are needed for the video.
+[Commodore C64U guide](https://downloads.commodore-international.com/documentation/C64U/c64u-user-guide-1st-edition.pdf) ·
+[Ultimate 64 guide](https://1541u-documentation.readthedocs.io/en/latest/ultimate64-manual.html)

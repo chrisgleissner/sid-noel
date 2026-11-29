@@ -68,12 +68,46 @@ def line_beats(events) -> F:
     return sum((d for _, d in events), F(0))
 
 
-def to_groove(events, bar_beats: F | None = None, transpose: int = 0) -> tuple[float, str]:
+def to_groove_frames(events, frame: F, transpose: int = 0) -> tuple[float, list]:
+    """Frame-accurate groove: entries of one video frame for rests and ties, notes as {note, len} objects.
+
+    SIDWave checks the hard-restart minimum (3 frames) against a note's own entry, so a fine grid with ties fails;
+    a note object with `len` occupies its whole duration as one entry.
+    """
+    out = []
+    for tok, d in events:
+        if tok in ("(", ")", "|"):
+            continue
+        n = d / frame
+        if n.denominator != 1:
+            raise ValueError(f"duration {d} is not a whole number of frames")
+        n = int(n)
+        if tok in ("r", "-"):
+            out += ["-"] * n
+        elif tok == "~":
+            out += ["~"] * n
+        else:
+            t = transpose_token(tok, transpose)
+            obj = {}
+            if t.startswith("/"):
+                obj["portamento"] = 3
+                t = t[1:]
+            if "@" in t:
+                t, obj["inst"] = t.split("@", 1)
+            if t.endswith("!"):
+                t = t[:-1]  # accents are not available on note objects; levels carry the dynamics
+            out.append({"note": t, "len": float(d), **obj})
+    return float(frame), out
+
+
+def to_groove(events, bar_beats: F | None = None, transpose: int = 0, frame: F | None = None) -> tuple[float, str]:
     """Events -> (length per entry in beats, SIDWave groove text). Notes longer than the grid become ties."""
     durs = [d for t, d in events if d > 0]
     g = durs[0]
     for d in durs[1:]:
         g = F(math.gcd(g.numerator * d.denominator, d.numerator * g.denominator), g.denominator * d.denominator)
+    if frame is not None and g < 3 * frame:
+        return to_groove_frames(events, frame, transpose)
     toks = []
     pos = F(0)
     for tok, d in events:
@@ -180,6 +214,20 @@ def voice(sym: str, n: int, prev: list[int] | None, lo: int, hi: int, drop_root=
                 alt = [p for p in order[:n] if p != a] + rest[:1]
                 if len(alt) == n and alt not in cand_sets:
                     cand_sets.append(alt)
+    # Variants without tones a semitone away from notes that sound against the chord (melody, other parts)
+    apcs = {a % 12 for a in (avoid or [])}
+    clash = lambda p: any((p - q) % 12 in (1, 11) for q in apcs)
+    if apcs:
+        for base in list(cand_sets):
+            bad = [p for p in base if clash(p)]
+            if bad:
+                good = [p for p in base if not clash(p)]
+                extra = [p for p in pool if p not in good and not clash(p)]
+                alt = good + extra[: n - len(good)]
+                while len(alt) < n and good:
+                    alt.append(good[len(alt) % len(good)])  # double a safe tone in another octave
+                if len(alt) == n and alt not in cand_sets:
+                    cand_sets.append(alt)
     best_all, best_all_cost = None, None
     for cs in cand_sets:
         try:
@@ -227,7 +275,7 @@ def _voice_search(order, n, prev, lo, hi, top, avoid):
             cost += sum(8 for a in range(len(notes)) for b in range(a + 1, len(notes)) if (notes[b] - notes[a]) in (1, 13, 25)) * 5
             # low-interval limit: avoid thirds below ~E3
             cost += sum(4 for a, g in zip(notes, gaps) if a < 52 and g < 5)
-            cost += sum(6 for a in notes for b in avoid if abs(a - b) in (1, 13, 25))
+            cost += sum(40 for a in notes for b in avoid if abs(a - b) in (1, 13, 25))
             if best_cost is None or cost < best_cost:
                 best, best_cost = notes, cost
             return
@@ -368,7 +416,7 @@ class Section:
         need = self.bar_beats * self.bars
         if check and total != need:
             raise ValueError(f"section {self.name} role {role}: line lasts {total} beats, section needs {need}")
-        length, groove = to_groove(events, self.bar_beats, transpose)
+        length, groove = to_groove(events, self.bar_beats, transpose, frame=getattr(self.score, 'frame', None))
         vid = self.score.role_voice[role]
         self.score.count += 1
         pname = f"p{self.score.count}"

@@ -42,3 +42,18 @@ The cycle 2 comparison also puts Candidates A and C side by side. Its middle row
 replays the cycle 1 multicolour diffusion binaries with the Ultimate palette
 so both conversion rows use the same display colours. The cycle 1 archive
 shows the original Pepto previews.
+
+## Native animation package
+
+```sh
+.venv/bin/python art/animate.py build/ref.reu build/animation.reu
+native/build.sh build/animation.reu
+```
+
+The packager uses the lossless Candidate C master and preserves the supplied
+score bytes. It writes the revised bitmap and effect tables at REU `$010000`,
+the fire clips at `$020000`, and the music stream at `$820000`. Copy the
+three files named `sidnoel` in `build/` into the release directory on USB
+or SD. Use a 16 MiB REU and the platform's turbo register mode.
+
+[Native REU layout and capture evidence](../docs/STATE.md#animated-release-layout)

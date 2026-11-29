@@ -63,7 +63,7 @@ def set_configs(host, settings):
 
 def telemetry(host):
     begin = time.monotonic()
-    data = rest(host, "machine:readmem?address=C000&length=132")
+    data = rest(host, "machine:readmem?address=C000&length=152")
     end = time.monotonic()
     return dict(when=(begin + end) / 2, request_seconds=end - begin, state=data[0],
                 frames=int.from_bytes(data[1:4], "little"), wraps=int.from_bytes(data[4:6], "little"),
@@ -74,7 +74,16 @@ def telemetry(host):
                 config_attempts=data[20:24].hex(" "),
                 disk_source={0: None, 1: "cwd", 2: "usb", 3: "sd"}.get(data[24], data[24]),
                 image_rejections=data[25], build_id=f"{int.from_bytes(data[26:30], 'little'):08x}",
-                env_matrix=[data[i:i + 10].hex(" ") for i in range(32, 132, 10)])
+                env_matrix=[data[i:i + 10].hex(" ") for i in range(32, 132, 10)],
+                late_music=int.from_bytes(data[132:134], "little"),
+                music_dispatch_peak=data[134],
+                video_ticks=int.from_bytes(data[136:139], "little"),
+                video_updates=int.from_bytes(data[139:142], "little"),
+                video_missed=int.from_bytes(data[142:144], "little"),
+                render_peak=int.from_bytes(data[144:146], "little"),
+                dma_512_ticks=int.from_bytes(data[146:148], "little"),
+                cpu_1024_store_ticks=int.from_bytes(data[148:150], "little"),
+                video_overrun=int.from_bytes(data[150:152], "little"))
 
 
 def wait_for_player(host):
@@ -110,7 +119,7 @@ def upload_release(host, directory, prg, reu, cfg):
 
 
 @contextmanager
-def playback_settings(host, cfg, speed):
+def playback_settings(host, cfg, speed, mode=None):
     config = ConfigParser(interpolation=None)
     config.optionxform = str
     with cfg.open() as source:
@@ -118,16 +127,21 @@ def playback_settings(host, cfg, speed):
     keys = {store: list(config[store]) for store in config.sections()}
     keys.setdefault(TURBO, [])
     keys[TURBO] = set(keys[TURBO]) | {"CPU Speed", "Turbo Control"}
+    if mode is not None:
+        keys[TURBO].add("System Mode")
     original = snapshot(host, keys)
-    mode, cpu_speed = SPEEDS[speed]
+    control, cpu_speed = SPEEDS[speed]
+    settings = {"CPU Speed": cpu_speed, "Turbo Control": control}
+    if mode is not None:
+        settings["System Mode"] = mode.upper()
     try:
-        set_configs(host, {TURBO: {"CPU Speed": cpu_speed, "Turbo Control": mode}})
+        set_configs(host, {TURBO: settings})
         yield original
     finally:
         set_configs(host, original)
         if snapshot(host, keys) != original:
             raise RuntimeError("RAM settings differ after restore")
-        print("SID addressing, mixer and turbo RAM settings restored", flush=True)
+        print("Original RAM settings restored and verified", flush=True)
 
 
 @contextmanager

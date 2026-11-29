@@ -12,28 +12,32 @@ import tempfile
 from threading import Event
 
 from capture_audio import capture_audio
-from capture_video import capture_video
+from capture_video import PALETTES, capture_video
 from prove import (ROOT, SPEEDS, device_lock, interrupted, playback_settings, playing,
                    telemetry, upload_release)
 
 
 def record(args, prg, cfg, output):
-    with playback_settings(args.host, cfg, args.speed):
+    with playback_settings(args.host, cfg, args.speed, args.mode):
         with playing(args.host, prg) as start:
             mode = "pal" if start["latch"] == 0x4cc7 else "ntsc"
+            if args.mode is not None and mode != args.mode:
+                raise RuntimeError(f"requested {args.mode.upper()}, player detected {mode.upper()}")
             cancel = Event()
             with ThreadPoolExecutor(max_workers=1) as pool:
                 video = None
                 if args.video:
                     video = pool.submit(capture_video, args.host, args.ip, 11000,
-                                        output / "frames", None, mode, seconds=args.seconds, cancel=cancel)
+                                        output / "frames", None, mode, seconds=args.seconds, cancel=cancel,
+                                        palette=PALETTES[args.palette])
                 try:
                     audio = capture_audio(args.host, args.ip, 11001, output / "audio.wav",
                                           args.seconds, mode)
                     report = dict(reu=str(args.reu), speed=args.speed, requested_seconds=args.seconds,
-                                  start=start, end=telemetry(args.host), audio=audio)
+                                  mode=mode, palette=args.palette, start=start, audio=audio)
                     if video is not None:
                         report["video"] = video.result()
+                    report["end"] = telemetry(args.host)
                 finally:
                     cancel.set()
     report["settings_restored"] = True
@@ -51,6 +55,8 @@ def main():
     parser.add_argument("--speed", choices=SPEEDS, default="turbo")
     parser.add_argument("--seconds", type=float, required=True)
     parser.add_argument("--video", action="store_true")
+    parser.add_argument("--palette", choices=PALETTES, default="capture")
+    parser.add_argument("--mode", choices=("pal", "ntsc"), help="set video standard temporarily in RAM")
     parser.add_argument("--output", type=Path, help="new directory for the recording and report")
     args = parser.parse_args()
     if not math.isfinite(args.seconds) or args.seconds <= 0:

@@ -20,11 +20,13 @@ Last update: 2026-11-29 (Claude)
 
 - [x] Vocabulary, instrument library, arranger, symbolic analysis, per-SID level tool
 - [x] Reference score draft (Embers, Hearth theme, Silent Night 12/8, First Noel, Window); refinement 1 done
-- [ ] First hardware recording of the reference (C64U), with picture
+- [x] First hardware recording of the reference v1 (C64U, 60 s, picture, zero packet loss); user verdict: trite
+- [~] Reference v2 (music/score2.py): calm 68 BPM, rolled EP, counter-lines, phrase dynamics, Silent Night 3/4,
+      frame-accurate micro-timing (note objects with len; SIDWave rejects 1-frame grids with ties)
 - [ ] Hardware level calibration: UltiSID vs ARMSID (vs 6581 on U64) per-SID levels
 - [ ] Composition review cycle 1 against the rubric below; up to 4 refinement cycles
-- [~] Static picture: art cycle 3, gradients and depth (Codex)
-- [ ] Animation: fire, embers, sparks, snow, candles, tree lights, local light (Codex)
+- [x] Static picture art cycle 3 (dithered gradients); shadows noisy, tree lost green: folded into animation brief
+- [~] Animation engine, filmic 50/60 Hz, borderless video crop (Codex, docs/briefs/animation-engine.md)
 - [ ] Independent cross-model review 1 (Codex reviews music and visuals)
 
 ## Phase C: full 45-minute cycle
@@ -38,8 +40,9 @@ Last update: 2026-11-29 (Claude)
 
 - [ ] Full-cycle hardware recording on C64U (doubles as long-run test); U64 check
 - [ ] **Composition review gate passed** (below), then:
-- [ ] YouTube master video (hardware capture, 4K presentation), thumbnail, title, description, credits
-- [ ] Commands for 6-cycle and 11-cycle editions
+- [ ] YouTube master: 4 h 30 min video (6 repeats of the 45-minute cycle), cropped borderless picture, from a
+      hardware capture; thumbnail, title, description, credits (user uploads)
+- [ ] Commands for the 45-minute edition
 - [ ] Release package (PRG, REU image, cfg, README, checksums); independent review 3
 - [x] Private GitHub repo https://github.com/chrisgleissner/sid-noel created and pushed (user request); push after each milestone
 
@@ -62,6 +65,10 @@ user's listening when available. I cannot hear the music: verdicts on mood and b
 and are labelled as such.
 
 ## Log
+
+- 2026-11-29: User feedback: music trite/MIDI-like; picture needs filmic 50/60 Hz animation, no borders, no
+  repetition. Expression layer (music/expr.py) and new reference (music/score2.py) in progress; animation engine
+  brief issued to Codex. Final deliverable: 4 h 30 min YouTube video (6 cycles); YouTube cannot loop on the uploader's side.
 
 - 2026-11-29: U64 Elite reachable (fw 3.15a, REU 16 MB, UCI on; one 6581 in socket 1, socket 2 empty, so 9 SIDs). Private repo created and pushed.
 

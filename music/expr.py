@@ -1,0 +1,268 @@
+"""Expressive arranging layer on top of tools/arrange.py.
+
+Parts are composed as continuous lines over a whole piece (blocks of bars with one meter each), then:
+- chord onsets on the keyboard voices are rolled (each higher voice a few video frames later),
+- melodic voices get small, seeded micro-delays (never earlier than the grid, so bars stay aligned),
+- every block is cut into short timeline sections whose per-voice levels follow dynamic curves,
+  which turns SIDWave's per-attack sustain scaling into phrase-level crescendo and diminuendo.
+
+All times are Fractions of a beat. One video frame is 1/FPB beat.
+"""
+from fractions import Fraction as F
+import random
+import re
+
+from arrange import parse_line, voice_progression, progression, apply_rhythm, midi, name
+
+NOTE = re.compile(r"^/?[A-G][#b]?-?\d!?(@\w+)?$")
+
+
+def is_note(tok):
+    return bool(NOTE.match(tok))
+
+
+def to_abs(events):
+    """(token, dur) list -> [(start, dur, token)] for notes only, plus the total length. Ties extend notes."""
+    out, pos = [], F(0)
+    for tok, d in events:
+        if tok in ("(", ")", "|"):
+            continue
+        if tok == "~" and out and out[-1][0] + out[-1][1] == pos:
+            s, dd, t = out[-1]
+            out[-1] = (s, dd + d, t)
+        elif is_note(tok):
+            out.append((pos, d, tok))
+        pos += d
+    return out, pos
+
+
+def from_abs(notes, total, slurs=None):
+    """[(start, dur, token)] -> (token, dur) list with rests between notes; notes are clipped to the next onset."""
+    notes = sorted(notes)
+    ev, pos = [], F(0)
+    for i, (s, d, t) in enumerate(notes):
+        end = min(s + d, notes[i + 1][0] if i + 1 < len(notes) else total, total)
+        if s >= total or end <= s:
+            continue
+        if s > pos:
+            ev.append(("r", s - pos))
+        ev.append((t, end - s))
+        pos = end
+    if pos < total:
+        ev.append(("r", total - pos))
+    return ev
+
+
+def delay_onsets(events, delays, legato=True):
+    """Shift note onsets later by delays[i] (beats). With legato the previous note is extended to the new onset."""
+    notes, total = to_abs(events)
+    out = []
+    for i, (s, d, t) in enumerate(notes):
+        dl = delays[i] if i < len(delays) else F(0)
+        if s + dl >= s + d:  # never delay past the note's own end
+            dl = F(0)
+        out.append([s + dl, d - dl, t])
+    if legato:
+        for i in range(len(out) - 1):
+            s, d, t = out[i]
+            orig_end = notes[i][0] + notes[i][1]
+            if orig_end == notes[i + 1][0]:  # the notes were contiguous: keep them contiguous
+                out[i][1] = out[i + 1][0] - s
+    return from_abs([tuple(x) for x in out], total)
+
+
+class Piece:
+    """A piece of consecutive blocks. Each block has a meter, a bar count and lines per role."""
+
+    def __init__(self, fpb, seed=1):
+        self.fpb = fpb
+        self.frame = F(1, fpb)
+        self.blocks = []
+        self.rng = random.Random(seed)
+
+    def block(self, name, bars, meter=4, seg=2):
+        b = Block(self, name, bars, meter, seg)
+        self.blocks.append(b)
+        return b
+
+    def humanize(self, events, max_frames=1, accent_late=0):
+        """Random 0..max_frames delays per note; notes marked by accent_late get extra lateness (rubato peaks)."""
+        notes, _ = to_abs(events)
+        delays = [self.frame * self.rng.randint(0, max_frames) for _ in notes]
+        return delay_onsets(events, delays)
+
+    def emit(self, score):
+        for b in self.blocks:
+            b.emit(score)
+
+
+class Block:
+    def __init__(self, piece, name, bars, meter, seg):
+        self.piece, self.name, self.bars, self.meter, self.seg = piece, name, bars, meter, seg
+        self.lines = {}      # role -> events
+        self.fx = {}         # role -> pattern fx
+        self.curves = {}     # role -> [(bar, level)] breakpoints, level 1-15
+        self.section_opts = {}
+
+    @property
+    def bar_beats(self):
+        m = self.meter
+        if isinstance(m, int):
+            return F(m)
+        n, d = str(m).split("/")
+        return F(int(n) * 4, int(d))
+
+    @property
+    def beats(self):
+        return self.bar_beats * self.bars
+
+    def line(self, role, text_or_events, unit=F(1), inst=None, fx=None, human=0):
+        ev = parse_line(text_or_events, unit) if isinstance(text_or_events, str) else list(text_or_events)
+        ev = [e for e in ev if e[0] != "|"]
+        if inst:
+            ev = [(t + "@" + inst if is_note(t) and "@" not in t else t, d) for t, d in ev]
+        total = sum(d for _, d in ev)
+        if total != self.beats:
+            raise ValueError(f"block {self.name} role {role}: {total} beats, block needs {self.beats}")
+        if human:
+            ev = self.piece.humanize(ev, human)
+        self.lines[role] = self._fit(ev)
+        if fx:
+            self.fx[role] = fx
+        return self
+
+    def _fit(self, ev):
+        """Keep every note, rest and section-crossing tie fragment at least 3 frames long, so the SIDWave hard
+        restart (2 frames before an attack) always fits: onsets just after a section boundary move onto it, notes
+        that would spill 1-2 frames into the next section end at the boundary, short rests are absorbed."""
+        fr = self.piece.frame
+        m = 3 * fr
+        segb = self.bar_beats * self.seg
+        notes, total = to_abs(ev)
+        fixed = []
+        for s, d, t in notes:
+            e = s + d
+            off = s % segb
+            if 0 < off < m:
+                s = s - off
+            eoff = e % segb
+            if 0 < eoff < m and e - eoff > s:
+                e = e - eoff
+            fixed.append([s, e, t])
+        fixed.sort()
+        for i in range(len(fixed) - 1):  # absorb short gaps into the previous note
+            if 0 < fixed[i + 1][0] - fixed[i][1] < m:
+                fixed[i][1] = fixed[i + 1][0]
+        if fixed and 0 < fixed[0][0] < m:
+            fixed[0][0] = F(0)
+        out = from_abs([(s, e - s, t) for s, e, t in fixed if e - s >= m], total)
+        # a trailing rest shorter than m at the end of the block: extend the previous note
+        if len(out) >= 2 and out[-1][0] == "r" and out[-1][1] < m and is_note(out[-2][0]):
+            out[-2] = (out[-2][0], out[-2][1] + out[-1][1])
+            out.pop()
+        return out
+
+    def dyn(self, role_or_roles, *points):
+        """Dynamic curve: dyn("lead", (0, 8), (4, 11), (8, 7)) = level 8 at bar 0, 11 at bar 4, 7 at bar 8."""
+        roles = [role_or_roles] if isinstance(role_or_roles, str) else role_or_roles
+        for r in roles:
+            self.curves[r] = list(points)
+        return self
+
+    def level_at(self, role, bar):
+        pts = self.curves.get(role)
+        if not pts:
+            return None
+        if bar <= pts[0][0]:
+            return pts[0][1]
+        for (b0, l0), (b1, l1) in zip(pts, pts[1:]):
+            if b0 <= bar <= b1:
+                return l0 + (l1 - l0) * (bar - b0) / (b1 - b0)
+        return pts[-1][1]
+
+    def emit(self, score):
+        bb = self.bar_beats
+        start = 0
+        k = 0
+        while start < self.bars:
+            n = min(self.seg, self.bars - start)
+            levels = {}
+            for role in self.curves:
+                a, b = self.level_at(role, start), self.level_at(role, start + n)
+                vid = score.role_voice[role]
+                a, b = max(1, round(a)), max(1, round(b))
+                levels[f"v{vid}"] = a if a == b else {"from": a, "to": b}
+            sec = score.section(f"{self.name}-{k}", n, meter=self.meter, levels=levels or None, **self.section_opts)
+            lo, hi = bb * start, bb * (start + n)
+            for role, ev in self.lines.items():
+                cut = slice_events(ev, lo, hi)
+                if all(t in ("r", "~") for t, _ in cut):
+                    if all(t == "r" for t, _ in cut):
+                        continue
+                sec.part(role, cut, fx=self.fx.get(role))
+            start += n
+            k += 1
+
+
+def slice_events(events, lo, hi):
+    """Events between beat lo and hi; a note crossing lo continues as ties (no new attack)."""
+    out, pos = [], F(0)
+    for tok, d in events:
+        s, e = pos, pos + d
+        pos = e
+        if e <= lo or s >= hi:
+            continue
+        a, b = max(s, lo), min(e, hi)
+        if s < lo and tok not in ("r", "-"):
+            out.append(("~", b - a))
+        else:
+            out.append((tok, b - a))
+    # slur markers are dropped by to_abs-based processing; keep only timed tokens
+    return [(t, d) for t, d in out if d > 0]
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Keyboard: rolled voicings with rhythm cells
+
+def sounding_per_chord(prog, lines):
+    """For each chord of prog, the MIDI notes of the given lines that sound during it (to keep voicings clear)."""
+    items = progression(prog)
+    notes = []
+    for ev in lines:
+        ab, _ = to_abs(ev)
+        notes += [(s, d, midi(re.sub(r"[/!]|@\w+", "", t))) for s, d, t in ab]
+    out, pos = [], F(0)
+    for sym, beats in items:
+        out.append(sorted({m for s, d, m in notes if s < pos + beats and s + d > pos}))
+        pos += beats
+    return out
+
+
+def rolled_keys(piece, prog, rhythms, n, lo, hi, start=None, roll=2, unit=F(1, 2), spread=1, avoid=None):
+    """Voice a progression on n voices; rhythms is one rhythm string per chord ("x:3 x:1" in units, r = rest).
+
+    Returns (lines per voice low->high, last voicing). Voice k's onsets are delayed by k*roll frames plus a
+    random 0..spread frames on the whole chord, like a pianist's hand.
+    """
+    v = voice_progression(progression(prog), n, midi(lo), midi(hi), start=start, avoid=avoid)
+    lines = [[] for _ in range(n)]
+    rh_iter = iter(rhythms)
+    for sym, beats, notes in v:
+        if notes is None:
+            for k in range(n):
+                lines[k].append(("r", beats))
+            continue
+        rh = next(rh_iter)
+        parts = apply_rhythm([(sym, beats, notes)], rh, unit)
+        for k in range(n):
+            lines[k] += parts[k]
+    last = [x[2] for x in v if x[2] is not None]
+    out = []
+    chord_jitter = None
+    for k, ev in enumerate(lines):
+        notes, _ = to_abs(ev)
+        if chord_jitter is None:
+            chord_jitter = [piece.rng.randint(0, spread) for _ in range(len(notes) + 64)]
+        delays = [piece.frame * (k * roll + chord_jitter[i % len(chord_jitter)]) for i in range(len(notes))]
+        out.append(delay_onsets(ev, delays))
+    return out, (last[-1] if last else start)
