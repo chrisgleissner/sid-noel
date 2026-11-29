@@ -307,3 +307,51 @@ capture crops the 384×272 VIC stream at `(32, 35)` to 320×200 and scales
 it 4× with nearest neighbour. No overscan sprites are needed for the video.
 [Commodore C64U guide](https://downloads.commodore-international.com/documentation/C64U/c64u-user-guide-1st-edition.pdf) ·
 [Ultimate 64 guide](https://1541u-documentation.readthedocs.io/en/latest/ultimate64-manual.html)
+
+### C64 Ultimate animation proof
+
+```sh
+.venv/bin/python art/animate.py build/ref.reu build/animation.reu
+python3 capture/play.py --reu build/animation.reu --seconds 122 --video --mode pal --palette ultimate --output capture/out/anim/pal
+python3 capture/play.py --reu build/animation.reu --seconds 24 --video --mode ntsc --palette ultimate --output capture/out/anim/ntsc
+.venv/bin/python capture/export_animation.py capture/out/anim/pal build/animation.reu capture/out/anim
+```
+
+The packaged image matched all 603,257 bytes of the reference SID stream,
+build `79123ed3`. The physical C64U returned ENV3 bitmap `$03FF` and turbo
+readback `$0F` in each standard. Capture restored and read back the
+original RAM settings, including PAL mode after the NTSC run.
+
+| Measurement | PAL | NTSC |
+| --- | ---: | ---: |
+| Complete video frames / observed receive span | 6,115 / 121.995 s | 1,436 / 23.999 s |
+| Observed video frame rate | 50.125 Hz | 59.836 Hz |
+| Observed music tick rate from REST counters | 50.118 Hz | 50.127 Hz |
+| Missing video frames, lost audio packets, missed raster updates | 0 / 0 / 0 | 0 / 0 / 0 |
+| Settled late music IRQs (≥64 PHI2 ticks) / max dispatch delay | 0 / 2 ticks | 0 / 45 ticks |
+| Settled maximum music IRQ body | 135 ticks | 136 ticks |
+| Peak render elapsed / time until the conservative visible-area cutoff | 851 / 6,867 ticks | 1,834 / 3,900 ticks |
+| Visible-area render overruns | 0 | 0 |
+| 512-byte REU fetch including setup | 132 ticks, 3.82 MB/s | 136 ticks, 3.85 MB/s |
+| Benchmark of 1,024 unrolled RAM stores | 69 ticks | 69 ticks |
+| Extrapolated raw stores per video frame / in the render window | 292k / 102k | 254k / 58k |
+
+The store extrapolation assumes uninterrupted turbo and serves as an upper
+bound. The render peak includes real writes, REU setup and stall, the DMA
+guard wait, and music preemption. The PAL recording had zero changed color
+indices in 53,088 static pixels across all 6,114 adjacent-frame comparisons.
+Mean changed fractions per frame were 1.075% in the fire, 0.539% in the
+window, 0.055% in the tree, and 0.032% on the hearth and rug. Every adjacent
+pair had a visible picture change. All 512 permitted fire-clip joins match
+byte for byte.
+
+VIC multicolour still resolves horizontal detail in two-pixel steps. The
+window's moonlight changes at cell granularity. Physical verification
+covered the C64 Ultimate.
+
+[PAL capture report](../capture/out/anim/pal/report.json) ·
+[NTSC capture report](../capture/out/anim/ntsc/report.json) ·
+[Temporal metrics](../capture/out/anim/motion.json) ·
+[16-frame contact sheet](../capture/out/anim/contact.png) ·
+[Lossless 50 fps RGB](../capture/out/anim/fireplace-lossless.mkv) ·
+[MP4 preview](../capture/out/anim/fireplace-preview.mp4)

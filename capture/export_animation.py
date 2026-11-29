@@ -124,14 +124,19 @@ def export(recording, output, crop, report):
     left, top, *_ = crop
     frame_rate = (report["video"]["complete"] - 1) / report["video"]["wall_seconds"]
     scale = 50 / frame_rate
-    offset = (report["audio"]["first_monotonic"] - report["video"]["first_monotonic"]) / scale
-    video = f"crop=320:200:{left}:{top},scale=1280:800:flags=neighbor,setsar=1"
-    sound = f"atempo={scale:.8f},apad"
+    offset = report["audio"]["first_monotonic"] - report["video"]["first_monotonic"]
+    video = f"format=rgb24,crop=320:200:{left}:{top}:exact=1,scale=1280:800:flags=neighbor,setsar=1"
+    tempo = f"atempo={scale:.8f}"
+    if offset < 0:
+        sound = f"atrim=start={-offset:.8f},asetpts=PTS-STARTPTS,{tempo},apad"
+    else:
+        delay = round(offset * round(report["audio"]["sample_rate"]) / scale)
+        sound = f"{tempo},adelay={delay}S:all=1,apad"
     duration = report["video"]["complete"] / 50
     base = ["ffmpeg", "-hide_banner", "-loglevel", "warning", "-nostdin",
             "-stats", "-stats_period", "5", "-filter_threads", "2",
             "-framerate", "50", "-i", str(recording / "frames/%06d.png"),
-            "-itsoffset", str(offset), "-i", str(recording / "audio.wav"),
+            "-i", str(recording / "audio.wav"),
             "-map", "0:v:0", "-map", "1:a:0", "-vf", video, "-af", sound,
             "-t", f"{duration:.3f}", "-threads", "6"]
     formats = {

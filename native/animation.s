@@ -398,7 +398,7 @@ flake_pixel:
 flake_done:
     rts
 
-; 32-bit Galois LFSR with a primitive polynomial.
+; 32-bit Galois LFSR. This seed repeats after 21,691,754 bit steps.
 random_byte:
     ldy #8
 random_bit:
