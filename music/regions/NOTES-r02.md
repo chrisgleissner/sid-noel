@@ -41,4 +41,8 @@ O Tannenbaum (checked against the LilyPond score on the English Wikipedia page, 
 
 ## Known weaknesses
 
-- (render and loudness check pending at the time of writing; see report)
+- Render: exit 0 (one window needed the renderer's automatic player-fault avoidance). Preview: 300 s, peak 0.87
+  after the preview's normalisation, -34 dB overall (v4 reference -35 dB), 8 s windows between -33 and -39 dB.
+- Wenceslas is in plain quarter notes at 68 BPM and can feel stately; the clarinet statement relies on the
+  accompaniment for motion.
+- Not heard by a human yet: the balance of the bells against the lead in wenceslas2 and tannenbaum2 is a guess.

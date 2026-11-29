@@ -44,6 +44,9 @@ Hark! The Herald Angels Sing (from the LilyPond score on the English Wikipedia p
 
 ## Known weaknesses
 
-- See the report for render and loudness results.
+- Render: exit 0 (one window needed the renderer's automatic player-fault avoidance). Preview: 300 s, peak 0.86
+  after normalisation, -33.6 dB overall (v4 -35 dB), 8 s windows between -32 and -40 dB; the quietest windows
+  are the intro and the music-box start of noel2, by design.
+- Hark is a fanfare by nature; it is calmed by register and dynamics, not by changing the tune.
 - The intro and coda have no melody of their own beyond the motifs; the coda is short (4 bars) to keep the region
   at 342 beats.
