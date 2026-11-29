@@ -617,12 +617,9 @@ native/upic/build.sh build/upic/scene.reu build/upic/scene.prg
   bytes, 768 frames 11,468,800, 512 frames 13,172,736 (old $2000 stride: 8,192,000).
   Host test: a synthetic 8.09 MiB stream (ref4 repeated) keeps 1,024 frames;
   10.5 MB gives 768, 12.5 MB 512, 16 MB fails with a message.
-- **Work in progress (fire round 4 tuning)**: the build after round 4 dithered the
-  flames into flat near-white blobs (the near-white core entry took over yellow areas),
-  showed black speckles on the soot wall and left a large wisp near the lintel on the
-  opening frame. `art/upic_fire.py` now has a more saturated colour ramp (near-white only
-  above intensity 1.1), a flat soot wall, lower flame heights (centre 8+42 rows) with
-  wisps fading from 0.8 of the tongue height, and no end ring on the back log. Not yet
-  rebuilt or run on hardware. Next: dithered 16-frame preview, full build
-  (`art/upic_build.py build/ref4.reu build/upic/scene.reu`), PRG, 120 s capture, audio
-  correlation against `tools/preview.py build/ref4.reu`.
+- **Fire round 4 tuning**: a near-white core entry made the dithered flames flat white
+  blobs (no light-yellow entry left), so entry 7 is now a pale yellow-white
+  (sRGB 255,236,178) and the ramp's yellow is more saturated. Flat soot wall (no
+  speckles), flame heights centre 8+42 rows, wisps fade from 0.8 of the tongue height,
+  no end ring on the back log. Packed fire stride is 24 pages with these frames.
+  In progress: full build, 120 s capture, audio correlation (see commits after this).
