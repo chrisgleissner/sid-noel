@@ -53,6 +53,14 @@ INTER_PROG = "Dm7:4 Bbmaj9#11:4 Gm7:4 Bbmaj9/C:4 C13sus4:4"
 OUTRO_PROG = "Fmaj9:4 Dm9:4 Bbmaj9:4 Dbmaj9:4 Eb13sus4:4 Eb13:4"   # bVI of F = IV of A-flat, then V of A-flat
 TAG_PROG = "Dm9:2 Bb69:2 C13sus4:2 C13:2"
 
+# Flute with a softer breath chiff an octave (not two) above the note, so the flute can play in octave 5.
+INSTRUMENTS["r08_flute"] = {
+    "waveform": "triangle", "adsr": [3, 6, 14, 7],
+    "wavetable": [{"wave": "noise", "note": "+12", "frames": 1}, {"wave": "tri", "note": "+0"}],
+    "vibrato": {"depth": 0.16, "rate": 5.2, "delay": 16, "fade": 30},
+    "filtertable": [{"cutoff": "6000Hz", "resonance": 0, "type": "lowpass"}],
+}
+
 SNOW = "G6:0.5 D6:0.5 E6:3"        # snow motif (Eb6 Bb5 C6 in D-flat) in F
 SNOW_AB = "Bb5:0.5 F5:0.5 G5:3"    # the same in A-flat, for the pivot
 # Alto of the Barnes refrain (first ending), a real counter-melody in octave 4.
@@ -178,7 +186,7 @@ def build():
     b.fcurve("sid1", (0, -100), (8, 100), (14, 200), (21, 0))
     b.fcurve("sid5", (0, -50), (8, 150), (14, 300), (21, 50)).fcurve("sid8", (0, -150), (14, 250), (21, 0))
     pads(b, ANG_PROG, against=[ANG])
-    b.line("wind", "r:16 " + octave(v2, 1) + " r:52", inst="flute", human=1)
+    b.line("wind", "r:16 " + octave(v2, 1) + " r:52", inst="r08_flute", human=1)
     b.line("lead", "r:32 " + ANG_REF1 + " " + ANG_REF2, human=1)
     b.line("brass", "r:32 " + ANG_ALTO + " r:28", human=1)
     bl, br = interlock(ANG_MELISMA, k=1)
@@ -264,7 +272,7 @@ def build():
     pads(b, prog2, against=[ang2])
     b.line("brass", ANG_VERSE + " r:76", human=1)
     b.line("lead2", "r:16 " + ANG_VERSE + " r:52 " + ANG_EXC + " A4:2 G4:2", human=1)
-    b.line("wind", "r:16 " + octave(ANG_VERSE, 1) + " r:24 " + octave(ANG_REF2, 1) + " r:8", inst="flute", human=1)
+    b.line("wind", "r:16 " + octave(ANG_VERSE, 1) + " r:24 " + octave(ANG_REF2, 1) + " r:8", inst="r08_flute", human=1)
     b.line("lead", "r:32 " + ANG_REF1 + " " + ANG_REF2 + " r:8", human=1)
     bl1, br1 = interlock(ANG_MELISMA, k=1)
     bl2, br2 = interlock(ANG_MELISMA, k=1)
