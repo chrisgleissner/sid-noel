@@ -32,7 +32,7 @@ render = [
 packages = ["music", "tools"]
 
 [tool.pytest.ini_options]
-addopts = "-ra --strict-markers --cov --cov-branch --cov-report=term-missing:skip-covered --cov-report=xml --cov-fail-under=85"
+addopts = "-ra --strict-markers --cov --cov-branch --cov-report=term-missing:skip-covered --cov-report=xml --cov-fail-under=90"
 testpaths = ["tests"]
 markers = [
   "slow: takes more than a few seconds (a second full build, a node render, many frames)",

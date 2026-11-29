@@ -163,3 +163,16 @@ def test_shipped_cycle_image_when_present():
         pytest.skip("build/cycle.reu and build/cycle-stats.json not built")
     assert sk.check_image(image.read_bytes()) == []
     assert sk.check_stats(json.loads(stats.read_text())) == []
+
+
+def test_a_wrap_marker_that_is_not_last():
+    frames = good_frames(5)
+    stream = encode_frames(frames[:3]) + encode_frames(frames[3:], wrap=False)
+    problems = problems_of(make_image(stream=stream, frames_declared=5))
+    assert any("not the last byte" in p for p in problems)
+    assert any("does not end with" in p for p in problems)
+
+
+def test_replay_applies_writes_cumulatively():
+    states = [list(s) for s in sk.replay([[(0, 1), (1, 2)], [(0, 9)]])]
+    assert states[0][:2] == [1, 2] and states[1][:2] == [9, 2]

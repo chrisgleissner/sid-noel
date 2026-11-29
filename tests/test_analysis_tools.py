@@ -1,5 +1,6 @@
 """Unit tests for the pure helpers in tools/ and music/ that the score checks and the build rely on."""
 
+import sys
 from fractions import Fraction as F
 
 import analyze_score as an
@@ -62,3 +63,60 @@ def test_preview_frame_parser_stops_at_the_wrap_marker():
 
     stream = bytes([0, 5, 1, 6, 0xFF, 2, 7, 0xFF, 0xFE, 9, 9, 0xFF])
     assert list(preview.frames(stream)) == [[(0, 5), (1, 6)], [(2, 7)]]
+
+
+def test_arrange_rejects_bad_input():
+    with pytest.raises(ValueError):
+        arrange.midi("H4")
+    with pytest.raises(ValueError):
+        arrange.parse_chord("Xmaj7")
+    with pytest.raises(ValueError):
+        arrange.parse_chord("Cnonsense")
+
+
+def test_arrange_tempo_and_transposition():
+    assert arrange.grid_tempo(44) == pytest.approx(68.35, abs=0.01)
+    assert arrange.transpose_token("/C4!", 2) == "/D4!"
+    assert arrange.transpose_token("r", 2) == "r"
+    assert arrange.parse_chord("Dbmaj9/F")[2] == 5
+    assert arrange.parse_chord("F#m7")[0] == 6
+
+
+def test_groove_frames_and_lists():
+    frame, out = arrange.to_groove_frames(arrange.parse_line("C4:1 r:1 ~:1 /D4!@pad:1"), F(1, 4))
+    assert frame == 0.25 and out.count("-") == 4 and out.count("~") == 4
+    notes = [o for o in out if isinstance(o, dict)]
+    assert notes[0] == {"note": "C4", "len": 1.0}
+    assert notes[1]["portamento"] == 3 and notes[1]["inst"] == "pad" and notes[1]["note"] == "D4"
+    with pytest.raises(ValueError):
+        arrange.to_groove_frames(arrange.parse_line("C4:0.3"), F(1, 4))
+
+
+def test_progression_voicing_is_deterministic_and_in_range():
+    prog = arrange.progression("Dm9:2 G13:2 Cmaj9:4")
+    first = arrange.voice_progression(prog, 3, 48, 72)
+    assert first == arrange.voice_progression(prog, 3, 48, 72)
+    assert all(48 <= n <= 72 for _, _, chord in first for n in chord)
+
+
+def test_cycle_main_builds_a_selected_region(cycle, tmp_path, monkeypatch):
+    import cycle as cycle_module
+
+    monkeypatch.setenv("SIDNOEL_BUILD_DIR", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["cycle.py", "10"])
+    cycle_module.main()
+    assert (tmp_path / "region-10.yaml").exists() and (tmp_path / "voice-delay.txt").exists()
+
+
+def test_analyze_score_cli(tmp_path, monkeypatch, capsys):
+    import yaml
+
+    doc = {"meter": 4, "voices": [{"id": 1, "name": "a", "patterns": {"p": {"length": 1, "groove": "C4 ~ ~ ~"}}},
+                                  {"id": 2, "name": "b", "patterns": {"p": {"length": 1, "groove": "Db4 ~ ~ ~"}}}],
+           "timeline": [{"section": "s", "bars": 1, "layers": {"v1": "p", "v2": "p"}}]}
+    path = tmp_path / "score.yaml"
+    path.write_text(yaml.safe_dump(doc))
+    monkeypatch.setattr(sys, "argv", ["analyze_score.py", str(path)])
+    an.main()
+    out = capsys.readouterr().out
+    assert "total 4 beats, 2 notes" in out and "('a', 'b'), 1" in out and "SID sounding beats" in out

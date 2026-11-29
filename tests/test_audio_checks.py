@@ -186,3 +186,25 @@ def test_mp4_without_audio_is_rejected(tmp_path):
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)], check=True)
     with pytest.raises(ValueError, match="one audio and one video"):
         ac.av_offset_and_drift(path)
+
+
+def test_ffprobe_parsing_and_missing_tool(monkeypatch, tmp_path):
+    """The container-timing logic without ffmpeg installed: ffprobe output is faked."""
+    import json
+    import subprocess
+    from types import SimpleNamespace
+
+    probe = {"streams": [{"codec_type": "video", "start_time": "0.000000", "duration": "10.0"},
+                         {"codec_type": "audio", "start_time": "0.120000", "duration": "10.5"}]}
+    monkeypatch.setattr(ac.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: SimpleNamespace(stdout=json.dumps(probe)))
+    offset, drift = ac.av_offset_and_drift(tmp_path / "x.mp4")
+    assert offset == pytest.approx(0.12) and drift == pytest.approx(0.5)
+    problems = ac.check_av_sync(tmp_path / "x.mp4")
+    assert len(problems) == 2 and "audio starts +120 ms" in problems[0]
+    probe["streams"] = probe["streams"][:1]
+    with pytest.raises(ValueError, match="one audio and one video"):
+        ac.av_offset_and_drift(tmp_path / "x.mp4")
+    monkeypatch.setattr(ac.shutil, "which", lambda name: None)
+    with pytest.raises(FileNotFoundError):
+        ac.ffprobe_streams(tmp_path / "x.mp4")

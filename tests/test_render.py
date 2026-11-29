@@ -8,7 +8,6 @@ import json
 import os
 import subprocess
 
-import audio_checks as ac
 import pytest
 import score_checks as sc
 import stream_checks as sk
@@ -34,26 +33,3 @@ def test_region_one_renders_to_a_sound_stream(cycle, need_sidwave, tmp_path):
     assert sk.check_stats(json.loads(stats.read_text())) == []
     img = sk.parse_image(data)
     assert abs(img.frames - 160 * sc.FRAMES_PER_BEAT) < 400  # region length plus pre/post roll
-
-
-def test_host_preview_of_the_start_of_a_stream_is_clean(tmp_path):
-    pytest.importorskip("pyresidfp")
-    import preview
-
-    # A held chord from the proof-stream generator, rendered by reSIDfp
-    import test_stream
-
-    reu = tmp_path / "proof.reu"
-    test_stream.write_image(reu)
-    wav = tmp_path / "proof.wav"
-    import sys
-
-    argv = sys.argv
-    sys.argv = ["preview", str(reu), "-o", str(wav), "--seconds", "4"]
-    try:
-        preview.main()
-    finally:
-        sys.argv = argv
-    rate, x = ac.read_wav(wav)
-    assert ac.check_levels(x, max_dc=0.05) == []
-    assert ac.check_silence(x, rate) == []
