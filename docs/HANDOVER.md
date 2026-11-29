@@ -23,7 +23,8 @@ Binding rules:
 - Never use or switch the outlet "Mickey" (formerly "C64"). No power cycle, reboot, flash, outlet switching or
   saving configuration to flash. RAM-only configuration changes, restored afterwards. Hardware lock
   `/tmp/sid-noel-c64u.lock` (the capture scripts take it).
-- All playback and recordings on the C64 Ultimate (C64U). Everything essential on 8 UltiSIDs; socket SIDs 9/10
+- All playback, hardware testing and recordings on the C64 Ultimate (C64U) only (user, 2026-11-29); do not use
+  the Ultimate 64. Everything essential on 8 UltiSIDs; socket SIDs 9/10
   optional.
 - Never wait on process-name patterns (no `pgrep -f`, no `ps | grep`); wait on a PID or a sentinel file. No
   sleep-polling; use background tasks and their notifications, or Monitor.
