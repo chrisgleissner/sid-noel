@@ -52,6 +52,10 @@ State at 2026-11-29 22:30: five background agents were running when this was wri
 regions 2-3, 4-5, 6-7 and 8-9; one was working on the uPic fire round 3 and the REU layout. They commit their
 own files as they go. Check `git log` and `music/regions/NOTES-r*.md` to see how far each got.
 
+Update 23:20: all regions done and rendered to build/cycle.reu (render it again if build/ was cleaned). Agents
+running: fire/window/captures (Opus), release exporter capture/release_export.py (Sonnet), test infrastructure
+(Sonnet). Window feedback: blue-hour evening, moon backlighting trees.
+
 Remaining work, in order:
 1. Regions 2-9 (`music/regions/r02..r09`): check whether each exists and builds. If one is missing or broken,
    compose it per `docs/briefs/regions.md`.

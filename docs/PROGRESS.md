@@ -72,6 +72,11 @@ and are labelled as such.
 
 ## Log
 
+- 2026-11-29 23:20: Full-cycle render done: build/cycle.reu, 2689.62 s, 7.06 MB stream, 9 player faults avoided by
+  retry, worst splice 26 regs, loop join clean (only released voices differ). Host preview running. Release
+  package script and draft report done (Sonnet). Exporter and test-infrastructure agents (Sonnet) running.
+  Fire approved by user; window to be reworked as blue hour with a moon backlighting trees.
+
 - 2026-11-29 22:55: Regions 2-5, 8, 9 delivered by the agents (6-7 finishing). Full cycle builds: 3064 beats,
   2690 s (44.8 min); full render running. YouTube kit drafted (docs/YOUTUBE.md). Fire glitch every 3-5 s (user)
   with the fire agent. Plan for the master: one continuous 4.5 h C64U capture (about 13 GB of frames, no joins);
