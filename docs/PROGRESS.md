@@ -28,8 +28,9 @@ Last update: 2026-11-29 (Claude)
 - [x] Static picture art cycle 3 (dithered gradients); shadows noisy, tree lost green: folded into animation brief
 - [x] Animation engine: raster-synced 50 Hz PAL / 60 Hz NTSC, fire, room light, sprite candles, 3-depth snow, tree
       lights, embers; zero missed frames or late music IRQs on C64U (cycles 1-4)
-- [!] Picture quality plateau after 4 conversion cycles (noisy / flat / checkerboard / hatching); FLI unstable
-      with turbo + music IRQ. Direction needs the user's eye (comparison sent)
+- [x] Multicolour conversion plateaued after 4 cycles; FLI unstable with turbo + music IRQ
+- [~] User decision: full-frame uPic (384x256, 16 colours per pixel, runtime palette), photographic look, PAL only.
+      Claude Opus agent, docs/briefs/upic-scene.md, phases U1-U4
 - [ ] Independent cross-model review 1 (Codex reviews music and visuals)
 
 ## Phase C: full 45-minute cycle
