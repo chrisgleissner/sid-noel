@@ -21,6 +21,8 @@ Last update: 2026-11-29 (Claude)
 - [x] Vocabulary, instrument library, arranger, symbolic analysis, per-SID level tool
 - [x] Reference score draft (Embers, Hearth theme, Silent Night 12/8, First Noel, Window); refinement 1 done
 - [x] First hardware recording of the reference v1 (C64U, 60 s, picture, zero packet loss); user verdict: trite
+- [x] Reference v2 rendered (274 s, 325 KB stream); emulated MP3 sent to user for listening
+- [ ] Reference v2 hardware recording (after the uPic work frees the C64U)
 - [~] Reference v2 (music/score2.py): calm 68 BPM, rolled EP, counter-lines, phrase dynamics, Silent Night 3/4,
       frame-accurate micro-timing (note objects with len; SIDWave rejects 1-frame grids with ties)
 - [ ] Hardware level calibration: UltiSID vs ARMSID (vs 6581 on U64) per-SID levels
@@ -69,6 +71,9 @@ user's listening when available. I cannot hear the music: verdicts on mood and b
 and are labelled as such.
 
 ## Log
+
+- 2026-11-29 20:05: Renderer traces each window in a child process with a time limit (SIDWave player runaways
+  are retried with a shorter pre-roll). v2 emulated preview sent to the user.
 
 - 2026-11-29 evening: SIDWave issue #37 filed (hard-restart minimum checked before ties). Separate trace crash
   (illegal opcode, context-dependent) worked around by retrying windows with shorter pre-roll. Codex usage limit

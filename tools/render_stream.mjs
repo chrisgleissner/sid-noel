@@ -10,7 +10,9 @@
 //        [--voice-delay 2:1,14:2,...] (delay all register writes of the given voices by N frames)
 //        [--post-bars 4] [--stats build/stream-stats.json] [--from N --to M]   (entry range: excerpt, not circular)
 
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 
 const SIDWAVE = resolve(process.env.SIDWAVE_DIR ?? new URL("../../sidwave/sidwave", import.meta.url).pathname);
@@ -66,7 +68,7 @@ function entryFrames(master, entry) {
   return Math.round(frames);
 }
 
-function traceWindow(master, entries, label) {
+function traceWindowInProcess(master, entries, label) {
   const doc = { ...master, timeline: entries };
   delete doc.loop_to; delete doc.length_bars; delete doc.end;
   let parsed;
@@ -83,6 +85,32 @@ function traceWindow(master, entries, label) {
   new Cpu6502(mem, { write(a, v) { if (a >= 0xd400 && a < 0xd800) { const i = OFFSET_TO_INDEX[a - 0xd400]; if (i >= 0) init[i] = v; } } }).call(compiled.initAddress, {}, 50_000_000);
   t.initState = init;
   return t;
+}
+
+// The SIDWave player sometimes runs away (illegal opcode, or a loop that only ends at the emulator's 20M-cycle
+// limit per call). Each window is traced in a child process with a time limit so a runaway can be retried.
+function traceWindow(master, entries, label) {
+  const dir = mkdtempSync(`${tmpdir()}/sidnoel-trace-`);
+  try {
+    writeFileSync(`${dir}/in.json`, JSON.stringify({ master, entries, label }));
+    const r = spawnSync(process.execPath, [new URL(import.meta.url).pathname, "--trace-child", dir],
+      { timeout: +(process.env.TRACE_TIMEOUT_MS ?? 60000), stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, SIDWAVE_DIR: SIDWAVE } });
+    if (r.error || r.status !== 0) throw new Error(`${label}: trace child ${r.error ? r.error.code : "exit " + r.status} ${String(r.stderr ?? "").split("\n").find((l) => /Error/.test(l)) ?? ""}`);
+    const o = JSON.parse(readFileSync(`${dir}/out.json`, "utf8"));
+    const buf = (k, T) => new T(Buffer.from(o[k], "base64").buffer.slice(0));
+    return { callCount: o.callCount, cycles: buf("cycles", Int32Array), starts: buf("starts", Uint32Array), writes: buf("writes", Uint32Array),
+      initState: buf("init", Uint8Array), compile: { prg: { length: o.prgLength } } };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+if (process.argv[2] === "--trace-child") {
+  const dir = process.argv[3];
+  const { master, entries, label } = JSON.parse(readFileSync(`${dir}/in.json`, "utf8"));
+  const t = traceWindowInProcess(master, entries, label);
+  const b64 = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString("base64");
+  writeFileSync(`${dir}/out.json`, JSON.stringify({ callCount: t.callCount, cycles: b64(Int32Array.from(t.cycles)), starts: b64(Uint32Array.from(t.starts)),
+    writes: b64(Uint32Array.from(t.writes)), init: b64(t.initState), prgLength: t.compile.prg.length }));
+  process.exit(0);
 }
 
 /** Register state before each requested frame of a trace (state includes the init writes). */
