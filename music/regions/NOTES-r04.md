@@ -37,7 +37,7 @@ Module: `music/regions/r04_window.py`. Build: `.venv/bin/python music/cycle.py 4
 ## Verification
 
 - Clashes (analyze_score): 4, all passing eighths (Eb5 of the tune over a D bass, D4 melody over an F9 voicing).
-- Render: exit 0 (`build/region-04.reu`).
+- Render: exit 0 (`build/region-04.reu`). Preview: 291.5 s, peak 0.89, RMS per 8 s window -33 to -41 dB (v4: -33 to -46), no silent stretch.
 
 ## Known weaknesses
 

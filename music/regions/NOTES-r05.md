@@ -39,7 +39,7 @@ Module: `music/regions/r05_bells.py`. Build: `.venv/bin/python music/cycle.py 5`
 
 - Clashes (analyze_score): 30, almost all the ostinato's passing A (eighth note) or a melody's passing A against the
   ostinato's B-flat, plus passing eighths in the Gloria melisma. None are sustained chord-against-chord clashes.
-- Render: exit 0 (`build/region-05.reu`).
+- Render: exit 0 (`build/region-05.reu`). Preview: 291.5 s, peak 0.89, RMS per 8 s window -33 to -40 dB (v4: -33 to -46), no silent stretch.
 
 ## Known weaknesses
 
