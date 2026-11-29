@@ -148,9 +148,9 @@ RAMP = np.array([                        # intensity -> linear RGB (blackbody-li
     (0.38, (0.85, 0.150, 0.006)),        # red-orange
     (0.58, (1.00, 0.330, 0.025)),        # orange body
     (0.80, (1.00, 0.500, 0.080)),        # yellow-orange
-    (1.00, (1.00, 0.680, 0.230)),        # yellow
-    (1.15, (1.00, 0.900, 0.700)),        # pale near-white core
-    (1.30, (1.00, 0.950, 0.800)),
+    (1.00, (1.00, 0.600, 0.140)),        # yellow
+    (1.20, (1.00, 0.900, 0.700)),        # pale near-white core
+    (1.35, (1.00, 0.950, 0.800)),
 ], dtype=object)
 _RI = np.array([r[0] for r in RAMP], float)
 _RC = np.array([r[1] for r in RAMP], float)
@@ -347,11 +347,11 @@ class HearthFire(FlameModel):
         height = (self.bottom[xi] - self.tip[xi]) * (1.0 + 0.15 * flick)
         hgt = (self.bottom[xi] - Y) / np.maximum(height, 4)
         hc = np.clip(hgt, 0, 2)
-        v = 0.75 - 1.45 * hc + (0.50 + 0.15 * np.minimum(hc, 1)) * n1 + 0.25 * n2
+        v = 0.72 - 1.30 * hc + (0.50 + 0.15 * np.minimum(hc, 1)) * n1 + 0.25 * n2
         v -= 5.0 * np.clip(hgt - 0.80, 0, None) ** 2                   # wisps die just above the tips
         v *= self.fuel[xi]
         v = np.where(hgt < 0, np.clip(v, 0, 1.1) * np.clip(1 + hgt * 2.5, 0, 1), v)
-        inten = np.clip(v, 0, 1.3)
+        inten = np.clip(v, 0, 1.35)
         alpha = np.clip(inten / 0.35, 0, 1)
         alpha = alpha * alpha * (3 - 2 * alpha)
         level = float(np.clip(0.75 + 0.25 * self.level_noise[t] + 0.5 * inten.mean(), 0.4, 1.4))

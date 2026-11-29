@@ -148,7 +148,7 @@ def pick_lamps(lin, masks, limit=28):
     return sorted(chosen)
 
 
-CORE_SRGB = (255, 244, 214)
+CORE_SRGB = (255, 236, 178)
 
 
 def palette_tables(base_lin):
