@@ -1,0 +1,67 @@
+# Progress
+
+Updated after every completed step. Legend: [x] done and verified, [~] in progress, [ ] open, [!] blocked or decision needed.
+
+Last update: 2026-11-29 (Claude)
+
+## Phase A: capability proof
+
+- [x] Repository/tool discovery; revisions recorded in STATE.md
+- [x] Ten-SID map verified on C64U (ENV3 identity, two ARMSID in sockets)
+- [x] Offline render pipeline: SIDWave windows, trace, splice, REU image (`tools/render_stream.mjs`)
+- [x] Native REU stream player on C64U: 50.125 Hz, seamless wrap, 1 MHz and 64 MHz identical
+- [x] Hardware audio/video stream capture (packet continuity checked)
+- [~] Native cycle 2: image identity (build id), loader path, static picture, `capture/play.py` (Codex)
+- [!] U64 Elite compatibility (now reachable, fw 3.15a): only one socket SID (6581), socket 2 empty, so 9 SIDs max.
+      Decision: move essential roles (lead, bass) off socket 2, so a missing SID 10 only loses doubling and colour;
+      the player reports which SIDs passed ENV3. To verify on the U64 after native cycle 2.
+
+## Phase B: artistic reference (~6 min)
+
+- [x] Vocabulary, instrument library, arranger, symbolic analysis, per-SID level tool
+- [x] Reference score draft (Embers, Hearth theme, Silent Night 12/8, First Noel, Window); refinement 1 done
+- [ ] First hardware recording of the reference (C64U), with picture
+- [ ] Hardware level calibration: UltiSID vs ARMSID (vs 6581 on U64) per-SID levels
+- [ ] Composition review cycle 1 against the rubric below; up to 4 refinement cycles
+- [~] Static picture: art cycle 3, gradients and depth (Codex)
+- [ ] Animation: fire, embers, sparks, snow, candles, tree lights, local light (Codex)
+- [ ] Independent cross-model review 1 (Codex reviews music and visuals)
+
+## Phase C: full 45-minute cycle
+
+- [ ] Regions 1-10 per `music/ROADMAP.md`; remaining carols: What Child Is This, God Rest Ye Merry,
+      We Three Kings, O Come O Come Emmanuel, O Tannenbaum, Coventry Carol
+- [ ] Circular junction (end flows into opening; splice/wrap state diff = 0 for sounding voices)
+- [ ] Composition review cycles on the full piece; independent review 2
+
+## Phase D: validation and release
+
+- [ ] Full-cycle hardware recording on C64U (doubles as long-run test); U64 check
+- [ ] **Composition review gate passed** (below), then:
+- [ ] YouTube master video (hardware capture, 4K presentation), thumbnail, title, description, credits
+- [ ] Commands for 6-cycle and 11-cycle editions
+- [ ] Release package (PRG, REU image, cfg, README, checksums); independent review 3
+- [!] GitHub repo `chrisgleissner/sid-noel`: create and push only with the user's OK
+
+## Composition review gate (must pass before the YouTube master)
+
+Each criterion gets a written verdict with evidence (score excerpt, analysis numbers, recording timestamps):
+
+1. Expressiveness: phrasing, dynamics contour (not flat), articulation, vibrato and timbre change serving phrases.
+2. Compositional quality: memorable original melodies, voice leading, harmonic interest without mechanical
+   extensions, form and long-range thematic development, counterpoint, no aimless sections.
+3. Mood: warm, relaxed, intimate winter evening; festive but not kitsch; never elevator music.
+4. Christmas identity: carols recognisable where intended, reharmonised with taste, about 20-30% of material.
+5. Stylistic evolution: gradual, no audible boundaries, influences recognisable as principles, not imitation.
+6. Ensemble: all ten SIDs meaningful, clear roles, no congestion, stereo balance, melody always audible.
+7. Sound: no harsh or fatiguing timbres, no clicks, levels balanced on real hardware (UltiSID and ARMSID).
+8. Circularity: the cycle boundary is not detectable.
+
+The gate uses symbolic analysis, signal analysis of hardware recordings, an independent reviewer and the
+user's listening when available. I cannot hear the music: verdicts on mood and beauty are reasoned, not heard,
+and are labelled as such.
+
+## Log
+
+- 2026-11-29: Phase A done on C64U. Reference draft rendered (358 s, 616 KB stream). Two Codex workers had
+  hung for ~55 min on stdin; relaunched with stdin closed and a stall monitor added.

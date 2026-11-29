@@ -23,55 +23,41 @@ PEPTO = np.frombuffer(bytes.fromhex(
 BAYER = (np.array([[0, 8, 2, 10], [12, 4, 14, 6],
                    [3, 11, 1, 9], [15, 7, 13, 5]]) + 0.5) / 16
 
-WOOD, WARM, TREE, WINDOW = range(4)
+WOOD, WARM, TREE, WINDOW, HALO = range(5)
 RAMPS = (
-    (0, 9, 11, 8, 12),
+    (0, 9, 11, 8, 12, 15, 1),
     (0, 9, 2, 8, 10, 7, 1),
     (0, 11, 5, 13),
     (0, 6, 14, 3, 15, 1),
+    (0, 9, 8, 10, 7, 1),
 )
-# Source OKLab lightness -> ramp position. Plateaus hold large planes at a
-# single colour. Use ramp order even where hardware colours are close in lightness.
-GRADES = (
-    ((0, .19, .27, .35, .39, .45, .52, .62, .77, .9),
-     (0, 0, 1, 1, 1.2, 2, 3, 3, 4, 4)),
-    ((0, .22, .31, .37, .46, .55, .71, .78, .84, .875, .93),
-     (0, 0, 1, 1, 2, 3, 3, 4, 5, 5, 6)),
-    ((0, .18, .23, .25, .32, .61, .76, .94),
-     (0, 0, 1, 1, 2, 2, 2.4, 3)),
-    ((0, .20, .31, .39, .50, .65, .76, .88, .99),
-     (0, 0, 1, 1, 2, 3, 3, 4, 5)),
-)
-WOOD_WARM_GRADE = ((0, .19, .26, .43, .45, .48, .69, .82, 1),
-                   (0, 0, 1, 1, 2, 3, 3, 4, 4))
 
 # Display coordinates after cropping. Rectangles are right/bottom exclusive.
-# Each rule is (ramp or None, allow dither, rectangle or polygon).
 REGIONS = {
     "a": (
-        (TREE, False, ((0, 71), (34, 22), (55, 39), (53, 67),
-                       (73, 124), (65, 143), (42, 167), (0, 162))),
-        (WINDOW, True, (255, 25, 309, 101)),
-        (None, True, (87, 10, 231, 42)),
-        (WARM, False, (101, 77, 204, 139)),
-        (WARM, False, (98, 18, 114, 44)),
-        (WARM, False, (151, 18, 168, 44)),
-        (WARM, False, (205, 18, 222, 44)),
-        (None, True, (77, 139, 231, 169)),
+        (TREE, ((0, 71), (34, 22), (55, 39), (53, 67),
+                (73, 124), (65, 143), (42, 167), (0, 162))),
+        (WINDOW, (255, 25, 309, 101)),
+        (WARM, (101, 77, 204, 139)),
+        (WARM, (98, 18, 114, 44)),
+        (WARM, (151, 18, 168, 44)),
+        (WARM, (205, 18, 222, 44)),
     ),
     "c": (
-        (TREE, False, ((0, 81), (39, 6), (55, 23), (61, 51),
-                       (77, 110), (84, 132), (59, 142), (52, 129),
-                       (25, 119), (13, 108), (0, 106))),
-        (WINDOW, True, ((261, 24), (319, 9), (319, 108), (301, 108),
-                        (298, 122), (261, 119))),
-        (None, True, (90, 24, 230, 56)),
-        (WARM, False, (100, 78, 220, 140)),
-        (WARM, False, (104, 30, 121, 55)),
-        (WARM, False, (151, 29, 170, 55)),
-        (WARM, False, (201, 30, 217, 55)),
-        (None, True, (83, 145, 228, 177)),
+        (TREE, ((0, 81), (39, 6), (55, 23), (61, 51),
+                (77, 110), (84, 132), (59, 142), (52, 129),
+                (25, 119), (13, 108), (0, 106))),
+        (WINDOW, ((261, 24), (319, 9), (319, 108), (301, 108),
+                  (298, 122), (261, 119))),
+        (WARM, (100, 78, 220, 140)),
+        (WARM, (104, 30, 121, 55)),
+        (WARM, (151, 29, 170, 55)),
+        (WARM, (201, 30, 217, 55)),
     ),
+}
+CANDLE_CENTERS = {
+    "a": ((105, 28), (160, 28), (215, 28)),
+    "c": ((113, 39), (161, 39), (209, 40)),
 }
 MODES = ("multicolor", "hires")
 DITHERS = ("none", "ordered")
@@ -84,69 +70,79 @@ def load_source(path):
                             (320, 200), Image.Resampling.LANCZOS)
 
 
-def lightness(rgb):
-    """Return OKLab lightness for 8-bit sRGB."""
-    rgb = rgb / 255
-    linear = np.where(rgb <= .04045, rgb / 12.92, ((rgb + .055) / 1.055) ** 2.4)
-    lms = linear @ np.array([
-        [.4122214708, .5363325363, .0514459929],
-        [.2119034982, .6806995451, .1073969566],
-        [.0883024619, .2817188376, .6299787005],
-    ]).T
-    return np.cbrt(lms) @ np.array([.2104542553, .7936177850, -.0040720468])
+def luminance(rgb):
+    """Return normalized Rec. 709 luma from display RGB."""
+    return (rgb @ np.array([.2126, .7152, .0722])) / 255
 
 
-ULTIMATE_LIGHTNESS = lightness(ULTIMATE)
+PALETTE_LUMA = luminance(ULTIMATE)
 
 
-def grade(image, regions, dither):
-    """Assign a ramp and grade each pixel, with scene masks drawn at display size."""
-    rgb = np.asarray(image, dtype=np.float32)
-    light = lightness(rgb)
+def region_mask(shape):
+    mask = Image.new("1", (320, 200))
+    draw = ImageDraw.Draw(mask)
+    if isinstance(shape[0], int):
+        left, top, right, bottom = shape
+        draw.rectangle((left, top, right - 1, bottom - 1), fill=1)
+    else:
+        draw.polygon(shape, fill=1)
+    return np.asarray(mask)
+
+
+def grade(source, scene):
+    """Keep the source falloff while lifting the candlelight and warm highlights."""
+    rgb = np.asarray(source, dtype=np.float32)
     red, green, blue = rgb.transpose(2, 0, 1)
+    light = luminance(rgb)
+    warm_hue = (red > green + 8) & (green > blue + 4)
     saturation = np.ptp(rgb, axis=2) / np.maximum(rgb.max(axis=2), 1)
-    warm_hue = (red > green) & (green >= blue) & (red - blue > 16)
-    tree_lights = warm_hue & (light > .48) & (saturation > .3)
     ramp_ids = np.full(light.shape, WOOD, dtype=np.uint8)
-    ramp_ids[warm_hue & (light > .77) & (saturation > .68)] = WARM
+    ramp_ids[warm_hue & (light > .58)] = WARM
     ramp_ids[(green > red) & (green > blue) & (saturation > .35)] = TREE
     ramp_ids[(blue > red + 14) & (blue >= green) & (saturation > .25)] = WINDOW
 
-    gradient = np.zeros(light.shape, dtype=bool)
-    lights = np.zeros(light.shape, dtype=bool)
-    for ramp, allow_dither, shape in regions:
-        mask = Image.new("1", (320, 200))
-        draw = ImageDraw.Draw(mask)
-        if len(shape) == 4 and isinstance(shape[0], int):
-            left, top, right, bottom = shape
-            draw.rectangle((left, top, right - 1, bottom - 1), fill=1)
-        else:
-            draw.polygon(shape, fill=1)
-        inside = np.asarray(mask.resize(image.size, Image.Resampling.NEAREST))
-        if ramp is not None:
-            ramp_ids[inside] = ramp
+    for ramp, shape in REGIONS.get(scene, ()):
+        inside = region_mask(shape)
         if ramp == TREE:
-            ramp_ids[inside & (green < .67 * red)] = WOOD
-            lights |= inside & tree_lights & (green > .56 * red)
-            ramp_ids[lights] = WARM
-        gradient[inside] = allow_dither
+            branches = inside & (green >= .67 * red)
+            ramp_ids[branches] = TREE
+            ramp_ids[branches & warm_hue & (light > .36) & (saturation > .3)] = WARM
+        else:
+            ramp_ids[inside] = ramp
 
-    tone = np.empty_like(light)
-    for ramp, (inputs, outputs) in enumerate(GRADES):
-        use = ramp_ids == ramp
-        tone[use] = np.interp(light[use], inputs, outputs)
-    warm_wood = (ramp_ids == WOOD) & warm_hue & (saturation > .57)
-    tone[warm_wood] = np.interp(light[warm_wood], *WOOD_WARM_GRADE)
-    tone[lights] = np.interp(light[lights], (.48, .62, .77, .93), (3, 4.75, 5, 6))
+    y, x = np.ogrid[:200, :320]
+    halo = np.zeros_like(light)
+    for center_x, center_y in CANDLE_CENTERS.get(scene, ()):
+        spread = ((x - center_x) / 10) ** 2 + ((y - center_y) / 8) ** 2
+        np.maximum(halo, np.exp(-.5 * spread), out=halo)
+    halo_wall = warm_hue & (ramp_ids == WOOD) & (halo > .10)
+    ramp_ids[halo_wall] = HALO
 
-    # Only dither lit gradients. Treat the index on either side of the graded
-    # tone as a pair, so a cell forced to drop a colour loses that mix.
-    threshold = np.full(light.shape, .5)
+    target = light ** 1.08 + .10 * light * (1 - light)
+    room = (ramp_ids == WOOD) | (ramp_ids == HALO) | (ramp_ids == WARM)
+    target += .14 * halo * (1 - light) * room
+    target += .055 * light ** 3 * (ramp_ids == WARM)
+    branches = ramp_ids == TREE
+    target[branches] = np.interp(target[branches], (0, .16, .34, .65, 1),
+                                (0, .23, .43, .59, .85))
+    return ramp_ids, target.clip(0, 1)
+
+
+def ordered_colors(ramp_ids, target, dither):
+    """Interleave adjacent colours in proportion to their display luma."""
+    threshold = .5
     if dither == "ordered":
-        gradient &= light >= .38
-        pattern = .5 + .65 * (BAYER - .5)
-        threshold[gradient] = np.tile(pattern, (50, image.width // 4))[gradient]
-    return ramp_ids, tone, threshold
+        height, width = target.shape
+        threshold = np.tile(BAYER, (height // 4, width // 4))
+    desired = np.empty_like(ramp_ids)
+    for index, ramp in enumerate(RAMPS):
+        use = ramp_ids == index
+        colors = np.asarray(ramp)
+        position = np.interp(target, PALETTE_LUMA[colors], np.arange(len(colors)))
+        lower = np.floor(position).astype(np.intp)
+        upper = lower + (position - lower > threshold)
+        desired[use] = colors[upper[use]]
+    return desired
 
 
 @lru_cache(maxsize=None)
@@ -157,33 +153,24 @@ def palette_choices(multicolor, background):
     return np.array(list(combinations(range(16), 2)))
 
 
-def fit_cells(ramp_ids, tone, threshold, cell_width, background):
-    """Choose legal palettes and keep ordered mixes on adjacent ramp colours."""
+def fit_cells(ramp_ids, target, desired, cell_width, background):
+    """Fit the ordered samples within each VIC-II cell's colour budget."""
     def as_cells(pixels):
         return pixels.reshape(25, 8, 40, cell_width, -1).transpose(0, 2, 1, 3, 4).reshape(
             1000, 8 * cell_width, -1)
 
-    # Map hardware indices back to order within each ramp. Unrelated hues
-    # receive a high cost and will lose to any available colour from the ramp.
-    positions = np.full((len(RAMPS), 16), np.nan)
+    # When a cell cannot hold all intended colours, favour a close substitute
+    # on the same ramp. Bright warm accents carry extra weight in shared cells.
+    on_ramp = np.zeros((len(RAMPS), 16), dtype=bool)
     for index, ramp in enumerate(RAMPS):
-        positions[index, list(ramp)] = np.arange(len(ramp))
-    positions = positions[ramp_ids]
-    target_light = np.empty_like(tone)
-    for index, ramp in enumerate(RAMPS):
-        use = ramp_ids == index
-        target_light[use] = np.interp(tone[use], np.arange(len(ramp)),
-                                      ULTIMATE_LIGHTNESS[list(ramp)])
-    # Retain the ramp steps as the primary cost, with the Ultimate's measured
-    # palette lightness adding a penalty for dropping across wide gaps.
-    distances = (positions - tone[..., None]) ** 2
-    distances += 4 * (ULTIMATE_LIGHTNESS - target_light[..., None]) ** 2
-    distances = np.where(np.isnan(distances), 64 + tone[..., None] ** 2, distances)
-
-    # Warm highlights get a higher weight during fitting. In crowded cells
-    # one candle or tree light can survive among many pixels of wall/branches.
-    accent = (ramp_ids == WARM) & (tone >= 4.5)
-    weights = np.where(accent, 4 + 4 * (tone - 4.5), 1)
+        on_ramp[index, list(ramp)] = True
+    palette = ULTIMATE.astype(float) / 255
+    chroma = palette - PALETTE_LUMA[:, None]
+    chroma_error = ((chroma[:, None] - chroma) ** 2).mean(axis=-1)
+    luma_error = (PALETTE_LUMA[:, None] - PALETTE_LUMA) ** 2
+    distances = (luma_error + .65 * chroma_error)[desired] + .06 * ~on_ramp[ramp_ids]
+    accent = (ramp_ids == WARM) & (target > .55)
+    weights = np.where(accent, 3, 1)
     costs = as_cells(distances * weights[..., None])
     choices = palette_choices(cell_width == 4, background)
     palettes = np.empty((1000, choices.shape[1]), dtype=np.uint8)
@@ -194,14 +181,7 @@ def fit_cells(ramp_ids, tone, threshold, cell_width, background):
             np.minimum(errors, batch[:, :, choices[:, slot]], out=errors)
         palettes[start:start + len(batch)] = choices[errors.sum(axis=1).argmin(axis=1)]
 
-    indices = palettes[:, None, :]
-    available = np.take_along_axis(as_cells(positions), indices, axis=-1)
-    target = as_cells(tone)
-    lower, upper = np.floor(target), np.ceil(target)
-    pair = (available == lower).any(axis=-1) & (available == upper).any(axis=-1)
-    ordered = np.where(target - lower > as_cells(threshold), upper, lower)
-    slots = np.take_along_axis(as_cells(distances), indices, axis=-1).argmin(axis=-1)
-    slots[pair] = (available == ordered).argmax(axis=-1)[pair]
+    slots = np.take_along_axis(as_cells(distances), palettes[:, None, :], axis=-1).argmin(axis=-1)
     return palettes, slots.reshape(1000, 8, cell_width)
 
 
@@ -209,12 +189,19 @@ def render_preview(indices, palette=ULTIMATE):
     return Image.fromarray(palette[indices]).resize((640, 400), Image.Resampling.NEAREST)
 
 
-def convert(source, mode, dither, background, output, regions=()):
+def convert(source, mode, dither, background, output, scene=None):
     multicolor = mode == "multicolor"
     cell_width = 4 if multicolor else 8
-    image = source.resize((160, 200), Image.Resampling.BOX) if multicolor else source
-    ramp_ids, tone, threshold = grade(image, regions, dither)
-    palettes, slots = fit_cells(ramp_ids, tone, threshold, cell_width, background)
+    ramp_ids, target = grade(source, scene)
+    if multicolor:
+        # Average the target of each horizontal pair. The brighter sample
+        # provides its ramp so narrow flames and tree lights keep their hue.
+        pairs = target.reshape(200, 160, 2)
+        ramp_ids = np.take_along_axis(ramp_ids.reshape(200, 160, 2),
+                                    pairs.argmax(axis=-1, keepdims=True), axis=-1)[..., 0]
+        target = pairs.mean(axis=-1)
+    desired = ordered_colors(ramp_ids, target, dither)
+    palettes, slots = fit_cells(ramp_ids, target, desired, cell_width, background)
 
     # One byte per raster row within each cell, then cells in screen order.
     # Multicolor codes: 00=$D021, 01=screen high, 10=screen low, 11=color RAM.
@@ -233,7 +220,7 @@ def convert(source, mode, dither, background, output, regions=()):
     (output / "background.bin").write_bytes(bytes([background]))
 
     indices = palettes[np.arange(1000)[:, None, None], slots]
-    indices = indices.reshape(25, 40, 8, cell_width).transpose(0, 2, 1, 3).reshape(200, image.width)
+    indices = indices.reshape(25, 40, 8, cell_width).transpose(0, 2, 1, 3).reshape(200, 40 * cell_width)
     render_preview(indices).save(output / "preview.png")
     render_preview(indices, PEPTO).save(output / "preview-pepto.png")
 
@@ -252,7 +239,6 @@ def main():
 
     source = load_source(args.source)
     mask = args.mask or args.source.stem.removeprefix("candidate-")
-    regions = REGIONS.get(mask, ())
     modes = MODES if args.mode == "all" else (args.mode,)
     dithers = DITHERS if args.dither == "all" else (args.dither,)
     for mode in modes:
@@ -260,7 +246,7 @@ def main():
             output = args.output
             if args.mode == "all" or args.dither == "all":
                 output /= f"{mode}-{dither}"
-            convert(source, mode, dither, args.background, output, regions)
+            convert(source, mode, dither, args.background, output, mask)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,8 @@ screen    = $0400
 ring      = $3000                    ; two 256-byte slots
 header    = $3200
 probe     = $3300
+reply_data = $3400
+file_cmd   = $3500
 write_count = $fb                    ; zero page reserved after BASIC SYS
 msg_ptr   = $fd
 sid_bases = [$d400,$d480,$d500,$d580,$d420,$d4a0,$d520,$d5a0,$d440,$d460]
@@ -20,6 +22,9 @@ warm_peak   = $c00f                  ; peak after first 200 audio frames
 usb         = $c011                  ; ASCII volume digit
 cfg_attempts = $c014                 ; first status byte per USB candidate
 uci_status  = $c012                  ; first two bytes from latest command
+disk_source = $c018                  ; 1 = DOS cwd, 2 = USB, 3 = SD
+rejections  = $c019                  ; candidates with an invalid/mismatched image
+active_id   = $c01a                  ; four bytes copied from the accepted header
 env_matrix  = $c020                  ; ten rows of ten raw ENV3 values
 
 * = $0801
@@ -84,39 +89,33 @@ clear_screen:
     lda #8
     sta $df1c
 
-    ; COPY_UI_PATH is unimplemented. A release has a fixed directory on USB.
-    ldx #0
-find_config:
-    stx usb_index
-    lda usb_digits,x
-    sta usb
-    sta cfg_digit
-    sta reu_digit
-    .command config_cmd
-    ldx usb_index
-    lda uci_status
-    sta cfg_attempts,x
-    bcc config_ok
-    inx
-    cpx #size(usb_digits)
-    bne find_config
-    jmp no_config
-config_ok:
-    jsr read_header
-    beq have_magic
-    .print loading, screen+40
     .command close_cmd
-    .command open_cmd
-    bcs no_image
-    .command load_cmd
-    php
-    .command close_cmd
-    plp
-    bcs no_image
-    inc loaded
     jsr read_header
+    bne find_files
+    jsr compare_id
+    bne find_files
+    lda header+25
+    ora header+26
+    ora header+27
+    ora header+28
+    sta resident_id                    ; zero forces reload, even when expected
+find_files:
+    jsr find_release
+    bcc release_ok
+    lda rejections
     bne bad_header
-have_magic:
+    lda image_found
+    bne no_config
+    lda resident_id
+    bne no_config
+    jmp no_image
+release_ok:
+    ldx #3
+remember_id:
+    lda header+25,x
+    sta active_id,x
+    dex
+    bpl remember_id
     jsr validate_header
     bcs bad_header
     jsr check_size
@@ -193,6 +192,7 @@ turbo_set:
     sta $fffa
     lda #>nmi
     sta $fffb
+    jsr show_picture
     ; Initial DMA is done by the first IRQ.
     lda #1
     sta first_page
@@ -215,6 +215,7 @@ foreground:
     sta $dc0e
     lda $dc0d
     jsr mute
+    jsr hide_picture
     lda state
     bmi stream_error
     lda #3
@@ -299,6 +300,222 @@ print_store:
     bne print_next
     rts
 
+; Build absolute paths from the DOS cwd (Control LOAD_CONFIG has no DOS cwd).
+; If that pair is absent or mismatched, search the standard release folders.
+find_release:
+    .command path_cmd
+    bcs fixed_paths
+    lda reply_len
+    beq fixed_paths
+    cmp #240
+    bcs fixed_paths
+    lda reply_data
+    cmp #'/'
+    bne fixed_paths
+    lda #1
+    sta disk_source
+    jsr try_release
+    bcs fixed_paths
+    rts
+fixed_paths:
+    ldx #0
+next_usb:
+    stx usb_index
+    lda usb_digits,x
+    sta usb
+    sta usb_dir+4
+    ldx #size(usb_dir)
+copy_usb:
+    lda usb_dir-1,x
+    sta reply_data-1,x
+    dex
+    bne copy_usb
+    lda #size(usb_dir)
+    sta reply_len
+    lda #2
+    sta disk_source
+    jsr try_release
+    ldx usb_index
+    lda uci_status
+    sta cfg_attempts,x
+    bcc release_found
+    inx
+    cpx #size(usb_digits)
+    bne next_usb
+    ldx #size(sd_dir)
+copy_sd:
+    lda sd_dir-1,x
+    sta reply_data-1,x
+    dex
+    bne copy_sd
+    lda #size(sd_dir)
+    sta reply_len
+    lda #0
+    sta usb
+    lda #3
+    sta disk_source
+    jmp try_release
+release_found:
+    rts
+
+try_release:
+    ; Keep the path length: subsequent UCI replies can overwrite reply_data.
+    ldx reply_len
+    lda reply_data-1,x
+    cmp #'/'
+    beq path_ready
+    lda #'/'
+    sta reply_data,x
+    inx
+path_ready:
+    stx directory_len
+copy_directory:
+    lda reply_data-1,x
+    sta file_cmd+2,x
+    dex
+    bne copy_directory
+    ; Start with OPEN_FILE. If the resident image matches, skip straight to cfg.
+    lda resident_id
+    bne shift_to_config
+    ldx directory_len
+    ldy #0
+copy_reu_name:
+    lda reu_name,y
+    sta file_cmd+3,x
+    inx
+    iny
+    cpy #size(reu_name)
+    bne copy_reu_name
+    lda #1
+    sta file_cmd
+    sta file_cmd+2
+    lda #2
+    sta file_cmd+1
+    txa
+    clc
+    adc #3
+    jsr send_file_cmd
+    bcs release_found
+    inc image_found
+    .print loading, screen+40
+    .command load_cmd
+    php
+    .command close_cmd
+    plp
+    bcs release_found
+    jsr read_header
+    bne wrong_image
+    jsr compare_id
+    bne wrong_image
+    ; OPEN's path starts one byte later than LOAD_CONFIG's path.
+shift_to_config:
+    ldx #0
+shift_path:
+    lda file_cmd+3,x
+    sta file_cmd+2,x
+    inx
+    cpx directory_len
+    bne shift_path
+resident_config:
+    ldx directory_len
+    ldy #0
+copy_cfg_name:
+    lda cfg_name,y
+    sta file_cmd+2,x
+    inx
+    iny
+    cpy #size(cfg_name)
+    bne copy_cfg_name
+    lda #4
+    sta file_cmd
+    lda #$50
+    sta file_cmd+1
+    txa
+    clc
+    adc #2
+    jsr send_file_cmd
+    bcs release_found
+    lda resident_id
+    bne release_found
+    inc loaded
+    rts
+wrong_image:
+    inc rejections
+    sec
+    rts
+
+send_file_cmd:
+    tay
+    lda #<file_cmd
+    ldx #>file_cmd
+    jmp uci
+
+compare_id:
+    ldx #3
+id_byte:
+    lda header+25,x
+    cmp build_id,x
+    bne id_done
+    dex
+    bpl id_byte
+id_done:
+    rts
+
+show_picture:
+    ldx #5
+save_vic:
+    lda picture_registers_lo,x
+    sta picture_read+1
+    sta picture_write+1
+    lda picture_registers_hi,x
+    sta picture_read+2
+    sta picture_write+2
+picture_read:
+    lda $ffff
+    sta vic_saved,x
+    and picture_masks,x
+    ora picture_values,x
+picture_write:
+    sta $ffff
+    dex
+    bpl save_vic
+    ldx #0
+copy_colors:
+    .for page in range(3)
+        lda picture_color+$100*page,x
+        sta $d800+$100*page,x
+    .endfor
+    lda picture_color+$300,x
+    sta $db00,x
+    inx
+    cpx #232
+    bne copy_colors
+    ldx #232
+finish_colors:
+    .for page in range(3)
+        lda picture_color+$100*page,x
+        sta $d800+$100*page,x
+    .endfor
+    inx
+    bne finish_colors
+    lda #$3b
+    sta $d011
+    rts
+
+hide_picture:
+    ldx #5
+restore_vic:
+    lda picture_registers_lo,x
+    sta restore_vic_write+1
+    lda picture_registers_hi,x
+    sta restore_vic_write+2
+    lda vic_saved,x
+restore_vic_write:
+    sta $ffff
+    dex
+    bpl restore_vic
+    rts
+
 ; Limit each UCI command to 8*256 KERNAL jiffies. Drain full response blocks.
 command .macro
     lda #<\1
@@ -347,11 +564,14 @@ uci_wait:
     lda #4
     sta data_pages
     ldx #0
+    stx reply_len
 uci_data:
     bit $df1c
     bpl uci_read_status
     lda $df1e
+    sta reply_data,x
     inx
+    stx reply_len
     bne uci_data
     dec data_pages
     bne uci_data
@@ -922,32 +1142,28 @@ restore_destination:
     rts
 
 title:          .null "SID NOEL - NATIVE REU PLAYER"
-loading:        .null "LOADING TEST.REU FROM USB"
+loading:        .null "LOADING SIDNOEL.REU"
 env_testing:    .null "TESTING ENV3 - TEN SID WINDOWS"
 env_ok:         .null "ENV3 IDENTITY PASSED - 10/10"
 playing:        .null "PLAYING - CIA 1 TIMER A"
 stopped:        .null "STOPPED"
 no_reu_msg:     .null "ENABLE RAM EXPANSION UNIT"
 no_uci_msg:     .null "ENABLE COMMAND INTERFACE"
-no_config_msg:  .null "CHECK USB SID-NOEL/SIDNOEL.CFG"
-no_image_msg:   .null "CHECK USB SID-NOEL/TEST.REU"
-bad_header_msg: .null "INVALID SIDNOEL1 REU HEADER"
+no_config_msg:  .null "CANNOT LOAD SIDNOEL.CFG"
+no_image_msg:   .null "CANNOT LOAD SIDNOEL.REU"
+bad_header_msg: .null "INVALID OR WRONG SIDNOEL.REU"
 small_reu_msg:  .null "INCREASE REU SIZE"
 bad_map_msg:    .null "ENV3 FAILED - CHECK SID MAP AND SOCKETS"
 bad_stream_msg: .null "INVALID REU STREAM"
 magic:          .text "SIDNOEL1", 1
 
-usb_digits: .text "2013"
-config_cmd: .block
-    .byte 4,$50
-    .null "/USB2/sid-noel/sidnoel.cfg"
-.bend
-cfg_digit = config_cmd+6
-open_cmd: .block
-    .byte 1,2,1
-    .text "/USB2/sid-noel/test.reu"
-.bend
-reu_digit = open_cmd+7
+usb_digits: .text "0123"
+usb_dir:    .text "/USB0/sid-noel/"
+sd_dir:     .text "/SD/sid-noel/"
+cfg_name:   .null "sidnoel.cfg"
+reu_name:   .text "sidnoel.reu"
+path_cmd:   .byte 1,$12
+build_id:   .dword expected_id
 load_cmd:  .byte 1,$21, 0,0,0,0, 0,0,0,1
 close_cmd: .byte 1,3
 
@@ -977,6 +1193,10 @@ size_bank:         .byte 0
 end_mid:           .byte 0
 end_bank:          .byte 0
 usb_index:         .byte 0
+resident_id:       .byte 0
+image_found:       .byte 0
+reply_len:         .byte 0
+directory_len:     .byte 0
 deadline_base:     .byte 0
 command_len:       .byte 0
 reply_state:       .byte 0
@@ -999,3 +1219,29 @@ started_hi:        .byte 0
 ended_lo:          .byte 0
 ended_hi:          .byte 0
 warmed:            .byte 0
+
+
+; Set D011 last so the picture becomes visible after color RAM is filled.
+picture_registers = [$d021,$d020,$d016,$d018,$dd00,$d011]
+picture_registers_lo: .byte <picture_registers
+picture_registers_hi: .byte >picture_registers
+picture_masks:  .byte 0,0,0,0,$fc,0
+picture_values:
+    .binary "../art/out/best/background.bin"
+    .byte 0,$18,$18,2,$0b
+    .cerror * - picture_values != 6, "Expected one background byte"
+vic_saved: .fill 6,0
+picture_color:
+    .binary "../art/out/best/color.bin"
+    .cerror * - picture_color != 1000, "Expected 1000 color bytes"
+    .cerror * > ring, "Player overlaps REU buffers"
+
+* = $4400
+picture_screen:
+    .binary "../art/out/best/screen.bin"
+    .cerror * - picture_screen != 1000, "Expected 1000 screen bytes"
+
+* = $6000
+picture_bitmap:
+    .binary "../art/out/best/bitmap.bin"
+    .cerror * - picture_bitmap != 8000, "Expected 8000 bitmap bytes"
