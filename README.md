@@ -1,0 +1,42 @@
+# Christmas After Dark
+
+A 45-minute circular Christmas composition for ten SIDs, built around public-domain carols, with a full-frame
+fireplace animation. It runs natively on the C64 Ultimate (C64U) from the REU with no host attached, and loops
+seamlessly. Eight SIDs are the UltiSIDs; the two socket SIDs add optional width and echo, so the piece is complete
+without physical chips.
+
+## Deliverables
+
+- A release package: `sidnoel.prg`, `sidnoel.reu`, `sidnoel.cfg`, a user README and `SHA256SUMS`
+  (`./build.sh package`).
+- A YouTube video of 4 h 30 min (six repeats of the cycle) captured from the hardware.
+
+## Build and run
+
+Requirements: Python 3.12 or newer, Node 20 or newer, and for the full render a sibling checkout of SIDWave
+(`../sidwave`, or set `SIDWAVE_DIR`). The uPic image and native player also need 64tass
+(see `native/upic/build.sh`).
+
+```bash
+./build.sh install     # virtual environment and dev dependencies
+./build.sh ci          # lint and tests: the local gate
+./build.sh render      # compose the cycle and render the ten-SID register stream to build/cycle.reu
+./build.sh preview     # host emulation to build/cycle.wav
+./build.sh package     # release package
+```
+
+Playing on a C64U (copy `sidnoel.prg`, `sidnoel.reu` and `sidnoel.cfg` to the device and run the PRG) is described
+in the README inside the release package. Builds run locally; `.github/workflows/ci.yml` is manual-only while the
+repository is private.
+
+## Layout
+
+- `music/`: score generation and regions. `tools/`: renderer, preview, checks, packaging.
+- `art/`: uPic scene. `native/`: 6502 player and uPic engine. `capture/`: hardware capture scripts.
+- `tests/`: pytest suite. `docs/`: direction, progress, state and testing notes. Start with `AGENTS.md`.
+
+## Credits
+
+- uPic technique (full-frame animation by REU-streamed bitmap and colour data): Aleksi Eeben.
+- Carols are traditional and in the public domain; the arrangements are original.
+- Playback target: Ultimate 64 / C64 Ultimate by Gideon's Logic.
