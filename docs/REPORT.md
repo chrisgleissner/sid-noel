@@ -143,7 +143,7 @@ All on a C64 Ultimate, firmware 1.2.1, FPGA 126, core 1.50, PAL, 16 MB REU, two 
   next frame. The pixel indices stay exact.
 - REST memory reads during playback disturb the picture, so captures read telemetry only before and after.
 - The music REU capacity depends on the fire frame count: with worst-case fire frames, 1,024 frames leave 9,764,864 bytes
-  for music, 768 frames 11,468,800, 512 frames 13,172,736. A 45-minute stream is about 4.5 MB at the current density
+  for music, 768 frames 11,468,800, 512 frames 13,172,736. A 2,690 s stream is about 7.2 MB if it matches the density of the 316 s reference (848,055 bytes)
   (to be confirmed from the final render). `TODO(final)`
 - SIDWave issue #37 (hard-restart minimum checked before ties) and a context-dependent trace crash are worked
   around, not fixed. SID 1 uses constant filter offsets per section because cutoff ramps hang the SIDWave player.
