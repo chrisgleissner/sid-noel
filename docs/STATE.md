@@ -623,3 +623,16 @@ native/upic/build.sh build/upic/scene.reu build/upic/scene.prg
   speckles), flame heights centre 8+42 rows, wisps fade from 0.8 of the tongue height,
   no end ring on the back log. Packed fire stride is 24 pages with these frames.
   In progress: full build, 120 s capture, audio correlation (see commits after this).
+- **Fire glitch fixed (2026-11-29)**: the user saw a one-frame "overlay" every few
+  seconds. Cause: with the packed 17-page stride, some fire frames straddled a 512 KiB
+  REU boundary (pages $07FA, $17FB, $2FF4, ...). The C64U REU DMA does not carry the
+  address into the next 512 KiB block, so those frames were fetched partly from the wrong
+  place (u4c: 47 bad frames, always packaged frames 90, 331, 692). Now `fire_pages()`
+  starts a frame at the boundary instead of letting it straddle, and each frame header
+  holds the REU pages of the sequential next frame and of both segment successors
+  (8-byte header: level, next, a, b, 0), so the engine needs no multiply. The log light
+  sine is now periodic per segment. Hardware check `capture/out/upic/u4d` (90 s): 0 bad
+  frames; `capture/upic_spikes.py`: join frames max 1,898 changed fire pixels against a
+  normal-frame p99 of 2,014 (median 1,541), no spike at any join. The capture lost 4 of
+  4,504 video frames to UDP packet gaps (engine: 0 late IRQs, 0 overruns), so
+  `upic_check.py` alignment counts mismatches after each gap.
