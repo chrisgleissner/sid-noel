@@ -46,9 +46,8 @@ Priority order:
 `make <target>` forwards to the same script. Build commands for the uPic scene image, native PRG and hardware
 capture are in `docs/HANDOVER.md` (Pipeline).
 
-CI: `.github/workflows/ci.yml` is manual-only (`workflow_dispatch`) while the repository is private, because
-hosted minutes cost money. All builds run locally. To enable it later, change the `on:` block as described in
-the file. It runs `./build.sh ci --hosted`.
+CI: `.github/workflows/ci.yml` runs `./build.sh ci --hosted` on push to main, pull requests and manually.
+The repository is public, so hosted minutes are free. Coverage must stay at or above 90%.
 
 ## Binding rules
 

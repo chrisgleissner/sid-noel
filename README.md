@@ -26,8 +26,7 @@ Requirements: Python 3.12 or newer, Node 20 or newer, and for the full render a 
 ```
 
 Playing on a C64U (copy `sidnoel.prg`, `sidnoel.reu` and `sidnoel.cfg` to the device and run the PRG) is described
-in the README inside the release package. Builds run locally; `.github/workflows/ci.yml` is manual-only while the
-repository is private.
+in the README inside the release package. CI (`.github/workflows/ci.yml`) runs the host gate on every push and pull request.
 
 ## Layout
 

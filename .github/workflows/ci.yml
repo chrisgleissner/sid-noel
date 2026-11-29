@@ -1,10 +1,9 @@
 name: CI
 
-# Manual only. Push and pull_request triggers are disabled while the repository is private, because
-# hosted CI minutes cost money; all builds run locally with `./build.sh ci`.
-# To enable CI once the repository is public (or minutes are budgeted), replace the `on:` block with:
-#
-#   on:
+# Runs `./build.sh ci --hosted`: lint, Node syntax checks and the host tests. Tests that need the local
+# sidwave checkout, hardware, a capture directory or large artefacts are skipped by marker (render,
+# capture, hardware, slow). The full gate, `./build.sh ci`, runs locally.
+on:
 #     push:
 #       branches: [main]
 #     pull_request:
@@ -13,6 +12,9 @@ name: CI
 # local sidwave checkout, hardware, a capture directory nor large artefacts (markers: render, capture,
 # hardware, slow are skipped). The full gate, `./build.sh ci`, stays local.
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
