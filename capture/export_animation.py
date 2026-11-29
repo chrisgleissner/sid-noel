@@ -15,8 +15,9 @@ from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "art"))
-from animate import bilateral, neighborhood
+from animate import bilateral, neighborhood, sample
 from convert import ULTIMATE, display_luma, grade, load_source
+from optimise import SCALE, display_model, fit, oklab
 
 REGIONS = {
     "fire": (96, 76, 224, 140),
@@ -40,7 +41,7 @@ def little(data):
 def static_mask(reu):
     with reu.open("rb") as source:
         header = source.read(256)
-        if header[29:33] not in (b"ANM1", b"ANM2", b"ANM3"):
+        if header[29:33] not in (b"ANM1", b"ANM2", b"ANM3", b"ANM4"):
             raise ValueError("expected a native animation REU image")
         source.seek(little(header[18:21]) + 0x2800)
         tables = source.read(0x3600)
@@ -74,7 +75,7 @@ def static_mask(reu):
     for cell in screen:
         y, x = cell // 40 * 8, cell % 40 * 8
         mask[y:y+8, x:x+8] = False
-    if header[29:33] in (b"ANM2", b"ANM3"):
+    if header[29:33] in (b"ANM2", b"ANM3", b"ANM4"):
         # Bounding boxes of the candle sprites and flying ember in details.s.
         for cx in (113, 161, 209):
             mask[29:42, cx-3:cx+5] = False
@@ -196,6 +197,123 @@ def quality_comparison(clips, new, source, first, output, static):
     (output / "quality.json").write_text(json.dumps(metrics, indent=2) + "\n")
 
 
+def perceptual_quality(clips, new, source, first, output, static, reu):
+    from scipy.ndimage import gaussian_filter
+
+    scene = sample(source)
+    reference = display_model(scene.reference)
+    pictures = [still_at(clip, first / 50) for clip in clips] + [new]
+    master = Image.fromarray(scene.painting)
+    still = Image.new("RGB", (640 * (len(pictures) + 1), 425), "#181818")
+    draw = ImageDraw.Draw(still)
+    for i, picture in enumerate(pictures + [master]):
+        title = f"Cycle {i+1} · {first/50:.2f} s" if i < len(pictures) else "Source painting · Candidate C"
+        draw.text((8 + i*640, 8), title, fill="white")
+        still.paste(picture.resize((640, 400), Image.Resampling.NEAREST), (i*640, 25))
+    still.save(output / "comparison.png")
+
+    flat = static.reshape(200, 160, 2).all(axis=-1)
+    raw_luma = display_luma(bilateral(np.asarray(load_source(source))))
+    pair_luma = raw_luma.reshape(200, 160, 2).mean(axis=-1)
+    flat &= np.ptp(np.stack([p for _, _, p in neighborhood(pair_luma, 2)]), axis=0) <= .028
+    flat[[0, -1], :] = False
+    flat[:, [0, -1]] = False
+    static_pairs = static.reshape(200, 160, 2).all(axis=-1)
+    blocks = static_pairs[:-1, :-1] & static_pairs[1:, :-1] & static_pairs[:-1, 1:] & static_pairs[1:, 1:]
+
+    def moments(values):
+        return gaussian_filter(values, 1.5, radius=5)[5:-5, 5:-5]
+
+    target_luma = reference[..., 0]
+    target_mean = moments(target_luma)
+    target_variance = moments(target_luma**2) - target_mean**2
+    metrics = {
+        "time_seconds": first / 50,
+        "reference": "Candidate C continuous cycle 4 grade, shared across cycles",
+        "display_model": "4x nearest, Gaussian sigma 3.6 upscaled samples, OKLab",
+        "flat_area_mc_pixels": int(flat.sum()),
+        "static_mc_2x2_blocks": int(blocks.sum()),
+    }
+    for i, picture in enumerate(pictures, 1):
+        rgb = np.asarray(picture)
+        blurred_lab = display_model(oklab(rgb))
+        error = np.linalg.norm(blurred_lab - reference, axis=-1)
+        luma = blurred_lab[..., 0]
+        mean = moments(luma)
+        variance = moments(luma**2) - mean**2
+        covariance = moments(luma * target_luma) - mean * target_mean
+        similarity = ((2*mean*target_mean + .01**2) * (2*covariance + .03**2)
+                      / ((mean**2 + target_mean**2 + .01**2) * (variance + target_variance + .03**2)))
+
+        pairs = rgb.reshape(200, 160, 2, 3).mean(axis=2)
+        colors = ((pairs[:, :, None] - ULTIMATE)**2).sum(axis=-1).argmin(axis=-1)
+        adjacent = [p for dy, dx, p in neighborhood(colors, 1) if abs(dy)+abs(dx) == 1]
+        speckles = flat & (colors != adjacent[0]) & np.logical_and.reduce(
+            [neighbor == adjacent[0] for neighbor in adjacent[1:]])
+        ul, ur, ll, lr = colors[:-1, :-1], colors[:-1, 1:], colors[1:, :-1], colors[1:, 1:]
+        checker = blocks & (ul == lr) & (ur == ll) & (ul != ur)
+        metrics[f"cycle_{i}"] = {
+            "oklab_delta_e_mean": float(error.mean()),
+            "blurred_ssim": float(similarity.mean()),
+            "speckle_pixels": int(speckles.sum()),
+            "static_checkerboard_blocks": int(checker.sum()),
+        }
+    metrics["hires_trial"] = hires_trial(reu, scene, new, static, reference, output)
+    (output / "quality.json").write_text(json.dumps(metrics, indent=2) + "\n")
+
+
+def hires_trial(reu, scene, picture, static, reference, output):
+    """Offline mode comparison on complete static VIC cells."""
+    from animate import cells
+
+    bounds = {
+        "stone": ((70, 76, 98, 140), (222, 76, 249, 140), (70, 140, 250, 160)),
+        "mantel_edge": ((70, 61, 250, 77),),
+        "window_frame": ((246, 16, 264, 122), (254, 9, 320, 27), (257, 111, 311, 128)),
+    }
+    static_cells = cells(static[:, ::2] & static[:, 1::2]).all(axis=(1, 2))
+    masks = {}
+    for name, rects in bounds.items():
+        mask = np.zeros((200, 320), dtype=bool)
+        for left, top, right, bottom in rects:
+            mask[top:bottom, left:right] = True
+        coverage = cells(mask[:, ::2]).mean(axis=(1, 2))
+        masks[name] = static_cells & (coverage >= .5)
+    selected = np.flatnonzero(np.logical_or.reduce(list(masks.values())))
+
+    with reu.open("rb") as image:
+        header = image.read(256)
+        image.seek(little(header[18:21]))
+        data = image.read(0x2800)
+    bitmap = np.frombuffer(data[:8000], dtype="u1").reshape(1000, 8)
+    screen = np.frombuffer(data[0x2000:0x2000+1000], dtype="u1")
+    color = np.frombuffer(data[0x2400:0x2400+1000], dtype="u1")
+    palettes = np.column_stack((np.zeros_like(screen), screen >> 4, screen & 15, color))
+    slots = np.repeat((bitmap[..., None] >> np.array([6, 4, 2, 0])) & 3, 2, axis=-1)
+    palettes, slots = fit(scene.reference, scene.weight, scene.grain, palettes, slots,
+                          np.zeros(1000, dtype=int), hires=True, selected=selected)
+    simulated = ULTIMATE[palettes[np.arange(1000)[:, None, None], slots]]
+    simulated = simulated.reshape(25, 40, 8, 8, 3).transpose(0, 2, 1, 3, 4).reshape(200, 320, 3)
+    current = np.asarray(picture)
+
+    def mask_pixels(membership):
+        return np.repeat(np.repeat(membership.reshape(25, 40), 8, axis=0), 8, axis=1)
+
+    composite = np.where(mask_pixels(np.isin(np.arange(1000), selected))[..., None], simulated, current)
+    Image.fromarray(composite).resize((640, 400), Image.Resampling.NEAREST).save(output / "hires-trial.png")
+    mc_error = np.linalg.norm(display_model(oklab(current)) - reference, axis=-1)
+    hires_error = np.linalg.norm(display_model(oklab(composite)) - reference, axis=-1)
+    result = {}
+    for name, membership in {**masks, "whole_picture": np.ones(1000, dtype=bool)}.items():
+        area = np.repeat(np.repeat(mask_pixels(membership), SCALE, axis=0), SCALE, axis=1)
+        result[name] = {
+            "trial_cells": int((membership & np.isin(np.arange(1000), selected)).sum()),
+            "mc_delta_e_mean": float(mc_error[area].mean()),
+            "hires_delta_e_mean": float(hires_error[area].mean()),
+        }
+    return result
+
+
 def motion_metrics(frames, crop, static, zoom_near=None):
     masks = {}
     for name, (x0, y0, x1, y1) in REGIONS.items():
@@ -301,8 +419,13 @@ def main():
         zooms = args.output / "zoom"
         zooms.mkdir(exist_ok=True)
         zoom_sheets(frames, crop, metrics["zoom_first_frame"], zooms)
-        quality_comparison(args.compare, read_picture(frames[args.first], crop), args.source,
-                           args.first, args.output, static)
+        picture = read_picture(frames[args.first], crop)
+        with args.reu.open("rb") as image:
+            cycle4 = image.read(33)[29:33] == b"ANM4"
+        if cycle4:
+            perceptual_quality(args.compare, picture, args.source, args.first, args.output, static, args.reu)
+        else:
+            quality_comparison(args.compare, picture, args.source, args.first, args.output, static)
     (args.output / "motion.json").write_text(json.dumps(metrics, indent=2) + "\n")
     if not args.analysis_only:
         export(args.recording, args.output, crop, report)

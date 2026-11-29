@@ -469,3 +469,54 @@ at integer zoom. All 603,257 score bytes were preserved.
 [Three-way still](../capture/out/anim3/comparison.png) · [Contact sheet](../capture/out/anim3/contact.png) ·
 [Zoom crops](../capture/out/anim3/zoom/) · [Motion](../capture/out/anim3/motion.json) · [Quality](../capture/out/anim3/quality.json) ·
 [Lossless clip](../capture/out/anim3/fireplace-lossless.mkv) · [MP4 preview](../capture/out/anim3/fireplace-preview.mp4)
+
+### Animation cycle 4
+
+`ANM4` keeps the cycle 3 REU layout, effects and scheduler. `art/optimise.py`
+refits every non-window bitmap cell against a display model: 4× nearest
+upscale, Gaussian σ = 3.6 samples (0.9 VIC pixels), OKLab. It ranks legal
+cell palettes by solid fit, refines seven starts per cell with flat and
+high-pass-noise seeds, and accepts a mixture only when it beats the best flat
+fill on the display model. Region weights favour the tree, candles, fire,
+window and chair faces. A seam cost (vertical seams ×2) suppresses the
+2×1 checkerboard. Fire cells keep their animation palettes. Tree-light cells
+reserve green and their lamp colour. `--cycle 3` rebuilds `ANM3`.
+
+```sh
+.venv/bin/python art/animate.py build/ref.reu build/animation-cycle4.reu
+.venv/bin/python capture/play.py --reu build/animation-cycle4.reu --seconds 122 --video --mode pal --palette ultimate --output capture/out/anim4/pal
+.venv/bin/python capture/play.py --reu build/animation-cycle4.reu --seconds 24 --video --mode ntsc --palette ultimate --output capture/out/anim4/ntsc
+.venv/bin/python capture/export_animation.py capture/out/anim4/pal build/animation-cycle4.reu capture/out/anim4 --first 1500 --compare capture/out/anim/fireplace-lossless.mkv --compare capture/out/anim2/fireplace-lossless.mkv --compare capture/out/anim3/fireplace-lossless.mkv
+```
+
+| C64 Ultimate measurement | PAL | NTSC |
+| --- | ---: | ---: |
+| Complete frames / receive span | 6,115 / 121.988 s | 1,435 / 23.985 s |
+| Missing video frames / audio packets / raster updates / late music IRQs | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
+| Peak dispatch delay / peak render, PHI2 ticks | 2 / 920 | 60 / 1,950 |
+| 512-byte REU fetch / 1,024 CPU stores, PHI2 ticks | 132 / 69 | 136 / 69 |
+
+Both runs verified the RAM settings restore. All 53,044 static display
+pixels kept their colour index over 6,114 PAL transitions.
+
+Quality at 30 s against the shared cycle 4 continuous reference. The
+reference is the optimiser's own target, which favours cycle 4.
+
+| Cycle | OKLab ΔE (blurred) | Blurred SSIM | Speckles | Static checkerboard 2×2 |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 0.0950 | 0.573 | 847 | 2,362 |
+| 2 | 0.1236 | 0.666 | 0 | 275 |
+| 3 | 0.0796 | 0.621 | 5 | 1,826 |
+| 4 | 0.0775 | 0.582 | 15 | 279 |
+
+The tree is green, the candle wax is cream (yellow/white rows), and the
+checkerboard has gone. Walls, the stone surround and the floor now show a
+maze of short horizontal runs. Weaker seam costs lower ΔE further (0.051)
+but produce full-screen horizontal hatching. The offline hires trial lowers
+ΔE on the stone (0.087 → 0.074), mantel edge and window frame. It is not
+adopted because it needs per-region raster mode splits.
+
+[PAL report](../capture/out/anim4/pal/report.json) · [NTSC report](../capture/out/anim4/ntsc/report.json) ·
+[Four-way still with source](../capture/out/anim4/comparison.png) · [Zoom crops](../capture/out/anim4/zoom/) ·
+[Quality](../capture/out/anim4/quality.json) · [Motion](../capture/out/anim4/motion.json) ·
+[Lossless clip](../capture/out/anim4/fireplace-lossless.mkv) · [MP4 preview](../capture/out/anim4/fireplace-preview.mp4)

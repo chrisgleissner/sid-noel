@@ -140,9 +140,25 @@ function main() {
     for (let i = a - 1; pb < o.preBars && (circular || i >= lo) && pre.length < all.length; i--) { pre.unshift(at(i)); pb += bars[at(i)]; }
     let qb = 0;
     for (let i = b; qb < o.postBars && (circular || i < hi) && post.length < all.length; i++) { post.push(at(i)); qb += bars[at(i)]; }
-    const idx = [...pre, ...Array.from({ length: b - a }, (_, k) => a + k), ...post];
     const t0 = Date.now();
-    const trace = traceWindow(master, idx.map((i) => all[i]), `window ${w} [${a},${b})`);
+    // The SIDWave player occasionally runs into data (illegal opcode) for some combinations of entries; the
+    // failure depends on where the window starts. Retry with a shorter pre-roll, then a shorter post-roll.
+    let trace = null, lastErr = null;
+    const attempts = [];
+    for (let dp = 0; dp < pre.length; dp++) attempts.push([dp, 0]);
+    for (let dq = 1; dq <= post.length; dq++) attempts.push([0, dq]);
+    if (!attempts.length) attempts.push([0, 0]);
+    for (const [dp, dq] of attempts) {
+      const pr = pre.slice(dp), po = post.slice(0, post.length - dq);
+      const idx = [...pr, ...Array.from({ length: b - a }, (_, k) => a + k), ...po];
+      try {
+        trace = traceWindow(master, idx.map((i) => all[i]), `window ${w} [${a},${b})`);
+        pre.splice(0, dp); post.splice(post.length - dq, dq);
+        if (dp || dq) process.stderr.write(`window ${w}: player fault avoided with pre -${dp} post -${dq}\n`);
+        break;
+      } catch (e) { lastErr = e; }
+    }
+    if (!trace) throw lastErr;
     const preFrames = pre.reduce((s, i) => s + frames[i], 0);
     // init state: writes made by init are not in the trace; the player clears the SIDs at init, so start from 0
     const init = trace.initState;

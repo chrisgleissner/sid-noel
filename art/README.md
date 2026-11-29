@@ -50,14 +50,22 @@ shows the original Pepto previews.
 native/build.sh build/animation.reu
 ```
 
-The packager uses the lossless Candidate C master and preserves the supplied
-score bytes. It writes the revised bitmap and effect tables at REU `$010000`,
-the fire clips at `$020000`, and the music stream at `$820000`. Cycle 3
-packages use `ANM3`. They keep the `ANM2` asset layout, with sprite shapes
-for the candle flames, foreground snow and embers. The player selects the
-particle counts from the package tag. Copy the three files named `sidnoel`
-in `build/` into the release directory on USB
-or SD. Use a 16 MiB REU and the platform's turbo register mode.
+The packager uses NumPy, Pillow and SciPy with the lossless Candidate C master.
+Cycle 4 starts from the cycle 3 exposure and fits each free VIC-II bitmap cell
+against a 4× nearest-neighbour display model with a Gaussian blur (σ = 0.9
+VIC display pixels). It ranks legal palettes, starts pixel searches from solid
+and high-pass noise seeds, and scores the blurred result in OKLab. The fit
+weighs the tree, candles, fire, window and chair faces. A texture cost
+favours connected shading on low-contrast surfaces. Fire and window cells
+retain the palettes required by their animation, and lamp cells reserve
+their warm colours and green needles.
+
+The packager preserves the supplied score bytes. It writes the bitmap and
+effect tables at REU `$010000`, the fire clips at `$020000`, and the music
+stream at `$820000`. `ANM4` uses the cycle 3 layout and particle scheduler.
+Pass `--cycle 3` to rebuild `ANM3`. Copy the three files named `sidnoel` in
+`build/` into the release directory on USB or SD. Use a 16 MiB REU and the
+platform's turbo register mode.
 
 [Native REU layout](../docs/STATE.md#animated-release-layout) ·
-[Animation cycle 3 captures and metrics](../docs/STATE.md#animation-cycle-3)
+[Animation cycle 4 captures and metrics](../docs/STATE.md#animation-cycle-4)

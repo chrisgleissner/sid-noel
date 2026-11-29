@@ -33,13 +33,7 @@ animation_id:
     .byte 0,< (graphics_length >> 8),> (graphics_length >> 8)
     .byte stream_sum
     .dword expected_id
-.if cycle3 != 0
-    .text "ANM3"
-.elsif detail_sprites != 0
-    .text "ANM2"
-.else
-    .text "ANM1"
-.endif
+    .dword animation_tag
     .dword graphics_id
 
 ; A/X = REU source middle/bank, Y = destination page, length in pages.

@@ -26,7 +26,10 @@ Last update: 2026-11-29 (Claude)
 - [ ] Hardware level calibration: UltiSID vs ARMSID (vs 6581 on U64) per-SID levels
 - [ ] Composition review cycle 1 against the rubric below; up to 4 refinement cycles
 - [x] Static picture art cycle 3 (dithered gradients); shadows noisy, tree lost green: folded into animation brief
-- [~] Animation engine, filmic 50/60 Hz, borderless video crop (Codex, docs/briefs/animation-engine.md)
+- [x] Animation engine: raster-synced 50 Hz PAL / 60 Hz NTSC, fire, room light, sprite candles, 3-depth snow, tree
+      lights, embers; zero missed frames or late music IRQs on C64U (cycles 1-4)
+- [!] Picture quality plateau after 4 conversion cycles (noisy / flat / checkerboard / hatching); FLI unstable
+      with turbo + music IRQ. Direction needs the user's eye (comparison sent)
 - [ ] Independent cross-model review 1 (Codex reviews music and visuals)
 
 ## Phase C: full 45-minute cycle
@@ -65,6 +68,10 @@ user's listening when available. I cannot hear the music: verdicts on mood and b
 and are labelled as such.
 
 ## Log
+
+- 2026-11-29 evening: SIDWave issue #37 filed (hard-restart minimum checked before ties). Separate trace crash
+  (illegal opcode, context-dependent) worked around by retrying windows with shorter pre-roll. Codex usage limit
+  until 22:00; cycle 4 finished by a Claude agent.
 
 - 2026-11-29: User feedback: music trite/MIDI-like; picture needs filmic 50/60 Hz animation, no borders, no
   repetition. Expression layer (music/expr.py) and new reference (music/score2.py) in progress; animation engine
