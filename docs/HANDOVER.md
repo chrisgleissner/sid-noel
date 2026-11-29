@@ -66,6 +66,9 @@ docs/briefs/refine.md. Region 7 must be the loudest and most moving climax. Repo
 with at least 90% coverage and a Codecov upload (CODECOV_TOKEN secret). After the refinement: rebuild the cycle,
 render, re-review, then the uPic scene and the 4.5 h C64U master capture, then capture/release_export.py.
 
+Auto-continuation: the live session has a recurring cron job (minutes 17 and 47 every hour) that resumes the
+work after token exhaustion. If the session itself ended, start a new session with this prompt.
+
 Remaining work, in order:
 1. Regions 2-9 (`music/regions/r02..r09`): check whether each exists and builds. If one is missing or broken,
    compose it per `docs/briefs/regions.md`.
