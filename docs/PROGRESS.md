@@ -72,6 +72,11 @@ and are labelled as such.
 
 ## Log
 
+- 2026-11-29 22:00: v4 carol-driven reference rendered (316 s) and sent. uPic procedural fire done (120 s
+  hardware capture clean on video). User: fire to be centred/tapered, natural logs, fire must start inside the
+  firebox; C64U plays clicks, no music. Capture audio correlates only 0.28 with emulation: music path broken in
+  the uPic engine. Agent resumed on both (audio first).
+
 - 2026-11-29 21:00: v3 sound built (C64 chord arpeggios, PWM pads, ping-pong echoes, sparkle layer,
   cross-rhythm ostinato, per-SID filter motion); SID 1 cutoff ramps hang SIDWave's player, so SID 1 uses constant
   per-section offsets. User: needs far more Christmas identity (carol quotes). v4 = carol-driven rewrite.
