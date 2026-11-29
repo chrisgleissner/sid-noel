@@ -76,10 +76,16 @@ The user's verdicts:
 - The uPic still is "good". The fire, however, "looks too much like it is being distorted. It does not burn
   naturally. I expect flames, actual flames."
 
+- The fire after the rework: "the fire looks great now!" A recurring 1-3 frame overlay every 3-5 s was reported
+  and is being fixed without changing the fire.
+- The window: "the wintry scene outside ... looks too bright. think about a winter evening, just as evening
+  transitions to night."
+
 Resulting direction:
 
 - **Display:** full-frame uPic, PAL 50 Hz. uPic is PAL only, so there is no NTSC version.
-- **Look:** a photographic dark cabin at night, lit by the fire and candles, with a blue snowy window.
+- **Look:** a photographic dark cabin at night, lit by the fire and candles. The window shows late blue hour:
+  deep indigo sky, dim blue-grey snow, soft flakes; the room's warmth dominates.
 - **Fire:** simulated, real flames (tongues rising from the logs, detaching, flickering, fading; white-yellow
   core, orange body, red tips). No warping of a still image. Played as a non-repeating video texture from the REU.
 - **Other motion:**
@@ -91,6 +97,10 @@ Resulting direction:
 - **Priority:** music timing always comes first. Zero missed frames is a release condition.
 
 ## Working rules
+
+- Hardware testing on the C64 Ultimate only (user, 2026-11-29).
+- Automated tests must detect song and video playback problems; repo tooling follows the user's vivipi and
+  c64bridge repositories where that benefits the outcome, without complexity for its own sake.
 
 - Commit and push often, including direction and progress documents (user request).
 - Track progress in `docs/PROGRESS.md` after every step and report milestones without being asked.
