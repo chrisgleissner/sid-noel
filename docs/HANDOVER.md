@@ -1,0 +1,63 @@
+# Handover prompt
+
+Paste the block below into a new Claude Code session started in `/home/chris/dev/c64/sid-noel` if the current
+session ends before the work is done. This file is updated at every milestone.
+
+---
+
+You are continuing "Christmas After Dark": a 45-minute circular, carol-driven Christmas composition for ten SIDs,
+played from the REU on the C64 Ultimate with a full-frame uPic fireplace animation, delivered as a 4 h 30 min
+YouTube video (six repeats of the cycle) plus a release package. The user is away and asked you to continue to
+the end without stopping and without asking questions. Decide yourself, record decisions, commit and push after
+every step (private repo github.com/chrisgleissner/sid-noel, no attribution lines in commits).
+
+Read first, in this order:
+1. `docs/DIRECTION.md`: user verdicts and binding direction (music, picture, copyright: public-domain melodies
+   only).
+2. `docs/PROGRESS.md`: milestone checklist and log; the last log entries tell you where things stand.
+3. `docs/STATE.md`: technical state (stream format, renderer, uPic engine, SIDWave workarounds).
+4. `music/ROADMAP.md`: region table of the cycle. `docs/briefs/regions.md`: how regions are composed.
+5. `~/.claude/CLAUDE.md` and `/home/chris/.agents/memories/c64-cross-firmware.md` for hardware rules.
+
+Binding rules:
+- Never use or switch the outlet "Mickey" (formerly "C64"). No power cycle, reboot, flash, outlet switching or
+  saving configuration to flash. RAM-only configuration changes, restored afterwards. Hardware lock
+  `/tmp/sid-noel-c64u.lock` (the capture scripts take it).
+- All playback and recordings on the C64 Ultimate (C64U). Everything essential on 8 UltiSIDs; socket SIDs 9/10
+  optional.
+- Never wait on process-name patterns (no `pgrep -f`, no `ps | grep`); wait on a PID or a sentinel file. No
+  sleep-polling; use background tasks and their notifications, or Monitor.
+- `codex exec` must be launched with `< /dev/null`. Delegation: Codex only for the simplest tasks, Sonnet for
+  standard, Opus for the hardest (composition, picture).
+- Never publish anything publicly; the user uploads the video.
+- Commit and push often, and update `docs/PROGRESS.md` and this file at every milestone.
+
+Pipeline (commands):
+- Build music: `.venv/bin/python music/cycle.py` (whole cycle to `build/master.yaml`) or `music/cycle.py N` (one
+  region to `build/region-NN.yaml`).
+- Harmony check: `.venv/bin/python tools/analyze_score.py build/master.yaml`.
+- Render stream: `TRACE_TIMEOUT_MS=15000 node tools/render_stream.mjs build/master.yaml -o build/cycle.reu
+  --window-bars 4 --pre-bars 2 --post-bars 2 --voice-delay $(cat build/voice-delay.txt) --stats
+  build/cycle-stats.json`
+- Host preview: `.venv/bin/python tools/preview.py build/cycle.reu -o build/cycle.wav --seconds <s>`
+- uPic scene image: `.venv/bin/python art/upic_build.py build/cycle.reu build/upic/scene.reu` then
+  `native/upic/build.sh build/upic/scene.reu build/upic/scene.prg`
+- Hardware capture: `.venv/bin/python capture/upic_play.py --reu build/upic/scene.reu --prg build/upic/scene.prg
+  --seconds <s> --video --output capture/out/upic/<name>`, then `capture/upic_check.py` and
+  `capture/upic_export.py` (see docs/STATE.md, uPic section). Verify audio by correlating the capture's
+  log-energy envelope with the host preview (whole run at least 0.8).
+
+Remaining work, in order:
+1. Regions 2-9 (`music/regions/r02..r09`): check whether each exists and builds. If one is missing or broken,
+   compose it per `docs/briefs/regions.md`.
+2. Review each region against the composition review gate in PROGRESS.md (Christmas identity first). Fix the
+   weak ones.
+3. Assemble the cycle, render, preview, check the loop join (Region 10 outro into Region 1 intro).
+4. uPic: fire refinements (no detached streaks near the top of the firebox, asymmetric natural logs, calm ember
+   bed, white core) and an REU layout that fits the full cycle's music (fire frames packed or reduced).
+5. Full 45-minute hardware capture on the C64U; verify video (0 missing frames), audio correlation and picture
+   checks.
+6. YouTube master: 4 h 30 min = 6 × the 45-minute capture, 384×256 scaled ×4 with nearest-neighbour pixels,
+   H.264/AAC; plus thumbnail, title, description and credits (credit Aleksi Eeben for uPic, list the carols as
+   traditional/public domain); plus a single 45-minute edition.
+7. Release package (PRG, REU image, configuration, README, checksums) and a final report in `docs/REPORT.md`.

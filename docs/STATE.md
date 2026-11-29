@@ -601,3 +601,19 @@ native/upic/build.sh build/upic/scene.reu build/upic/scene.prg
   (mean 50 ms log-envelope difference 0.02-0.10 for both). The weaker middle window
   is therefore hardware-to-emulation difference and run-to-run variation, not an
   engine fault. Captures: `capture/out/upic/baseline-ref4{,-b}`.
+- **Fire, round 4 and REU layout (2026-11-29)**: asymmetric log pile (four logs with
+  different diameters, lengths and angles; the thick back log sits behind the flames;
+  flames wrap over the front logs; no dark outline; uneven bark light), wisps die just
+  above the flame tips (upper third mostly dark), slower and calmer ember pulse,
+  procedural soot wall without the painted-flame ghosts. Palette entry 7 is now a pale
+  near-white core (sRGB 255,244,214; it was a cream used by about 40 room pixels).
+  The engine opens on the brightest frame of segment 0 (`fire_start`).
+  Fire frames are packed at their real size, page aligned (`fire_stride_pages` in the
+  generated tables), instead of $2000. `upic_build.py` picks the largest fire-frame
+  count (a multiple of 256, so the segment graph stays valid; 256 frames = one
+  keyframe with two self-looping segments) that fits beside the music, using the
+  worst-case frame size (26 pages), and fails with a clear message when even 256
+  frames do not fit. Music capacity with worst-case frames: 1,024 frames 9,764,864
+  bytes, 768 frames 11,468,800, 512 frames 13,172,736 (old $2000 stride: 8,192,000).
+  Host test: a synthetic 8.09 MiB stream (ref4 repeated) keeps 1,024 frames;
+  10.5 MB gives 768, 12.5 MB 512, 16 MB fails with a message.
