@@ -61,6 +61,11 @@ composition-r06-r10). Next: Fable 5.2 agents (Agent model "fable") refine the re
 character map and contrast goal in music/ROADMAP.md (user request). The 4.5 h master capture waits for the
 final music.
 
+Update 00:10: reviews done (docs/reviews/). Four Fable agents are refining regions 1-3, 4-5, 6-7 and 8-10 per
+docs/briefs/refine.md. Region 7 must be the loudest and most moving climax. Repo is PUBLIC; CI must be green
+with at least 90% coverage and a Codecov upload (CODECOV_TOKEN secret). After the refinement: rebuild the cycle,
+render, re-review, then the uPic scene and the 4.5 h C64U master capture, then capture/release_export.py.
+
 Remaining work, in order:
 1. Regions 2-9 (`music/regions/r02..r09`): check whether each exists and builds. If one is missing or broken,
    compose it per `docs/briefs/regions.md`.
