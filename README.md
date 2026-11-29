@@ -1,5 +1,8 @@
 # Christmas After Dark
 
+[![CI](https://github.com/chrisgleissner/sid-noel/actions/workflows/ci.yml/badge.svg)](https://github.com/chrisgleissner/sid-noel/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/chrisgleissner/sid-noel/graph/badge.svg)](https://codecov.io/gh/chrisgleissner/sid-noel)
+
 A 45-minute circular Christmas composition for ten SIDs, built around public-domain carols, with a full-frame
 fireplace animation. It runs natively on the C64 Ultimate (C64U) from the REU with no host attached, and loops
 seamlessly. Eight SIDs are the UltiSIDs; the two socket SIDs add optional width and echo, so the piece is complete

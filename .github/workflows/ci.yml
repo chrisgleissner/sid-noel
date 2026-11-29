@@ -4,14 +4,6 @@ name: CI
 # sidwave checkout, hardware, a capture directory or large artefacts are skipped by marker (render,
 # capture, hardware, slow). The full gate, `./build.sh ci`, runs locally.
 on:
-#     push:
-#       branches: [main]
-#     pull_request:
-#
-# The jobs run `./build.sh ci --hosted`: lint, Node syntax checks and the tests that need neither the
-# local sidwave checkout, hardware, a capture directory nor large artefacts (markers: render, capture,
-# hardware, slow are skipped). The full gate, `./build.sh ci`, stays local.
-on:
   push:
     branches: [main]
   pull_request:
@@ -45,10 +37,11 @@ jobs:
           PYTHON_BIN: python
         run: ./build.sh ci --hosted --venv .venv-ci
 
-      - name: Upload coverage report
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Upload coverage to Codecov
+        # Fork pull requests have no access to the secret; only pushes to main must succeed.
+        if: always() && hashFiles('coverage.xml') != ''
+        uses: codecov/codecov-action@v5
         with:
-          name: coverage-xml
-          path: coverage.xml
-          if-no-files-found: ignore
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage.xml
+          fail_ci_if_error: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}

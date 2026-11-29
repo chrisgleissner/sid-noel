@@ -1,0 +1,16 @@
+coverage:
+  status:
+    project:
+      default:
+        target: "90%"
+        threshold: "0%"
+    patch:
+      default:
+        target: "80%"
+        threshold: "0%"
+
+ignore:
+  - "tests/**"
+  - "capture/**"
+  - "art/out/**"
+  - "music/regions/**"
