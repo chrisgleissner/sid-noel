@@ -105,7 +105,8 @@ def main():
         if problems:
             bad.append(dict(frame=i, **problems))
     # align with the engine's fire replay
-    replay = ub.fire_sequence([tuple(j) if j else None for j in meta["jumps"]], n_frames, 400000)
+    replay = ub.fire_sequence([tuple(j) if j else None for j in meta["jumps"]], n_frames, 400000,
+                              start=meta.get("fire_start", 0))
     align = align_sequence(seq, [int(canon[r]) for r in replay])
     report = dict(frames=len(files), bad_frames=len(bad), first_bad=bad[:30],
                   fire_unmatched=sum(1 for s in seq if s < 0), alignment=align,

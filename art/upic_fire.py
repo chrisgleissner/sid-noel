@@ -255,74 +255,77 @@ class FlameModel:
 class HearthFire(FlameModel):
     """Procedural fire with procedural logs.
 
-    Round logs (two crossed in front, one behind, one low in front) with bark texture,
-    charred glowing cracks and ends, rim light from the flames and soft anti-aliased
-    edges sit on a glowing ember bed. Flames rise from the log pile and the embers,
-    tallest in the centre and low at the sides. Everything is drawn at SCALE x and
-    area-averaged. The region ends at the inner floor, so the front hearth stone stays
-    in front of the fire base."""
+    An asymmetric pile of round logs (different diameters, lengths and angles; one
+    behind the flames) with bark texture, charred patches, glowing cracks, charred ends
+    with an ember ring and uneven flame light, on a slowly pulsing ember bed. Flames
+    rise from the pile, tallest in the centre, and wrap over the front logs. Detached
+    wisps only form just above a flame tip and fade within a few frames; the upper
+    third of the firebox stays mostly dark. Drawn at SCALE x and area-averaged. The
+    region ends at the inner floor, so the front hearth stone stays in front."""
 
-    # logs in firebox-local pixels: (x0, y0, x1, y1, radius, layer) layer 0 = behind the flames
-    LOGS = [(22, 59, 140, 58, 6.0, 0),
-            (4, 72, 70, 50, 7.0, 1),
-            (161, 72, 95, 50, 7.0, 1),
-            (40, 76, 122, 75, 5.0, 1)]
+    # firebox-local pixels: (x0, y0, x1, y1, radius, layer); layer 0 = behind the flames
+    LOGS = [(16, 58, 152, 51, 7.5, 0),       # thick back log, rising to the right
+            (1, 75, 92, 57, 6.0, 1),         # long front-left log
+            (164, 70, 116, 61, 8.5, 1),      # short thick front-right log, steeper
+            (58, 78, 106, 74, 3.2, 1)]       # thin branch low in front
 
     def __init__(self, lin, masks, n=N_FRAMES):
         super().__init__(lin, masks, n)
         S = self.SCALE
         h, w = self.h, self.w
         Y, X = self.Y + 0.5 / S, self.X + 0.5 / S
-        rng = np.random.default_rng(77)
-        cx = w / 2
-        # flame envelope: base on the log pile, height tapered to the sides
+        shape = (n, PERIOD_Y, w)
+        kshape = (KEYS * 128, PERIOD_Y, w)
+        # rounder turbulence (less vertical stretch) so wisps are blobs, not strips
+        self.n1 = bridge(periodic_noise(shape, (12, 11, 5), 31), periodic_noise(kshape, (12, 11, 5), 41))
+        cx = w / 2 + 4
         xs = np.arange(w)
-        self.bottom = 66 - 9 * np.exp(-((xs - cx) / 45) ** 2)
-        height = 10 + 52 * np.exp(-((xs - cx) / 36) ** 2)
+        self.bottom = 64 - 8 * np.exp(-((xs - cx) / 45) ** 2)
+        height = 9 + 40 * np.exp(-((xs - cx) / 30) ** 2)
         self.tip = self.bottom - height
         self.fuel = np.clip(np.minimum(xs - 6, w - 7 - xs) / 14, 0, 1)
-        # logs
         self.log_layers = []
-        bark = periodic_noise((1, 64, 256), (1, 1.5, 10), 51)[0]       # streaks along the log
+        bark = periodic_noise((1, 64, 256), (1, 1.5, 10), 51)[0]
         crack = periodic_noise((1, 64, 256), (1, 1.2, 16), 52)[0]
-        for x0, y0, x1, y1, r, layer in self.LOGS:
+        light = periodic_noise((1, 64, 256), (1, 6, 40), 58)[0]           # uneven flame light
+        for k, (x0, y0, x1, y1, r, layer) in enumerate(self.LOGS):
             dx, dy = x1 - x0, y1 - y0
             length = np.hypot(dx, dy)
             ux, uy = dx / length, dy / length
             px, py = X - x0, Y - y0
-            u = px * ux + py * uy                                       # along the axis
-            v = -px * uy + py * ux                                      # across, signed
-            if uy * 0 + ux < 0:
+            u = px * ux + py * uy
+            v = -px * uy + py * ux
+            if ux < 0:
                 v = -v                                                  # v < 0 on the upper side
             uc = np.clip(u, 0, length)
-            dist = np.hypot(px - uc * ux, py - uc * uy)                 # capsule: rounded ends
-            alpha = np.clip((r - dist) * S + 0.5, 0, 1)
+            dist = np.hypot(px - uc * ux, py - uc * uy)
+            alpha = np.clip((r - dist) * S * 0.6 + 0.5, 0, 1)
             nv = np.clip(v / r, -1, 1)
-            ui = (u / length * 255).astype(int) % 256
+            ui = ((u / length + 0.37 * k) * 255).astype(int) % 256
             vi = ((nv + 1) * 31.5).astype(int) % 64
-            b = bark[vi, ui]
-            c = crack[vi, ui]
+            b, c, lt = bark[vi, ui], crack[vi, ui], light[vi, ui]
             shade = np.sqrt(1 - nv ** 2)
-            top = np.clip(-nv, 0, 1)                                    # side facing the flames
+            top = np.clip(-nv, 0, 1)
             under = np.clip(nv, 0, 1)
-            char = np.clip((b - 0.4) * 1.2, 0, 1)                       # charred patches
-            wood = (np.array([0.030, 0.011, 0.004]) * (1 - char)[..., None]
-                    + np.array([0.006, 0.0035, 0.0025]) * char[..., None]) * (0.35 + 0.65 * shade)[..., None] * (0.5 + 0.5 * np.tanh(1.5 * b))[..., None]
-            rim = np.clip((top - 0.55) / 0.45, 0, 1) ** 1.5             # thin edge lit by the flames
-            glow = np.clip((c - 1.3) * 2.0, 0, 1) * (0.1 + 0.9 * under ** 0.7)   # glowing cracks, mostly below
-            endd = np.maximum(-u, u - length)                           # > 0 beyond the axis ends
+            char = np.clip((b - 0.4) * 1.2, 0, 1)
+            wood = (np.array([0.030, 0.012, 0.0045]) * (1 - char)[..., None]
+                    + np.array([0.007, 0.004, 0.003]) * char[..., None]) \
+                * (0.70 + 0.30 * shade)[..., None] * (0.6 + 0.4 * np.tanh(1.5 * b))[..., None]
+            rim = np.clip((top - 0.35) / 0.65, 0, 1) ** 1.3 * np.clip(0.55 + 0.6 * lt, 0, 1.3)
+            glow = np.clip((c - 1.3) * 2.0, 0, 1) * (0.1 + 0.9 * under ** 0.7)
+            endd = np.maximum(-u, u - length)
             ends = np.clip(endd / 1.5 + 0.5, 0, 1) * (alpha > 0)
-            ring = np.clip(1 - np.abs(dist - r + 0.9) / 0.8, 0, 1) * ends    # thin glowing ring
+            ring = np.clip(1 - np.abs(dist - r + 0.9) / 0.8, 0, 1) * ends
             self.log_layers.append(dict(alpha=alpha, wood=wood, rim=rim, glow=glow, ends=ends, ring=ring,
-                                        layer=layer))
-        # ember bed between and under the logs
+                                        top=top * (alpha > 0.5), layer=layer, phase=k * 0.21))
         yy = Y
-        bed = np.clip((yy - 64) / 5, 0, 1) * np.clip((self.h - 0.5 - yy) * 2, 0, 1)
+        bed = np.clip((yy - 63) / 5, 0, 1) * np.clip((self.h - 0.5 - yy) * 2, 0, 1)
         bed *= np.clip(np.minimum(X - 8, w - 9 - X) / 10, 0, 1)
         self.bed = bed
-        self.bed_tex = periodic_noise((1, h * S, w * S), (1, 2.2, 2.2), 53)[0]
-        self.bed_flick = bridge(periodic_noise((n, 8, 16), (9, 2, 3), 54),
-                                periodic_noise((KEYS * 128, 8, 16), (9, 2, 3), 55))
+        self.bed_tex = periodic_noise((1, h * S, w * S), (1, 4.0, 4.0), 53)[0]
+        # slow pulse: long time scale, coarse in space
+        self.bed_flick = bridge(periodic_noise((n, 4, 8), (40, 1.5, 2), 54),
+                                periodic_noise((KEYS * 128, 4, 8), (40, 1.5, 2), 55))
         self.level_noise = bridge(periodic_noise((n, 1, 1), (8, 1, 1), 56),
                                   periodic_noise((KEYS * 128, 1, 1), (8, 1, 1), 57))[:, 0, 0]
 
@@ -331,45 +334,48 @@ class HearthFire(FlameModel):
         Y, X = self.Y, self.X
         xi = np.clip(X.astype(int), 0, self.w - 1)
         warp = self._sample(self.nw, t, Y, X, self.vw)
-        xw = X + 2.2 * warp
+        xw = X + 2.0 * warp
         n1 = self._sample(self.n1, t, Y, xw, self.v1)
         n2 = self._sample(self.n2, t, Y, xw, self.v2)
         flick = np.interp(X[0], np.arange(self.w), self.nb[t])[None, :]
         height = (self.bottom[xi] - self.tip[xi]) * (1.0 + 0.15 * flick)
         hgt = (self.bottom[xi] - Y) / np.maximum(height, 4)
-        hc = np.clip(hgt, 0, 1.6)
-        v = 0.80 - 1.55 * hc + (0.50 + 0.25 * hc) * n1 + 0.30 * n2
+        hc = np.clip(hgt, 0, 2)
+        v = 0.85 - 1.5 * hc + (0.50 + 0.15 * np.minimum(hc, 1)) * n1 + 0.25 * n2
+        v -= 3.0 * np.clip(hgt - 0.9, 0, None) ** 2                    # wisps die just above the tips
         v *= self.fuel[xi]
         v = np.where(hgt < 0, np.clip(v, 0, 1.1) * np.clip(1 + hgt * 2.5, 0, 1), v)
         inten = np.clip(v, 0, 1.3)
         alpha = np.clip(inten / 0.35, 0, 1)
         alpha = alpha * alpha * (3 - 2 * alpha)
         level = float(np.clip(0.75 + 0.25 * self.level_noise[t] + 0.5 * inten.mean(), 0.4, 1.4))
-        base = np.repeat(np.repeat(self.base, S, 0), S, 1) * (0.8 + 0.25 * level)
-        img = base
-        # embers
-        fl = ndimage.zoom(self.bed_flick[t], (self.h * S / 8, self.w * S / 16), order=1)
-        e = np.clip(0.55 + 0.35 * self.bed_tex + 0.25 * fl[:img.shape[0], :img.shape[1]], 0, 1.1) * self.bed
-        ember = flame_colour(e * 0.85) * (e > 0.05)[..., None]
-        img = img * (1 - np.clip(self.bed * 1.2, 0, 1))[..., None] + ember * np.clip(self.bed * 1.2, 0, 1)[..., None]
+        img = np.repeat(np.repeat(self.base, S, 0), S, 1) * (0.8 + 0.25 * level)
+        fl = ndimage.zoom(self.bed_flick[t], (self.h * S / 4, self.w * S / 8), order=1)[:img.shape[0], :img.shape[1]]
+        e = np.clip(0.58 + 0.22 * self.bed_tex + 0.12 * fl, 0, 1.0) * self.bed
+        ember = flame_colour(e * 0.85)
+        bw = np.clip(self.bed * 1.2, 0, 1)[..., None]
+        img = img * (1 - bw) + ember * bw
+        flame = flame_colour(inten)
 
         def put_log(img, lg):
             a = lg["alpha"][..., None]
-            col = lg["wood"] + (lg["rim"] * 0.55 * level)[..., None] * np.array([1.0, 0.20, 0.015])
-            col = col + (lg["glow"] * (0.6 + 0.4 * level))[..., None] * np.array([1.0, 0.30, 0.03])
+            lv = level * (1 + 0.15 * np.sin(2 * np.pi * (t / 37.0 + lg["phase"])))
+            col = lg["wood"] + (lg["rim"] * 0.5 * lv)[..., None] * np.array([1.0, 0.22, 0.02])
+            col = col + (lg["glow"] * (0.6 + 0.4 * lv))[..., None] * np.array([1.0, 0.30, 0.03])
             en = lg["ends"][..., None]
-            ring = lg["ring"][..., None] * (0.5 + 0.3 * level)
-            col = col * (1 - en) + np.array([0.012, 0.006, 0.003]) * en          # charred end face
-            col = col * (1 - ring) + np.array([0.9, 0.18, 0.01]) * ring           # glowing rim of the end
+            ring = lg["ring"][..., None] * (0.5 + 0.3 * lv)
+            col = col * (1 - en) + np.array([0.012, 0.006, 0.003]) * en
+            col = col * (1 - ring) + np.array([0.9, 0.18, 0.01]) * ring
             return img * (1 - a) + col * a
 
         for lg in self.log_layers:
             if lg["layer"] == 0:
                 img = put_log(img, lg)
-        flame = flame_colour(inten)
         img = img * (1 - alpha[..., None]) + flame * alpha[..., None]
         for lg in self.log_layers:
             if lg["layer"] == 1:
                 img = put_log(img, lg)
+                wrap = (alpha * np.clip(lg["top"] * 1.6 - 0.2, 0, 1) * 0.85)[..., None]   # flames over the log
+                img = img * (1 - wrap) + flame * wrap
         out = img.reshape(self.h, S, self.w, S, 3).mean((1, 3))
         return np.clip(out, 0, 1), float(inten.mean())

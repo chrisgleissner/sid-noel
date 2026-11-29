@@ -83,6 +83,10 @@ effects_init:
     sta lf0+2
     lda #$2f
     sta lf0+3
+    lda #<fire_start                 ; open on a full-flame frame (art/upic_build.py)
+    sta fire_next
+    lda #>fire_start
+    sta fire_next+1
     lda #$c5
     sta lx0
     lda #$37

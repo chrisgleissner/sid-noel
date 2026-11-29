@@ -1,35 +1,31 @@
-# Composition roadmap (45-minute cycle), revision 2
+# Composition roadmap (45-minute cycle), revision 3
 
-Revised after the user's first hardware listening (2026-11-29): v1 sounded "trite, like some kind of MIDI song".
-The whole cycle is now calm, reflective and relaxing, positive in colour, warm and Christmassy, but intricate.
+Revision 3 follows the user's approval of reference v4 (2026-11-29): "that song is much better. let's use that."
+Every region is now carol-driven like v4. Recognisable public-domain Christmas melodies are quoted clearly,
+reharmonised, passed between instruments and combined with counter-melodies, in the C64 sound of v3/v4:
+chord arpeggios, PWM pads, filtered echoes and per-SID filter motion. See docs/DIRECTION.md.
 
-Rules for every region:
+Fixed for the whole cycle: 44 frames per beat (68.35 BPM). No triplets (44 frames do not divide by 3); a livelier
+feel comes from eighth and sixteenth subdivision. Each region is one module in `music/regions/`, and
+`music/cycle.py` assembles them.
 
-- Tempo 62-84 BPM (grid tempos 48, 44, 40 and 36 frames per beat). No busy drum loops: brushes, shakers and
-  soft hand percussion only, and only where they lift the music; long stretches with no percussion at all.
-- Major, Lydian and bright Dorian colours. Minor harmony is a passing shade, never a region's mood.
-- Every part is expressive: phrase arcs (music/expr.py dynamics), rolled and broken chords, legato lines with
-  delayed vibrato, small timing differences between parts, space between phrases.
-- Intricacy comes from counterpoint (counter-melodies, imitation, inner voices that move), reharmonisation and
-  texture, not from speed or density.
-- Influences are principles, not imitation (see VOCABULARY.md).
-
-| Region | Time | Key / metre / tempo | Character | Christmas material | Leading colours |
-| --- | --- | --- | --- | --- | --- |
-| 1 Embers | 0-4 | Db, 4/4, 44 fpb | solo electric piano, rolled voicings, snow motif | Silent Night hints | EP, bells, strings |
-| 2 Hearth | 4-9 | Db, A bridge, 4/4 | Evans/Guaraldi trio, Hearth theme with counter-lines | | flute, vibes, flugelhorn, upright |
-| 3 Silent Night | 9-13 | Db, 3/4 | bright reharmonisation, interlocking nylon guitars | Silent Night | vox, nylon L/R, strings |
-| 4 Noel | 13-17.5 | F, 4/4, 40 fpb, light swing | gentle neo-soul, Rhodes and voice in dialogue | The First Noel | vox, EP, soft bass |
-| 5 Window | 17.5-22 | Eb, 4/4 morna lilt | Cape Verdean sodade turned warm (major), guitars | What Child Is This (major-mode variant) | reed, nylon, plucks |
-| 6 Kora | 22-26.5 | D Lydian/Mixolydian pedal, 12/8, 36 fpb | Mande interlocking cycles, soft and luminous | God Rest Ye Merry (major reharmonisation) | plucks L/R, flute |
-| 7 Ethio-light | 26.5-30.5 | G major pentatonic, 6/8 | Mulatu-like vibraphone dialogue, but bright | We Three Kings (in major) | vibes, muted brass, reed |
-| 8 Night sky | 30.5-35 | D Lydian, 4/4, 48 fpb | spacious, echoes, slowly opening filters | O Come, O Come, Emmanuel (major-mode reharmonisation) | echo lead, pads |
-| 9 Bossa | 35-40 | Bb / Gb, 4/4, 40 fpb | Jobim harmony, nylon guitar, flute | O Tannenbaum | nylon, flute, strings |
-| 10 Return | 40-45 | modal -> Db, 4/4, 44 fpb | evolving pads, then the Embers texture | Coventry Carol (major-mode variant), Silent Night | pads, EP, bells |
+| Region | Target length | Key | Carols | Module |
+| --- | --- | --- | --- | --- |
+| 1 Embers | 2.4 min | Db | Jingle Bells (music box, ballad), Deck the Halls | r01_embers.py (from v4) |
+| 2 Hearth | 5.0 min | Ab | Good King Wenceslas (4/4), O Tannenbaum (3/4) | r02 |
+| 3 Noel | 5.0 min | F | The First Noel (3/4), Hark! The Herald Angels Sing (4/4) | r03 |
+| 4 Window | 5.0 min | Bb | We Wish You a Merry Christmas (3/4), Jolly Old St Nicholas / Up on the Housetop (4/4) | r04 |
+| 5 Bells | 5.0 min | G minor to Bb | Carol of the Bells (Shchedryk) ostinato in a bright reharmonisation, Ding Dong Merrily on High | r05 |
+| 6 Wassail | 5.0 min | Eb | God Rest Ye Merry, Gentlemen (major reharmonisation), I Saw Three Ships | r06 |
+| 7 Holy Night | 5.0 min | C to Db | O Holy Night (3/4), the climax of the cycle | r07 |
+| 8 Gloria | 5.0 min | F | Angels We Have Heard on High (Gloria melisma), It Came Upon the Midnight Clear | r08 |
+| 9 Faithful | 5.0 min | Ab | O Come, All Ye Faithful, Away in a Manger (3/4) | r09 |
+| 10 Return | 2.9 min | Db | Silent Night (3/4), Jingle Bells, Joy to the World, music-box outro | r10_return.py (from v4) |
 
 Long-range relations:
 
-- The Hearth theme returns in every region in a new guise; the bridge melody returns as the bossa's second theme.
-- The breath cell (3+3+2) passes bass -> plucks -> percussion -> bass.
-- The snow motif marks transitions; it is never absent for more than about four minutes.
-- Region 10 ends in the texture, key, tempo and voicing of the first bar of Region 1 (seamless loop).
+- The Jingle Bells head motif ("jingle bells, jingle bells") recurs as a music-box or vibraphone answer in most
+  regions.
+- The snow motif (bells Eb6 Bb5 C6) marks transitions between regions.
+- Each region ends on a pivot into the next region's key, so the cycle flows without breaks. Region 10's music-box
+  outro leads into Region 1's intro, which closes the loop.
