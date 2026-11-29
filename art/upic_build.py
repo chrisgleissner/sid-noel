@@ -1,0 +1,340 @@
+#!/usr/bin/env python3
+"""Build the uPic fireplace scene: still, fire video texture, candles, tree lamps,
+palette tables, the UPC1 REU image and the engine's generated tables.
+
+  .venv/bin/python art/upic_build.py build/ref.reu build/upic/scene.reu
+
+REU layout (UPC1, see art/upic.py):
+  $010000  picture (49152)            $01C000  low block -> $0C00 (base palette, 1 KiB)
+  $01D000  fire palette table: 64 levels x 16 bytes (entries 7-11, 15 bytes)
+  $01D400  lamp palette table: 256 phases x 8 bytes (entries 12-13)
+  $01DC00  outdoor palette table: 256 steps x 8 bytes (entries 14-15)
+  $020000  fire frames, $2000 bytes each: level, jump lo, jump hi, 0, column data
+  CANDLE   candle frames, 128 bytes each, candle c frame j at CANDLE + (c*32+j)*128
+  music    after the graphics, 64 KiB aligned
+"""
+
+import argparse
+import json
+from pathlib import Path
+from zlib import crc32
+
+import numpy as np
+from scipy import ndimage
+
+import upic as pk
+import upic_fire as uf
+import upic_scene as sc
+
+FIRE_BASE = 0x020000
+FIRE_STRIDE = 0x2000
+CANDLE_FRAMES = 32
+CANDLE_STRIDE = 128
+LEVELS = 64
+JUMP_MASK = 7                       # jump with probability 1/8 where a link exists
+CANDLE_CENTRES = [(133, 45), (194, 44), (255, 47)]   # flame core x, y
+CANDLE_RECT = (-4, -13, 4, 6)       # around the centre: x0, y0, x1, y1 (x even-aligned)
+
+
+def lfsr32_step(state):
+    """One output byte: eight Galois steps, taps $A3000000 (matches native/upic/effects.s)."""
+    out = 0
+    for _ in range(8):
+        lsb = state & 1
+        state >>= 1
+        if lsb:
+            state ^= 0xA3000000
+        out = (out << 1 | lsb) & 0xFF
+    return state, out
+
+
+def fire_sequence(jumps, n_frames, count, seed=0x2F6E2B1A):
+    """Replay the engine's fire frame choice for video frames 0..count-1."""
+    state, cur, seq = seed, 0, []
+    for _ in range(count):
+        seq.append(cur)
+        state, r = lfsr32_step(state)
+        j = jumps[cur]
+        if j >= 0 and (r & JUMP_MASK) == 0:
+            cur = j
+        else:
+            cur = (cur + 1) % n_frames
+    return seq
+
+
+def remove_painted_snow(lin, glass):
+    """The painting has static snow streaks in the sky; the engine draws moving snow."""
+    lab = sc.oklab(lin)
+    L = lab[..., 0]
+    opened = ndimage.grey_opening(L, size=(3, 3))
+    speck = glass & (L - opened > 0.06)
+    speck = ndimage.binary_dilation(speck) & glass
+    out = lin.copy()
+    for c in range(3):
+        ch = lin[..., c]
+        med = ndimage.median_filter(np.where(speck, np.nan, ch), size=5, mode="nearest")
+        fill = ndimage.grey_opening(ch, size=(3, 3))
+        out[..., c] = np.where(speck, np.where(np.isnan(med), fill, med), ch)
+    return out
+
+
+def pick_lamps(lin, masks, limit=28):
+    lab = sc.oklab(lin)
+    L = lab[..., 0]
+    bg = ndimage.uniform_filter(L, 7)
+    peak = masks["tree"] & (L - bg > 0.14) & (lab[..., 2] > 0.04) & (ndimage.maximum_filter(L, 3) == L)
+    ys, xs = np.nonzero(peak)
+    order = np.argsort(-(L - bg)[ys, xs])
+    chosen = []
+    for k in order:
+        y, x = int(ys[k]), int(xs[k])
+        if all(abs(y - cy) + abs(x - cx) > 4 for cy, cx in chosen):
+            chosen.append((y, x))
+        if len(chosen) == limit:
+            break
+    return sorted(chosen)
+
+
+def palette_tables(base_lin):
+    """Linear-light palettes: fire levels, lamp phases, outdoor drift."""
+    fire = np.zeros((LEVELS, 5, 3))
+    for lv in range(LEVELS):
+        u = lv / (LEVELS - 1)
+        g = 0.78 + 0.44 * u
+        f = 0.92 + 0.12 * u
+        fire[lv, 0] = np.clip(base_lin[sc.GLOW] * g, 0, 1)
+        for k, e in enumerate(sc.FIRE):
+            fire[lv, 1 + k] = np.clip(base_lin[e] * (f if k < 3 else 0.97 + 0.03 * u), 0, 1)
+    dim = base_lin[sc.ROOM[2]]                       # lamp "off": a dark needle tone
+    bright = base_lin[sc.LAMPS[0]]
+    lamps = np.zeros((256, 2, 3))
+    for p in range(256):
+        for k in range(2):
+            b = 0.5 + 0.5 * np.cos(2 * np.pi * ((p + 128 * k) % 256) / 256)
+            b = b ** 1.6
+            lamps[p, k] = dim + (bright - dim) * b
+    rng = np.random.default_rng(21)
+    knots = rng.uniform(-1, 1, 16)
+    q = np.arange(256) / 256 * 16
+    i0 = np.floor(q).astype(int)
+    fr = q - i0
+    s = fr * fr * (3 - 2 * fr)
+    drift = knots[i0 % 16] * (1 - s) + knots[(i0 + 1) % 16] * s
+    outdoor = np.zeros((256, 2, 3))
+    for k, e in enumerate(sc.OUTDOOR):
+        for i in range(256):
+            m = 1.0 + 0.16 * drift[i]
+            tint = np.array([1.0 - 0.05 * drift[i], 1.0, 1.0 + 0.05 * drift[i]])
+            outdoor[i, k] = np.clip(base_lin[e] * m * tint, 0, 1)
+    return fire, lamps, outdoor, dim
+
+
+def palette_bytes(lin):
+    return sc.to_rgb8(np.asarray(lin)).reshape(-1).tobytes()
+
+
+def candle_frames(lin, dith, region, thresh, centre, rng):
+    cx, cy = centre
+    x0 = (cx + CANDLE_RECT[0]) & ~1
+    x1 = x0 + (CANDLE_RECT[2] - CANDLE_RECT[0])
+    y0, y1 = cy + CANDLE_RECT[1], cy + CANDLE_RECT[3]
+    patch = lin[y0:y1, x0:x1]
+    h, w = patch.shape[:2]
+    wick = cy + 5 - y0                               # flame base row inside the patch
+    yy, xx = np.mgrid[0:h, 0:w].astype(float)
+    frames = []
+    params = []
+    for j in range(CANDLE_FRAMES):
+        sway = (j % 8 - 3.5) / 3.5 * 1.3            # -1.3 .. 1.3 px at the tip
+        hs = 0.82 + 0.12 * (j // 8)                  # 0.82 .. 1.18
+        u = np.clip((wick - yy) / 11.0, 0, 1.3)
+        sx = xx - sway * u ** 2
+        sy = wick - (wick - yy) / hs
+        warped = np.stack([ndimage.map_coordinates(patch[..., c], [sy, sx], order=1, mode="nearest")
+                           for c in range(3)], -1)
+        core = np.clip((sc.oklab(patch)[..., 0] - 0.55) / 0.3, 0, 1)
+        core_w = ndimage.map_coordinates(core, [sy, sx], order=1, mode="nearest")
+        flame_zone = (yy <= wick + 1)[..., None]
+        bright = 0.9 + 0.1 * hs
+        out = np.where(flame_zone, warped * (1 + (bright - 1) * core_w[..., None]), patch)
+        full = lin.copy()
+        full[y0:y1, x0:x1] = np.clip(out, 0, 1)
+        idx = dith.apply(full[y0:y1, x0:x1], region[y0:y1, x0:x1], dith_sets, thresh[y0:y1, x0:x1])
+        frames.append(idx)
+        params.append((sway, hs))
+    return (x0, y0, x1, y1), frames
+
+
+dith_sets = None
+
+
+def pack_columns(idx):
+    """(rows, cols even) indices -> column-major bytes, low nybble = even x."""
+    pairs = idx[:, 0::2] | (idx[:, 1::2] << 4)
+    return pairs.T.copy().tobytes()
+
+
+def jump_links(feats, min_gap=120, factor=1.15):
+    n = len(feats)
+    f = feats.reshape(n, -1)
+    sq = (f * f).sum(1)
+    d = np.sqrt(np.maximum(sq[:, None] + sq[None, :] - 2 * f @ f.T, 0))
+    step = np.array([d[i, (i + 1) % n] for i in range(n)])
+    typical = np.median(step)
+    jumps = np.full(n, -1)
+    for i in range(n):
+        nxt = d[(i + 1) % n].copy()
+        gap = np.minimum(np.abs(np.arange(n) - i), n - np.abs(np.arange(n) - i))
+        nxt[gap < min_gap] = np.inf
+        j = int(np.argmin(nxt))
+        if nxt[j] < factor * typical:
+            jumps[i] = j
+    return jumps, float(typical), d
+
+
+def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
+    global dith_sets
+    out_dir = sc.OUT
+    out_dir.mkdir(parents=True, exist_ok=True)
+    s = sc.build_still()
+    lin, masks, pal, region, sets, dith = (s[k] for k in ("lin", "masks", "palette", "region", "sets", "dither"))
+    dith_sets = sets
+    lin = remove_painted_snow(lin, masks["glass"])
+    thresh = sc.threshold_map()
+    idx = dith.apply(lin, region, sets, thresh)
+
+    # fire
+    fm = uf.FireModel(lin, masks, n=n_frames)
+    fx0, fy0, fx1, fy1 = sc.FIREBOX
+    bx0 = fx0 & ~1
+    bx1 = (fx1 + 1) & ~1
+    fire_idx = np.zeros((n_frames, fy1 - fy0, bx1 - bx0), np.uint8)
+    emission = np.zeros(n_frames)
+    feats = np.zeros((n_frames, (fy1 - fy0) // 4, (bx1 - bx0) // 4))
+    for t in range(n_frames):
+        frame, e = fm.frame(t)
+        full = lin[fy0:fy1, bx0:bx1].copy()
+        full[:, fx0 - bx0:fx1 - bx0] = frame
+        fire_idx[t] = dith.apply(full, region[fy0:fy1, bx0:bx1], sets, thresh[fy0:fy1, bx0:bx1])
+        emission[t] = e
+        lum = sc.oklab(frame)[..., 0]
+        lum = np.pad(lum, ((0, 0), (fx0 - bx0, bx1 - fx1)), mode="edge")
+        feats[t] = lum[: feats.shape[1] * 4, : feats.shape[2] * 4].reshape(feats.shape[1], 4, feats.shape[2], 4).mean((1, 3))
+    idx[fy0:fy1, bx0:bx1] = fire_idx[0]
+    changed = (fire_idx != fire_idx[0]).any(0)                      # (rows, x)
+    col_changed = changed[:, 0::2] | changed[:, 1::2]
+    columns = []
+    for k in range(col_changed.shape[1]):
+        rows = np.nonzero(col_changed[:, k])[0]
+        if len(rows):
+            columns.append(((bx0 >> 1) + k, fy0 + int(rows[0]), int(rows[-1] - rows[0] + 1)))
+    jumps, typical, _ = jump_links(feats)
+    lo, hi = np.quantile(emission, [0.01, 0.99])
+    levels = np.clip(np.round((emission - lo) / (hi - lo) * (LEVELS - 1)), 0, LEVELS - 1).astype(int)
+    fire_blob = bytearray()
+    for t in range(n_frames):
+        rec = bytearray([levels[t], jumps[t] & 0xFF if jumps[t] >= 0 else 0xFF,
+                         (jumps[t] >> 8) & 0xFF if jumps[t] >= 0 else 0xFF, 0])
+        for col, y, n in columns:
+            k = col - (bx0 >> 1)
+            seg = fire_idx[t, y - fy0:y - fy0 + n, 2 * k:2 * k + 2]
+            rec += bytes(seg[:, 0] | (seg[:, 1] << 4))
+        assert len(rec) <= FIRE_STRIDE
+        fire_blob += pk.padded(rec, FIRE_STRIDE)
+    fire_bytes = sum(n for _, _, n in columns)
+
+    # candles
+    rng = np.random.default_rng(5)
+    candle_rects, candle_blob = [], bytearray()
+    for c, centre in enumerate(CANDLE_CENTRES):
+        rect, frames = candle_frames(lin, dith, region, thresh, centre, rng)
+        candle_rects.append(rect)
+        x0, y0, x1, y1 = rect
+        idx[y0:y1, x0:x1] = frames[12]               # neutral sway, middle height
+        for fr in frames:
+            data = pack_columns(fr)
+            assert len(data) <= CANDLE_STRIDE
+            candle_blob += pk.padded(data, CANDLE_STRIDE)
+
+    # lamps
+    lamps = pick_lamps(lin, masks)
+    for k, (y, x) in enumerate(lamps):
+        idx[y, x] = sc.LAMPS[k & 1]
+
+    # palettes
+    fire_t, lamp_t, out_t, dim = palette_tables(pal)
+    base = pal.copy()
+    base[[sc.GLOW] + sc.FIRE] = fire_t[levels[0]]
+    base[sc.LAMPS] = lamp_t[0]
+    base[sc.OUTDOOR] = out_t[0]
+    base_rgb = palette_bytes(base)
+    data = bytearray()
+    for lv in range(LEVELS):
+        data += pk.padded(palette_bytes(fire_t[lv]), 16)
+    data = pk.padded(data, 0x400)
+    for p in range(256):
+        data += pk.padded(palette_bytes(lamp_t[p]), 8)
+    for q in range(256):
+        data += pk.padded(palette_bytes(out_t[q]), 8)
+    candle_base = FIRE_BASE + n_frames * FIRE_STRIDE
+    graphics_tail = bytes(fire_blob) + bytes(candle_blob)
+    low = pk.padded(base_rgb, 0x400)
+    info = pk.write_image(music, output, pk.pack_picture(idx), low, data=bytes(data), fire=graphics_tail)
+
+    # generated engine tables
+    rows = []
+    rows.append("; generated by art/upic_build.py - do not edit")
+    rows.append(f"fire_frames = {n_frames}")
+    rows.append(f"fire_columns = {len(columns)}")
+    rows.append(f"candle_base_bank = ${candle_base >> 16:02x}")
+    rows.append(f"candle_base_mid = ${(candle_base >> 8) & 0xFF:02x}")
+    rows.append(f"lamp_count = {len(lamps)}")
+    rows.append(f"lamp_dim = {sc.ROOM[2]}")
+    rows.append(f"glint_colour = {sc.FIRE[3]}")
+    rows.append(f"jump_mask = {JUMP_MASK}")
+    rows.append("fire_col_page: .byte " + ",".join(f"${0x10 + c:02x}" for c, _, _ in columns))
+    rows.append("fire_col_row:  .byte " + ",".join(str(y) for _, y, _ in columns))
+    rows.append("fire_col_len:  .byte " + ",".join(str(n) for _, _, n in columns))
+    rows.append("candle_page:   .byte " + ",".join(f"${0x10 + (r[0] >> 1):02x}" for r in candle_rects))
+    rows.append("candle_row:    .byte " + ",".join(str(r[1]) for r in candle_rects))
+    rows.append(f"candle_rows = {candle_rects[0][3] - candle_rects[0][1]}")
+    rows.append(f"candle_cols = {(candle_rects[0][2] - candle_rects[0][0]) // 2}")
+    rows.append("lamp_page:     .byte " + ",".join(f"${0x10 + (x >> 1):02x}" for _, x in lamps))
+    rows.append("lamp_row:      .byte " + ",".join(str(y) for y, _ in lamps))
+    rows.append("lamp_odd:      .byte " + ",".join(str(x & 1) for _, x in lamps))
+    tables = "\n".join(rows) + "\n"
+    if tables_path:
+        Path(tables_path).write_text(tables)
+
+    np.save(out_dir / "scene.indices.npy", idx)
+    np.save(out_dir / "fire.indices.npy", fire_idx)
+    meta = dict(info=info, fire_columns=columns, fire_bytes_per_frame=fire_bytes, levels=levels.tolist(),
+                jumps=jumps.tolist(), jump_links=int((jumps >= 0).sum()), typical_step=typical,
+                candle_rects=candle_rects, lamps=lamps, firebox=[bx0, fy0, bx1, fy1],
+                base_palette=sc.to_rgb8(base).tolist(), palette=sc.to_rgb8(pal).tolist(),
+                fire_palette=[sc.to_rgb8(fire_t[lv]).tolist() for lv in range(LEVELS)],
+                lamp_palette=[sc.to_rgb8(lamp_t[p]).tolist() for p in range(256)],
+                outdoor_palette=[sc.to_rgb8(out_t[q]).tolist() for q in range(256)],
+                window=sc.WINDOW, dim=sc.to_rgb8(dim).tolist())
+    (out_dir / "scene.json").write_text(json.dumps(meta) + "\n")
+    sc.save_preview(idx, base, out_dir / "scene-still-x4.png")
+    metrics = sc.display_metrics(idx, base, lin)
+    (out_dir / "scene-metrics.json").write_text(json.dumps(metrics, indent=1) + "\n")
+    print(json.dumps(dict(info=info, columns=len(columns), fire_bytes=fire_bytes,
+                          jump_links=meta["jump_links"], lamps=len(lamps), metrics=metrics)))
+    return meta
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("music", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--frames", type=int, default=uf.N_FRAMES)
+    parser.add_argument("--tables", type=Path, default=sc.ROOT / "build/upic/scene_tables.s")
+    args = parser.parse_args()
+    args.tables.parent.mkdir(parents=True, exist_ok=True)
+    build(args.music, args.output, args.frames, args.tables)
+
+
+if __name__ == "__main__":
+    main()

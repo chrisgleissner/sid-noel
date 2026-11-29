@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Package uPic (384x256, 16 colours) REU images for native/upic.
+
+REU layout (UPC1):
+  $000000  SIDNOEL1 v1 header; tag "UPC1" at 29, graphics CRC32 at 33
+  $010000  picture, 192 byte columns x 256 rows, column-major, low nybble = even pixel
+  $01C000  low block, 3 KiB, loaded to $0400-$0FFF (palette, effect tables)
+  $01D000  palette animation and effect data (scene builds)
+  $020000  fire frames (scene builds)
+  music    stream copied byte for byte from a SIDNOEL1 music image
+"""
+
+import argparse
+from pathlib import Path
+from zlib import crc32
+
+import numpy as np
+
+W, H = 384, 256
+ART_BASE = 0x010000
+LOW_OFFSET = 0xC000             # relative to ART_BASE
+LOW_SIZE = 0x0C00
+DATA_OFFSET = 0xD000
+FIRE_OFFSET = 0x10000
+
+ULTIMATE = bytes.fromhex(
+    "000000 f7f7f7 8d2f34 6ad4cd 9835a4 4cb442 2c29b1 efef5d "
+    "984e20 5b3800 d1676d 4a4a4a 7b7b7b 9fef93 6d6aef b2b2b2")
+
+
+def pack_picture(indices):
+    """indices: (256, 384) uint8 0-15 -> 49152 bytes column-major."""
+    idx = np.asarray(indices, dtype=np.uint8)
+    assert idx.shape == (H, W) and idx.max() < 16
+    pairs = idx[:, 0::2] | (idx[:, 1::2] << 4)      # (256, 192)
+    return pairs.T.copy().tobytes()                 # column c: 256 rows
+
+
+def unpack_picture(data):
+    cols = np.frombuffer(data, dtype=np.uint8).reshape(192, 256).T
+    out = np.empty((H, W), dtype=np.uint8)
+    out[:, 0::2] = cols & 15
+    out[:, 1::2] = cols >> 4
+    return out
+
+
+def padded(data, length):
+    if len(data) > length:
+        raise ValueError(f"{len(data)} bytes exceed section capacity {length}")
+    return bytes(data).ljust(length, b"\0")
+
+
+def read_music(path):
+    image = Path(path).read_bytes()
+    header = bytearray(image[:256])
+    if len(header) != 256 or header[:9] != b"SIDNOEL1\x01":
+        raise ValueError("expected a SIDNOEL1 v1 music image")
+    offset, length = (int.from_bytes(header[i:i + 3], "little") for i in (12, 15))
+    stream = image[offset:offset + length]
+    if offset < 256 or offset % 256 or len(stream) != length or not length:
+        raise ValueError("score is truncated")
+    return header, stream
+
+
+def write_image(music_path, output, picture, low, data=b"", fire=b"", music_base=None):
+    header, stream = read_music(music_path)
+    graphics = padded(picture, LOW_OFFSET) + padded(low, LOW_SIZE)
+    if data or fire:
+        graphics = padded(graphics, DATA_OFFSET) + data
+    if fire:
+        graphics = padded(graphics, FIRE_OFFSET) + fire
+    graphics = padded(graphics, (len(graphics) + 255) // 256 * 256)
+    end = ART_BASE + len(graphics)
+    if music_base is None:
+        music_base = max(0x100000, (end + 0xFFFF) // 0x10000 * 0x10000)
+    if end > music_base or music_base + len(stream) > 16 * 1024 ** 2:
+        raise ValueError("REU layout overflow")
+    for start, value in ((12, music_base), (18, ART_BASE), (21, len(graphics))):
+        header[start:start + 3] = value.to_bytes(3, "little")
+    header[29:37] = b"UPC1" + crc32(graphics).to_bytes(4, "little")
+    with Path(output).open("wb") as release:
+        release.write(padded(header, ART_BASE))
+        release.write(padded(graphics, music_base - ART_BASE))
+        release.write(stream)
+    return dict(graphics=len(graphics), music_base=music_base, stream=len(stream),
+                total=music_base + len(stream))
+
+
+def test_picture():
+    """Edge frame, single-dot stripes at both edges, 16 bars, ramps."""
+    p = np.zeros((H, W), dtype=np.uint8)
+    for i in range(16):
+        p[32:224, 24 * i:24 * i + 24] = i
+    # single-dot vertical stripes at both edges, rows 0-31
+    x = np.arange(W)
+    stripes = np.where(x % 2 == 0, 1, 0).astype(np.uint8)
+    p[0:32, 0:32] = stripes[0:32]
+    p[0:32, W - 32:] = np.where((x[W - 32:] % 2) == 1, 7, 2)
+    # horizontal single-row stripes, bottom left/right
+    rows = np.arange(224, 256)
+    p[224:256, 0:32] = np.where(rows % 2 == 0, 3, 6)[:, None]
+    p[224:256, W - 32:] = np.where(rows % 2 == 0, 5, 4)[:, None]
+    # diagonal and a pixel ramp in the middle strips
+    for y in range(32):
+        p[y, 64 + y] = 1
+        p[224 + y, 64 + 2 * y: 66 + 2 * y] = 13
+    for i in range(256):
+        p[8:24, 128 + i // 2 * 0 + i // 1 * 0 + i // 2 + 0] = (i // 16) & 15
+    # 1-pixel frame in colour 1 around the whole picture
+    p[0, :] = 1
+    p[-1, :] = 1
+    p[:, 0] = 1
+    p[:, -1] = 1
+    # palette-test patch in colour 15
+    p[100:156, 168:216] = 15
+    return p
+
+
+def preview(indices, palette, path, scale=2):
+    from PIL import Image
+    pal = np.frombuffer(palette, dtype=np.uint8).reshape(16, 3)
+    rgb = pal[indices]
+    Image.fromarray(rgb).resize((W * scale, H * scale), Image.NEAREST).save(path)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+    t = sub.add_parser("test", help="U1 test picture with the score")
+    t.add_argument("music", type=Path)
+    t.add_argument("output", type=Path)
+    args = parser.parse_args()
+    if args.command == "test":
+        pic = test_picture()
+        low = ULTIMATE
+        info = write_image(args.music, args.output, pack_picture(pic), low)
+        np.save(args.output.with_suffix(".indices.npy"), pic)
+        preview(pic, ULTIMATE, args.output.with_suffix(".png"))
+        print(info)
+
+
+if __name__ == "__main__":
+    main()

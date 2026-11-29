@@ -97,7 +97,8 @@ function traceWindow(master, entries, label) {
       { timeout: +(process.env.TRACE_TIMEOUT_MS ?? 60000), stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, SIDWAVE_DIR: SIDWAVE } });
     if (r.error || r.status !== 0) throw new Error(`${label}: trace child ${r.error ? r.error.code : "exit " + r.status} ${String(r.stderr ?? "").split("\n").find((l) => /Error/.test(l)) ?? ""}`);
     const o = JSON.parse(readFileSync(`${dir}/out.json`, "utf8"));
-    const buf = (k, T) => new T(Buffer.from(o[k], "base64").buffer.slice(0));
+    // Buffer.from may return a view into Node's shared pool: copy exactly its bytes.
+    const buf = (k, T) => { const b = Buffer.from(o[k], "base64"); return new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
     return { callCount: o.callCount, cycles: buf("cycles", Int32Array), starts: buf("starts", Uint32Array), writes: buf("writes", Uint32Array),
       initState: buf("init", Uint8Array), compile: { prg: { length: o.prgLength } } };
   } finally { rmSync(dir, { recursive: true, force: true }); }
