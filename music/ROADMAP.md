@@ -22,6 +22,23 @@ feel comes from eighth and sixteenth subdivision. Each region is one module in `
 | 9 Faithful | 5.0 min | Ab | O Come, All Ye Faithful, Away in a Manger (3/4) | r09 |
 | 10 Return | 2.9 min | Db | Silent Night (3/4), Jingle Bells, Joy to the World, music-box outro | r10_return.py (from v4) |
 
+Character of each region (user, 2026-11-29: "some part of the song to be spherical and sublime whereas other
+parts are comforting and feature very deep base line, others meanwhile bring more orchestra and yet others
+reminiscent of a quiet piano bar or a private audience in a concert hall, yet all christmassy"):
+
+| Region | Character |
+| --- | --- |
+| 1 Embers | intimate, quiet piano bar (approved v4, keep) |
+| 2 Hearth | comforting, very deep bass line (low octave-1 bass, warm sustained pads) |
+| 3 Noel | orchestral (strings, brass and woodwind choirs, antiphonal left/right) |
+| 4 Window | quiet piano bar (electric piano, brushes, walking upright bass, jazz voicings) |
+| 5 Bells | spherical and sublime (high shimmering arpeggios, echoes, slow filter swells, wide stereo) |
+| 6 Wassail | comforting, very deep bass line |
+| 7 Holy Night | private audience in a concert hall: a solo recital (one lead and one accompanying instrument), growing to an orchestral climax |
+| 8 Gloria | spherical and sublime |
+| 9 Faithful | orchestral (Adeste), then a chamber-recital Away in a Manger |
+| 10 Return | approved v4, keep |
+
 Long-range relations:
 
 - The Jingle Bells head motif ("jingle bells, jingle bells") recurs as a music-box or vibraphone answer in most
