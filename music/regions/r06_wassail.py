@@ -24,10 +24,10 @@ GRY_PROG_A = ("Abmaj9/Bb:4 "
               "Abmaj9:2 Fm9:2 Abmaj9:2 Ebmaj9/G:2 Cm9:2 Abmaj7#11:2 Bb13sus4:4 "
               "Ebmaj9:2 Abmaj9:2 Ebmaj9/G:2 Abmaj7#11:2 Abmaj7#11:4 Bb13sus4:4 "
               "Ebmaj9/G:2 Abmaj9:2 Gm7:2 Abmaj9/Bb:2 Eb69:4")
-# Second statement: a descending bass (Eb D C Bb) through slash chords, longer Lydian colours.
+# Second statement: slash chords and a stepwise bass (Eb C, Bb G), longer Lydian colours.
 GRY_PROG_B = ("Bb13sus4:4 "
-              "Abmaj9:2 Ebmaj9/G:2 Cm9:2 Bb13sus4:2 Abmaj7#11:2 Abmaj9/Bb:2 Ebmaj9:2 Eb69/G:2 "
-              "Abmaj9:2 Fm9:2 Ebmaj9/G:2 Abmaj9:2 Abmaj7#11:2 Bb13sus4:2 Ebmaj9:2 Ebmaj9/D:2 "
+              "Abmaj9:2 Ebmaj9/G:2 Cm9:2 Bb13sus4:2 Abmaj7#11:2 Abmaj9/Bb:2 Eb69:2 Eb69/G:2 "
+              "Abmaj9:2 Fm9:2 Ebmaj9/G:2 Abmaj9:2 Abmaj7#11:2 Bb13sus4:2 Eb69:2 Cm9:2 "
               "Abmaj9/C:2 Fm9:2 Ebmaj9/Bb:2 Ebmaj9/G:2 Abmaj7#11:4 Bb13sus4:4 "
               "Ebmaj9:2 Abmaj9/Eb:2 Ebmaj9/G:2 Abmaj7#11:2 Fm9:2 Abmaj7#11:2 Bb13sus4:4 "
               "Ebmaj9/G:2 Abmaj9:2 Cm9:2 Abmaj9/Bb:2 Eb69:4")
@@ -42,8 +42,8 @@ TS2 = ("Eb5:0.75 Eb5:0.25 F5:0.75 G5:0.25 Bb5:0.75 G5:0.25 F5:0.75 Ab5:0.25 "
        "G5:0.75 Eb5:0.25 Eb5:0.5 F5:0.25 G5:0.25 F5:1 Eb5:0.75")
 TS = TS1 + " " + TS2 + " Bb4:0.25"      # verse with the pickup into the next verse
 TS_END = TS1 + " " + TS2 + " r:0.25"    # last verse
-TS_PROG_A = "Ebmaj9:2 Abmaj9:2 Cm9:2 Bb9:2 Ebmaj9:2 Abmaj9:2 Cm9:2 Bb9sus4:1 Eb69:1"
-TS_PROG_B = "Ebmaj9/G:2 Abmaj7#11:2 Fm9:2 Bb13:2 Cm9:2 Abmaj9:2 Fm9:2 Bb9sus4:1 Ebmaj9:1"
+TS_PROG_A = "Eb69:2 Abmaj9:2 Cm9:2 Bb9:2 Eb69:2 Abmaj9:2 Cm9:2 Bb9sus4:1 Eb69:1"
+TS_PROG_B = "Eb69/G:2 Abmaj7#11:2 Fm9:2 Bb13:2 Cm9:2 Abmaj9:2 Fm9:2 Bb9sus4:1 Ebmaj9:1"
 
 SNOW = "Eb6:0.5 Bb5:0.5 C6"           # snow motif in E-flat (duration of C6 appended)
 SNOW_C = "C6:0.5 G5:0.5 A5"           # the snow motif in C, over the pivot chord G13sus4
@@ -71,10 +71,10 @@ def third_below(line, scale=EB_SCALE):
 def build():
     global b
     # Snow: E-flat arrives (Region 5 ended on Bb13). Slow arpeggios, the snow motif, a pedal bass.
-    SNOW_PROG = "Ebmaj9:4 Abmaj9/Eb:4 Ebmaj9:4 Abmaj7#11/Eb:4"
+    SNOW_PROG = "Eb69:4 Abmaj9/Eb:4 Eb69:4 Abmaj7#11/Eb:4"
     b = P.block("snow6", 4)
     arp_keys(b, SNOW_PROG, speeds=(3, 4))
-    pads(b, SNOW_PROG)
+    pads(b, SNOW_PROG, against=["r:2 Eb6:0.5 Bb5:0.5 C6:13"])
     b.line("bellL", f"r:2 {SNOW}:4.5 r:8.5", human=1)
     b.line("bellR", f"r:10 {SNOW}:5", human=1)
     b.line("bass", "Eb2:4 r:4 Eb2:4 r:4")
