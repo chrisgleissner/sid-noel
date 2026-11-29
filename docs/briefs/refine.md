@@ -53,6 +53,21 @@ lies in how they are set, never in mangling them.
 - minimalist patience (slow-evolving ostinati);
 - film-score lift (orchestration crescendo by register and density, not volume).
 
+**All ten SIDs serve a meaningful purpose** (user): "harmonies, ... the impact of a huge stereo orchestra, but
+it also could be an extremely sophisticated composition with many different layers all playing slightly
+different contrasting or complementing parts in the most intricate way, showing mastery normally attributed to
+the likes of Bach, Beethoven, Mendelssohn or other greats of music history." So:
+- No voice is a mere doubling unless the doubling is the point (stereo width, chorus, octave weight).
+- In each region, write at least one passage of true multi-voice counterpoint: four or more independent lines
+  (fugato or canon on a carol subject, invertible counterpoint, a cantus firmus carol with florid
+  counter-voices, augmentation or diminution of the subject in the bass). Each line must be singable on its own
+  and the lines must combine with correct voice leading.
+- In each region, also write a passage where all ten SIDs act as one orchestra: antiphonal left/right choirs,
+  layered registers, an orchestration crescendo.
+- Plan SID usage per section in your notes: what each of the 10 SIDs does and why.
+- SIDs 9 and 10 (sockets) stay optional; the music must be complete on SIDs 1-8, so their parts add width,
+  echo and extra layers, not essential lines.
+
 **Contrast:** neighbouring regions and sections differ strongly in density, register, timbre, space and
 dynamics. Silence and solo textures make the full textures astonishing. Every region also needs a moment of
 absolute intimacy and a moment of flight.
