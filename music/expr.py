@@ -79,6 +79,9 @@ class Piece:
         self.frame = F(1, fpb)
         self.blocks = []
         self.rng = random.Random(seed)
+        # Frame-level timing inside the score needs 1-frame groove entries, which the SIDWave player does not
+        # survive in long windows; rolls and laid-back timing are applied by tools/render_stream.mjs --voice-delay.
+        self.fine = False
 
     def block(self, name, bars, meter=4, seg=2):
         b = Block(self, name, bars, meter, seg)
@@ -87,6 +90,8 @@ class Piece:
 
     def humanize(self, events, max_frames=1, accent_late=0):
         """Random 0..max_frames delays per note; notes marked by accent_late get extra lateness (rubato peaks)."""
+        if not self.fine:
+            return list(events)
         notes, _ = to_abs(events)
         delays = [self.frame * self.rng.randint(0, max_frames) for _ in notes]
         return delay_onsets(events, delays)
@@ -257,6 +262,8 @@ def rolled_keys(piece, prog, rhythms, n, lo, hi, start=None, roll=2, unit=F(1, 2
         for k in range(n):
             lines[k] += parts[k]
     last = [x[2] for x in v if x[2] is not None]
+    if not piece.fine:
+        return lines, (last[-1] if last else start)
     out = []
     chord_jitter = None
     for k, ev in enumerate(lines):

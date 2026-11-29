@@ -27,6 +27,9 @@ REGIONS = {
     "candle_right": (192, 24, 227, 57),
     "mantel": (71, 54, 249, 77),
     "hearth_and_rug": (70, 142, 245, 197),
+    "floor": (63, 161, 248, 175),
+    "chair_left": (12, 124, 58, 175),
+    "chair_right": (261, 124, 306, 175),
 }
 
 
@@ -37,7 +40,7 @@ def little(data):
 def static_mask(reu):
     with reu.open("rb") as source:
         header = source.read(256)
-        if header[29:33] not in (b"ANM1", b"ANM2"):
+        if header[29:33] not in (b"ANM1", b"ANM2", b"ANM3"):
             raise ValueError("expected a native animation REU image")
         source.seek(little(header[18:21]) + 0x2800)
         tables = source.read(0x3600)
@@ -71,7 +74,7 @@ def static_mask(reu):
     for cell in screen:
         y, x = cell // 40 * 8, cell % 40 * 8
         mask[y:y+8, x:x+8] = False
-    if header[29:33] == b"ANM2":
+    if header[29:33] in (b"ANM2", b"ANM3"):
         # Bounding boxes of the candle sprites and flying ember in details.s.
         for cx in (113, 161, 209):
             mask[29:42, cx-3:cx+5] = False
@@ -130,15 +133,38 @@ def blurred(values):
     return np.asarray(plane.filter(ImageFilter.GaussianBlur(2))).astype(float) / 255
 
 
-def quality_comparison(old_clip, new, source, first, output, static):
-    sample_time = first / 50
-    result = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{sample_time:.3f}",
-                             "-i", str(old_clip), "-vf", "scale=320:200:flags=neighbor",
+def still_at(clip, seconds):
+    result = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{seconds:.3f}",
+                             "-i", str(clip), "-vf", "scale=320:200:flags=neighbor",
                              "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
                             check=True, stdout=subprocess.PIPE)
     with Image.open(BytesIO(result.stdout)) as decoded:
-        old = decoded.convert("RGB")
-    still = Image.new("RGB", (1280, 425), "#181818")
+        return decoded.convert("RGB")
+
+
+def ssim(left, right):
+    # Standard 11x11 Gaussian window (sigma 1.5) and unit data range.
+    axis = np.arange(-5, 6)
+    weights = np.exp(-.5 * (axis / 1.5)**2)
+    weights /= weights.sum()
+
+    def local_mean(values):
+        return sum(weights[dy+5] * weights[dx+5] * neighbor
+                   for dy, dx, neighbor in neighborhood(values, 5))[5:-5, 5:-5]
+
+    mean_left, mean_right = local_mean(left), local_mean(right)
+    var_left = local_mean(left**2) - mean_left**2
+    var_right = local_mean(right**2) - mean_right**2
+    covariance = local_mean(left * right) - mean_left * mean_right
+    return float(((2*mean_left*mean_right + .01**2) * (2*covariance + .03**2)
+                  / ((mean_left**2 + mean_right**2 + .01**2)
+                     * (var_left + var_right + .03**2))).mean())
+
+
+def quality_comparison(clips, new, source, first, output, static):
+    sample_time = first / 50
+    pictures = [still_at(clip, sample_time) for clip in clips] + [new]
+    still = Image.new("RGB", (640 * len(pictures), 425), "#181818")
     draw = ImageDraw.Draw(still)
     master = load_source(source)
     _, target = grade(master, "c")
@@ -149,20 +175,23 @@ def quality_comparison(old_clip, new, source, first, output, static):
     flat = (np.ptp(neighbors, axis=0) <= .028) & static.reshape(200, 160, 2).all(axis=-1)
     flat[[0, -1], :] = False
     flat[:, [0, -1]] = False
-    metrics = {"time_seconds": sample_time, "flat_area_mc_pixels": int(flat.sum())}
-    for index, picture in enumerate((old, new)):
-        label = f"Cycle {index+1}"
-        draw.text((8 + index*640, 8), f"{label} · {sample_time:.2f} s", fill="white")
+    metrics = {"time_seconds": sample_time, "flat_area_mc_pixels": int(flat.sum()),
+               "reference": "Candidate C, convert.grade, Gaussian sigma 2 display pixels"}
+    for index, picture in enumerate(pictures):
+        draw.text((8 + index*640, 8), f"Cycle {index+1} · {sample_time:.2f} s", fill="white")
         still.paste(picture.resize((640, 400), Image.Resampling.NEAREST), (index*640, 25))
         rgb = np.asarray(picture)
         pairs = rgb.reshape(200, 160, 2, 3).mean(axis=2)
         colors = (((pairs[:, :, None, :] - ULTIMATE) ** 2).sum(axis=-1)).argmin(axis=-1)
         adjacent = np.stack([p for dy, dx, p in neighborhood(colors, 1) if abs(dy)+abs(dx) == 1])
         isolated = (adjacent == adjacent[0]).all(axis=0) & (colors != adjacent[0]) & flat
-        metrics[f"cycle_{index+1}"] = dict(
-            luma_mae=float(abs(blurred(display_luma(rgb)) - reference).mean()),
-            speckle_pixels=int(isolated.sum()),
-            speckle_fraction=float(isolated.sum() / flat.sum()))
+        smooth = blurred(display_luma(rgb))
+        metrics[f"cycle_{index+1}"] = {
+            "luma_mae": float(abs(smooth - reference).mean()),
+            "blurred_ssim": ssim(smooth, reference),
+            "speckle_pixels": int(isolated.sum()),
+            "speckle_fraction": float(isolated.sum() / flat.sum()),
+        }
     still.save(output / "comparison.png")
     (output / "quality.json").write_text(json.dumps(metrics, indent=2) + "\n")
 
@@ -253,7 +282,8 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--first", type=int, default=51, help="first frame in the contact sheet")
     parser.add_argument("--analysis-only", action="store_true")
-    parser.add_argument("--compare", type=Path, help="cycle 1 lossless clip for the same-time still")
+    parser.add_argument("--compare", type=Path, action="append",
+                        help="earlier lossless clip for the same-time still, in cycle order")
     parser.add_argument("--source", type=Path, default=ROOT / "art/source/candidate-c.png")
     args = parser.parse_args()
     report = json.loads((args.recording / "report.json").read_text())

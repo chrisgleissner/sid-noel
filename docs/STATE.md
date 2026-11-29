@@ -418,3 +418,54 @@ single-pixel positioning.
 [Motion metrics](../capture/out/anim2/motion.json) ·
 [Lossless 50 fps RGB](../capture/out/anim2/fireplace-lossless.mkv) ·
 [MP4 preview](../capture/out/anim2/fireplace-preview.mp4)
+
+### Animation cycle 3
+
+`ANM3` keeps the cycle 2 REU layout and the music stream at `$820000`.
+The Candidate C grade keeps the stone dark with warm inner edges. Fixed
+ordered shading mixes adjacent ramp colours. Rising, splitting flames light
+the mantel, hearth, rug, floor and chairs across 33 reflection levels. The
+window retains the pines and snowbank, with slow moonlight variation and 63
+three-depth bitmap flakes plus a hires flake. Candles, tree lights and embers remain active.
+
+```sh
+.venv/bin/python art/animate.py build/ref.reu build/animation-cycle3.reu
+.venv/bin/python capture/play.py --reu build/animation-cycle3.reu --seconds 122 --video --mode pal --palette ultimate --output capture/out/anim3/pal
+.venv/bin/python capture/play.py --reu build/animation-cycle3.reu --seconds 24 --video --mode ntsc --palette ultimate --output capture/out/anim3/ntsc
+.venv/bin/python capture/export_animation.py capture/out/anim3/pal build/animation-cycle3.reu capture/out/anim3 --first 1500 --compare capture/out/anim/fireplace-lossless.mkv --compare capture/out/anim2/fireplace-lossless.mkv
+```
+
+The 64 MHz diagnostic held the existing CIA music IRQ active while polling
+the VIC raster and writing `$D011/$D018` for eight screen pages. At one update
+per line, the nominal gaps are 63 PAL / 65 NTSC PHI2 ticks. The longest sampled
+gaps were 180/184 ticks, with 25/18 skipped updates. With two scanlines per
+update, peaks were 179/198 ticks with 0/8 skipped updates. Both variants
+showed transient wrong-colour rows on both standards, with zero late music
+IRQs. The release fits palettes locally and updates outside the visible picture.
+Build the probe with `SIDNOEL_FLI_PROBE=1` or `2` for `native/build.sh`, save the
+diagnostic PRG and run `capture/fli_probe.py PRG REU OUTPUT --stride 1` or `2`.
+
+[One-line PAL](../capture/out/anim3/fli-1/pal/report.json) · [One-line NTSC](../capture/out/anim3/fli-1/ntsc/report.json) ·
+[Two-line PAL](../capture/out/anim3/fli-2/pal/report.json) · [Two-line NTSC](../capture/out/anim3/fli-2/ntsc/report.json)
+
+| C64 Ultimate measurement | PAL | NTSC |
+| --- | ---: | ---: |
+| Complete frames / receive span | 6,115 / 121.994 s | 1,435 / 23.985 s |
+| Missing video frames / audio packets / raster updates / late music IRQs | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
+| Peak dispatch delay / IRQ body, PHI2 ticks | 2 / 179 | 60 / 164 |
+| Peak render / visible-area cutoff, PHI2 ticks | 898 / 6,867 | 1,945 / 3,900 |
+| 512-byte REU fetch / 1,024 CPU stores, PHI2 ticks | 132 / 69 | 136 / 69 |
+
+Both runs verified the RAM settings restore. Over 6,114 PAL transitions,
+all 53,254 static display pixels kept their colour index. Fire and snow
+changed 3.42% and 0.80% of their pixels per frame on average. The floor
+peaked at 1.93%, and the chair edges at 0.51% and 0.52%. At 30 s, Cycle 3
+luma MAE was 0.0374 and blurred SSIM was 0.808 vs. 0.0490/0.744 for Cycle 1
+and 0.0749/0.701 for Cycle 2. Cycles 2 and 3 had zero isolated pixels on
+the shared 8,119-pixel flat-region mask. Ordered texture remains visible
+at integer zoom. All 603,257 score bytes were preserved.
+
+[PAL report](../capture/out/anim3/pal/report.json) · [NTSC report](../capture/out/anim3/ntsc/report.json) ·
+[Three-way still](../capture/out/anim3/comparison.png) · [Contact sheet](../capture/out/anim3/contact.png) ·
+[Zoom crops](../capture/out/anim3/zoom/) · [Motion](../capture/out/anim3/motion.json) · [Quality](../capture/out/anim3/quality.json) ·
+[Lossless clip](../capture/out/anim3/fireplace-lossless.mkv) · [MP4 preview](../capture/out/anim3/fireplace-preview.mp4)

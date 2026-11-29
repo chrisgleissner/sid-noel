@@ -52,11 +52,12 @@ native/build.sh build/animation.reu
 
 The packager uses the lossless Candidate C master and preserves the supplied
 score bytes. It writes the revised bitmap and effect tables at REU `$010000`,
-the fire clips at `$020000`, and the music stream at `$820000`. Cycle 2
-packages use `ANM2` and add sprite shapes for the candle flames, foreground
-snow and embers. Copy the
-three files named `sidnoel` in `build/` into the release directory on USB
+the fire clips at `$020000`, and the music stream at `$820000`. Cycle 3
+packages use `ANM3`. They keep the `ANM2` asset layout, with sprite shapes
+for the candle flames, foreground snow and embers. The player selects the
+particle counts from the package tag. Copy the three files named `sidnoel`
+in `build/` into the release directory on USB
 or SD. Use a 16 MiB REU and the platform's turbo register mode.
 
 [Native REU layout](../docs/STATE.md#animated-release-layout) ·
-[Animation cycle 2 captures and metrics](../docs/STATE.md#animation-cycle-2)
+[Animation cycle 3 captures and metrics](../docs/STATE.md#animation-cycle-3)

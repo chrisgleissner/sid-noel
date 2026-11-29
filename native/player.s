@@ -198,7 +198,9 @@ turbo_set:
     lda #>nmi
     sta $fffb
     jsr show_picture
-.if animation != 0
+.if fli_probe != 0
+    jsr fli_init
+.elsif animation != 0
     jsr anim_init
 .endif
     ; Initial DMA is done by the first IRQ.
@@ -216,7 +218,9 @@ turbo_set:
     sta state
     cli
 foreground:
-.if animation != 0
+.if fli_probe != 0
+    jsr fli_frame
+.elsif animation != 0
     jsr animate
 .endif
     lda stop
@@ -973,7 +977,7 @@ update_warm:
     stx warm_peak
     sta warm_peak+1
 irq_video:
-.if animation != 0
+.if animation != 0 && fli_probe == 0
     lda $d019
     and #1
     beq irq_exit
@@ -1318,6 +1322,9 @@ dispatch_hi:       .byte 0
 
 .if animation != 0
     .include "animation.s"
+.endif
+.if fli_probe != 0
+    .include "fli_probe.s"
 .endif
 
 

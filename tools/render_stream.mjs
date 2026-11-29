@@ -7,6 +7,7 @@
 // Windows are spliced at a frame where both traces hold the same register state.
 //
 // Usage: node tools/render_stream.mjs <master.yaml> [-o build/music.reu] [--window-bars 48] [--pre-bars 16]
+//        [--voice-delay 2:1,14:2,...] (delay all register writes of the given voices by N frames)
 //        [--post-bars 4] [--stats build/stream-stats.json] [--from N --to M]   (entry range: excerpt, not circular)
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -27,12 +28,13 @@ const OFFSET_TO_INDEX = new Int16Array(0x400).fill(-1);
 BASES.forEach((base, sid) => { for (let r = 0; r < 25; r++) OFFSET_TO_INDEX[base - 0xd400 + r] = sid * 25 + r; });
 
 function args(argv) {
-  const o = { out: "build/music.reu", windowBars: 48, preBars: 16, postBars: 4, stats: null, from: null, to: null };
+  const o = { out: "build/music.reu", windowBars: 48, preBars: 16, postBars: 4, stats: null, from: null, to: null, voiceDelay: {} };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "-o") o.out = argv[++i];
     else if (a === "--window-bars") o.windowBars = +argv[++i];
+    else if (a === "--voice-delay") for (const kv of argv[++i].split(",")) { const [v, d] = kv.split(":"); o.voiceDelay[+v] = +d; }
     else if (a === "--pre-bars") o.preBars = +argv[++i];
     else if (a === "--post-bars") o.postBars = +argv[++i];
     else if (a === "--stats") o.stats = argv[++i];
@@ -191,21 +193,46 @@ function main() {
     spliceReport.push({ window: w, boundary: B, splice: best.g, stateDiff: best.diff, regs: best.regs });
   }
 
-  // Emit
+  // Collect the wanted writes per frame, then delay whole voices (rolled chords, laid-back melody).
+  const frameW = new Array(totalFrames);
+  {
+    let owner = 0;
+    const shadow = new Uint8Array(NREG);
+    for (let g = 0; g < totalFrames; g++) {
+      if (splices.has(g)) owner = splices.get(g);
+      const tw = traced[owner];
+      const lf = local(owner, g);
+      const w = [];
+      if (g === 0 || splices.has(g)) {
+        const want = stateAt(tw.trace, lf, tw.init);
+        for (const idx of SAFE_ORDER) if (g === 0 || want[idx] !== shadow[idx]) { w.push([idx, want[idx]]); shadow[idx] = want[idx]; }
+      }
+      for (const [idx, v] of framesWrites(tw.trace, lf)) { w.push([idx, v]); shadow[idx] = v; }
+      frameW[g] = w;
+    }
+  }
+  const delayOf = new Int16Array(NREG);
+  for (const [voice, d] of Object.entries(o.voiceDelay)) {
+    const sid = Math.floor((+voice - 1) / 3), ch = (+voice - 1) % 3;
+    for (let r = 0; r < 7; r++) delayOf[sid * 25 + ch * 7 + r] = d;
+  }
+  if (Object.keys(o.voiceDelay).length) {
+    const shifted = Array.from({ length: totalFrames }, () => []);
+    const late = Array.from({ length: totalFrames }, () => []);
+    for (let g = 0; g < totalFrames; g++) for (const wr of frameW[g]) {
+      const d = delayOf[wr[0]];
+      if (!d) shifted[g].push(wr); else late[(g + d) % totalFrames].push(wr);
+    }
+    for (let g = 0; g < totalFrames; g++) frameW[g] = shifted[g].concat(late[g]);
+  }
+
+  // Emit, skipping writes that repeat the value the SID already holds
   const out = [];
   const emitted = new Uint8Array(NREG);
-  let owner = 0;
   const frameBytes = new Uint32Array(totalFrames);
   for (let g = 0; g < totalFrames; g++) {
     const startLen = out.length;
-    if (splices.has(g)) owner = splices.get(g);
-    const tw = traced[owner];
-    const lf = local(owner, g);
-    if (g === 0 || splices.has(g)) {
-      const want = stateAt(tw.trace, lf, tw.init);
-      for (const idx of SAFE_ORDER) if (g === 0 || want[idx] !== emitted[idx]) { out.push(idx, want[idx]); emitted[idx] = want[idx]; }
-    }
-    for (const [idx, v] of framesWrites(tw.trace, lf)) if (emitted[idx] !== v) { out.push(idx, v); emitted[idx] = v; }
+    for (const [idx, v] of frameW[g]) if (g === 0 || emitted[idx] !== v) { out.push(idx, v); emitted[idx] = v; }
     out.push(0xff);
     frameBytes[g] = out.length - startLen;
   }

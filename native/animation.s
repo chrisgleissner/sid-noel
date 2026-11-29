@@ -19,14 +19,23 @@ fire_bytes = $b600
 max_effects = 18 + 10*detail_sprites
 anim_ptr   = $f7
 mask_ptr   = $f9
-flakes     = 34
+.if cycle3 != 0
+    snow_layers = [25,21,17]
+    flakes = 63
+    snow_save_capacity = flakes + 2*snow_layers[2]
+.else
+    flakes = 34
+    snow_save_capacity = flakes + 11
+.endif
 
 animation_id:
     .byte $00,$00,$01
     .byte 0,< (graphics_length >> 8),> (graphics_length >> 8)
     .byte stream_sum
     .dword expected_id
-.if detail_sprites != 0
+.if cycle3 != 0
+    .text "ANM3"
+.elsif detail_sprites != 0
     .text "ANM2"
 .else
     .text "ANM1"
@@ -375,6 +384,15 @@ flake_position:
     beq following_flake
     dec flake_y
     jsr draw_flake
+.if cycle3 != 0
+    lda flake_y
+    beq following_flake
+    lda snow_variation,x
+    and #8
+    beq following_flake
+    dec flake_y
+    jsr draw_flake
+.endif
 following_flake:
     dex
     bpl move_flake
@@ -494,13 +512,19 @@ snow_x_frac:   .fill flakes,0
 snow_y:        .fill flakes,0
 snow_y_frac:   .fill flakes,0
 snow_variation: .fill flakes,0
-snow_old_lo:   .fill flakes+11,0
-snow_old_hi:   .fill flakes+11,0
-snow_old_byte: .fill flakes+11,0
+snow_old_lo:   .fill snow_save_capacity,0
+snow_old_hi:   .fill snow_save_capacity,0
+snow_old_byte: .fill snow_save_capacity,0
 
+.if cycle3 != 0
+snow_speed:  .byte [17] x snow_layers[0], [49] x snow_layers[1], [114] x snow_layers[2]
+snow_drift:  .byte [4] x snow_layers[0], [12] x snow_layers[1], [27] x snow_layers[2]
+snow_level:  .byte [0] x snow_layers[0], [1] x snow_layers[1], [2] x snow_layers[2]
+.else
 snow_speed:  .byte [15+4*detail_sprites,39+4*detail_sprites,76+6*detail_sprites] x 11,15+4*detail_sprites
 snow_drift:  .byte [4,11,27] x 11,4
 snow_level:  .byte [0,1,2] x 11,0
+.endif
 flake_clear: .byte $3f,$cf,$f3,$fc
 flake_on:    .byte $c0,$30,$0c,$03
 flake_dim:   .byte $80,$20,$08,$02

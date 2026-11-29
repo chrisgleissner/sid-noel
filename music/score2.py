@@ -26,7 +26,6 @@ from arrange import parse_line  # noqa: E402
 FPB = 44
 S = Score("Christmas After Dark", "sid-noel", grid_tempo(FPB), ROLES, INSTRUMENTS, SIDS)
 S.kit = KIT
-S.frame = F(1, FPB)
 DEFAULT_INST = {
     **{f"keys{s}{i}": "ep" for s in "LR" for i in (1, 2, 3)},
     **{f"padL{i}": "strings" for i in (1, 2, 3)},
@@ -252,12 +251,20 @@ b.line("bellR", "r:21.5 Eb6:0.5 Bb5:0.5 C6:9.5", human=1)
 b.dyn(KEYS, (0, 8), (8, 6)).dyn(PADS, (0, 6), (8, 2)).dyn("bass", (0, 7), (3, 5))
 
 
+# Rolled chords (low -> high voices later) and a melody that sits slightly behind the beat, in video frames,
+# applied to the register stream by tools/render_stream.mjs --voice-delay (see build/voice-delay.txt).
+VOICE_DELAY = {"keysR1": 1, "keysL2": 1, "keysR2": 2, "keysL3": 2, "keysR3": 3,
+               "lead": 1, "lead2": 2, "vib": 1, "brass": 1, "pluckR1": 1, "bellR": 1}
+
+
 def main():
     P.emit(S)
     out = Path(__file__).resolve().parent.parent / "build" / "master.yaml"
     out.parent.mkdir(exist_ok=True)
     out.write_text(yaml.safe_dump(S.document(), sort_keys=False, width=200, allow_unicode=True))
     beats = sum(float(s.bar_beats) * s.bars for s in S.timeline)
+    delays = {ROLES[r]: d for r, d in VOICE_DELAY.items()}
+    (out.parent / "voice-delay.txt").write_text(",".join(f"{v}:{d}" for v, d in sorted(delays.items())) + "\n")
     print(f"{out}: {len(S.timeline)} sections, {beats:.0f} beats, ~{beats * FPB / (985248 / 19656):.0f} s")
 
 

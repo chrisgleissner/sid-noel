@@ -5,6 +5,11 @@ sprite_core = $70
 sprite_shell = $71
 sprite_snow = $72
 sprite_spark = $74
+.if cycle3 != 0
+    near_speed = 161
+.else
+    near_speed = 114
+.endif
 
 init_sprites:
     ldx #sprite_regs_end - sprite_registers - 1
@@ -96,7 +101,7 @@ near_flake:
     ; Take its start and drift from the existing particle RNG on wrap.
     clc
     lda near_y_frac
-    adc #114
+    adc #near_speed
     sta near_y_frac
     lda near_y
     adc #0
@@ -104,7 +109,7 @@ near_flake:
     sta near_y
     bne near_x_step
     lda near_y_frac
-    cmp #114
+    cmp #near_speed
     bcs near_x_step
     jsr random_byte
     and #$3f
