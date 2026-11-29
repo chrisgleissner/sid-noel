@@ -300,7 +300,7 @@ def allowed_sets(masks):
     sets = {
         0: ROOM_SET + FIRE[:2],                    # room near the fire
         1: ROOM_SET,                               # far room
-        2: list(OUTDOOR),                          # window glass
+        2: [BLACK] + list(OUTDOOR),                # window glass: blue hour, fir silhouettes
         3: ROOM_SET + FIRE,                        # firebox (fire frames replace it)
         4: [BLACK] + ROOM,                         # tree (lamps are drawn by the effect)
         5: ROOM_SET + FIRE,                        # candle flames and halos
@@ -327,7 +327,7 @@ class PairDither:
 
     def table(self, entries):
         contrast = self.contrast
-        if set(entries) <= set(OUTDOOR):
+        if set(entries) <= set(OUTDOOR) | {BLACK}:
             contrast = 0.12                         # the window keeps its texture
         key = tuple(sorted(entries))
         if key in self.tables:

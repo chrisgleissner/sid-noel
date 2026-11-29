@@ -164,6 +164,71 @@ def pick_lamps(lin, masks, limit=28):
 
 
 CORE_SRGB = (255, 236, 178)
+OUTDOOR_SRGB = [(14, 22, 52), (78, 92, 128)]   # blue-hour sky / moonlit silver
+
+
+def blue_hour_window(lin, glass):
+    """Replace the window view with a late blue-hour scene: indigo sky with a faint band
+    on the horizon, a low veiled moon with a soft halo behind fir silhouettes, silver rim
+    light on the firs and their snow ledges, dim snow with long shadows towards the viewer.
+    Rendered at 3x and area-averaged; returns linear RGB for the glass bounding box."""
+    ys, xs = np.nonzero(glass)
+    x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+    S = 3
+    h, w = (y1 - y0) * S, (x1 - x0) * S
+    Y, X = (np.mgrid[0:h, 0:w] + 0.5) / S
+    horizon = 0.80 * (y1 - y0)
+    mx, my, mr = 0.36 * (x1 - x0), horizon - 30, 4.2
+    sky_top = sc.srgb_to_linear(np.array(OUTDOOR_SRGB[0]) / 255.0)
+    sky_band = sky_top * 1.9
+    u = np.clip(Y / horizon, 0, 1) ** 2.2
+    img = sky_top * (1 - u)[..., None] + sky_band * u[..., None]
+    d = np.hypot(X - mx, Y - my)
+    halo = np.exp(-(d / 13.0) ** 1.3) * 0.10 + np.exp(-(d / 5.5) ** 2) * 0.12
+    rng = np.random.default_rng(31)
+    veil = ndimage.gaussian_filter(rng.standard_normal((h, w)), (4 * S, 12 * S))
+    veil = 0.75 + 0.25 * veil / (np.abs(veil).max() + 1e-9)          # thin cloud across the moon
+    img = img + (halo * veil)[..., None] * np.array([0.75, 0.85, 1.0])
+    moon = np.clip((mr - d) * S * 0.5 + 0.5, 0, 1) * (0.55 + 0.45 * veil)
+    img = img * (1 - moon[..., None]) + moon[..., None] * np.array([0.60, 0.65, 0.75])
+    # ground: dim sky-lit snow, slightly brighter towards the moon, with long shadows
+    g = Y > horizon
+    ground = sky_top * 1.6 * (1 + 0.7 * np.exp(-((X - mx) / 20) ** 2))[..., None]
+    img = np.where(g[..., None], ground, img)
+    # firs: (x, base, height, half width)
+    firs = [(4, horizon + 3, 52, 9), (19, horizon + 1, 34, 6), (31, horizon + 2, 58, 9),
+            (47, horizon + 4, 74, 11), (60, horizon + 2, 46, 8)]
+    tree = np.zeros((h, w), bool)
+    ledge = np.zeros((h, w), float)
+    for fx, fb, fh, fw in firs:
+        t = (fb - Y) / fh                                            # 0 at the base, 1 at the tip
+        tiers = 5
+        tier = np.clip(t, 0, 0.999) * tiers
+        frac = tier - np.floor(tier)
+        jag = ndimage.gaussian_filter1d(rng.standard_normal(h), 1.5 * S)[:, None] * 2.2
+        half = fw * (1 - t) * (0.55 + 0.45 * (1 - frac)) * (1 + 0.35 * jag)   # ragged branch tiers
+        inside = (t >= -0.03) & (t <= 1) & (np.abs(X - fx) < np.maximum(half, 0.6))
+        trunk = (t < 0.06) & (t > -0.05) & (np.abs(X - fx) < 0.8)
+        tree |= inside | trunk
+        patch = ndimage.gaussian_filter(rng.standard_normal((h, w)), S) > 0.15   # snow on some branches
+        ledge = np.maximum(ledge, (inside & (frac > 0.82) & patch).astype(float))
+        # long shadow towards the viewer (down the picture, away from the moon)
+        sx = fx + (fx - mx) * 0.35 * (Y - fb) / 20
+        shadow = (Y > fb) & (np.abs(X - sx) < fw * 0.35 * np.exp(-(Y - fb) / 18)) & g
+        img = np.where(shadow[..., None], img * 0.55, img)
+    # silver rim light where the tree edge faces the moon glow
+    dist_out = ndimage.distance_transform_edt(tree) / S
+    edge = np.clip(1 - dist_out / 0.9, 0, 1) * tree
+    toward = np.clip(1 - d / 34, 0, 1) ** 1.5
+    rim = edge * toward * 0.9 + ledge * tree * (0.08 + 0.35 * toward)
+    silhouette = np.array([0.002, 0.003, 0.009])
+    img = np.where(tree[..., None], silhouette + rim[..., None] * np.array([0.30, 0.34, 0.42]), img)
+    out = img.reshape(y1 - y0, S, x1 - x0, S, 3).mean((1, 3))
+    res = lin.copy()
+    box = res[y0:y1, x0:x1]
+    m = glass[y0:y1, x0:x1]
+    box[m] = out[m]
+    return res
 
 
 def palette_tables(base_lin):
@@ -186,19 +251,14 @@ def palette_tables(base_lin):
             b = 0.5 + 0.5 * np.cos(2 * np.pi * ((p + 128 * k) % 256) / 256)
             b = b ** 1.6
             lamps[p, k] = dim + (bright - dim) * b
-    rng = np.random.default_rng(21)
-    knots = rng.uniform(-1, 1, 16)
-    q = np.arange(256) / 256 * 16
-    i0 = np.floor(q).astype(int)
-    fr = q - i0
-    s = fr * fr * (3 - 2 * fr)
-    drift = knots[i0 % 16] * (1 - s) + knots[(i0 + 1) % 16] * s
+    # late blue hour outside: entry 14 = sky and shadowed snow, entry 15 = sky-lit snow and
+    # flakes. One slow cosine over the 256 steps moves towards night and back (seamless).
     outdoor = np.zeros((256, 2, 3))
-    for k, e in enumerate(sc.OUTDOOR):
-        for i in range(256):
-            m = 1.0 + 0.16 * drift[i]
-            tint = np.array([1.0 - 0.05 * drift[i], 1.0, 1.0 + 0.05 * drift[i]])
-            outdoor[i, k] = np.clip(base_lin[e] * m * tint, 0, 1)
+    for i in range(256):
+        night = 0.5 - 0.5 * np.cos(2 * np.pi * i / 256)
+        for k, srgb in enumerate(OUTDOOR_SRGB):
+            c = sc.srgb_to_linear(np.array(srgb) / 255.0) * (1.0 - 0.30 * night)
+            outdoor[i, k] = np.clip(c * np.array([1.0 - 0.12 * night, 1.0 - 0.05 * night, 1.0]), 0, 1)
     return fire, lamps, outdoor, dim
 
 
@@ -291,7 +351,11 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     dith.pal = np.asarray(pal, float)
     dith.lab = sc.oklab(dith.pal)
     dith.tables = {}
-    lin = remove_painted_snow(lin, masks["glass"])
+    pal[sc.OUTDOOR] = sc.srgb_to_linear(np.array(OUTDOOR_SRGB) / 255.0)
+    dith.pal = np.asarray(pal, float)
+    dith.lab = sc.oklab(dith.pal)
+    dith.tables = {}
+    lin = blue_hour_window(lin, masks["glass"])
     thresh = sc.threshold_map()
     idx = dith.apply(lin, region, sets, thresh)
 
