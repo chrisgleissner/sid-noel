@@ -35,8 +35,15 @@ The user's verdicts so far:
   generic. There need to be more themes and references of traditional Christmas songs, or even modern Christmas
   songs like Last Christmas or Jingle Bells or similar."
 
+- Refinement brief (user): "the composition must excel in its contrasts and be truly a showcase of what the C64
+  SID can accomplish whilst being truly immersive and Christmassy"; "truly astonishing, almost breathtakingly
+  beautiful contrasts and truly innovative combinations"; "ensure nothing is trite, nothing is kitschy".
+
 Resulting direction:
 
+- **Nothing trite, nothing kitschy:** no sleigh-bell-on-every-beat clichés, no sugary parallel thirds stacked
+  on the melody, no predictable key-change "lifts", no music-box overuse, no carol quoted plainly twice in the
+  same dress. Christmas identity comes from the melodies themselves, set with restraint, surprise and taste.
 - **Christmas identity first:** every region is built on recognisable Christmas melodies, not original themes
   with occasional hints. Carols are quoted clearly, reharmonised, passed between instruments, and combined in
   counterpoint (two carols at once where their harmonies fit). Original material only links them.
