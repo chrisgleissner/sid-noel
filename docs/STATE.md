@@ -636,3 +636,16 @@ native/upic/build.sh build/upic/scene.reu build/upic/scene.prg
   normal-frame p99 of 2,014 (median 1,541), no spike at any join. The capture lost 4 of
   4,504 video frames to UDP packet gaps (engine: 0 late IRQs, 0 overruns), so
   `upic_check.py` alignment counts mismatches after each gap.
+- **Window: late blue hour (2026-11-29)**: `blue_hour_window()` in `art/upic_build.py`
+  replaces the window view: indigo sky with a lighter band at the horizon, a low moon
+  veiled by thin cloud with a soft halo behind ragged fir silhouettes, silver rim light
+  and some snow on branches, dim sky-lit snow with long shadows. The glass may now use
+  black plus the two outdoor entries; entry 14 = sRGB 14,22,52, entry 15 = 78,92,128
+  (also the flake colour). The outdoor drift is one slow cosine towards night (-30 %,
+  slightly bluer) and back over the 256 steps, so it loops seamlessly. Preview at three
+  drift phases: `capture/out/upic/window-drift-phases-x2.png`.
+- `upic_check.py` aligns piecewise across capture frame gaps (`gaps`, `skipped_frames`,
+  per-frame `work_counters` in the report); `upic_spikes.py` skips frame pairs that span a gap.
+- Scene with the full cycle: `art/upic_build.py build/cycle.reu build/upic/scene.reu`
+  (7,062,803-byte stream fits beside 1,024 fire frames). Master capture on hold until the
+  final music arrives (coordinator).
