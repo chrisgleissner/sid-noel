@@ -1,0 +1,83 @@
+# Direction
+
+This document records the current artistic and technical direction of Christmas After Dark and the user
+decisions behind it. It is updated whenever the direction changes. Detailed status is in `docs/PROGRESS.md`,
+technical state in `docs/STATE.md`.
+
+## Deliverables
+
+- A 45-minute circular Christmas composition for ten SIDs, played natively from the REU on the C64 Ultimate,
+  with an animated fireplace scene. It runs indefinitely with no host.
+- A YouTube video of 4 h 30 min: six repeats of the 45-minute cycle, captured from the hardware's video and
+  audio streams. YouTube cannot loop on the uploader's side, so the repeats are in the file. The user uploads it
+  after the composition review gate in PROGRESS.md has passed.
+- A downloadable release (PRG, REU image, configuration, documentation, checksums).
+
+## Hardware rules (user decisions)
+
+- All composition playback, tests and recordings run on the C64 Ultimate.
+- The Ultimate 64 counts as a 9-SID machine.
+- Every composition must sound complete on the 8 UltiSIDs alone. The two socket SIDs (9 and 10) only add
+  optional width and echo, so owners without physical SIDs lose nothing essential.
+
+## Music
+
+The user's verdicts so far:
+
+- v1 sounded "trite, like some kind of MIDI song".
+- In v2 the first half had "very strange parts". These were partly a renderer bug at window joins and partly
+  "bop" sounds from bass and piano attack transients. Both are fixed.
+- v2 after those fixes "sounds much better". The user still wants a more natural, more atmospheric sound that is
+  less "on the nose", more typical C64 sound such as arpeggios, and less MIDI. The user also wants better use of
+  the ten SIDs, with more complexity and smartness while staying warm and relaxing.
+
+Resulting direction:
+
+- **Mood:** calm, reflective, relaxing, warm, Christmassy and positive. Never elevator music, never negative.
+- **Pace and harmony:** tempo 62-84 BPM. Major, Lydian and bright Dorian colours.
+- **C64 idiom first:**
+  - fast chord arpeggios (shimmering chords) instead of block chords;
+  - PWM pads and leads with moving pulse width;
+  - delayed vibrato, portamento glides and resonant filter sweeps;
+  - echoes made from extra SID voices.
+- **Atmosphere:** filtered ping-pong echoes of the melody, independent slow filter motion per SID, long release
+  tails and space between phrases. Melodies are hinted and shared between instruments, not hammered home.
+- **Complexity with warmth:**
+  - several arpeggio layers at different speeds and registers;
+  - counter-melodies on vibraphone and voice;
+  - cross-rhythm guitar ostinati (3 against 4);
+  - reharmonised carols;
+  - long-range thematic development (see `music/ROADMAP.md`).
+- **Percussion:** soft only (brushes, shakers, hand percussion) and absent for long stretches.
+- **Expression:** phrase-level dynamics (crescendo and diminuendo per part), and rolled or laid-back timing of
+  a few video frames, applied by the renderer.
+
+## Picture
+
+The user's verdicts:
+
+- The multicolour bitmap conversions (4 cycles) were not good enough.
+- The user chose full-frame **uPic**: 384x256, 16 colours, every pixel its own colour, no borders, palette
+  changeable at runtime. The look must be photographic.
+- The uPic still is "good". The fire, however, "looks too much like it is being distorted. It does not burn
+  naturally. I expect flames, actual flames."
+
+Resulting direction:
+
+- **Display:** full-frame uPic, PAL 50 Hz. uPic is PAL only, so there is no NTSC version.
+- **Look:** a photographic dark cabin at night, lit by the fire and candles, with a blue snowy window.
+- **Fire:** simulated, real flames (tongues rising from the logs, detaching, flickering, fading; white-yellow
+  core, orange body, red tips). No warping of a still image. Played as a non-repeating video texture from the REU.
+- **Other motion:**
+  - candles that flicker;
+  - snow in several depth layers with wind, never repeating;
+  - tree lights that twinkle independently, with glints;
+  - slow light drift in the window;
+  - firelight breathing on the room through palette changes.
+- **Priority:** music timing always comes first. Zero missed frames is a release condition.
+
+## Working rules
+
+- Commit and push often, including direction and progress documents (user request).
+- Track progress in `docs/PROGRESS.md` after every step and report milestones without being asked.
+- The user judges sound. Claude cannot hear, so musical verdicts from Claude are reasoned, not heard.

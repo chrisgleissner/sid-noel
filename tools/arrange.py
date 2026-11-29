@@ -100,6 +100,35 @@ def to_groove_frames(events, frame: F, transpose: int = 0) -> tuple[float, list]
     return float(frame), out
 
 
+def arp_token(root_pc: int, offsets, speed: int) -> str:
+    """Chord-arpeggio token: SIDWave cycles the chord tones (semitones above the root in octave 3) every `speed` calls."""
+    return f"ARP:{root_pc}:{'.'.join(str(o) for o in offsets)}:{speed}"
+
+
+ROOT_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
+
+
+def to_groove_list(events, g: F, transpose: int = 0) -> tuple[float, list]:
+    """Groove as a YAML list (needed for chord-arpeggio objects); grid g, notes and arpeggios tied with ~."""
+    out = []
+    for tok, d in events:
+        if tok in ("(", ")", "|"):
+            continue
+        n = int(d / g)
+        if tok in ("r", "-"):
+            out += ["-"] * n
+        elif tok == "~":
+            out += ["~"] * n
+        elif tok.startswith("ARP:"):
+            _, pc, offs, speed = tok.split(":")
+            out.append({"chord": ROOT_NAMES[(int(pc) + transpose) % 12], "arp": offs.replace(".", ","), "speed": int(speed)})
+            out += ["~"] * (n - 1)
+        else:
+            out.append(transpose_token(tok, transpose))
+            out += ["~"] * (n - 1)
+    return float(g), out
+
+
 def to_groove(events, bar_beats: F | None = None, transpose: int = 0, frame: F | None = None) -> tuple[float, str]:
     """Events -> (length per entry in beats, SIDWave groove text). Notes longer than the grid become ties."""
     durs = [d for t, d in events if d > 0]
@@ -108,6 +137,8 @@ def to_groove(events, bar_beats: F | None = None, transpose: int = 0, frame: F |
         g = F(math.gcd(g.numerator * d.denominator, d.numerator * g.denominator), g.denominator * d.denominator)
     if frame is not None and g < 3 * frame:
         return to_groove_frames(events, frame, transpose)
+    if any(t.startswith("ARP:") for t, _ in events):
+        return to_groove_list(events, g, transpose)
     toks = []
     pos = F(0)
     for tok, d in events:

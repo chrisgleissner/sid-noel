@@ -41,6 +41,25 @@ SIDS = {
 }
 
 INSTRUMENTS = {
+    # C64 chord arpeggio: soft pulse with slow PWM; the chord tones cycle every few frames (shimmering chord).
+    "shimmer": {
+        "waveform": "pulse", "pulse_width": 0.3, "adsr": [3, 8, 10, 11],
+        "pulsetable": {"loop": 1, "steps": [{"set": 0.25}, {"add": 3, "frames": 90}, {"add": -3, "frames": 90}]},
+        "filtertable": [{"cutoff": "1500Hz", "resonance": 6, "type": "lowpass"}, {"add": 2, "frames": 60}, {"add": -2, "frames": 60}],
+    },
+    # Classic SID pad: pulse with wide, slow pulse-width modulation, slow attack and long release.
+    "pwmpad": {
+        "waveform": "pulse", "pulse_width": 0.5, "adsr": [9, 8, 12, 11], "legato": True, "hard_restart": {"frames": 0},
+        "pulsetable": {"loop": 1, "steps": [{"set": 0.12}, {"add": 4, "frames": 120}, {"add": -4, "frames": 120}]},
+        "vibrato": {"depth": 0.05, "rate": 4, "delay": 40, "fade": 60},
+        "filtertable": [{"cutoff": "1800Hz", "resonance": 4, "type": "lowpass"}],
+    },
+    # SID lead: pulse with moving width, delayed vibrato that fades in, short glides.
+    "chiplead": {
+        "waveform": "pulse", "pulse_width": 0.4, "adsr": [2, 7, 11, 9], "portamento": 4,
+        "pulsetable": {"loop": 1, "steps": [{"set": 0.3}, {"add": 6, "frames": 60}, {"add": -6, "frames": 60}]},
+        "vibrato": {"depth": 0.2, "rate": 5.2, "delay": 18, "fade": 30},
+    },
     # Electric piano: pulse tine with a one-frame octave triangle strike, slow pulse-width chorus, low-pass.
     "ep": {
         "waveform": "pulse", "pulse_width": 0.22, "adsr": [0, 10, 5, 9],

@@ -14,7 +14,7 @@ import re
 
 from arrange import parse_line, voice_progression, progression, apply_rhythm, midi, name
 
-NOTE = re.compile(r"^/?[A-G][#b]?-?\d!?(@\w+)?$")
+NOTE = re.compile(r"^(/?[A-G][#b]?-?\d!?(@\w+)?|ARP:[\d.:]+)$")
 
 
 def is_note(tok):
@@ -107,6 +107,7 @@ class Block:
         self.lines = {}      # role -> events
         self.fx = {}         # role -> pattern fx
         self.curves = {}     # role -> [(bar, level)] breakpoints, level 1-15
+        self.fcurves = {}    # sid id -> [(bar, cutoff offset)] breakpoints
         self.section_opts = {}
 
     @property
@@ -174,8 +175,13 @@ class Block:
             self.curves[r] = list(points)
         return self
 
-    def level_at(self, role, bar):
-        pts = self.curves.get(role)
+    def fcurve(self, sid, *points):
+        """Filter cutoff offset curve for one SID ("sid8"), register units, like dyn()."""
+        self.fcurves[sid] = list(points)
+        return self
+
+    def level_at(self, role, bar, curves=None):
+        pts = (curves or self.curves).get(role)
         if not pts:
             return None
         if bar <= pts[0][0]:
@@ -197,7 +203,12 @@ class Block:
                 vid = score.role_voice[role]
                 a, b = max(1, round(a)), max(1, round(b))
                 levels[f"v{vid}"] = a if a == b else {"from": a, "to": b}
-            sec = score.section(f"{self.name}-{k}", n, meter=self.meter, levels=levels or None, **self.section_opts)
+            filt = {}
+            for sid in self.fcurves:
+                a, b = round(self.level_at(sid, start, self.fcurves)), round(self.level_at(sid, start + n, self.fcurves))
+                filt[sid] = {"cutoff": a if a == b else {"from": a, "to": b}}
+            sec = score.section(f"{self.name}-{k}", n, meter=self.meter, levels=levels or None, filt=filt or None,
+                                **self.section_opts)
             lo, hi = bb * start, bb * (start + n)
             for role, ev in self.lines.items():
                 cut = slice_events(ev, lo, hi)
