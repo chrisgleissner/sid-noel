@@ -41,7 +41,7 @@ Last update: 2026-11-29 (Claude)
 - [ ] YouTube master video (hardware capture, 4K presentation), thumbnail, title, description, credits
 - [ ] Commands for 6-cycle and 11-cycle editions
 - [ ] Release package (PRG, REU image, cfg, README, checksums); independent review 3
-- [!] GitHub repo `chrisgleissner/sid-noel`: create and push only with the user's OK
+- [x] Private GitHub repo https://github.com/chrisgleissner/sid-noel created and pushed (user request); push after each milestone
 
 ## Composition review gate (must pass before the YouTube master)
 
@@ -62,6 +62,8 @@ user's listening when available. I cannot hear the music: verdicts on mood and b
 and are labelled as such.
 
 ## Log
+
+- 2026-11-29: U64 Elite reachable (fw 3.15a, REU 16 MB, UCI on; one 6581 in socket 1, socket 2 empty, so 9 SIDs). Private repo created and pushed.
 
 - 2026-11-29: Phase A done on C64U. Reference draft rendered (358 s, 616 KB stream). Two Codex workers had
   hung for ~55 min on stdin; relaunched with stdin closed and a stall monitor added.
