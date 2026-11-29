@@ -365,7 +365,7 @@ class HearthFire(FlameModel):
 
         def put_log(img, lg):
             a = lg["alpha"][..., None]
-            lv = level * (1 + 0.15 * np.sin(2 * np.pi * (t / 37.0 + lg["phase"])))
+            lv = level * (1 + 0.15 * np.sin(2 * np.pi * (3 * (t % SEGMENT) / SEGMENT + lg["phase"])))   # periodic per segment: seamless joins
             col = lg["wood"] + (lg["rim"] * 0.35 * lv)[..., None] * np.array([1.0, 0.24, 0.025])
             col = col + (lg["glow"] * (0.6 + 0.4 * lv))[..., None] * np.array([1.0, 0.30, 0.03])
             en = lg["ends"][..., None]

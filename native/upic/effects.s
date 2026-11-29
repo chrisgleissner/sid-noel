@@ -12,9 +12,9 @@ lx_out  = $19
 dma_c   = $1a                        ; C64 address
 dma_r   = $1c                        ; REU address, 3 bytes
 dma_n   = $1f                        ; length, 1-256 (0 = 256)
-fire_cur = $20                       ; 16-bit
+fire_cur = $20                       ; 16-bit REU page of the current fire frame
 fire_next = $22
-fire_hdr = $3c                       ; level, successor a (2), successor b (2), 0
+fire_hdr = $3c                       ; level, next page (2), successor a page (2), b page (2), 0
 lamp_p  = $28
 out_q   = $29                        ; 16-bit, high byte indexes the outdoor table
 wind    = $2b                        ; signed 8.8
@@ -83,9 +83,9 @@ effects_init:
     sta lf0+2
     lda #$2f
     sta lf0+3
-    lda #<fire_start                 ; open on a full-flame frame (art/upic_build.py)
+    lda #<fire_start_page            ; open on a full-flame frame (art/upic_build.py)
     sta fire_next
-    lda #>fire_start
+    lda #>fire_start_page
     sta fire_next+1
     lda #$c5
     sta lx0
@@ -449,22 +449,13 @@ pc_bad:
     rts
 
 ; ---- fire: the frame chosen last time becomes current; choose the next ----
-fire_base:                           ; dma_r = $020000 + fire_cur * fire_stride_pages * 256
+fire_base:                           ; dma_r = fire_cur * 256 (frames never cross a 512 KiB REU boundary)
     lda #0
     sta dma_r
+    lda fire_cur
     sta dma_r+1
-    lda #2
+    lda fire_cur+1
     sta dma_r+2
-    ldx #fire_stride_pages           ; page = $0200 + fire_cur * stride (stride <= 32 adds)
--   clc
-    lda dma_r+1
-    adc fire_cur
-    sta dma_r+1
-    lda dma_r+2
-    adc fire_cur+1
-    sta dma_r+2
-    dex
-    bne -
     rts
 
 fire_choose:
@@ -479,41 +470,26 @@ fire_choose:
     sta dma_c
     lda #0
     sta dma_c+1
-    lda #6
+    lda #8
     sta dma_n
     jsr dma_go
     jsr rand_fire                    ; one PRNG step per frame, as the replay
-    ldx fire_hdr+2
-    cpx #$ff
-    beq fc_seq
-    and #jump_mask                   ; segment end: bit 0 picks the successor
+    ldx #0                           ; X = 0: the sequential next frame
+    ldy fire_hdr+4
+    cpy #$ff
+    beq +
+    and #jump_mask                   ; segment end: bit 0 picks successor a or b
     asl a
+    adc #2
     tax
-    lda fire_hdr+1,x
-    sta fire_next
-    lda fire_hdr+2,x
-    sta fire_next+1
     inc jumps_taken
     bne +
     inc jumps_taken+1
-+   rts
-fc_seq:
-    clc
-    lda fire_cur
-    adc #1
++   lda fire_hdr+1,x
     sta fire_next
-    lda fire_cur+1
-    adc #0
+    lda fire_hdr+2,x
     sta fire_next+1
-    cmp #>fire_frames
-    bne +
-    lda fire_next
-    cmp #<fire_frames
-    bne +
-    lda #0
-    sta fire_next
-    sta fire_next+1
-+   rts
+    rts
 
 fire_dma:
     ; One REU address setup, then per column only the C64 address, the length and the
@@ -522,7 +498,7 @@ fire_dma:
     jsr fire_base
     php
     sei
-    lda #6
+    lda #8
     sta $df04
     lda dma_r+1
     sta $df05
