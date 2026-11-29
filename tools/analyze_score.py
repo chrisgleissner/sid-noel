@@ -61,16 +61,10 @@ def events(doc):
     return out, t0
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("score")
-    ap.add_argument("--clashes", type=int, default=15)
-    args = ap.parse_args()
-    doc = yaml.safe_load(open(args.score))
-    ev, total = events(doc)
-    names = {v["id"]: v.get("name", str(v["id"])) for v in doc["voices"]}
-    # clashes: m2/m9 overlap >= 0.5 beat
-    ev.sort()
+def find_clashes(ev, names, max_examples=0):
+    """Minor-second/ninth overlaps of at least half a beat. `ev` must be sorted.
+
+    Returns (Counter of voice-name pairs, list of example descriptions)."""
     clashes = collections.Counter()
     examples = []
     active = []
@@ -81,9 +75,22 @@ def main():
             if iv % 12 == 1 and min(a[1], e[1]) - e[0] >= 0.5:
                 key = tuple(sorted((names[a[3]], names[e[3]])))
                 clashes[key] += 1
-                if len(examples) < args.clashes:
+                if len(examples) < max_examples:
                     examples.append(f"beat {e[0]:.1f} {e[4]}: {names[a[3]]} {name(a[2])} vs {names[e[3]]} {name(e[2])}")
         active.append(e)
+    return clashes, examples
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("score")
+    ap.add_argument("--clashes", type=int, default=15)
+    args = ap.parse_args()
+    doc = yaml.safe_load(open(args.score))
+    ev, total = events(doc)
+    names = {v["id"]: v.get("name", str(v["id"])) for v in doc["voices"]}
+    ev.sort()
+    clashes, examples = find_clashes(ev, names, args.clashes)
     print(f"total {total:.0f} beats, {len(ev)} notes")
     print("clash pairs:", clashes.most_common(12))
     print("\n".join(examples))

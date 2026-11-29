@@ -1,0 +1,92 @@
+[build-system]
+requires = ["hatchling>=1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sid-noel"
+version = "0.1.0"
+description = "Christmas After Dark: a 45-minute ten-SID composition and uPic fireplace scene for the C64 Ultimate"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "numpy>=2.0",
+  "Pillow>=11.0",
+  "PyYAML>=6.0.2",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3.5",
+  "pytest-cov>=6.1.1",
+  "ruff>=0.11.5",
+  "pyresidfp",
+  "scipy",
+]
+# Host emulation (tools/preview.py) and capture analysis. Not needed for lint and the default tests.
+render = [
+  "pyresidfp",
+  "scipy",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["music", "tools"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --cov --cov-branch --cov-report=term-missing:skip-covered --cov-report=xml --cov-fail-under=85"
+testpaths = ["tests"]
+markers = [
+  "slow: takes more than a few seconds (a second full build, a node render, many frames)",
+  "render: needs the local sidwave checkout and node, or the pyresidfp host emulation",
+  "capture: runs on a real capture directory (set SIDNOEL_CAPTURE)",
+  "hardware: needs the C64 Ultimate; never run in CI",
+]
+
+[tool.coverage.run]
+source = ["music", "tools", "art", "capture"]
+omit = [
+  # Hardware drivers and one-shot scripts that need the C64U, a capture device or run at import time.
+  "capture/play.py", "capture/prove.py", "capture/fli_probe.py", "capture/capture_*.py",
+  "capture/upic_play.py", "capture/upic_export.py", "capture/export_animation.py", "capture/release_export.py",
+  "tools/sid_levels.py",
+  # Analysis scripts that need hardware captures plus the art/ build, or that are not yet covered by tests.
+  "capture/analyze_audio.py", "capture/upic_check.py", "capture/upic_spikes.py", "capture/upic_verify.py",
+  "tools/decode_stream.py", "tools/render_fidelity.py",
+  # Earlier score drafts, superseded by music/regions/ and not part of the build.
+  "music/score.py", "music/score2.py", "music/score4.py",
+  # Region modules are executed by the cycle build, which is the test; their content is score data.
+  "music/regions/*",
+  "art/*",
+]
+
+[tool.coverage.report]
+show_missing = true
+exclude_also = [
+  "if __name__ == .__main__.:",
+]
+
+[tool.ruff]
+line-length = 150
+target-version = "py312"
+extend-exclude = ["graft", "build", "capture/out", "art/out"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+  "F403", "F405",  # region modules use `from kit import *` by design
+  "E402",          # scripts extend sys.path before importing sibling modules
+  "E701", "E702", "E731", "B905", "B007", "B023",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Existing composition, art and capture scripts predate the lint setup. New code under tools/ and tests/
+# is held to the full rule set.
+"music/*" = ["E501", "I001", "F401", "F841", "F811", "E401", "UP"]
+"art/*" = ["E501", "I001", "F401", "F841", "F811", "E401", "UP"]
+"capture/*" = ["E501", "I001", "F401", "F841", "F811", "E401", "UP"]
+"tools/arrange.py" = ["E501", "I001", "F401", "F841", "UP"]
+"tools/analyze_score.py" = ["E501"]
+"tools/preview.py" = ["E501", "I001", "E401", "UP", "F401"]
+"tools/sid_levels.py" = ["E501", "I001", "E401", "UP"]
+"tools/test_stream.py" = ["E501", "I001"]
+"tools/decode_stream.py" = ["E501", "I001", "UP"]
+"tools/render_fidelity.py" = ["E501", "I001", "UP", "F401", "F841"]

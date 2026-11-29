@@ -41,10 +41,3 @@ def test_reu_round_trip(tmp_path):
     for onsets in gate_on:
         assert all(b - a == 100 for a, b in zip(onsets, onsets[1:]))
 
-
-if __name__ == "__main__":
-    from pathlib import Path
-    from tempfile import TemporaryDirectory
-
-    with TemporaryDirectory() as directory:
-        test_reu_round_trip(Path(directory))

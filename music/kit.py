@@ -6,6 +6,7 @@ master (music/cycle.py) emits them into one Score. Melodies are note strings "No
 chords are "Symbol:beats ..." progressions voiced by tools/arrange.py. Tempo is fixed at 44 frames per beat
 (68.35 BPM) for the whole cycle; faster feels come from subdivision, not tempo.
 """
+import os
 import sys
 from fractions import Fraction as F
 from pathlib import Path
@@ -223,7 +224,8 @@ VOICE_DELAY = {"keysR1": 1, "keysL2": 1, "keysR2": 2, "keysL3": 2, "keysR3": 3,
 
 def emit(out_name="master.yaml"):
     P.emit(S)
-    out = Path(__file__).resolve().parent.parent / "build" / out_name
+    build_dir = os.environ.get("SIDNOEL_BUILD_DIR") or Path(__file__).resolve().parent.parent / "build"
+    out = Path(build_dir) / out_name
     out.parent.mkdir(exist_ok=True)
     out.write_text(yaml.safe_dump(S.document(), sort_keys=False, width=200, allow_unicode=True))
     beats = sum(float(s.bar_beats) * s.bars for s in S.timeline)
