@@ -47,6 +47,14 @@ INSTRUMENTS["r02_cello"] = {
     "vibrato": {"depth": 0.1, "rate": 4.8, "delay": 24, "fade": 40},
 }
 
+# Sustained drone for socket SID 10. That SID has no filter owner, so its instruments must not carry a
+# filter table (kit's pwmpad does, which sets filter mode bits the configuration does not expect).
+INSTRUMENTS["r02_air"] = {
+    "waveform": "pulse", "pulse_width": 0.5, "adsr": [9, 8, 12, 11], "hard_restart": {"frames": 0},
+    "pulsetable": {"loop": 1, "steps": [{"set": 0.12}, {"add": 4, "frames": 120}, {"add": -4, "frames": 120}]},
+    "vibrato": {"depth": 0.05, "rate": 4, "delay": 40, "fade": 60},
+}
+
 # Flute for octaves 5-6: kit's flute puts its breath chiff two octaves above the note, which leaves the SID
 # frequency range above B5. Here the chiff is a fixed noise pitch.
 INSTRUMENTS["r02_flute"] = {
@@ -304,12 +312,15 @@ def build():
     bass += [(t + "@" + SUB, d) for t, d in parse_line("Db1:3 C1:3 Gb1:2 Eb1:1 Eb1:1 Ab1:2")]
     b.line("bass", bass)
     strings(b, "r:15 " + pa1 + " " + pb + " " + pa2, lo="C3", hi="Eb4", against=[flute, horn, vox, lead, cel])
-    # One voice only for the left harp here: every arpeggio chord at every speed is one SIDWave instrument
-    # variant, and with two voices per side the tutti's render window exceeded the player's limit.
-    harp(b, "r:15 " + pa1 + " " + pb + " " + pa2, ("keysL1",), "Ab4", "Eb6", (4, 6),
+    # The left harp is on keysL3 here. On keysL1 (SID 1's filter owner) the arpeggio came out with wrong pitches
+    # in the tutti's render window in every context the renderer tried. keysL1 holds a soft inner pedal
+    # instead: the owner voice has to sound in every window in which the other voices of its SID sound,
+    # otherwise the player never routes them through the filter.
+    harp(b, "r:15 " + pa1 + " " + pb + " " + pa2, ("keysL3",), "Ab4", "Eb6", (4, 6),
          against=[flute, horn, lead], key="harp")
+    b.line("keysL1", "r:15 Ab4:8 Bb4:2 Ab4:2 Ab4:7 Bb4:2 Ab4:3 Ab4:8 Bb4:2 Ab4:2")
     harp(b, "r:39 " + pa2, ("keysR1", "keysR3"), "Eb5", "C7", (2, 3), against=[flute, lead], key="harpR", min_beats=2)
-    b.line("atmos", "r:39 Ab5:8 Bb5:2 Ab5:2")
+    b.line("atmos", "r:39 Ab5:8 Bb5:2 Ab5:2", inst="r02_air")
     b.fcurve("sid4", (0, 0), (9, 20), (11, 90), (13, 60), (15, 140), (17, 40))
     b.fcurve("sid8", (5, -40), (9, 20), (13, 80), (15, 220), (17, 60)).fcurve("sid1", (5, -80), (13, 50), (15, 200), (17, 0))
     b.fcurve("sid5", (13, 0), (15, 250), (17, 0)).fcurve("sid6", (0, 0), (9, 60), (15, 160), (17, 40))
@@ -317,7 +328,7 @@ def build():
     b.dyn("wind", (0, 8), (5, 9), (9, 9), (13, 10), (15, 11), (17, 9)).dyn("brass", (0, 9), (5, 9), (9, 10), (13, 11), (15, 13), (17, 10))
     b.dyn("lead2", (5, 9), (9, 9), (13, 11), (17, 9)).dyn("lead", (12, 11), (15, 13), (17, 10))
     b.dyn("pluckR2", (5, 7), (9, 8), (13, 9), (17, 8)).dyn("bass", (0, 8), (9, 8), (10, 10), (13, 10), (17, 8))
-    b.dyn(PADS, (5, 4), (9, 6), (13, 8), (15, 10), (17, 6)).dyn("keysL1", (5, 4), (13, 6), (15, 9), (17, 5))
+    b.dyn(PADS, (5, 4), (9, 6), (13, 8), (15, 10), (17, 6)).dyn("keysL3", (5, 4), (13, 6), (15, 9), (17, 5)).dyn("keysL1", (5, 3), (13, 4), (15, 5), (17, 3))
     b.dyn(["keysR1", "keysR3"], (13, 6), (15, 9), (17, 4)).dyn("atmos", (13, 4), (15, 6), (17, 3))
 
     # -----------------------------------------------------------------------------------------------------------

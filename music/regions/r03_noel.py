@@ -66,6 +66,14 @@ INSTRUMENTS["r03_bell"] = {
     "waveform": "triangle", "adsr": [0, 11, 0, 11], "hard_restart": {"frames": 0}, "ring": True,
     "wavetable": [{"wave": "tri", "ring": True, "note": "+12"}, {"wave": "tri", "ring": True}],
 }
+# Sustained drone for socket SID 10. That SID has no filter owner, so its instruments must not carry a
+# filter table (kit's pwmpad does, which sets filter mode bits the configuration does not expect).
+INSTRUMENTS["r03_air"] = {
+    "waveform": "pulse", "pulse_width": 0.5, "adsr": [9, 8, 12, 11], "hard_restart": {"frames": 0},
+    "pulsetable": {"loop": 1, "steps": [{"set": 0.12}, {"add": 4, "frames": 120}, {"add": -4, "frames": 120}]},
+    "vibrato": {"depth": 0.05, "rate": 4, "delay": 40, "fade": 60},
+}
+
 # Silent voice that only sets an oscillator's pitch: the ring source of the bells, written as ordinary notes
 # so the renderer's score check sees them (a hidden `source_note` fails that check).
 INSTRUMENTS["r03_mute"] = {"waveform": "triangle", "adsr": [0, 0, 0, 0], "hard_restart": {"frames": 0}}
@@ -192,13 +200,14 @@ def build():
     strings(b, prog, lo="A3", hi="A4", inst=STR, against=[flute, horn, vln, clar], key="r3str")
     b.line("bass", "r:15 D2:3 E2:3 Bb2:1 A2:1 G2:1 F2:3 " + bassline(v2) + " " + bassline(rf), inst=BASS)
     harp(b, "r:27 " + v2 + " " + rf, ("keysL1", "keysL3"), "A4", "E6", (4, 6), against=[horn, vln], key="r3harpL", min_beats=2)
-    harp(b, "r:51 " + rf, ("keysR1", "keysR3"), "F5", "C7", (2, 3), against=[vln], key="r3harpR", min_beats=2)
+    # the right harp starts a bar before the violin: the violin's echo on SID 5 needs that SID's filter owner sounding
+    harp(b, "r:48 C13sus4:3 " + rf, ("keysR1", "keysR3"), "F5", "C7", (2, 3), against=[vln], key="r3harpR", min_beats=2)
     b.fcurve("sid8", (0, -120), (9, 0), (17, 60), (21, 180), (25, 0)).fcurve("sid2", (0, 0), (9, -40), (17, 20))
     b.fcurve("sid6", (9, -20), (13, 80), (17, 0)).fcurve("sid1", (9, -80), (21, 100), (25, 0)).fcurve("sid5", (17, 0), (21, 200), (25, 0))
     b.dyn("wind", (0, 9), (4, 11), (8, 9), (9, 7), (17, 8), (21, 9), (25, 7)).dyn("brass", (9, 9), (13, 11), (17, 9))
     b.dyn("lead", (17, 9), (21, 11), (25, 9)).dyn(PADS, (0, 3), (9, 5), (17, 7), (21, 10), (25, 6))
     b.dyn("bass", (5, 6), (9, 8), (21, 9), (25, 8)).dyn(["keysL1", "keysL3"], (9, 4), (21, 7), (25, 5))
-    b.dyn(["keysR1", "keysR3"], (17, 4), (21, 7), (25, 4))
+    b.dyn(["keysR1", "keysR3"], (16, 3), (17, 4), (21, 7), (25, 4))
 
     # -----------------------------------------------------------------------------------------------------------
     # Hark! The Herald Angels Sing: fugato, then the antiphonal choirs.
@@ -285,16 +294,17 @@ def build():
     strings(b, pv + " " + pc, lo="Ab3", hi="C5", inst=STR,
             against=[flute, lead, foll, octave(foll, -1), desc], key="r3str")
     b.line("bass", "r:27 F2:3 E2:2 G2:1 D2:6 Bb1:3 A1:3 G1:3 C2:3 F2:1 A2:1 C3:1 F2:3 F2:6", inst=BASS)
-    harp(b, "r:39 " + " ".join(pc.split()[5:]), ("keysL1", "keysL3"), "A4", "F6", (4, 6), key="r3harpL", min_beats=2)
-    harp(b, "r:39 " + " ".join(pc.split()[5:]), ("keysR1", "keysR3"), "F5", "C7", (2, 3), key="r3harpR", min_beats=2)
-    b.line("atmos", "r:39 C5:18 r:6")
+    # both harps play from the start of the canon (the violin's echoes on SIDs 1 and 5 need the filter owners)
+    harp(b, "r:24 C9sus4:3 " + pc, ("keysL1", "keysL3"), "A4", "F6", (4, 6), against=[lead], key="r3harpL", min_beats=2)
+    harp(b, "r:24 C9sus4:3 " + pc, ("keysR1", "keysR3"), "F5", "C7", (2, 3), against=[lead], key="r3harpR", min_beats=2)
+    b.line("atmos", "r:39 C5:18 r:6", inst="r03_air")
     b.fcurve("sid8", (0, -150), (8, -60), (9, 0), (13, 100), (17, 260), (19, 80), (21, -40))
-    b.fcurve("sid1", (13, -50), (17, 200), (21, -100)).fcurve("sid5", (13, 0), (17, 250), (21, -100))
+    b.fcurve("sid1", (8, -150), (13, -50), (17, 200), (21, -100)).fcurve("sid5", (8, -150), (13, 0), (17, 250), (21, -100))
     b.fcurve("sid6", (10, 0), (17, 140), (19, 40)).fcurve("sid4", (9, 0), (17, 60), (21, 0))
     b.dyn("wind", (0, 8), (4, 9), (8, 7), (19, 7), (21, 6)).dyn(PADS, (0, 3), (8, 4), (9, 6), (13, 9), (17, 13), (19, 9), (21, 4))
     b.dyn("lead", (8, 10), (13, 12), (17, 14), (19, 11)).dyn("brass", (10, 10), (13, 12), (17, 14), (19, 10))
     b.dyn("pluckL2", (10, 9), (17, 13), (19, 9)).dyn("bass", (9, 8), (13, 9), (17, 12), (19, 9), (21, 7))
-    b.dyn(["keysL1", "keysL3", "keysR1", "keysR3"], (13, 6), (17, 11), (19, 6), (21, 3)).dyn("atmos", (13, 4), (17, 7), (19, 3))
+    b.dyn(["keysL1", "keysL3", "keysR1", "keysR3"], (8, 3), (13, 6), (17, 11), (19, 6), (21, 3)).dyn("atmos", (13, 4), (17, 7), (19, 3))
     b.dyn("vib", (19, 7), (21, 5))
 
     # -----------------------------------------------------------------------------------------------------------
