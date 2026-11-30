@@ -1,10 +1,81 @@
 """Region 3: Noel. The First Noel (3/4) and Hark! The Herald Angels Sing (4/4) in F major.
 
-Enters from Region 2's C9 (V of F) and ends on Ebmaj9/F -> F13sus4 -> F13, the dominant of Region 4's B-flat.
+Character: orchestral. Strings on SID 8 (second desk on socket SID 9), a woodwind choir on the left (SIDs 2 and
+3), a brass choir on the right (SIDs 6 and 7), two different harps (SIDs 1 and 5), contrabass and solo violin
+in the centre (SID 4). No keyboard arpeggio bed, no guitars, no brushes.
+
+Enters from Region 2's C9 (V of F) with C as common tone and ends on F13 (V of Region 4's B-flat) on a solo
+flute. Form, voice plan and decisions: NOTES-r03.md.
 """
 from kit import *  # noqa: F401,F403
-from kit import F, P, KEYS, PADS, beats_of, octave  # noqa: F401
-from r02_hearth import place, ev_str, arp_pair_at
+from kit import F, P, PADS, INSTRUMENTS, beats_of, octave, transpose, parse_chord, parse_line, progression, name, midi  # noqa: F401
+from arrange import bass_of
+from r02_hearth import place, strings, harp
+
+# ---------------------------------------------------------------------------------------------------------------
+# Region-local instruments.
+
+# Flute whose breath chiff is a fixed noise pitch (kit's flute leaves the SID range above B5).
+INSTRUMENTS["r03_flute"] = {
+    "waveform": "triangle", "adsr": [3, 6, 13, 7],
+    "wavetable": [{"wave": "noise", "note": "C7", "frames": 1}, {"wave": "tri", "note": "+0"}],
+    "vibrato": {"depth": 0.14, "rate": 5.2, "delay": 18, "fade": 30},
+    "filtertable": [{"cutoff": "6000Hz", "resonance": 0, "type": "lowpass"}],
+}
+# Orchestral strings on SID 8: brighter than Region 2's, with a little resonance for the swells.
+INSTRUMENTS["r03_strings"] = {
+    "waveform": "sawtooth", "adsr": [9, 8, 11, 10], "legato": True, "hard_restart": {"frames": 0},
+    "vibrato": {"depth": 0.08, "rate": 4.6, "delay": 30, "fade": 60},
+    "filtertable": [{"cutoff": "1700Hz", "resonance": 6, "type": "lowpass"}],
+}
+# The same section playing a line with repeated notes (fugue subject, hymn tune): no legato.
+INSTRUMENTS["r03_section"] = {
+    "waveform": "sawtooth", "adsr": [5, 8, 11, 8], "hard_restart": {"frames": 0},
+    "vibrato": {"depth": 0.08, "rate": 4.8, "delay": 26, "fade": 50},
+    "filtertable": [{"cutoff": "1700Hz", "resonance": 6, "type": "lowpass"}],
+}
+# Solo violin and cello on unfiltered voices: the classic SID string, a pulse with moving width.
+INSTRUMENTS["r03_violin"] = {
+    "waveform": "pulse", "pulse_width": 0.3, "adsr": [4, 7, 11, 8], "portamento": 2,
+    "pulsetable": {"loop": 1, "steps": [{"set": 0.3}, {"add": 5, "frames": 45}, {"add": -5, "frames": 45}]},
+    "vibrato": {"depth": 0.16, "rate": 5.4, "delay": 16, "fade": 30},
+}
+INSTRUMENTS["r03_cello"] = {
+    "waveform": "pulse", "pulse_width": 0.36, "adsr": [4, 7, 11, 7],
+    "pulsetable": {"loop": 1, "steps": [{"set": 0.36}, {"add": 3, "frames": 60}, {"add": -3, "frames": 60}]},
+    "vibrato": {"depth": 0.1, "rate": 4.8, "delay": 24, "fade": 40},
+}
+# Choir voices on the unfiltered SIDs 3 and 7. Woodwind (left): a hollow square. Horn (right): a narrower
+# pulse with a slower attack. The filtered leaders of each choir are kit's reed (SID 2) and brass (SID 6).
+INSTRUMENTS["r03_wood"] = {
+    "waveform": "pulse", "pulse_width": 0.5, "adsr": [3, 6, 10, 6],
+    "vibrato": {"depth": 0.08, "rate": 5, "delay": 24, "fade": 30},
+}
+INSTRUMENTS["r03_horn"] = {
+    "waveform": "pulse", "pulse_width": 0.34, "adsr": [5, 7, 10, 7],
+    "vibrato": {"depth": 0.08, "rate": 4.8, "delay": 28, "fade": 40},
+}
+# Contrabass on SID 4 (filtered): lighter than Region 2's sub bass and an octave higher.
+INSTRUMENTS["r03_bass"] = {
+    "waveform": "triangle", "adsr": [4, 7, 12, 6], "hard_restart": {"frames": 0},
+    "filtertable": [{"cutoff": "1000Hz", "resonance": 2, "type": "lowpass"}],
+}
+# Ring-modulated church bell on bellL / bellR. The source oscillator is the preceding voice of the same SID
+# (pluckL1 / pluckR1, which must rest); a minor tenth above gives inharmonic sidebands like a bell's hum.
+INSTRUMENTS["r03_bell"] = {
+    "waveform": "triangle", "adsr": [0, 11, 0, 11], "hard_restart": {"frames": 0}, "ring": True,
+    "wavetable": [{"wave": "tri", "ring": True, "note": "+12"}, {"wave": "tri", "ring": True}],
+    "source_note": "+15",
+}
+# Hard-sync "silver" voice for one phrase at the top of the canon. The source (the unused kick voice of SID 4)
+# is driven an octave below the written note; the pitch heard is the source's, so the phrase is written an
+# octave above where it sounds.
+INSTRUMENTS["r03_silver"] = {
+    "waveform": "sawtooth", "adsr": [3, 6, 11, 8], "sync": True,
+    "wavetable": [{"wave": "pulse", "sync": True}, {"wave": "saw", "sync": True}],
+    "pulse_width": 0.3, "vibrato": {"depth": 0.3, "rate": 5.2, "delay": 14, "fade": 30},
+    "source_note": "-12",
+}
 
 # ---------------------------------------------------------------------------------------------------------------
 # Material: public-domain melodies in F, quarter note = 1 beat.
@@ -18,15 +89,8 @@ NOEL_REF = ("F4:1.5 G4:0.5 A4:0.5 Bb4:0.5 C5:2 F5:0.5 E5:0.5 D5:2 D5:1 C5:2 D5:0
 PICK = "A4:0.5 G4:0.5"
 # 25 bars: lead-in bar with the pickup, verse (phrase twice), refrain.
 NOEL = ("r:2 " + PICK + " " + NOEL_PH + " A4:2 " + PICK + " " + NOEL_PH + " A4:2 " + PICK + " " + NOEL_REF + " A4:3")
-
-NOEL_V1 = "F69:3 F69/A:3 Bbmaj7#11:3 Am7:3 Dm7:3 Bbmaj7#11:3 C9sus4:3 F69:3"
-NOEL_V2 = "Dm9:3 Am7:3 Bbmaj9:3 F69/A:3 Gm9:3 Bbmaj7#11:3 C9sus4:3 F69:3"
-NOEL_R = "Bbmaj9:3 F69:3 Gm9:3 C9:3 Dm7:3 Bbmaj7#11:3 C9sus4:3 F69:3"
-NOEL_PROG = "C9sus4:3 " + NOEL_V1 + " " + NOEL_V2 + " " + NOEL_R
-NOEL_PROG2 = ("C9sus4:3 "
-              "Dm9:3 Am7:3 Bbmaj7#11:3 F69/A:3 Gm9:3 Bbmaj7#11:3 C9sus4:3 F69:3 "
-              "Bbmaj9:3 Am7:3 Dm7:3 F69/C:3 Bbmaj9:3 Gm9:3 C9sus4:3 F69:3 "
-              "Gm9:3 F69:3 Bbmaj9:3 C9:3 Dm7:3 Bbmaj7#11:3 C9sus4:3 F69:3")
+VERSE = PICK + " " + NOEL_PH + " A4:2"       # 24 beats from the pickup
+REFRAIN = PICK + " " + NOEL_REF + " A4:3"    # 25 beats from the pickup
 
 # Hark! The Herald Angels Sing (Mendelssohn 1840, arr. Cummings 1855), checked against the score on the English
 # Wikipedia page (already in F). 20 bars of 4/4.
@@ -37,169 +101,308 @@ HARK_4 = "D5:1 D5:1 D5:1 C5:1 Bb4:1 A4:1 Bb4:2 G4:1 A4:0.5 Bb4:0.5 C5:1.5 F4:0.5
 HARK_5 = "D5:1.5 D5:0.5 D5:1 C5:1 Bb4:1 A4:1 Bb4:2 G4:1 A4:0.5 Bb4:0.5 C5:1.5 F4:0.5 F4:1 G4:1 F4:2"
 HARK_B = " ".join([HARK_3, HARK_3, HARK_4, HARK_5])  # bars 9-20
 HARK = " ".join([HARK_1, HARK_2, HARK_B])
-HARK_PROG = ("F69:4 Dm7:2 C13sus4:2 Am7:2 Bbmaj9:2 C13sus4:2 F69:2 "
-             "F69:2 Dm7:2 Bbmaj9:2 C13sus4:2 Gm9:2 C9:2 C13:4 "
-             "F69:2 Dm7:2 Gm9:2 C13sus4:2 Am7:2 Dm7:2 Bbmaj9:2 C13sus4:2 "
-             "Bbmaj9:4 Gm9:2 C9sus4:2 Gm9:2 C13sus4:2 C9sus4:2 F69:2 "
-             "Bbmaj9:2 Am7:2 Gm9:2 Ebmaj9:2 Gm9:2 C13sus4:2 C9sus4:2 F69:2")
-HARK_PROG2 = ("F69/A:2 Dm7:2 Gm9:2 C13sus4:2 Am7:2 Dm7:2 Bb69:2 C13sus4:2 "
-              "Gm9:2 Bb69:2 Gm9:2 Ebmaj9:2 Gm9:2 C13sus4:2 C9sus4:2 F69:2 "
-              "Dm7:2 Am7:2 Gm9:2 C9sus4:2 Gm9:2 C13sus4:2 C9sus4:2 F69:2")
 
-SNOW_F = "G5:0.5 D5:0.5 E5:3"        # snow motif (Eb6 Bb5 C6 in D-flat) in F
-SNOW_BB = "C6:0.5 G5:0.5 A5:1"       # and in B-flat, for the pivot
-JB_HEAD_F = "A5:1 A5:1 A5:2 A5:1 A5:1 A5:2"
+# Fugue subject: the first two bars of Hark ("Hark! the herald angels sing"), and its answer at the fifth.
+SUBJ = "C4:1 F4:1 F4:1.5 E4:0.5 F4:1 A4:1 A4:1 G4:1"
+ANSW = "G4:1 C5:1 C5:1.5 B4:0.5 C5:1 E5:1 E5:1 D5:1"
+# Countersubject in eighths, from Noel's descending "F E D C"; written against the answer (in C) ...
+CS_C = ("E3:0.5 D3:0.5 C3:0.5 D3:0.5 E3:0.5 F3:0.5 E3:0.5 D3:0.5 "
+        "C3:0.5 E3:0.5 G3:0.5 E3:0.5 A3:0.5 G3:0.5")                      # 7 beats, then one cadence note
+# ... and against the subject (in F).
+CS_F = ("A3:0.5 G3:0.5 F3:0.5 G3:0.5 A3:0.5 Bb3:0.5 A3:0.5 G3:0.5 "
+        "F3:0.5 A3:0.5 C4:0.5 A3:0.5 D4:0.5 C4:0.5")
 
-INTRO_PROG = "Fmaj9:6 Bbmaj7#11/F:6 Gm9:3 Fmaj9/A:3 Bbmaj9:3 C13sus4:3"
-INTER_PROG = "Dm9:4 Bbmaj7#11:4 Gm9:4 Fmaj9/A:4 Bbmaj7#11:4 C13sus4:4"
-CODA_PROG = "Fmaj9:4 Bbmaj7#11/F:4 Ebmaj9/F:4 F13sus4:2 F13:2"
+SNOW_BB = "C6:0.5 G5:0.5 A5:3"       # snow motif (Eb6 Bb5 C6 in D-flat) in B-flat, held
+
+
+def bassline(prog, lo="C2"):
+    """One bass note per chord: the chord's bass in the octave from `lo` upward."""
+    return " ".join(f"r:{float(d):g}" if s == "r" else f"{name(bass_of(s, midi(lo)))}:{float(d):g}"
+                    for s, d in progression(prog))
+
+
+def choir(melody, prog, parts=2, floor="C3"):
+    """Lower parts of a hymn-style choir: for every melody note, the next chord tones below it (close
+    position), in the melody's rhythm. Returns `parts` note strings, upper part first."""
+    chords, pos = [], F(0)
+    for sym, d in progression(prog):
+        chords.append((pos, pos + d, sym))
+        pos += d
+    out = [[] for _ in range(parts)]
+    t = F(0)
+    for tok, d in parse_line(melody):
+        if tok in ("r", "~"):
+            for o in out:
+                o.append(f"{tok}:{float(d):g}")
+            t += d
+            continue
+        sym = next(s for a, e, s in chords if a <= t < e)
+        root, ivs, _ = parse_chord(sym)
+        pcs = {(root + i) % 12 for i in ivs}
+        above = midi(tok)
+        used = {above % 12}
+        for o in out:
+            cands = [n for n in range(above - 1, midi(floor) - 1, -1) if n % 12 in pcs]
+            fresh = [n for n in cands if n % 12 not in used and above - n >= 3]
+            n = (fresh or cands)[0]
+            used.add(n % 12)
+            o.append(f"{name(n)}:{float(d):g}")
+            above = n
+        t += d
+    return [" ".join(o) for o in out]
+
+
+def with_inst(line, inst):
+    return [(t if t in ("r", "~") else t + "@" + inst, d) for t, d in parse_line(line)]
+
+
+BASS = "r03_bass"
+STR = "r03_strings"
 
 
 def build():
-    # Intro (3/4): out of Region 2's C9 into a shimmering F; snow motif on the bells, pedal F in the bass.
-    b = P.block("r03-intro", 8, meter="3/4", seg=4)
-    arp_keys(b, INTRO_PROG, speeds=(3, 4), lo="A3", hi="E5")
-    sparkle(b, INTRO_PROG)
-    pads(b, "r:6 " + " ".join(INTRO_PROG.split()[1:]))
-    b.line("bellL", place(24, (1, SNOW_F)), human=1)
-    b.line("bellR", place(24, (7, "G5:0.5 D5:0.5 E5:2"), (16, "A5:0.5 G5:0.5 C6:2")), human=1)
-    b.line("bass", "F2:6 F2:6 G1:3 A1:3 Bb1:3 C2:3")
-    b.fcurve("sid1", (0, -250), (8, 0)).fcurve("sid5", (0, -200), (8, 50)).fcurve("sid8", (0, -250), (8, 0))
-    b.dyn(KEYS, (0, 6), (8, 8)).dyn(PADS, (2, 2), (8, 5)).dyn("bass", (0, 7), (8, 9))
-    b.dyn(["keysL3", "keysR3"], (0, 3), (8, 5))
+    # -----------------------------------------------------------------------------------------------------------
+    # Dawn (3/4): out of Region 2's low C9 into high divisi strings and two harps; no bass for two bars. A
+    # solo violin gives the Noel incipit (A G F) in long notes.
+    b = P.block("r03-dawn", 8, meter="3/4", seg=4)
+    prog = "Fmaj9:6 Bbmaj7#11:6 Dm9:3 Bbmaj9:3 Gm9:6"
+    vln = "r:12 A5:2 G5:1 F5:3 r:6"
+    strings(b, prog, lo="A4", hi="G6", inst=STR, against=[vln], key="r3str")
+    harp(b, prog, ("keysR1", "keysR3"), "C5", "C7", (3, 4), against=[vln], key="r3harpR")
+    harp(b, "r:6 " + " ".join(prog.split()[1:]), ("keysL1",), "A3", "A5", (6, 6), key="r3harpL")
+    b.line("lead", vln, inst="r03_violin")
+    b.line("bass", "r:6 F2:6 D2:3 Bb1:3 G2:6", inst=BASS)
+    b.fcurve("sid8", (0, -200), (4, 60), (8, -40)).fcurve("sid5", (0, -150), (5, 150), (8, 0)).fcurve("sid1", (2, -100), (8, 0))
+    b.dyn(PADS, (0, 3), (4, 6), (8, 4)).dyn(["keysR1", "keysR3"], (0, 4), (5, 7), (8, 5)).dyn("keysL1", (2, 4), (8, 5))
+    b.dyn("lead", (4, 6), (6, 5)).dyn("bass", (2, 6), (8, 7))
 
-    # The First Noel, first statement: verse phrase 1 on the flute (wind), phrase 2 on the voice with a
-    # vibraphone counter-line, the refrain on the lead with bells an octave above.
+    # -----------------------------------------------------------------------------------------------------------
+    # The First Noel, first statement.
+    # Verse phrase 1: solo flute over quiet strings, nothing else (bass from bar 5).
+    # Verse phrase 2: flugelhorn on the right, a written clarinet counter-line on the left that crosses it in
+    # contrary motion, one slow harp, contrabass.
+    # Refrain: solo violin in the centre (its echoes left and right), clarinet inner line, strings, both harps.
     b = P.block("noel", 25, meter="3/4", seg=4)
-    arp_pair(b, NOEL_PROG, lo="C3", hi="F4")
-    arp_keys(b, NOEL_PROG, lo="C4", hi="A5", n=3, speeds=(4, 3), against=[NOEL])
-    pads(b, NOEL_PROG, lo="A3", hi="A4", against=[NOEL])
-    v1, v2, rf = 2, 26, 50  # pickup starts
-    b.line("wind", place(75, (v1, PICK + " " + NOEL_PH + " A4:2")), inst="flute", human=1)
-    b.line("lead2", place(75, (v2, PICK + " " + NOEL_PH + " A4:2")), human=1)
-    b.line("lead", place(75, (rf, PICK + " " + NOEL_REF + " A4:3")), human=1)
-    b.line("bellL", place(75, (rf + 1, octave(NOEL_REF, 1))), human=1)
-    gl = guide_line(NOEL_PROG, "F5", "D6", against=NOEL)
-    b.line("vib", place(75, (27, ev_str(_cut(gl, 27, 48)))), human=1)
-    b.line("bass", two_feel(NOEL_PROG, meter=3))
-    b.fcurve("sid1", (0, -100), (16, 150), (25, -50)).fcurve("sid5", (0, -50), (18, 200), (25, 0))
-    b.fcurve("sid8", (0, -150), (17, 200), (25, 0)).fcurve("sid2", (0, 0), (8, 100))
-    b.dyn("wind", (0, 9), (4, 11), (8, 9)).dyn("lead2", (8, 9), (12, 11), (16, 9))
-    b.dyn("lead", (16, 10), (20, 12), (25, 9)).dyn("bellL", (16, 6), (22, 7)).dyn("vib", (8, 5), (14, 7), (16, 5))
-    b.dyn(["pluckL2", "pluckR1"], (0, 7), (16, 9), (25, 6)).dyn(["keysL1", "keysR1"], (0, 5), (16, 8), (25, 6))
-    b.dyn(PADS, (0, 3), (16, 7), (25, 5)).dyn("bass", (0, 9), (25, 10))
+    v1 = "C9sus4:3 Fadd9:3 F/A:3 Bbmaj7:3 F/C:3 Dm7:3 C/E:3 Bbmaj7:1 F/A:1 Gm7:1 F:3"
+    v2 = "Dm9:3 F/C:3 Bbmaj9:3 F/A:3 Gm9:3 C9sus4:3 Bbmaj7:1 Am7:1 Gm7:1 C13sus4:3"
+    rf = "F:3 F/A:3 Bbmaj9:3 F/C:3 Bbmaj7:3 C9sus4:3 Bbmaj7:1 F/C:1 C7:1 Fadd9:3"
+    prog = " ".join([v1, v2, rf])
+    flute = place(75, (2, VERSE))
+    horn = place(75, (26, VERSE))
+    vln = place(75, (50, REFRAIN))
+    clar = place(75, (27, "D5:2 C5:1 A4:1.5 G4:0.5 E4:1 D4:1 G4:1 A4:1 A4:1 G4:0.5 F4:0.5 E4:0.5 F4:0.5 "
+                          "D4:1.5 E4:0.5 F4:1 G4:1 F4:1 G4:1 D4:1 C4:1 D4:1 D4:1 F4:1 E4:1"),
+                 (51, "C5:3 F4:3 Bb4:3 A4:3 D4:1.5 E4:0.5 F4:1 G4:1 F4:1 G4:1 A4:1 A4:1 G4:1 F4:3"))
+    b.line("wind", _two_inst(flute, clar, 26, "r03_flute", "reed"))
+    b.line("brass", horn)
+    b.line("lead", vln, inst="r03_violin")
+    strings(b, prog, lo="A3", hi="A4", inst=STR, against=[flute, horn, vln, clar], key="r3str")
+    b.line("bass", "r:15 D2:3 E2:3 Bb2:1 A2:1 G2:1 F2:3 " + bassline(v2) + " " + bassline(rf), inst=BASS)
+    harp(b, "r:27 " + v2 + " " + rf, ("keysL1", "keysL3"), "A4", "E6", (4, 6), against=[horn, vln], key="r3harpL", min_beats=2)
+    harp(b, "r:51 " + rf, ("keysR1", "keysR3"), "F5", "C7", (2, 3), against=[vln], key="r3harpR", min_beats=2)
+    b.fcurve("sid8", (0, -120), (9, 0), (17, 60), (21, 180), (25, 0)).fcurve("sid2", (0, 0), (9, -40), (17, 20))
+    b.fcurve("sid6", (9, -20), (13, 80), (17, 0)).fcurve("sid1", (9, -80), (21, 100), (25, 0)).fcurve("sid5", (17, 0), (21, 200), (25, 0))
+    b.dyn("wind", (0, 9), (4, 11), (8, 9), (9, 7), (17, 8), (21, 9), (25, 7)).dyn("brass", (9, 9), (13, 11), (17, 9))
+    b.dyn("lead", (17, 8), (21, 10), (25, 8)).dyn(PADS, (0, 3), (9, 5), (17, 7), (21, 9), (25, 6))
+    b.dyn("bass", (5, 6), (9, 8), (21, 9), (25, 8)).dyn(["keysL1", "keysL3"], (9, 4), (21, 7), (25, 5))
+    b.dyn(["keysR1", "keysR3"], (17, 4), (21, 7), (25, 4))
 
-    # Hark! The Herald Angels Sing, first statement: the flugelhorn (brass) in its warm low register for the
-    # first 8 bars, the voice for "Joyful all ye nations", the lead an octave up for the last 8 bars; guide-tone
-    # counter-melody on the clarinet, ostinato guitars, sparkle and very soft brushes in the second half.
+    # -----------------------------------------------------------------------------------------------------------
+    # Hark! The Herald Angels Sing: fugato, then the antiphonal choirs.
+    # Bars 1-8: four-part fugal exposition on the first two bars of the tune. Subject in the string basses
+    # (SID 8), answer on the clarinet (left), subject on the flugelhorn (right), answer on the voice (left);
+    # each voice goes on with the countersubject in eighths, then a free part.
+    # Bars 9-12: "Joyful, all ye nations, rise" from the woodwind choir on the left, answered from the brass
+    # choir on the right, each in three real parts. Bars 13-16: the same dialogue. Bars 17-20: everyone: the
+    # tune on the solo violin an octave up and in the woodwinds, a rising counter-melody in the brass choir,
+    # strings, two harps, bass.
     b = P.block("hark", 20)
-    arp_keys(b, HARK_PROG, speeds=(2, 3), against=[HARK, octave(HARK_B, 1)])
-    sparkle(b, HARK_PROG, against=[octave(HARK, 1)])
-    arp_pair_at(b, 32, " ".join(HARK_PROG.split()[14:]), lo="C3", hi="F4", pattern=(0, 2, 1, 3, 1, 2),
-                unit=F(3, 4), roles=("pluckL1", "pluckR2"))
-    pads(b, HARK_PROG, against=[HARK])
-    b.line("brass", place(80, (0, HARK_1 + " " + HARK_2)), human=1)
-    b.line("lead2", place(80, (32, HARK_3 + " " + HARK_3)), human=1)
-    b.line("lead", place(80, (48, octave(HARK_4 + " " + HARK_5, 1))), human=1)
-    cm = guide_line(HARK_PROG, "F4", "D5", against=HARK)
-    b.line("wind", [("r", F(32))] + _cut(cm, 32, 80), human=1)
-    b.line("vib", place(80, (28, "E5:1 D5:1 C5:2")), human=1)
-    b.line("bass", two_feel(HARK_PROG, approach=0.5))
-    b.line("percL", "r:48 " + "r:1 w:1 r:1 w:1 " * 7 + "r:4")
-    b.fcurve("sid1", (0, 0), (10, 200), (20, 50)).fcurve("sid5", (0, 50), (14, 300), (20, 50))
-    b.fcurve("sid8", (0, -50), (14, 250), (20, 0)).fcurve("sid6", (0, -50), (4, 150), (8, 50))
-    b.fcurve("sid2", (8, -50), (16, 150), (20, 0))
-    b.dyn("brass", (0, 9), (2, 11), (4, 10), (6, 12), (8, 9)).dyn("lead2", (8, 9), (10, 11), (12, 10))
-    b.dyn("lead", (12, 10), (16, 12), (18, 11), (20, 9)).dyn("wind", (8, 5), (16, 8), (20, 6)).dyn("vib", (7, 7))
-    b.dyn(KEYS, (0, 7), (14, 9), (20, 7)).dyn(["keysL3", "keysR3"], (0, 3), (14, 6), (20, 4))
-    b.dyn(["pluckL1", "pluckR2"], (8, 5), (16, 8), (20, 6)).dyn("percL", (12, 2), (16, 4), (20, 2))
-    b.dyn(PADS, (0, 5), (14, 9), (20, 6)).dyn("bass", (0, 10), (20, 10))
+    v1 = " ".join([octave(SUBJ, -1), CS_C, "Bb2:1", "A2:1 D3:1 Bb2:1 C3:1 F2:1 C3:1 Bb2:1 C3:1",
+                   "C3:2 A2:1 G2:1 C3:1 G2:1 A2:1 C3:1"])
+    v2 = " ".join(["r:8", octave(ANSW, -1), CS_F, "E4:1", "G3:2 C4:1 G3:1 G3:1 C4:1 C4:1 E4:1"])
+    v3 = " ".join(["r:16", SUBJ, octave(CS_C, 1), "Bb4:1"])
+    v4 = "r:24 " + ANSW
+    p3a = "F:2 F/A:1 Dm:1 Gm:1 F/C:2 C:1"
+    p3b = "Dm7:2 Am:1 Bb:1 Gm:1 Dm:1 F/C:1 C7:1"
+    p4a = "Bb:3 F/A:1 Gm:1 Dm:1 Gm:2"
+    p4b = "C:1 C7:1 F:2 Dm:1 C/E:1 F:2"
+    p5 = "Bbmaj7:3 F/A:1 Gm7:1 Dm:1 Gm7:2 C:1 C7:1 F/C:2 F:1 C7/E:1 F:2"
+    h4a, h4b = "D5:1 D5:1 D5:1 C5:1 Bb4:1 A4:1 Bb4:2", "G4:1 A4:0.5 Bb4:0.5 C5:1.5 F4:0.5 F4:1 G4:1 A4:2"
+    counter = "F4:2 G4:1 A4:1 Bb4:1 C5:1 D5:2 E5:2 F5:2 C5:1 Bb4:1 A4:2"
+    # left choir: top on the clarinet (wind), two lower parts on lead2 and pluckL2
+    ltop = place(48, (0, HARK_3), (16, h4a), (32, HARK_5))
+    lprog = " ".join([p3a, "r:8", p4a, "r:8", p5])
+    l2, l3 = choir(ltop, lprog.replace("r:8", "F:8"))
+    # right choir: top on the flugelhorn (brass), two lower parts on vib and pluckR2
+    rtop = place(48, (8, HARK_3), (24, h4b), (32, counter))
+    rprog = " ".join(["F:8", p3b, "F:8", p4b, p5])
+    r2, r3 = choir(rtop, rprog)
+    b.line("padL1", with_inst(v1, "r03_section") + [("r", F(48))])
+    b.line("wind", v2 + " " + ltop)
+    b.line("brass", v3 + " " + rtop)
+    b.line("lead2", with_inst(v4, "vox") + with_inst(l2, "r03_wood"))
+    b.line("pluckL2", "r:32 " + l3, inst="r03_wood")
+    b.line("vib", "r:32 " + r2, inst="r03_horn")
+    b.line("pluckR2", "r:32 " + r3, inst="r03_horn")
+    vln = place(80, (64, octave(HARK_5, 1)))
+    b.line("lead", vln, inst="r03_violin")
+    tutti = " ".join([p3a, p3b, p4a, p4b, p5])
+    b.line("bass", "r:32 " + bassline(tutti), inst=BASS)
+    b.line("padL2", [("r", F(80))])
+    cap = _Cap()
+    strings(cap, "r:64 " + p5, lo="A3", hi="C5", inst=STR, against=["r:32 " + x for x in (ltop, l2, l3, rtop, r2, r3)] + [vln],
+            key="r3str", roles=("padL2", "padL3"))
+    for role, ev in cap.lines.items():
+        b.line(role, ev)
+    harp(b, "r:64 " + p5, ("keysL1", "keysL3"), "A4", "F6", (4, 6), key="r3harpL", min_beats=2)
+    harp(b, "r:64 " + p5, ("keysR1", "keysR3"), "F5", "C7", (2, 3), key="r3harpR", min_beats=2)
+    b.fcurve("sid8", (0, -60), (8, 40), (16, 80), (18, 220), (20, 60)).fcurve("sid2", (2, -40), (8, 40), (16, 60), (20, 80))
+    b.fcurve("sid6", (4, -20), (8, 40), (16, 80), (18, 160), (20, 60)).fcurve("sid1", (16, 0), (18, 150), (20, 0))
+    b.fcurve("sid5", (16, 0), (18, 220), (20, 0))
+    b.dyn("padL1", (0, 9), (2, 10), (8, 9)).dyn("wind", (2, 9), (8, 10), (10, 11), (14, 11), (16, 11), (20, 10))
+    b.dyn("brass", (4, 9), (8, 10), (12, 11), (16, 11), (18, 13), (20, 10)).dyn("lead2", (6, 9), (8, 9), (16, 9), (20, 8))
+    b.dyn(["pluckL2"], (8, 9), (16, 9), (20, 8)).dyn(["vib", "pluckR2"], (8, 9), (16, 10), (18, 11), (20, 9))
+    b.dyn("lead", (16, 10), (18, 12), (20, 9)).dyn("bass", (8, 9), (16, 10), (18, 11), (20, 9))
+    b.dyn(["padL2", "padL3"], (16, 6), (18, 9), (20, 6)).dyn(["keysL1", "keysL3", "keysR1", "keysR3"], (16, 5), (18, 8), (20, 4))
 
-    # Interlude: both carols in dialogue, thin: Hark's head on the vibraphone, the Noel incipit on the flute,
-    # Noel's "F E D C" on the vibraphone and Hark's "Bb A Bb" cadence on the clarinet; pads enter late.
-    b = P.block("noel-interlude", 6)
-    arp_keys(b, INTER_PROG, speeds=(4, 3), lo="A3", hi="E5", n=3)
-    b.line("vib", place(24, (0, "C5:1 F5:1 F5:1.5 E5:0.5 F5:1 A5:1 A5:1 G5:1"), (16, "F5:1 E5:1 D5:1 C5:1")), human=1)
-    b.line("wind", place(24, (8, "A4:0.5 G4:0.5 F4:1.5 G4:0.5 A4:0.5 Bb4:0.5 C5:4"), (20, "D5:1 C5:1 Bb4:2")),
-           inst="flute", human=1)
-    pads(b, "r:12 " + " ".join(INTER_PROG.split()[3:]), against=[_s(b, "vib"), _s(b, "wind")])
-    b.line("bass", "D2:8 G1:4 A1:4 Bb1:4 C2:4")
-    b.line("bellR", place(24, (13, "G5:0.5 D5:0.5 E5:2.5")), human=1)
-    b.fcurve("sid1", (0, -200), (6, 0)).fcurve("sid5", (0, -150), (4, 150), (6, 0)).fcurve("sid8", (3, -200), (6, 50))
-    b.dyn(["keysL1", "keysR1"], (0, 5), (4, 7), (6, 6)).dyn("vib", (0, 8), (4, 7), (6, 8))
-    b.dyn("wind", (2, 9), (4, 10), (6, 9)).dyn(PADS, (3, 2), (6, 5)).dyn("bass", (0, 8), (6, 9))
+    # -----------------------------------------------------------------------------------------------------------
+    # The First Noel, second statement (3/4).
+    # Verse: the tune slips a major third down into D-flat (F is the common tone): a solo flute high above
+    # divisi strings, no bass, no harp. The last F is held while the harmony turns back to C9.
+    # Refrain: a canon at the octave, two bars apart, over a bass that descends an octave by step: solo violin
+    # above (echoes left and right), flugelhorn and cello an octave below. Harps, a dominant pedal on socket
+    # SID 10 and the full strings come in on the way. Where the leader has finished, a hard-sync voice sings
+    # four notes above the follower's last phrase. A two-bar plagal close with the incipit on flute and
+    # vibraphone.
+    b = P.block("noel2", 21, meter="3/4", seg=4)
+    pv = "Dbmaj9:3 Dbadd9:3 Db/F:3 Gbmaj7:3 Db/Ab:3 Bbm7:3 Fm7:3 Gbmaj7:1 Db/F:1 Ebm7:1 Dbadd9:2 C9sus4:1"
+    pc = "F:3 C/E:2 Gm7:1 Dm7:3 Dm7:3 Bbmaj7:3 Am7:3 Gm7:3 F/C:2 C7:1 F:1 F/A:1 C7:1 Fadd9:3 Bb/F:3 Fadd9:3"
+    flute = place(63, (2, transpose(PICK + " " + NOEL_PH, 8) + " F5:2"), (57, "A5:0.5 G5:0.5 F5:2"))
+    lead = place(63, (26, octave(REFRAIN, 1)))
+    silver = place(63, (51, "C7:1 A6:1 G6:1 F6:3"))
+    foll = place(63, (32, REFRAIN))
+    vib = place(63, (58.5, "A5:0.5 G5:0.5 F5:3"))
+    b.line("wind", flute, inst="r03_flute")
+    b.line("lead", _two_inst(lead, silver, 51, "r03_violin", "r03_silver"))
+    b.line("brass", foll)
+    b.line("pluckL2", octave(foll, -1), inst="r03_cello")
+    b.line("vib", vib)
+    strings(b, pv + " " + pc, lo="Ab3", hi="C5", inst=STR,
+            against=[flute, lead, foll, octave(foll, -1), place(63, (51, "C6:1 A5:1 G5:1 F5:3"))], key="r3str")
+    b.line("bass", "r:27 F2:3 E2:2 G2:1 D2:6 Bb1:3 A1:3 G1:3 C2:3 F2:1 A2:1 C3:1 F2:3 F2:6", inst=BASS)
+    harp(b, "r:39 " + " ".join(pc.split()[5:]), ("keysL1", "keysL3"), "A4", "F6", (4, 6), key="r3harpL", min_beats=2)
+    harp(b, "r:39 " + " ".join(pc.split()[5:]), ("keysR1", "keysR3"), "F5", "C7", (2, 3), key="r3harpR", min_beats=2)
+    b.line("atmos", "r:39 C5:18 r:6")
+    b.fcurve("sid8", (0, -150), (8, -60), (9, 0), (13, 100), (17, 260), (19, 80), (21, -40))
+    b.fcurve("sid1", (13, -50), (17, 200), (21, -100)).fcurve("sid5", (13, 0), (17, 250), (21, -100))
+    b.fcurve("sid6", (10, 0), (17, 140), (19, 40)).fcurve("sid4", (9, 0), (17, 60), (21, 0))
+    b.dyn("wind", (0, 8), (4, 9), (8, 7), (19, 7), (21, 6)).dyn(PADS, (0, 3), (8, 4), (9, 5), (13, 7), (17, 10), (19, 7), (21, 4))
+    b.dyn("lead", (8, 9), (13, 11), (17, 12), (19, 10)).dyn("brass", (10, 9), (13, 10), (17, 12), (19, 9))
+    b.dyn("pluckL2", (10, 8), (17, 10), (19, 8)).dyn("bass", (9, 8), (13, 9), (17, 12), (19, 9), (21, 7))
+    b.dyn(["keysL1", "keysL3", "keysR1", "keysR3"], (13, 5), (17, 9), (19, 5), (21, 3)).dyn("atmos", (13, 4), (17, 6), (19, 3))
+    b.dyn("vib", (19, 7), (21, 5))
 
-    # The First Noel, second statement, reharmonised: verse phrase 1 as a music box (bells and vibraphone in
-    # octaves, nothing but a high arpeggio and bass), phrase 2 on the flugelhorn, the refrain on the lead with a
-    # guide-tone counter-melody on the voice, guitars and the sparkle layer.
-    b = P.block("noel2", 25, meter="3/4", seg=4)
-    arp_keys(b, NOEL_PROG2, lo="C4", hi="A5", n=3, speeds=(3, 4), against=[NOEL])
-    sparkle(b, " ".join(NOEL_PROG2.split()[:9]) + " " + " ".join(NOEL_PROG2.split()[9:]), against=[octave(NOEL, 1)])
-    arp_pair_at(b, 27, " ".join(NOEL_PROG2.split()[9:]), lo="C3", hi="F4")
-    pads(b, "r:27 " + " ".join(NOEL_PROG2.split()[9:]), lo="A3", hi="A4", against=[NOEL])
-    b.line("bellL", place(75, (v1, octave(PICK + " " + NOEL_PH, 1) + " A5:2")), human=1)
-    b.line("vib", place(75, (v1, PICK + " " + NOEL_PH + " A4:2")), human=1)
-    b.line("brass", place(75, (v2, PICK + " " + NOEL_PH + " A4:2")), human=1)
-    b.line("lead", place(75, (rf, PICK + " " + NOEL_REF + " A4:3")), human=1)
-    cm = guide_line(NOEL_PROG2, "A3", "F4", against=NOEL)
-    b.line("lead2", [("r", F(51))] + _cut(cm, 51, 75), human=1)
-    b.line("bellR", place(75, (72, "A5:1 A5:1 A5:1")), human=1)
-    b.line("bass", two_feel(NOEL_PROG2, meter=3))
-    b.line("percR", "r:51 " + "r:1 z:0.5 r:0.5 z:0.5 r:0.5 " * 7 + "r:3")
-    b.fcurve("sid1", (0, -150), (16, 200), (25, 0)).fcurve("sid5", (0, -100), (18, 250), (25, 50))
-    b.fcurve("sid8", (8, -150), (18, 250), (25, 0)).fcurve("sid6", (8, 0), (12, 200), (16, 50))
-    b.dyn("bellL", (0, 8), (4, 9), (8, 8)).dyn("vib", (0, 7), (8, 7)).dyn("brass", (8, 9), (12, 11), (16, 9))
-    b.dyn("lead", (16, 10), (20, 12), (25, 10)).dyn("lead2", (16, 5), (22, 8), (25, 6))
-    b.dyn(["keysL1", "keysR1"], (0, 5), (16, 8), (25, 7)).dyn(["keysL3", "keysR3"], (0, 3), (16, 6), (25, 4))
-    b.dyn(["pluckL2", "pluckR1"], (9, 6), (18, 9), (25, 7)).dyn(PADS, (9, 3), (18, 8), (25, 6))
-    b.dyn("percR", (17, 2), (21, 4), (25, 3)).dyn("bass", (0, 8), (25, 10)).dyn("bellR", (24, 6))
-
-    # Hark!, second half (bars 9-20) reharmonised: lead and flugelhorn in octaves for "Hark! the herald angels
-    # sing", counter-melody on the voice, ostinato guitars, brushes.
+    # -----------------------------------------------------------------------------------------------------------
+    # Hark!, afterglow: the opening eight bars, heard so far only as a fugue subject, now as a quiet hymn.
+    # Bars 1-4 from the woodwind choir (left), bars 5-8 from the brass choir (right), three parts each, over a
+    # contrabass. Bars 9-12 ("Hark! the herald angels sing, glory to the new-born King"): the tune in the
+    # strings, a two-note sigh from the clarinet and from the horn at the ends of the phrases.
     b = P.block("hark2", 12)
-    arp_keys(b, HARK_PROG2, speeds=(2, 2), against=[octave(HARK_B, 1)])
-    sparkle(b, HARK_PROG2, against=[octave(HARK_B, 1)])
-    ostinato(b, HARK_PROG2, lo="A3", hi="A4")
-    cm = guide_line(HARK_PROG2, "F3", "D4", against=HARK_B)
-    pads(b, HARK_PROG2, against=[HARK_B, ev_str(cm)])
-    b.line("lead", place(48, (0, octave(HARK_3, 1)), (16, octave(HARK_4 + " " + HARK_5, 1))), human=1)
-    b.line("vib", place(48, (8, octave(HARK_3, 1))), human=1)
-    b.line("brass", place(48, (16, HARK_4 + " " + HARK_5)), human=1)
-    b.line("lead2", cm, human=1)
-    b.line("bass", two_feel(HARK_PROG2, approach=0.6))
-    b.line("percL", "r:1 w:1 r:1 w:1 " * 10 + "r:8")
-    b.fcurve("sid1", (0, 100), (8, 300), (12, 0)).fcurve("sid5", (0, 150), (8, 350), (12, 50))
-    b.fcurve("sid8", (0, 50), (8, 300), (12, 0)).fcurve("sid6", (4, 50), (8, 250), (12, 0))
-    b.dyn("lead", (0, 10), (4, 11), (8, 12), (10, 12), (12, 9)).dyn("vib", (2, 7)).dyn("brass", (4, 9), (8, 11), (12, 8))
-    b.dyn("lead2", (0, 5), (8, 8), (12, 5)).dyn(KEYS, (0, 8), (8, 10), (12, 7))
-    b.dyn(["keysL3", "keysR3"], (0, 4), (8, 6), (12, 3)).dyn(["pluckL1", "pluckR2"], (0, 6), (8, 8), (12, 5))
-    b.dyn("percL", (0, 3), (8, 5), (12, 2)).dyn(PADS, (0, 6), (8, 9), (12, 6)).dyn("bass", (0, 10), (12, 10))
+    pa = "F:3 C:1 F:1 Dm:1 F/C:1 C:1 F/A:2 F:1 C7:1 Dm:1 C/E:1 F:2"
+    pb = "F:3 C:1 F:1 Dm:1 Am:1 C:1 C:1 G/B:1 G:1 C/E:1 C/G:1 G7:1 C:1 C7:1"
+    p5 = "Bbmaj7:3 F/A:1 Gm7:1 Dm:1 Ebmaj7:2 C:1 C7:1 F/C:2 Dm:1 C7/E:1 F:2"
+    top1, top2 = octave(HARK_1, 1), octave(HARK_2, 1)
+    l2, l3 = choir(top1, pa)
+    r2, r3 = choir(top2, pb)
+    b.line("wind", place(48, (0, top1), (38, "F5:1 D5:1")))
+    b.line("lead2", l2 + " r:32", inst="r03_wood")
+    b.line("pluckL2", l3 + " r:32", inst="r03_wood")
+    b.line("brass", place(48, (16, top2), (46, "C5:1 A4:1")))
+    b.line("vib", "r:16 " + r2 + " r:16", inst="r03_horn")
+    b.line("pluckR2", "r:16 " + r3 + " r:16", inst="r03_horn")
+    b.line("padL3", with_inst("r:32 " + HARK_5, "r03_section"))
+    cap = _Cap()
+    strings(cap, "r:32 " + p5, lo="F3", hi="A4", inst=STR, against=[HARK_5], key="r3str", roles=("padL1", "padL2"))
+    for role, ev in cap.lines.items():
+        b.line(role, ev)
+    b.line("bass", bassline(pa + " " + pb + " " + p5), inst=BASS)
+    b.fcurve("sid8", (8, -40), (10, 60), (12, -60)).fcurve("sid2", (0, 0), (4, 20)).fcurve("sid6", (4, 0), (8, 40), (12, 0))
+    b.dyn("wind", (0, 8), (2, 9), (4, 8), (9, 6)).dyn(["lead2", "pluckL2"], (0, 7), (2, 8), (4, 7))
+    b.dyn("brass", (4, 8), (6, 9), (8, 8), (11, 6)).dyn(["vib", "pluckR2"], (4, 7), (6, 8), (8, 7))
+    b.dyn("padL3", (8, 8), (10, 9), (12, 7)).dyn(["padL1", "padL2"], (8, 5), (10, 6), (12, 4)).dyn("bass", (0, 7), (8, 8), (12, 7))
 
-    # Coda: Jingle Bells head on the bells over F, then Ebmaj9/F -> F13sus4 -> F13 (V of B-flat) with the snow
-    # motif in B-flat on the last chord.
-    b = P.block("noel-coda", 4)
-    arp_keys(b, CODA_PROG, speeds=(3, 4))
-    pads(b, CODA_PROG)
-    b.line("bellR", place(16, (0, JB_HEAD_F)), human=1)
-    b.line("vib", place(16, (8, "Bb4:1 A4:1 Bb4:2")), human=1)
-    b.line("bellL", place(16, (14, SNOW_BB)), human=1)
-    b.line("bass", "F2:8 F2:4 F1:4")
-    b.fcurve("sid1", (0, 0), (4, -200)).fcurve("sid5", (0, 50), (4, -150)).fcurve("sid8", (0, 0), (4, -150))
-    b.dyn(KEYS, (0, 7), (4, 6)).dyn(PADS, (0, 6), (4, 4)).dyn("bass", (0, 9), (4, 8))
-    b.dyn("bellR", (0, 7)).dyn("vib", (2, 7)).dyn("bellL", (3, 8))
+    # -----------------------------------------------------------------------------------------------------------
+    # Coda: the orchestra dissolves. Two ring-modulated bells toll F (left) and C (right). The Noel incipit
+    # passes from flute to vibraphone, the horn remembers Hark's rising fourth, the clarinet closes with "the
+    # King of Israel". Then the strings alone on E-flat maj9 over F and F13, and a solo flute plays the snow
+    # motif in B-flat: the dominant of Region 4.
+    b = P.block("noel-coda", 11)
+    prog = "Fadd9:4 Bb69/F:4 Fadd9:4 Dm9:4 Bbmaj7:4 Gm9:4 C9sus4:4 Fmaj9:4 Ebmaj9/F:4 F13sus4:4 F13:4"
+    inc = "A5:0.5 G5:0.5 F5:1.5 G5:0.5 A5:0.5 Bb5:0.5 C6:2"
+    flute = place(44, (2, inc), (40, SNOW_BB))
+    vib = place(44, (10, octave(inc, -1)))
+    horn = place(44, (18, "C4:1 F4:3"))
+    clar = place(44, (25, "F5:1 C5:1 Bb4:1 A4:3"))
+    b.line("wind", _two_inst(flute, clar, 24, "r03_flute", "reed", 44, switch_back=38))
+    b.line("vib", vib)
+    b.line("brass", horn)
+    b.line("bellL", place(44, (0, "F4:8 F4:8 F4:8")), inst="r03_bell")
+    b.line("bellR", place(44, (4, "C5:8 C5:8")), inst="r03_bell")
+    strings(b, prog, lo="A3", hi="C5", inst=STR, against=[flute, vib, horn, clar], key="r3str")
+    b.line("bass", "F2:8 F2:4 D2:4 Bb1:4 G2:4 C2:4 F2:4 F2:8 r:4", inst=BASS)
+    b.fcurve("sid8", (0, 0), (6, -40), (9, 40), (11, -120)).fcurve("sid2", (0, 0), (11, 0))
+    b.dyn(PADS, (0, 6), (6, 5), (9, 5), (11, 3)).dyn("wind", (0, 8), (6, 7), (9, 7), (11, 8)).dyn("vib", (2, 7), (4, 6))
+    b.dyn("brass", (4, 6), (6, 5)).dyn(["bellL", "bellR"], (0, 7), (3, 6), (6, 5)).dyn("bass", (0, 7), (8, 6), (10, 5))
 
 
-def _s(b, role):
-    return ev_str(b.lines[role])
+class _Cap:
+    def __init__(self):
+        self.lines = {}
+
+    def line(self, role, ev, inst=None, **kw):
+        ev = parse_line(ev) if isinstance(ev, str) else list(ev)
+        if inst:
+            ev = [(t if t in ("r", "~") or "@" in t else t + "@" + inst, d) for t, d in ev]
+        self.lines[role] = ev
 
 
-def _cut(events, lo, hi):
-    """Events of a (token, dur) list between beat lo and hi, truncated at the edges."""
+def _merge(total, first, second, at):
+    """One line from two that do not overlap: `first` up to beat `at`, `second` from there."""
+    a, b = parse_line(first), parse_line(second)
     out, pos = [], F(0)
-    for tok, d in events:
-        s, e = pos, pos + d
-        pos = e
-        if e <= lo or s >= hi:
-            continue
-        out.append((tok, min(e, hi) - max(s, lo)))
+    for t, d in a:
+        if pos + d <= at:
+            out.append((t, d))
+        elif pos < at:
+            assert t == "r", (t, pos)
+            out.append((t, F(at) - pos))
+        pos += d
+    pos = F(0)
+    for t, d in b:
+        if pos >= at:
+            out.append((t, d))
+        elif pos + d > at:
+            assert t == "r", (t, pos)
+            out.append((t, pos + d - F(at)))
+        pos += d
+    assert sum(d for _, d in out) == total
+    return " ".join(f"{t}:{float(d):g}" for t, d in out)
+
+
+def _two_inst(first, second, at, inst1, inst2, total=None, switch_back=None):
+    """Merge two non-overlapping lines on one voice; notes before beat `at` play inst1, later ones inst2
+    (and inst1 again from `switch_back`, taken from `first`)."""
+    total = total or beats_of(first)
+    merged = parse_line(_merge(total, first, second, at))
+    if switch_back is not None:
+        tail = parse_line(_merge(total, second, first, switch_back))
+        merged = parse_line(_merge(total, " ".join(f"{t}:{float(d):g}" for t, d in merged),
+                                   " ".join(f"{t}:{float(d):g}" for t, d in tail), switch_back))
+    out, pos = [], F(0)
+    for t, d in merged:
+        if t not in ("r", "~"):
+            inst = inst1 if pos < at or (switch_back is not None and pos >= switch_back) else inst2
+            t = t + "@" + inst
+        out.append((t, d))
+        pos += d
     return out
