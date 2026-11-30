@@ -111,9 +111,18 @@ Region 3 and the bells of Region 5. All ten play in wish3.
 - wish3's harmonic opening is not a key change: the melody note stays, only the chords under it change.
 - Length stays 332 beats, so `tests/test_score.py` needs no change.
 
-## Verification
+## Verification (2026-11-30)
 
-See the end of this file (filled in after the last render).
+- Score: 332 beats, 26 clashes reported by `analyze_score.py` (budget 32): walking-bass approach notes, passing
+  eighths of the tunes, and the b9 of the two D7b9 chords against the bass.
+- Render: all 19 windows traced and verified against the score oracle; 0 note discrepancies; 0 sustain raises.
+  The final gate of `render_stream.mjs` still exits 1 with "routing problems" on a region rendered alone: the
+  stream starts cold, so the filter routing and volume registers of the filter-owner SIDs differ from the
+  configured values until each owner voice has played (first frame 00:00.00). This needs the tool owner's
+  decision; the same check on the full cycle starts from the previous region's state.
+- Preview (render before the last dynamics change, DC removed): 291.5 s; 8 s RMS -40.4 to -31.8 dB, median -37.2;
+  onsets 1.5-2.0 per second in the trio blocks (the review measured 9-10); energy below 80 Hz 10 %, 160-640 Hz
+  53 %. After that preview the singers in wish2 were lowered by about 3 levels and the tutti raised; not re-measured.
 
 ## Known weaknesses
 

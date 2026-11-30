@@ -29,7 +29,7 @@ INSTRUMENTS["r05_strike"] = {"waveform": "triangle", "adsr": [0, 7, 0, 7]}
 # note into a three-point halo.
 INSTRUMENTS["r05_glass"] = {
     "waveform": "triangle", "adsr": [0, 9, 4, 11], "pulse_width": 0.12,
-    "wavetable": [{"wave": "pulse", "note": "+12", "frames": 1}, {"wave": "tri", "note": "+0"}],
+    "wavetable": [{"wave": "pulse", "frames": 1}, {"wave": "tri"}],
 }
 # Far voice: a slow attack that the short gate (a quarter beat, see far()) cuts off at about a quarter of the
 # peak, then a long release. The only way to play a decaying SID voice truly quietly.

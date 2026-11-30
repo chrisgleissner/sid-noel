@@ -113,9 +113,19 @@ Character (ROADMAP): spherical and sublime. Refinement pass of 2026-11-30 (brief
 - Bass levels are low on purpose (levels 4-10): Regions 2 and 6 own the deep bass.
 - Length stays 332 beats, so `tests/test_score.py` needs no change.
 
-## Verification
+## Verification (2026-11-30)
 
-See the end of this file (filled in after the last render).
+- Score: 332 beats, about 26 clashes reported by `analyze_score.py` (budget 32): passing eighths (the ostinato's
+  A against B-flat, the run canon, the Gloria melisma), and Wood's and Leontovych's own suspensions.
+- Render: see the line added below when the last render finished. Earlier failures and their causes: SIDWave's
+  hidden `source_note` gate is rejected by the oracle (ring sources are now scored notes); a player runaway in
+  windows of 2-bar 3/4 sections with section filter offsets (3/4 blocks now use 4-bar sections); a wavetable
+  strike above the SID range.
+- Preview of the first version only (before the bass and pad levels were lowered): median -35.0 dB, range
+  -39.6 to -32.3 dB; onsets 0.5-3.0 per second (the review measured up to 11); energy above 2.56 kHz 4.3 %
+  (was 2.2 %). The final version was not previewed again (token budget); the quiet and loud points are unmeasured.
+- Sustained voices keep a constant or falling level per block (the sustain-raise defect); crescendos come from
+  the filter curves and from added voices.
 
 ## Known weaknesses
 

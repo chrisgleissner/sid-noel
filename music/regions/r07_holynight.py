@@ -76,6 +76,21 @@ INSTRUMENTS["r07_strings"] = {    # string section for the climax: brighter and 
 # chord is bowed again and takes the level of its own attack.
 INSTRUMENTS["r07_pad"] = {k: v for k, v in INSTRUMENTS["pwmpad"].items() if k != "legato"}
 
+# The piano re-gates every note (hard restart), so each note takes the level of its own attack.
+INSTRUMENTS["r07_piano"] = {**INSTRUMENTS["ep"], "hard_restart": {"frames": 2, "test": True}}
+# SID 1's filter belongs to voice 1 (keysL1). Written notes and arpeggios on that voice made the SIDWave player
+# unstable in this region, so voice 1 only holds one silent note per section, which keeps the filter configured.
+INSTRUMENTS["r07_own"] = {"waveform": "triangle", "adsr": [0, 0, 0, 0],
+                          "filtertable": [{"cutoff": "2000Hz", "resonance": 4, "type": "lowpass"}]}
+INSTRUMENTS["r07_halo"] = {k: v for k, v in INSTRUMENTS["pwmpad"].items() if k not in ("legato", "filtertable")}
+
+
+def own(b):
+    n = int(b.beats // (3 * b.seg))
+    rest_ = b.beats - n * 3 * b.seg
+    b.line("keysL1", [("C4", F(3 * b.seg))] * n + ([("C4", rest_)] if rest_ else []), inst="r07_own")
+
+
 # Harmony. The verse keeps Adam's functions (real dominants, the turn to E minor through B7b9); the refrain
 # starts on vi as in the original. The first refrain ends deceptively on A minor, where the fugato begins.
 VERSE_PROG = ("Cmaj9:3 Cmaj9:3 Cmaj9/E:3 Fmaj9:3 C69:3 Em7:3 Dm9:3 G9:3 C69:3 Fmaj9/C:3 G9sus4:3 "
@@ -110,7 +125,7 @@ def reinst(b, roles, inst):
         b.lines[r] = [(t + "@" + inst if is_note(t) and "@" not in t else t, d) for t, d in b.lines[r]]
 
 
-def piano(b, prog, roles=("keysL3", "keysR1"), inst="ep", lo="D3", hi="E4", against=(), sparse=(), flow=False,
+def piano(b, prog, roles=("keysL3", "keysR1"), inst="r07_piano", lo="D3", hi="E4", against=(), sparse=(), flow=False,
           lh_over=None, key="piano"):
     """The accompanist: Adam's 12/8 broken chords as two hands. Left hand: the bass on the first pulse and a
     tenor note on the second; right hand: two chord notes after each pulse. `prog` covers the whole block
@@ -155,6 +170,7 @@ def build():
     # augmented, then the accompanist alone.
     INTRO = "r:12 Cmaj9:3 Fmaj9/C:3 Cmaj9:3 G9sus4:3"
     b = P.block("hn-intro", 8, meter=M, seg=4)
+    own(b)
     piano(b, INTRO, sparse={4, 5})
     b.line("bass", "C2:12 C2:12", inst="r07_cbass")
     b.line("bellL", "G3:6 r:6 G3:6 r:6", inst="r07_ringbell")
@@ -176,6 +192,7 @@ def build():
     horn = "r:72 " + J("D4:1.5 C4:1.5", "B3:3", "C4:1 D4:0.5 E4:1.5", "F4:1.5 D4:1.5")
     PADS_V = "r:72 Dm11:3 G13:3 C69/E:3 G13sus4:3"
     b = P.block("verse", 28, meter=M, seg=4)
+    own(b)
     piano(b, VERSE_PROG, against=[VERSE, clar, horn], sparse={0, 1, 2, 3, 4},
           lh_over={9: "E3:2.5 E3:0.5", 10: "G3:3"})
     pads(b, PADS_V, lo="D3", hi="D4", against=[VERSE, clar, horn])
@@ -194,6 +211,7 @@ def build():
     # the double bass join under "O night divine"; the last cadence is deceptive (G9 -> Am9).
     PADS_R = "r:24 " + " ".join(REF1_PROG.split()[8:])
     b = P.block("refrain", 24, meter=M, seg=4)
+    own(b)
     piano(b, REF1_PROG, against=[REFRAIN], flow=True, lo="E3", hi="G4")
     pads(b, PADS_R, lo="E3", hi="E4", against=[REFRAIN])
     reinst(b, PADS, "r07_pad")
@@ -220,6 +238,7 @@ def build():
                         "G4:3", "r:3", "Bb4:2 Ab4:0.5 G4:0.5", "Ab4:3", "Ab4:1.5 G4:1.5", "G4:3")
     FUG_PADS = "r:24 Cm/G:3 G7:3 Fm9/G:3 G7b9:3 G7b9:3 G7b9:3"
     b = P.block("fugato", 14, meter=M, seg=4)
+    own(b)
     pads(b, FUG_PADS, lo="G3", hi="G4", against=[wind, brass, voice])
     reinst(b, PADS, "r07_strings")
     arp_keys(b, "r:36 G7b9:6", n=3, lo="G5", hi="G6", speeds=(2, 3), against=[wind], roles=HALO)
@@ -252,6 +271,7 @@ def build():
               "C5:1.5 Eb5:1.5", "D5:3") + " " + sweep + " Eb5:1.5 "
             + J("Bb4:1.5 C5:1.5", "Bb4:3", "Bb4:1.5 C5:1.5", "Bb4:3"))
     b = P.block("knees", 24, meter=M, seg=4)
+    own(b)
     arp_keys(b, K_PROG, n=3, lo="G5", hi="G6", speeds=(2, 3), against=[lead], min_beats=3, roles=HALO)
     pads(b, K_PROG, lo="Eb3", hi="Bb4", against=[lead, horn, alto.replace("@r07_sync", "")])
     reinst(b, PADS, "r07_strings")
@@ -261,7 +281,7 @@ def build():
     b.line("brass", horn, human=1)
     b.line("wind", alto, human=1)
     b.line("bellL", "r:54 Eb5:4.5 r:13.5", inst="r07_carrier")
-    b.line("atmos", "r:48 F5:6 Bb5:4.5 r:13.5", inst="r07_pad")
+    b.line("atmos", "r:48 F5:6 Bb5:4.5 r:13.5", inst="r07_halo")
     b.line("bass", "C2:3 Ab1:3 G1:3 C2:3 F1:3 Eb1:3 C2:3 A1:3 Bb1:6 C2:3 Ab1:3 Bb1:6 G1:3 Ab1:3 Bb1:6 Eb1:6 "
                    "Bb1:6 Eb1:6", inst="r07_cbass")
     b.fcurve("sid1", (0, 150), (16, 150), (20, 300), (24, 150)).fcurve("sid5", (0, 150), (16, 150), (20, 300), (24, 150))
@@ -285,6 +305,7 @@ def build():
     voice = J("r:3", "G4:2.5 F4:0.5", "Eb4:3", "r:3", "Eb4:2.5 D4:0.5", "C4:3") + " r:24"
     horn = J("r:3", "r:3", "G3:2.5 F3:0.5", "Eb3:3", "r:3", "Eb3:2.5 D3:0.5", "C3:3") + " r:21"
     b = P.block("hn-coda", 14, meter=M, seg=4)
+    own(b)
     pads(b, CODA, lo="Eb3", hi="Eb4", against=[vib, voice, horn])
     reinst(b, PADS, "r07_pad")
     piano(b, "r:21 " + "Dbmaj7#11:3 " * 4 + "C13sus4:3 " * 3, against=[vib], sparse={12, 13})
