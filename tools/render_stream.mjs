@@ -14,7 +14,7 @@
 //
 // Usage: node tools/render_stream.mjs <master.yaml> [-o build/music.reu] [--window-bars 48] [--pre-bars 16]
 //        [--voice-delay 2:1,14:2,...] (delay all register writes of the given voices by N frames)
-//        [--no-verify] (skip the oracle checks)  [--stats build/stream-stats.json] [--from N --to M]   (entry range: excerpt, not circular)
+//        [--no-verify] (skip the oracle checks)  [--no-sustain-fix] (keep sustain raises under a held gate; the gate then fails)  [--stats build/stream-stats.json] [--from N --to M]   (entry range: excerpt, not circular)
 
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -37,7 +37,7 @@ const OFFSET_TO_INDEX = new Int16Array(0x400).fill(-1);
 BASES.forEach((base, sid) => { for (let r = 0; r < 25; r++) OFFSET_TO_INDEX[base - 0xd400 + r] = sid * 25 + r; });
 
 function args(argv) {
-  const o = { out: "build/music.reu", windowBars: 48, preBars: 16, postBars: 4, stats: null, from: null, to: null, voiceDelay: {}, verify: true };
+  const o = { out: "build/music.reu", windowBars: 48, preBars: 16, postBars: 4, stats: null, from: null, to: null, voiceDelay: {}, verify: true, sustainFix: true };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -47,6 +47,7 @@ function args(argv) {
     else if (a === "--pre-bars") o.preBars = +argv[++i];
     else if (a === "--post-bars") o.postBars = +argv[++i];
     else if (a === "--no-verify") o.verify = false;
+    else if (a === "--no-sustain-fix") o.sustainFix = false;
     else if (a === "--stats") o.stats = argv[++i];
     else if (a === "--from") o.from = +argv[++i];
     else if (a === "--to") o.to = +argv[++i];
@@ -447,7 +448,7 @@ function main() {
     for (let g = 0; g < totalFrames; g++) frameW[g] = shifted[g].concat(late[g]);
   }
 
-  const sustainFixes = retriggerSustainRaises(frameW);
+  const sustainFixes = o.sustainFix ? retriggerSustainRaises(frameW) : [];
   if (sustainFixes.length) process.stderr.write(`sustain raises under a held gate rewritten as retriggers: ${sustainFixes.length}\n`);
 
   // Emit, skipping writes that repeat the value the SID already holds

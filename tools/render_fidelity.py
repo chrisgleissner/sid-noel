@@ -174,6 +174,9 @@ def parse_delays(path):
     return {int(a): int(b) for a, b in (x.split(":") for x in t.split(","))} if t else {}
 
 
+RETRIGGER_REASON = "one-frame retrigger that replaces a sustain raise under a held gate (renderer rewrite)"
+
+
 def allowlist_reason(kind, inst):
     """Reason a discrepancy is inaudible and therefore accepted, or None.
 
@@ -243,11 +246,11 @@ def compare_stream(s, d, notes, sec, total, voices, delays, splices, f0=0, keep=
         i = int(np.searchsorted([x[2] for x in sec], f, side="right")) - 1
         return sec[max(i, 0)][1]
 
-    def add(kind, voice, frame, detail, span=1, held_inst=None):
+    def add(kind, voice, frame, detail, span=1, held_inst=None, reason=None):
         frame = frame + f0
         if keep is not None and not (keep[0] <= frame < keep[1]):
             return
-        reason = allowlist_reason(kind, held_inst)
+        reason = reason or allowlist_reason(kind, held_inst)
         res["disc"].append(dict(allowed=reason, kind=kind, voice=voice, frame=int(frame), time=D.fmt_time(frame), section=where(frame),
                                  detail=detail, frames=int(span), at_splice=near_splice(frame), at_wrap=bool(frame < 4 or frame > N - 4)))
 
@@ -288,7 +291,10 @@ def compare_stream(s, d, notes, sec, total, voices, delays, splices, f0=0, keep=
         for a, b in zip(st, en):
             if (b - a) <= 4 and at_bound(a, b):
                 continue
-            add("dropout" if b - a < 40 else "silent-in-note", vid, a, f"gate off {b - a} frames inside an expected note", b - a)
+            # renderer rewrite of a sustain raise under a held gate: one gate-off frame, sustain higher afterwards
+            rt = (b - a == 1 and 0 < a and b < N and (sr[b] >> 4) > (sr[a - 1] >> 4))
+            add("dropout" if b - a < 40 else "silent-in-note", vid, a, f"gate off {b - a} frames inside an expected note", b - a,
+                reason=RETRIGGER_REASON if rt else None)
         st, en = runs(g & ~exp)
         for a, b in zip(st, en):
             if (b - a) <= 4 and at_bound(a, b):

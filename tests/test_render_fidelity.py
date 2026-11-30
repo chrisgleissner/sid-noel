@@ -290,3 +290,19 @@ def test_tie_origins_cli(tmp_path, capsys):
     y.write_text(yaml.safe_dump(fixture_doc()))
     assert R.main(["--tie-origins", "--yaml", str(y)]) == 0
     assert json.loads(capsys.readouterr().out) == [0]
+
+
+def test_retrigger_gap_is_allowlisted_only_with_a_sustain_raise(tmp_path):
+    p = tmp_path / "s.bin"
+    st = voice1_state([(0, 87, 60), (132, 175, 62)], 176)
+    st[40, 4] = 0x40                       # one-frame gate gap inside the held C4
+    st[41:88, 6] = 0x53                    # sustain raised from 4 to 5 at the retrigger
+    st.tofile(p)
+    d = R.verify_window(None, p, 0, (0, 176), oracle_of(fixture_doc()))
+    gaps = [x for x in d if x["kind"] == "dropout"]
+    assert gaps and gaps[0]["allowed"] == R.RETRIGGER_REASON
+    st2 = voice1_state([(0, 87, 60), (132, 175, 62)], 176)
+    st2[40, 4] = 0x40                      # same gap without a raise is a real dropout
+    st2.tofile(p)
+    gaps = [x for x in R.verify_window(None, p, 0, (0, 176), oracle_of(fixture_doc())) if x["kind"] == "dropout"]
+    assert gaps and gaps[0]["allowed"] is None
