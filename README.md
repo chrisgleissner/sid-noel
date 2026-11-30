@@ -37,6 +37,22 @@ in the README inside the release package. CI (`.github/workflows/ci.yml`) runs t
 - `art/`: uPic scene. `native/`: 6502 player and uPic engine. `capture/`: hardware capture scripts.
 - `tests/`: pytest suite. `docs/`: direction, progress, state and testing notes. Start with `AGENTS.md`.
 
+## Continuing the work
+
+To continue in a new Claude Code session started in this directory, paste this prompt:
+
+```text
+Continue "Christmas After Dark" in this repository. Read docs/HANDOVER.md first: it holds the binding rules,
+the pipeline commands, the latest "Update" lines and the remaining work in order. Then read the last entries of
+docs/PROGRESS.md and check git log for what changed since. Work autonomously to the end: the final music,
+the 4 h 30 min C64U master capture, the YouTube export, the release package and docs/REPORT.md. Decide
+yourself and record decisions in the docs. Use tokens sparingly: at most one Opus agent at a time, Sonnet for
+everything else, short reports. Commit and push to main after every step and keep CI green. Before using the
+C64U, check that no other session holds it.
+```
+
+docs/HANDOVER.md is updated at every milestone, so the prompt above stays valid.
+
 ## Credits
 
 - uPic technique (full-frame animation by REU-streamed bitmap and colour data): Aleksi Eeben.
