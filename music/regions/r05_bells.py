@@ -213,8 +213,8 @@ def build():
     # octave higher from the left; snowfall noise; the resonant pad swells from silence; two tolling bells; the
     # octave-1 pedal arrives as a floor. No arpeggio, no melody instrument.
     b = P.block("b-intro", 8, meter="3/4", seg=2)
-    bell(b, "bellR", place(24, (0, SNOW_GM), (12, tag("G4:3 r:3 G4:3", "r05_toll"))))
-    bell(b, "bellL", place(24, (F(13, 2), octave(SNOW_GM, 1)), (15, tag("D4:3 r:3 D4:3", "r05_toll"))))
+    bell(b, "bellR", place(24, (1, SNOW_GM), (14, tag("G4:3 r:3 G4:3", "r05_toll"))))
+    bell(b, "bellL", place(24, (F(15, 2), octave(SNOW_GM, 1)), (17, tag("D4:3 r:3 D4:1", "r05_toll"))))
     b.line("padL1", "r:6 G3:18", inst="r05_swell")
     b.line("padL2", "r:6 D4:18", inst="r05_swell")
     b.line("padL3", "r:12 D5:12", inst="r05_swell")
@@ -338,7 +338,7 @@ def build():
     b.line("lead2", place(64, (0, verse2), (32, GLORIA)))
     b.line("vib", place(64, (4, head(octave(verse2, 1), 28))))
     b.line("wind", place(64, (8, head(octave(verse2, -1), 24)), (32, octave(CANTUS, 1))), inst="reed")
-    b.line("lead", place(64, (12, head(octave(verse2, 2), 20)), (32, "F6:4 Eb6:4 D6:4 C6:6 A5:5")),
+    b.line("lead", place(64, (12, head(octave(verse2, 2), 20)), (32, "F6:4 Eb6:4 D6:4 C6:5 D6:6")),
            inst="r05_glass")
     b.line("brass", place(64, (36, MIRROR)))
     ol = [(32, octave(OST, 1)), (51, octave(OST, 1))]
@@ -387,7 +387,7 @@ def build():
     # b-outro, 4 x 4/4: high and floating, no bass until the pivot: the upper voice once more on the glass, one
     # last ring-bell third from the two sides, Fm9 -> Bb13sus4 -> Bb13 (dominant of E-flat) in high strings.
     b = P.block("b-outro", 4, seg=2)
-    b.line("lead", place(16, (0, "D6:1 C6:0.5 D6:0.5 Bb5:2"), (8, "G6:2 Eb6:2 F6:2 D6:2")), inst="r05_glass")
+    b.line("lead", place(16, (0, "D6:1 C6:0.5 D6:0.5 Bb5:2"), (8, "G6:2 Eb6:2 F6:2 D6:0.75")), inst="r05_glass")   # ends early: its echoes finish inside the region
     bell(b, "bellL", place(16, (4, "D6:4")))
     bell(b, "bellR", place(16, (5, "Bb5:3")))
     b.line("padL1", "D4:4 D4:4 C4:4 C4:4", inst="r05_swell")
