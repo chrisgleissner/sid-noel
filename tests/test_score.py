@@ -8,23 +8,26 @@ import sys
 import pytest
 import score_checks as sc
 
-# Beats per region as built on 2026-11-29. A change here is deliberate (a region was lengthened or
-# shortened) and must be accompanied by a recheck of the cycle length and the chapter list.
-REGION_BEATS = {
-    "r01_embers": 176, "r02_hearth": 334, "r03_noel": 334, "r04_window": 332, "r05_bells": 332,
-    "r06_wassail": 340, "r07_holynight": 336, "r08_gloria": 346, "r09_faithful": 334, "r10_return": 200,
-}
+# Length window per region in beats, from docs/briefs/refine.md: the inner regions are 320-360 beats, the
+# approved opening and closing regions (1 and 10) are shorter. Exact lengths change while regions are refined,
+# so the test checks the window; the cycle total is checked separately against 44-46 minutes.
+REGION_WINDOWS = {name: (320, 360) for name in (
+    "r02_hearth", "r03_noel", "r04_window", "r05_bells", "r06_wassail", "r07_holynight", "r08_gloria",
+    "r09_faithful")}
+REGION_WINDOWS.update({"r01_embers": (150, 220), "r10_return": (150, 240)})
 
 
-def test_every_region_builds_with_its_declared_length(cycle):
+def test_every_region_builds_within_its_length_window(cycle):
     regions, _, _ = cycle
-    assert {r.module: r.beats for r in regions} == REGION_BEATS
+    assert [r.module for r in regions] == list(sorted(REGION_WINDOWS))
+    outside = {r.module: r.beats for r in regions
+               if not REGION_WINDOWS[r.module][0] <= r.beats <= REGION_WINDOWS[r.module][1]}
+    assert not outside
 
 
 def test_cycle_length_is_44_to_46_minutes(cycle):
     regions, doc, _ = cycle
     total = sum(r.beats for r in regions)
-    assert total == 3064
     assert sc.check_length(total) == []
     assert 44 < sc.beats_to_minutes(total) < 46
 
