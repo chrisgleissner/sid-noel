@@ -449,7 +449,7 @@ function main() {
   }
 
   const sustainFixes = o.sustainFix ? retriggerSustainRaises(frameW) : [];
-  if (sustainFixes.length) process.stderr.write(`sustain raises under a held gate rewritten as retriggers: ${sustainFixes.length}\n`);
+  if (sustainFixes.length) process.stderr.write(`WARNING: sustain raises under a held gate rewritten as retriggers (the score should not contain any; fix the dynamics in music/expr.py or the region): ${sustainFixes.length}\n`);
 
   // Emit, skipping writes that repeat the value the SID already holds
   const out = [];

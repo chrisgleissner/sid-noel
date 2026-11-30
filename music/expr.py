@@ -192,10 +192,32 @@ class Block:
                 return l0 + (l1 - l0) * (bar - b0) / (b1 - b0)
         return pts[-1][1]
 
+    def _legato_clamp(self, score, role, vid, lo, hi, a, b, chain):
+        """A legato instrument holds its gate across notes, and the SID envelope only decays toward the sustain
+        level: a sustain that rises under a held gate sends the envelope to zero and the voice goes silent. Inside a
+        chain of joined notes the level may therefore only fall: it is clamped to the level of the chain so far, and a
+        ramp inside the section never rises. A higher level takes effect at the next gate-on after a rest."""
+        cut = slice_events(self.lines.get(role, []), lo, hi) if role in self.lines else []
+        notes = [t for t, _ in cut if t not in ("r", "~")]
+        default = score.voice_extra.get(vid, {}).get("instrument")
+        legato = any(score.instruments.get((t.split("@", 1)[1] if "@" in t else default), {}).get("legato") for t in notes)
+        if not legato:
+            chain.pop(role, None)
+            return a, b
+        if cut and cut[0][0] != "r" and role in chain:
+            a = min(a, chain[role])
+        b = min(b, a)
+        if cut and cut[-1][0] == "r":
+            chain.pop(role, None)
+        else:
+            chain[role] = b
+        return a, b
+
     def emit(self, score):
         bb = self.bar_beats
         start = 0
         k = 0
+        chain = score.__dict__.setdefault("legato_chain", {})     # role -> sustain level of a gate held across sections
         while start < self.bars:
             n = min(self.seg, self.bars - start)
             levels = {}
@@ -203,6 +225,7 @@ class Block:
                 a, b = self.level_at(role, start), self.level_at(role, start + n)
                 vid = score.role_voice[role]
                 a, b = max(1, round(a)), max(1, round(b))
+                a, b = self._legato_clamp(score, role, vid, bb * start, bb * (start + n), a, b, chain)
                 levels[f"v{vid}"] = a if a == b else {"from": a, "to": b}
             filt = {}
             for sid in self.fcurves:
