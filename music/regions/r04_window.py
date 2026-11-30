@@ -375,7 +375,7 @@ def build():
                 (12, "Bb3:2 D4:1 D4:2 C4:1 Eb4:3 Db4:3 Bb3:3 D4:3"))
     desc = place(36, (12, "F5:1 G5:1 A5:1 Bb5:3 D6:1 Eb6:1 F6:1 F6:3 Eb6:3 D6:3"))
     reed = place(36, (0, "D4:2 F4:1 E4:2"), (21, "F4:3 Gb4:3 G4:3"))
-    vib = place(36, (6, "Eb5:3 Eb5:2"))
+    vib = place(36, (6, "Eb5:3 D5:2"))   # appoggiatura resolves onto the D7
     tag = place(36, (32, "F5:0.5 F5:0.5 G5:1 C6:1 A5:1"))
     b.line("lead2", sop, human=1)
     b.line("brass", brs, human=1)

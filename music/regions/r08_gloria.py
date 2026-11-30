@@ -70,7 +70,7 @@ REF_PROG = "F69:4 Gm9:2 C9:2 Fmaj9:2 Gm7:2 C9sus4:2 C9:2 Dm7:1 Cadd9:1 Fadd9/A:1
 REF_PROG2 = "Fmaj9:2 C9/E:2 Ebmaj9:2 Bb69/D:2 Dbmaj7#5:2 C13sus4:4 C13:2 Dm7:2 Bb69:2 F69/C:2 C9:2 Dbmaj7:4"
 INTER_PROG = "Dm9:6 Bbmaj9:6 Gm9:6 C9sus4:6"
 VERSE_PROG2 = "Dm9:2 Fmaj9/A:2 Gm9:1 C13sus4:1 Fmaj9:2 Dm9:2 Fmaj9/C:2 Gm9:1 C13sus4:1 F69:2"
-CANON_PROG = ("F69:2 Dm9:2 Gm7:2 C13:2 Fmaj9:2 Bb69/D:2 C9:2 C13sus4:2 Dm7:1 Cadd9/E:1 Fadd9:1 Gm7:1 F69/C:2 C13:2 "
+CANON_PROG = ("F69:2 Dm9:2 Gm7:2 C13:2 F69:2 Bb69/D:2 C9:2 C13sus4:2 Dm7:1 Cadd9/E:1 Fadd9:1 Gm7:1 F69/C:2 C13:2 "
               "Db69:2 Ebadd9:2")                                                                    # 28
 TAG_PROG = "Fadd9:2 Dm7:1 Bb69:1 F69/C:2 Bbm6:2 Fadd9:4"                                                    # 12
 OUTRO_PROG = "Fmaj9:4 Dm9:4 Bb69:4 Gm9:4 Dbmaj9:4 Dbmaj9#11:4 Eb13sus4:4 Eb13:4"   # bVI of F = IV of A-flat, V of A-flat
