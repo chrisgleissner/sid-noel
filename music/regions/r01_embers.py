@@ -46,7 +46,11 @@ INTRO_PROG = "Dbmaj9:4 Gbmaj7#11/Bb:4 Dbmaj9:4 Gbmaj9/Ab:4 Dbmaj9:4 Gbmaj7#11/Bb
 # "Jingle bells, jingle bells" and "jingle all the way" as a music box, far away.
 INTRO_BELLS_L = "r:8 F6:1 F6:1 F6:2 F6:1 F6:1 F6:2 r:8 F6:1 Ab6:1 Db6:1.5 Eb6:0.5 F6:4"
 INTRO_BELLS_R = "r:20 F5:1 F5:1 F5:2 r:8"
-OUTRO_PROG = INTRO_PROG
+# Outro (review finding: the region stopped on a full texture): the harmony settles onto a D-flat pedal and the
+# last chord, G-flat maj7#11 over D-flat, lets Region 2's D-flat sub bass enter as a change of colour.
+OUTRO_PROG = "Dbmaj9:4 Gbmaj7#11/Bb:4 Dbmaj9/Ab:4 Gbmaj7#11/Db:4"
+# Deck the Halls' half cadence ("C5 Bb4 Ab4"): its last note, A-flat, is the tonic of Region 2.
+OUTRO_VIB = "r:5 Db5:1 C5:1 Bb4:1 Ab4:4 r:4"
 
 
 
@@ -68,10 +72,11 @@ def build():
     pads(b, JB_PROG, against=[JB])
     b.line("lead", octave(JB, -1), human=1)
     b.line("bass", two_feel(JB_PROG))
-    b.line("percR", "z:0.5 z:0.5 r:0.5 z:0.5 " * 32, human=1)
+    # Shaker only in bars 9-14, one stroke per two beats (review: no sleigh-bell carpet under the whole block).
+    b.line("percR", "r:32 " + "r:1 z:0.5 r:0.5 " * 12 + "r:8", human=1)
     b.line("bellR", "r:15 Ab5:0.5 Bb5:0.5 C6:16 r:32")
     b.dyn("lead", (0, 9), (4, 11), (8, 9), (12, 12), (16, 9)).dyn(KEYS, (0, 7), (12, 9), (16, 8))
-    b.dyn("bass", (0, 9), (16, 10)).dyn("percR", (0, 3), (12, 5), (16, 3)).dyn(PADS, (0, 4), (12, 7), (16, 6))
+    b.dyn("bass", (0, 9), (16, 10)).dyn("percR", (8, 3), (12, 4), (14, 3)).dyn(PADS, (0, 4), (12, 7), (16, 6))
 
     b = P.block("deck", 16)
     DECK_HI = octave(DECK, 1)
@@ -88,3 +93,12 @@ def build():
     b.dyn("wind", (0, 9), (8, 10), (12, 12), (16, 9)).dyn("lead2", (0, 5), (12, 8), (16, 6)).dyn(KEYS, (0, 7), (12, 9), (16, 7))
     b.dyn(["pluckL1", "pluckR2"], (0, 5), (12, 8), (16, 6)).dyn(["keysL3", "keysR3"], (0, 4), (12, 6), (16, 4))
     b.dyn("percL", (0, 3), (12, 5), (16, 3)).dyn(PADS, (0, 4), (12, 8), (16, 5))
+
+    # Outro: the arpeggio thins and darkens, the pads stop, the bass sinks to D-flat 1, and a solo vibraphone
+    # closes with Deck the Halls' half cadence on A-flat. Two bars of near silence lead into Region 2.
+    b = P.block("embers-outro", 4)
+    arp_keys(b, OUTRO_PROG, speeds=(3, 4), against=[OUTRO_VIB])
+    b.line("vib", OUTRO_VIB, human=1)
+    b.line("bass", "Db2:4 Bb1:4 Ab1:4 Db1:4")
+    b.fcurve("sid1", (0, 0), (4, -250)).fcurve("sid5", (0, 0), (4, -250))
+    b.dyn(KEYS, (0, 6), (2, 4), (4, 2)).dyn("vib", (1, 8), (3, 6)).dyn("bass", (0, 9), (4, 7))
