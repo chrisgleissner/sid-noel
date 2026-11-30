@@ -80,7 +80,7 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 # Existing composition, art and capture scripts predate the lint setup. New code under tools/ and tests/
 # is held to the full rule set.
-"music/*" = ["E501", "I001", "F401", "F841", "F811", "E401", "UP"]
+"music/*" = ["E501", "I001", "F401", "F841", "F811", "E401", "UP", "B008"]  # B008: Fraction defaults are immutable
 "art/*" = ["E501", "I001", "F401", "F841", "F811", "E401", "UP"]
 "capture/*" = ["E501", "I001", "F401", "F841", "F811", "E401", "UP"]
 "tools/arrange.py" = ["E501", "I001", "F401", "F841", "UP"]
