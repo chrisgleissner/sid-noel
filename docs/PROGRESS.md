@@ -72,6 +72,13 @@ and are labelled as such.
 
 ## Log
 
+- 2026-11-30 02:50: All agents stopped at the 5-hour limit (reset 02:40) and were resumed from their saved state:
+  four Fable composers (regions 1-10), renderer self-verification (Sonnet), scene and captures (Opus). Render
+  fidelity review found 22 wrong-music clusters caused by SIDWave context sensitivity; the renderer now verifies
+  each window against a score oracle. CI green, coverage 92.5%, Codecov upload in place. Machine load reached 37
+  and dropped capture video packets: renders now run niced and one at a time; the master capture needs a quiet
+  machine.
+
 - 2026-11-29 23:20: Full-cycle render done: build/cycle.reu, 2689.62 s, 7.06 MB stream, 9 player faults avoided by
   retry, worst splice 26 regs, loop join clean (only released voices differ). Host preview running. Release
   package script and draft report done (Sonnet). Exporter and test-infrastructure agents (Sonnet) running.
