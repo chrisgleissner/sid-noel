@@ -1,5 +1,4 @@
 """Tests for tools/decode_stream.py and tools/render_fidelity.py on a tiny synthetic stream."""
-import struct
 import sys
 from pathlib import Path
 
@@ -77,7 +76,6 @@ def test_oracle_chord_arp():
 import json  # noqa: E402
 
 import numpy as np  # noqa: E402
-import pytest  # noqa: E402
 import yaml  # noqa: E402
 
 FPB = 44      # frames per beat of the fixture tempo
@@ -179,7 +177,8 @@ def test_verify_window_cli_and_oracle_load(tmp_path, capsys):
 
 def test_summarize_and_routing_problems():
     res = {"frames": 10, "disc": [{"kind": "dropout", "voice": 1, "allowed": None}, {"kind": "stuck-on", "voice": 4, "allowed": "r"}],
-           "routing": {"bad_index": [], "sid_regs": [{"sid": 9, "gated_frames_wrong_route_by_channel": {1: 2, 2: 0, 3: 0}, "frames_volume_wrong": 1, "frames_mode_bits": 0}]}, "stream": {"wrap_marker": True, "trailing": 0}}
+           "routing": {"bad_index": [], "sid_regs": [
+               {"sid": 9, "gated_frames_wrong_route_by_channel": {1: 2, 2: 0, 3: 0}, "frames_volume_wrong": 1, "frames_mode_bits": 0}]}, "stream": {"wrap_marker": True, "trailing": 0}}
     s = R.summarize(res)
     assert s["discrepancies"] == 1 and s["discrepancies_allowlisted"] == 1 and s["routing_problems"] == 3
     assert s["routing_sids_wrong"] == [9] and s["allowlist_reasons"] == {"r": 1}
