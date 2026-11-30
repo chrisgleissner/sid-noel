@@ -88,7 +88,10 @@ INSTRUMENTS["r07_halo"] = {k: v for k, v in INSTRUMENTS["pwmpad"].items() if k n
 def own(b):
     n = int(b.beats // (3 * b.seg))
     rest_ = b.beats - n * 3 * b.seg
-    b.line("keysL1", [("C4", F(3 * b.seg))] * n + ([("C4", rest_)] if rest_ else []), inst="r07_own")
+    # A quarter-beat attack per section is enough to configure the filter; a held note would count as a
+    # semitone clash against every B and D-flat of the section in the score checks (it is silent either way).
+    seg = [("C4", F(1, 4)), ("r", F(3 * b.seg) - F(1, 4))]
+    b.line("keysL1", seg * n + ([("C4", F(1, 4)), ("r", rest_ - F(1, 4))] if rest_ else []), inst="r07_own")
 
 
 # Harmony. The verse keeps Adam's functions (real dominants, the turn to E minor through B7b9); the refrain
