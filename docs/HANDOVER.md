@@ -84,17 +84,16 @@ $D440/$D460, range split 1/4, mirroring disabled); abort the capture on any diff
 Update 2026-11-30 evening: the C64U is in use by the user's 1541ultimate session (user). Do not touch it.
 Before any capture, ask that session (cross-session message) for a free window, and wait for its release.
 
-Remaining work, in order:
-1. Regions 2-9 (`music/regions/r02..r09`): check whether each exists and builds. If one is missing or broken,
-   compose it per `docs/briefs/regions.md`.
-2. Review each region against the composition review gate in PROGRESS.md (Christmas identity first). Fix the
-   weak ones.
-3. Assemble the cycle, render, preview, check the loop join (Region 10 outro into Region 1 intro).
-4. uPic: fire refinements (no detached streaks near the top of the firebox, asymmetric natural logs, calm ember
-   bed, white core) and an REU layout that fits the full cycle's music (fire frames packed or reduced).
-5. Full 45-minute hardware capture on the C64U; verify video (0 missing frames), audio correlation and picture
-   checks.
-6. YouTube master: 4 h 30 min = 6 × the 45-minute capture, 384×256 scaled ×4 with nearest-neighbour pixels,
-   H.264/AAC; plus thumbnail, title, description and credits (credit Aleksi Eeben for uPic, list the carols as
-   traditional/public domain); plus a single 45-minute edition.
-7. Release package (PRG, REU image, configuration, README, checksums) and a final report in `docs/REPORT.md`.
+Remaining work, in order (current as of 2026-11-30 evening):
+1. Music: regions 1-10 are refined and committed. Build the cycle (`music/cycle.py`), render it with the
+   self-verifying renderer (fidelity gate must pass, 0 sustain raises), check `dead.py`-style silent voices,
+   loudness per 8 s (Region 7 loudest, peak < 0.95) and the loop join (Region 10 into Region 1).
+2. Rebuild the uPic scene with the final `build/cycle.reu` (`art/upic_build.py`, `native/upic/build.sh`). The
+   scene itself is done: fire glitch fixed (512 KB REU boundary), blue-hour window with moon, solid frame,
+   bauble glints.
+3. When the C64U is free (ask the session that holds it) and host load is below 4: verify the C64U SID and mixer
+   config against the baseline, run a 120 s verification capture (`tools/check_capture.py` must pass), then the
+   continuous 45 min cycle capture into capture/out/upic/master/.
+4. Export with `capture/release_export.py` (true 50.1245 Hz rate, A/V sync): the 4 h 30 min YouTube master
+   (6 x the cycle), the 45 min edition and a thumbnail. Fill docs/YOUTUBE.md (chapters from build/chapters.txt).
+5. `tools/package_release.sh` for the release package; finish docs/REPORT.md (remove TODO(final) markers).
