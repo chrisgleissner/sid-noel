@@ -9,7 +9,7 @@ from kit import *  # noqa: F401,F403
 from kit import F, P, KEYS, PADS, st, to_abs, from_abs, parse_line, octave, transpose, split_at  # noqa: F401
 from kit import bass_of  # noqa: F401
 
-from r08_gloria import interlock, later, pslice, fresh, pads_i, ring, _Capture  # noqa: F401  (also defines r08_flute)
+from r08_gloria import interlock, later, pslice, fresh, pads_i, ring, resplit, _Capture  # noqa: F401  (also defines r08_flute)
 
 # Material: public-domain carols in A-flat, quarter note = 1 beat.
 
@@ -180,7 +180,7 @@ def build():
     tl, tr = "Eb4:6 r:6 Eb4:6 r:6", "r:6 Bb3:6 r:6 Bb3:6"
     ring(b, "bellL", tl, "r09_toll", semis=16)
     ring(b, "bellR", tr, "r09_toll", semis=16)
-    b.line("bass", "r:2 Eb2:22", inst="r09_deep")
+    b.line("bass", resplit("r:2 Eb2:22", 8), inst="r09_deep")
     b.line("brass", "r:12 Eb4:2 Bb3:1 Eb4:1 F4:2 Bb3:2 r:4", human=1)
     choirs(b, TOLL_PROG, "-LR")
     b.fcurve("sid1", (2, -100), (6, 100)).fcurve("sid5", (2, -150), (6, 100))
@@ -265,9 +265,9 @@ def build():
     # Outro: quiet. The horn says the fugue subject once more at half speed over the returning shimmer; then
     # Gbmaj9/Ab and Ab13sus4, the dominant of D-flat, so Silent Night follows. No music box here.
     b = P.block("r09-outro", 8)
-    arp_keys(b, OUTRO_PROG, speeds=(3, 4))
+    arp_keys(b, OUTRO_PROG[:-1] + "3.75 r:0.25", speeds=(3, 4))   # released just before Region 10 starts
     b.fcurve("sid1", (0, -100), (8, -300)).fcurve("sid5", (0, -50), (8, -250)).fcurve("sid8", (0, -50), (8, -300))
-    pads(b, OUTRO_PROG)
+    pads(b, "r:1 Ab69:3 " + " ".join(OUTRO_PROG.split()[1:]))   # a gap, so the legato pad does not inherit the strings
     b.line("brass", "Ab3:4 Eb3:2 Ab3:2 Bb3:4 Eb3:4 r:16", human=1)
-    b.line("bass", "Ab1:8 Bb1:4 Eb2:4 Ab1:4 Db2:4 Ab1:8", inst="r09_deep")
+    b.line("bass", "r:1 Ab1:7 Bb1:4 Eb2:4 Ab1:4 Db2:4 Ab1:8", inst="r09_deep")
     b.dyn(KEYS, (0, 6), (8, 4)).dyn(PADS, (0, 5), (8, 2)).dyn("bass", (0, 7), (8, 5)).dyn("brass", (0, 7), (4, 5))
