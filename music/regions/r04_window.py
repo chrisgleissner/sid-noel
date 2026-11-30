@@ -25,10 +25,10 @@ INSTRUMENTS["r04_farbell"] = {
     "wavetable": [{"wave": "tri", "ring": True, "note": "+12", "frames": 1}, {"wave": "tri", "ring": True}],
 }
 INSTRUMENTS["r04_strike"] = {"waveform": "triangle", "adsr": [0, 7, 0, 7]}
-# Wind and snow outside the window: soft noise whose pitch (the noise clock) drifts from note to note under one
-# envelope (legato). Socket SID 10, optional. The renderer forces the filter registers of SIDs without a filter
+# Wind and snow outside the window: soft noise whose pitch (the noise clock) drifts from note to note (each note
+# re-gated softly). Socket SID 10, optional. The renderer forces the filter registers of SIDs without a filter
 # owner to zero, so the wind is shaped by pitch and level, not by a band-pass.
-INSTRUMENTS["r04_wind"] = {"waveform": "noise", "adsr": [11, 0, 6, 11], "legato": True, "hard_restart": {"frames": 0}}
+INSTRUMENTS["r04_wind"] = {"waveform": "noise", "adsr": [11, 0, 6, 11], "hard_restart": {"frames": 0}}
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Material: public-domain melodies in B-flat, quarter note = 1 beat.
@@ -270,7 +270,7 @@ def build():
     b.line("bass", walk(WISH1_PROG, "waltz", to="Bbmaj9", against=[mel, vib], start=12))
     b.line("percL", brushes(8, 3, start=4))
     b.fcurve("sid1", (0, 50), (12, 150)).fcurve("sid5", (0, 50), (12, 150))
-    b.dyn("pluckL1", (0, 9), (6, 11), (8, 9), (12, 9)).dyn("bass", (4, 9), (12, 11)).dyn("percL", (4, 2), (12, 3))
+    b.dyn("pluckL1", (0, 9), (6, 11), (8, 9), (12, 9)).dyn("bass", (4, 8), (12, 9)).dyn("percL", (4, 2), (12, 3))
     b.dyn(["keysL1", "keysL3"], (0, 7), (12, 8)).dyn(["keysR1", "keysR3"], (0, 6), (8, 8), (12, 7))
 
     # -----------------------------------------------------------------------------------------------------------------
@@ -293,7 +293,7 @@ def build():
     b.line("percL", sw)
     b.line("percR", rm)
     b.fcurve("sid1", (0, 100), (12, 200), (16, 100)).fcurve("sid5", (0, 100), (12, 200), (16, 100))
-    b.dyn("pluckL1", (0, 9), (6, 11), (8, 9), (12, 10), (14, 11), (16, 9)).dyn("bass", (0, 10), (8, 12), (16, 11))
+    b.dyn("pluckL1", (0, 9), (6, 11), (8, 9), (12, 10), (14, 11), (16, 9)).dyn("bass", (0, 8), (8, 10), (16, 9))
     b.dyn(["keysL1", "keysL3"], (0, 7), (12, 9), (16, 7)).dyn(["keysR1", "keysR3"], (0, 6), (12, 9), (16, 6))
     b.dyn("percL", (4, 2), (12, 4), (16, 2)).dyn("percR", (4, 2), (16, 3))
 
@@ -314,8 +314,8 @@ def build():
     comp(b, "r:30 Gm9:3 F13:3", against=[ans], right=False)
     b.fcurve("sid2", (0, -150), (8, 0), (12, 0)).fcurve("sid6", (0, -100), (8, 50), (12, 0))
     b.fcurve("sid8", (0, -200), (8, 0), (12, -100))
-    b.dyn("lead2", (1, 7), (4, 8), (8, 9), (10, 7)).dyn("brass", (2, 6), (8, 8), (10, 6)).dyn("wind", (2, 6), (8, 8), (10, 6))
-    b.dyn("padL1", (2, 6), (8, 8), (10, 6)).dyn("atmos", (0, 5), (10, 3)).dyn(["keysL1", "keysL3"], (10, 6), (12, 7))
+    b.dyn("lead2", (1, 4), (4, 5), (8, 6), (10, 4)).dyn("brass", (2, 3), (8, 5), (10, 3)).dyn("wind", (2, 3), (8, 5), (10, 3))
+    b.dyn("padL1", (0, 5), (12, 5)).dyn("atmos", (0, 3), (10, 2)).dyn(["keysL1", "keysL3"], (10, 6), (12, 7))
 
     # -----------------------------------------------------------------------------------------------------------------
     # w-fugato, 10 x 4/4: the pianist's private Bach moment. A four-voice fugato on Jolly line 1 in eighths:
@@ -358,7 +358,7 @@ def build():
     b.line("percL", sw)
     b.line("percR", rm)
     b.fcurve("sid1", (0, 150), (12, 250), (16, 150)).fcurve("sid5", (0, 150), (12, 250), (16, 150))
-    b.dyn("pluckL1", (0, 10), (8, 11), (12, 11), (16, 9)).dyn("bass", (0, 11), (12, 12), (16, 11))
+    b.dyn("pluckL1", (0, 10), (8, 11), (12, 11), (16, 9)).dyn("bass", (0, 9), (12, 10), (16, 9))
     b.dyn(["keysL1", "keysL3"], (0, 8), (12, 9), (16, 8)).dyn(["keysR1", "keysR3"], (0, 7), (12, 9), (16, 7))
     b.dyn("percL", (0, 3), (12, 4), (16, 3)).dyn("percR", (0, 3), (16, 3)).dyn("lead2", (15, 8), (16, 8))
 
@@ -392,9 +392,9 @@ def build():
     b.fcurve("sid8", (0, -50), (7, 250), (8, 400), (10, 300), (12, 0)).fcurve("sid2", (0, 0), (8, 200), (12, 0))
     b.fcurve("sid6", (0, 0), (8, 250), (12, 0)).fcurve("sid1", (0, 150), (8, 300), (12, 150))
     b.fcurve("sid5", (0, 150), (8, 300), (12, 150))
-    b.dyn("lead2", (0, 9), (4, 10), (8, 12), (10, 10)).dyn("brass", (1, 9), (4, 10), (8, 11), (10, 9))
-    b.dyn("lead", (4, 8), (7, 11), (9, 11), (10, 9)).dyn("wind", (0, 8), (7, 9), (10, 10), (12, 8))
-    b.dyn(PADS, (0, 5), (4, 7), (8, 11), (10, 9), (12, 5)).dyn("bass", (0, 11), (8, 13), (12, 10))
+    b.dyn("lead2", (0, 10), (4, 11), (8, 14), (10, 11)).dyn("brass", (1, 10), (4, 11), (8, 13), (10, 10))
+    b.dyn("lead", (4, 9), (7, 12), (9, 12), (10, 10)).dyn("wind", (0, 9), (7, 10), (10, 12), (12, 8))
+    b.dyn(PADS, (0, 11), (10, 11), (12, 5)).dyn("bass", (0, 10), (8, 12), (12, 9))
     b.dyn(["keysL1", "keysL3"], (0, 8), (8, 10), (12, 8)).dyn(["keysR1", "keysR3"], (0, 7), (8, 10), (12, 7))
     b.dyn("percL", (0, 3), (8, 5), (10, 2))
 
@@ -417,4 +417,4 @@ def build():
     b.line("atmos", "r:16 G5:6 B5:4 A5:6", inst="r04_wind")
     b.fcurve("sid1", (0, 150), (8, -100)).fcurve("sid5", (0, 150), (8, -100)).fcurve("sid8", (6, -200), (8, 0))
     b.dyn("pluckL1", (0, 9), (8, 7)).dyn(["keysL1", "keysL3"], (0, 8), (8, 5)).dyn(["keysR1", "keysR3"], (0, 7), (8, 4))
-    b.dyn("bass", (0, 10), (8, 8)).dyn("percL", (0, 3), (3, 2)).dyn(PADS, (6, 2), (8, 5)).dyn("atmos", (4, 2), (8, 5))
+    b.dyn("bass", (0, 10), (8, 8)).dyn("percL", (0, 3), (3, 2)).dyn(PADS, (0, 4), (8, 4)).dyn("atmos", (0, 3), (8, 3))

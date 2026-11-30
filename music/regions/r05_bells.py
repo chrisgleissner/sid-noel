@@ -36,17 +36,17 @@ INSTRUMENTS["r05_glass"] = {
 INSTRUMENTS["r05_far"] = {"waveform": "triangle", "adsr": [11, 0, 15, 10]}
 # Resonant swell pad: PWM pulse through a low-pass with resonance 12; the section cutoff curves on SID 8 sweep it.
 INSTRUMENTS["r05_swell"] = {
-    "waveform": "pulse", "pulse_width": 0.5, "adsr": [11, 8, 12, 12], "legato": True, "hard_restart": {"frames": 0},
+    "waveform": "pulse", "pulse_width": 0.5, "adsr": [11, 8, 12, 12], "hard_restart": {"frames": 0},
     "pulsetable": {"loop": 1, "steps": [{"set": 0.15}, {"add": 3, "frames": 160}, {"add": -3, "frames": 160}]},
     "vibrato": {"depth": 0.04, "rate": 4, "delay": 50, "fade": 80},
     "filtertable": [{"cutoff": "800Hz", "resonance": 12, "type": "lowpass"}],
 }
 # Sub bass: sustained triangle for octave-1/2 pedals and the cantus firmus.
-INSTRUMENTS["r05_sub"] = {"waveform": "triangle", "adsr": [5, 0, 15, 10], "legato": True, "hard_restart": {"frames": 0}}
-# Snowfall: soft high noise whose pitch (the noise clock) drifts from note to note under one envelope (legato).
+INSTRUMENTS["r05_sub"] = {"waveform": "triangle", "adsr": [5, 0, 15, 10], "hard_restart": {"frames": 0}}
+# Snowfall: soft high noise whose pitch (the noise clock) drifts from note to note (soft re-gate).
 # Socket SID 10, optional. The renderer forces the filter registers of SIDs without a filter owner to zero, so
 # there is no band-pass; pitch and level shape it.
-INSTRUMENTS["r05_snow"] = {"waveform": "noise", "adsr": [11, 0, 5, 11], "legato": True, "hard_restart": {"frames": 0}}
+INSTRUMENTS["r05_snow"] = {"waveform": "noise", "adsr": [11, 0, 5, 11], "hard_restart": {"frames": 0}}
 # Choir flute for inner voices: triangle with a breath chiff, gentle delayed vibrato.
 INSTRUMENTS["r05_flute"] = {
     "waveform": "triangle", "adsr": [4, 6, 13, 9],
@@ -212,7 +212,7 @@ def build():
     # b-intro, 8 x 3/4: out of Region 4's dissolve. The snow motif in G minor on a ring bell (right), answered an
     # octave higher from the left; snowfall noise; the resonant pad swells from silence; two tolling bells; the
     # octave-1 pedal arrives as a floor. No arpeggio, no melody instrument.
-    b = P.block("b-intro", 8, meter="3/4", seg=2)
+    b = P.block("b-intro", 8, meter="3/4", seg=4)
     bell(b, "bellR", place(24, (1, SNOW_GM), (14, tag("G4:3 r:3 G4:3", "r05_toll"))))
     bell(b, "bellL", place(24, (F(15, 2), octave(SNOW_GM, 1)), (17, tag("D4:3 r:3 D4:1", "r05_toll"))))
     b.line("padL1", "r:6 G3:18", inst="r05_swell")
@@ -221,14 +221,14 @@ def build():
     b.line("bass", "r:12 G1:12", inst="r05_sub")
     b.line("atmos", "C6:10 E6:6 D6:8", inst="r05_snow")
     b.fcurve("sid8", (0, -120), (6, 60), (8, 160)).fcurve("sid1", (0, 150), (8, 150)).fcurve("sid5", (0, 150), (8, 150))
-    b.dyn(PADS, (2, 2), (8, 5)).dyn("bass", (4, 4), (8, 5)).dyn("atmos", (0, 6), (8, 4))
+    b.dyn(PADS, (0, 4), (8, 4)).dyn("bass", (0, 4), (8, 4)).dyn("atmos", (0, 5), (8, 4))
 
     # -----------------------------------------------------------------------------------------------------------------
     # bells1, 16 x 3/4: Leontovych bars 1-16 as he wrote them, set in space. The ostinato alone in octave 6 on the
     # glass voice (centre) with its left and right echoes; the alto's descending G F Eb D on the voice (bars 5-8);
     # two bars without the ostinato where a real D7 turns the harmony (bar 8); then ring bells take the ostinato,
     # left and right in turn, while alto and tenor sing (bars 9-12) and the three lower voices pulse (bars 13-16).
-    b = P.block("bells1", 16, meter="3/4", seg=2)
+    b = P.block("bells1", 16, meter="3/4", seg=4)
     b.line("lead", place(48, (0, rep(octave(OST, 2), 6))), inst="r05_glass")
     bl, br = ping(24, [octave(OST, 1)] * 6)
     bell(b, "bellL", place(48, *bl))
@@ -236,26 +236,26 @@ def build():
     b.line("lead2", place(48, (12, ALTO_DESC + " " + ALTO_DESC)))
     b.line("brass", place(48, (24, TENOR_1)))
     b.line("vib", place(48, (36, rep(pul("G4"), 4))))
-    b.line("wind", place(48, (36, " ".join(pul(n) for n in ("C4", "D4", "Eb4", "D4")))), inst="r05_flute")
+    b.line("wind", place(48, (21, "C4:3"), (36, " ".join(pul(n) for n in ("C4", "D4", "Eb4", "D4")))), inst="r05_flute")
     b.line("pluckL2", place(48, (36, pul("Eb3")), (42, pul("C4"))))
     b.line("pluckR2", place(48, (39, pul("G3")), (45, pul("G3"))))
     b.line("bass", "G1:21 D2:3 Eb2:3 Bb1:3 C2:3 G1:3 Eb2:3 G1:3 C2:3 G1:3", inst="r05_sub")
     b.line("padL1", "r:6 G3:6 Bb3:6 G3:3 F#3:3 r:12 G3:12", inst="r05_swell")
     b.line("padL2", "r:6 D4:6 D4:6 Bb3:3 A3:3 r:12 C4:3 Bb3:3 C4:3 Bb3:3", inst="r05_swell")
-    b.line("padL3", "r:21 C4:3 r:12 Eb4:3 D4:3 Eb4:3 D4:3", inst="r05_swell")
+    b.line("padL3", "r:36 Eb4:3 D4:3 Eb4:3 D4:3", inst="r05_swell")
     b.line("atmos", "D6:6 C6:6 r:36", inst="r05_snow")
     b.fcurve("sid8", (0, 100), (6, 250), (8, 400), (9, 0), (12, -50), (16, 250))
     b.fcurve("sid1", (0, 150), (16, 150)).fcurve("sid5", (0, 150), (16, 150))
     b.dyn("lead", (0, 9), (6, 8)).dyn("lead2", (4, 7), (8, 9), (12, 7)).dyn("brass", (8, 6), (12, 8))
-    b.dyn(PADS, (2, 3), (7, 5), (8, 7), (9, 2), (12, 2), (16, 6)).dyn("bass", (0, 5), (16, 6))
-    b.dyn("wind", (12, 6), (16, 9)).dyn("atmos", (0, 4), (4, 2))
+    b.dyn(PADS, (0, 5), (16, 5)).dyn("bass", (0, 5), (16, 5))
+    b.dyn("wind", (7, 6), (12, 6), (16, 9)).dyn("atmos", (0, 4), (4, 2))
 
     # -----------------------------------------------------------------------------------------------------------------
     # bells2, 16 x 3/4: Leontovych bars 17-32, every voice his, on a new floor: the sub bass turns G minor into
     # E-flat Lydian, C9, F13sus4 and B-flat (bars 1-4), the climax phrase sings two octaves up with its halo (bars
     # 5-8), the famous rising run becomes C Lydian-dominant and climbs through three octaves in canon (bars 9-12,
     # the flight), and lands on the ostinato's own B-flat over B-flat major (bars 13-16).
-    b = P.block("bells2", 16, meter="3/4", seg=2)
+    b = P.block("bells2", 16, meter="3/4", seg=4)
     bl, br = ping(0, [UPPER] * 4 + [None] * 10 + [octave(OST, 1)] * 2, step=3)
     bell(b, "bellL", place(48, *bl))
     bell(b, "bellR", place(48, *br))
@@ -278,8 +278,8 @@ def build():
     b.fcurve("sid8", (0, 150), (4, 250), (8, 420), (10, 300), (12, 450), (13, 200), (16, 100))
     b.fcurve("sid1", (0, 150), (8, 250), (12, 300), (16, 150)).fcurve("sid5", (0, 150), (8, 250), (12, 300), (16, 150))
     b.dyn("lead", (4, 8), (8, 10), (10, 9), (12, 10), (16, 8)).dyn("lead2", (0, 8), (4, 7), (8, 8), (12, 9), (16, 7))
-    b.dyn("brass", (4, 7), (8, 9)).dyn("wind", (8, 8), (10, 9)).dyn(PADS, (0, 5), (8, 8), (12, 9), (13, 6), (16, 5))
-    b.dyn("bass", (0, 5), (8, 7), (12, 7), (16, 5)).dyn(["keysL1", "keysR1"], (8, 5), (12, 8))
+    b.dyn("brass", (4, 7), (8, 9)).dyn("wind", (8, 8), (10, 9)).dyn(PADS, (0, 8), (12, 8), (16, 5))
+    b.dyn("bass", (0, 7), (12, 7), (16, 5)).dyn(["keysL1", "keysR1"], (8, 5), (12, 8))
 
     # -----------------------------------------------------------------------------------------------------------------
     # b-interlude, 8 x 4/4: stillness. The three-beat ostinato alone on the vibraphone over four-beat bars (3
@@ -296,7 +296,7 @@ def build():
     b.line("bass", "r:16 Bb1:8 F2:8", inst="r05_sub")
     b.line("atmos", "C6:8 E6:8 r:16", inst="r05_snow")
     b.fcurve("sid8", (0, -100), (4, -50), (8, 150))
-    b.dyn("lead2", (4, 8), (6, 9)).dyn(PADS, (4, 2), (8, 6)).dyn("bass", (4, 4), (8, 5)).dyn("atmos", (0, 3), (4, 2))
+    b.dyn("lead2", (4, 8), (6, 9)).dyn(PADS, (0, 4), (8, 4)).dyn("bass", (0, 4), (8, 4)).dyn("atmos", (0, 3), (4, 2))
 
     # -----------------------------------------------------------------------------------------------------------------
     # dingdong1, 16 x 4/4: a chorale. Verse 1: the voice, the vibraphone following two beats later an octave up
@@ -322,8 +322,8 @@ def build():
     b.fcurve("sid8", (0, 0), (4, 100), (8, 200), (14, 380), (16, 200))
     b.fcurve("sid2", (8, 100), (16, 300)).fcurve("sid6", (8, 0), (16, 250))
     b.dyn("lead2", (0, 9), (2, 10), (4, 8), (8, 8), (14, 10), (16, 8)).dyn("wind", (4, 8), (8, 9), (14, 11), (16, 9))
-    b.dyn("brass", (8, 8), (14, 10), (16, 9)).dyn(PADS, (0, 4), (4, 6), (8, 7), (14, 9), (16, 7))
-    b.dyn("bass", (0, 4), (4, 5), (14, 6), (16, 5))
+    b.dyn("brass", (8, 8), (14, 10), (16, 9)).dyn(PADS, (0, 7), (16, 7))
+    b.dyn("bass", (0, 6), (16, 6))
 
     # -----------------------------------------------------------------------------------------------------------------
     # dingdong2, 16 x 4/4: the peal and the flight. Bars 1-8: the verse as a four-part round at one bar's distance
@@ -358,7 +358,7 @@ def build():
     b.fcurve("sid6", (8, 0), (13, 300), (16, 0))
     b.dyn("lead2", (0, 8), (4, 9), (8, 10), (13, 12), (14, 10)).dyn("wind", (2, 7), (8, 9), (14, 10), (16, 8))
     b.dyn("lead", (3, 7), (8, 8), (12, 10), (14, 9)).dyn("brass", (8, 8), (13, 11), (14, 9))
-    b.dyn(PADS, (2, 2), (8, 6), (12, 10), (14, 10), (14.01, 4), (16, 5)).dyn("bass", (2, 5), (8, 8), (14, 10), (16, 6))
+    b.dyn(PADS, (0, 9), (14, 9), (16, 5)).dyn("bass", (0, 8), (14, 8), (16, 6))
     b.dyn(["keysL1", "keysR1", "keysR3"], (8, 5), (12, 9), (14, 6))
 
     # -----------------------------------------------------------------------------------------------------------------
@@ -366,7 +366,7 @@ def build():
     # notes that opened the region in G minor, now bright. Ring bells left and right, then silence of the ostinato
     # while "Ding dong, merrily on high" passes from the voice to the vibraphone, then the glass in octave 6 with
     # the alto's G F Eb D from bells1 under it, each note now a major colour.
-    b = P.block("bells3", 12, meter="3/4", seg=2)
+    b = P.block("bells3", 12, meter="3/4", seg=4)
     bl, br = ping(0, [octave(OST, 1)] * 4)
     bell(b, "bellL", place(36, *bl))
     bell(b, "bellR", place(36, *br))
@@ -380,7 +380,7 @@ def build():
     shimmer(b, "keysL1", "Ebmaj9:3 Bb69/D:3 Cm9:3 F13sus4:3 Ebmaj9:3 Bb69/D:3 Gm7:3 F13sus4:3 r:12", (1, 3, 4), 4)
     b.fcurve("sid8", (0, 150), (4, 300), (8, 100), (12, -100)).fcurve("sid1", (0, 200), (12, 100))
     b.fcurve("sid5", (0, 200), (12, 100))
-    b.dyn("lead2", (4, 9), (6, 8), (8, 8), (12, 6)).dyn("lead", (8, 8), (12, 6)).dyn(PADS, (0, 6), (4, 7), (12, 4))
+    b.dyn("lead2", (4, 9), (6, 8), (8, 8), (12, 6)).dyn("lead", (8, 8), (12, 6)).dyn(PADS, (0, 6), (12, 4))
     b.dyn("bass", (0, 5), (12, 4)).dyn("keysL1", (0, 6), (8, 4))
 
     # -----------------------------------------------------------------------------------------------------------------
@@ -396,4 +396,4 @@ def build():
     b.line("bass", "r:8 F2:4 Bb1:4", inst="r05_sub")
     b.line("atmos", "r:4 D6:6 C6:6", inst="r05_snow")
     b.fcurve("sid8", (0, 100), (2, 250), (4, -50)).fcurve("sid1", (0, 150), (4, 100)).fcurve("sid5", (0, 150), (4, 100))
-    b.dyn("lead", (0, 8), (4, 6)).dyn(PADS, (0, 6), (2, 7), (4, 5)).dyn("bass", (2, 3), (4, 4)).dyn("atmos", (1, 2), (4, 4))
+    b.dyn("lead", (0, 8), (4, 6)).dyn(PADS, (0, 6), (4, 5)).dyn("bass", (0, 4), (4, 4)).dyn("atmos", (0, 3), (4, 3))
