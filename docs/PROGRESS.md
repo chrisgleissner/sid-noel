@@ -72,6 +72,14 @@ and are labelled as such.
 
 ## Log
 
+- 2026-11-30 17:45: Fourth limit stop (to 17:40); five agents resumed. Since 12:45: renderer self-verification
+  done (0 discrepancies on the old cycle, 3 allowlisted inaudible; SIDs 9/10 registers fixed; filter modes from
+  the score; tied-note pre-roll). CI green after a B008 lint exemption and range-based region length tests.
+  New defect class found: a legato voice dies when its sustain rises under a held gate (SID envelope decays to
+  0); composers removed the pattern from Regions 2-5 and 8-9, tooling agent adds a permanent check and a generic
+  fix (renderer one-frame retrigger). C64U SID/mixer config was changed by an unknown session and restored;
+  captures now verify the config first.
+
 - 2026-11-30 12:45: Third limit stop (to 12:40). Resumed the four composers and the renderer agent. Landed
   meanwhile: fidelity gate derives filter modes from the score and pre-rolls tied notes (84f6a8b), so the
   composers restore their intended high-pass and band-pass sounds. Scene is complete; the C64U loan to
