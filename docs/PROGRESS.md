@@ -72,6 +72,11 @@ and are labelled as such.
 
 ## Log
 
+- 2026-11-30 12:45: Third limit stop (to 12:40). Resumed the four composers and the renderer agent. Landed
+  meanwhile: fidelity gate derives filter modes from the score and pre-rolls tied notes (84f6a8b), so the
+  composers restore their intended high-pass and band-pass sounds. Scene is complete; the C64U loan to
+  c64bridge-8c (08:10-11:00) has ended.
+
 - 2026-11-30 08:10: Scene complete. Fire glitch root cause: fire frames crossing a 512 KB REU boundary (the C64U's
   REU DMA does not carry into the next block); fixed, 90 s capture 0 bad frames. Blue-hour window with moon, solid
   frame, bauble glints, full-cycle REU layout (room for ~9.7 MB music). Capture receiver drops 15-25% of video
