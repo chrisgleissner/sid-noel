@@ -97,8 +97,21 @@ def scene_masks(lin):
     glass = win & (hue_blue | (L > 0.75)) & ~(L < 0.12)
     glass = ndimage.binary_opening(glass, iterations=1)
     glass = ndimage.binary_closing(glass, iterations=2) & win
-    # the right chair cuts the lower-right corner of the window
+    # The top rail has a cool-lit bevel that looks like glass. Where a column shows two
+    # glass runs at the top (bevel, wood, glass), fit the glass's top edge and cut every
+    # glass pixel above that line, so the whole rail stays wood.
     yy, xx = np.mgrid[0:H, 0:W]
+    pts = []
+    for x in range(WINDOW[0], WINDOW[2]):
+        col = glass[WINDOW[1]:WINDOW[1] + 40, x]
+        runs = np.flatnonzero(np.diff(np.r_[0, col.astype(int)]) == 1)
+        if len(runs) >= 2:
+            pts.append((x, WINDOW[1] + runs[1]))
+    if len(pts) >= 4:
+        px, py = np.array(pts, float).T
+        slope, icpt = np.polyfit(px, py, 1)
+        glass &= ~(yy < icpt + slope * xx + 0.5)
+    # the right chair cuts the lower-right corner of the window
     glass &= ~((yy > 140) & (xx > 358) & ~hue_blue)
     fire = rect_mask(FIREBOX)
     flames = fire & (L > 0.55) & (a > 0.02)

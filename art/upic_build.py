@@ -164,7 +164,22 @@ def pick_lamps(lin, masks, limit=28):
 
 
 CORE_SRGB = (255, 236, 178)
+BAUBLES = [(57, 65), (52, 109), (49, 143)]      # round tree ornaments (centre x, y)
 OUTDOOR_SRGB = [(14, 22, 52), (78, 92, 128)]   # blue-hour sky / moonlit silver
+
+
+def warm_window_frame(lin, glass):
+    """The frame is solid wood: give its cool-lit bevel (bluish pixels outside the glass)
+    a warm wood tone of similar brightness, lit by the fire."""
+    out = lin.copy()
+    x0, y0, x1, y1 = sc.WINDOW
+    box = out[y0 - 2:y1 + 2, x0 - 4:x1]
+    lab = sc.oklab(box)
+    cool = (lab[..., 2] < -0.005) & ~glass[y0 - 2:y1 + 2, x0 - 4:x1]
+    lum = box @ np.array([0.2126, 0.7152, 0.0722])
+    wood = np.array([1.0, 0.55, 0.30]) / (np.array([1.0, 0.55, 0.30]) @ np.array([0.2126, 0.7152, 0.0722]))
+    box[cool] = (lum[cool, None] * 0.8) * wood
+    return out
 
 
 def blue_hour_window(lin, glass):
@@ -356,6 +371,7 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     dith.lab = sc.oklab(dith.pal)
     dith.tables = {}
     lin = blue_hour_window(lin, masks["glass"])
+    lin = warm_window_frame(lin, masks["glass"])
     thresh = sc.threshold_map()
     idx = dith.apply(lin, region, sets, thresh)
 
@@ -427,6 +443,12 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
             data = pack_columns(fr)
             assert len(data) <= CANDLE_STRIDE
             candle_blob += pk.padded(data, CANDLE_STRIDE)
+
+    # firelight glints on the three round baubles: a few pixels on the side facing the
+    # fire, in palette entries 8-9, which follow the fire level like the hearth glow
+    for bx, by in BAUBLES:
+        for dx, dy, entry in ((2, -1, sc.FIRE[1]), (3, 0, sc.FIRE[0]), (1, -2, sc.FIRE[0])):
+            idx[by + dy, bx + dx] = entry
 
     # lamps
     lamps = pick_lamps(lin, masks)
