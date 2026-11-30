@@ -85,6 +85,13 @@ INSTRUMENTS["r08_flute"] = {
     "vibrato": {"depth": 0.16, "rate": 5.2, "delay": 16, "fade": 30},
     "filtertable": [{"cutoff": "6000Hz", "resonance": 0, "type": "lowpass"}],
 }
+# The same flute without a filter table, for SID 10: that SID has no filter owner, and a filter table there
+# leaves its mode register in a state the render gate rejects.
+INSTRUMENTS["r08_air"] = {
+    "waveform": "triangle", "adsr": [3, 6, 14, 7],
+    "wavetable": [{"wave": "noise", "note": "+12", "frames": 1}, {"wave": "tri", "note": "+0"}],
+    "vibrato": {"depth": 0.16, "rate": 5.2, "delay": 16, "fade": 30},
+}
 # Glass harmonica: a triangle ring-modulated by its neighbour voice an octave above (pluckL1 for bellL, pluckR1
 # for bellR; see ring()). It sustains softly, so dynamics work on it.
 INSTRUMENTS["r08_glass"] = {"waveform": "triangle", "ring": True, "adsr": [1, 9, 6, 10]}
@@ -273,7 +280,7 @@ def build():
     b.line("bass", "r:8 F1:22 r:2", inst=DEEP)
     ring(b, "bellL", "r:9 " + SNOW + " r:19", GL)
     b.line("wind", "r:21.5 C5:0.5 A5:4 r:6", inst=FL)            # the Midnight Clear pickup, far away
-    b.line("spare", echo_of("r:21.5 C5:0.5 A5:4 r:6", 1.5), inst=FL)
+    b.line("spare", echo_of("r:21.5 C5:0.5 A5:4 r:6", 1.5), inst="r08_air")
     b.line("atmos", "r:16 C7:12 r:4", inst="r08_halo")
     b.dyn(["keysL1", "keysR1"], (0, 4), (4, 7), (8, 4)).dyn("bass", (2, 6), (6, 9), (8, 7)).dyn("bellL", (0, 12))
     b.dyn("wind", (5, 6), (7, 5)).dyn("spare", (5, 4)).dyn("atmos", (0, 5))
@@ -341,7 +348,7 @@ def build():
     b.line("bass", "D2:6 Bb1:6 G1:6 C2:6", inst=DEEP)
     call = "r:2.5 C5:0.5 A5:3 r:18"
     b.line("lead2", call, human=1)
-    b.line("spare", echo_of(call, 1.5), inst=FL)
+    b.line("spare", echo_of(call, 1.5), inst="r08_air")
     cells = "r:6 " + CELL["A"] + " r:3 " + CELL["G"] + " r:3 " + CELL["F"] + " r:3"
     sl, sr = interlock(cells, ring=1)
     b.line("bellL", sl, inst="r08_star")
@@ -358,7 +365,7 @@ def build():
     # breath. A legato voice cannot get louder without a new attack: raising the SID sustain level under a held
     # gate lets the envelope run down to silence.
     choir_prog = MID_PROG2.replace("C9sus4/F:3", "r:0.5 C9sus4/F:2.5").replace("C13:1.5 Dm9:3", "C13:1.5 r:0.5 Dm9:2.5")
-    choir_prog = choir_prog.replace("G9:3 C13:3", "G9:3 r:0.5 C13:2.5")
+    choir_prog = choir_prog.replace("G9:3 C13:3", "G9:3 r:0.5 C13:2.5")[:-1] + "2.5 r:0.5"   # and stops before the pads return
     pads_i(b, choir_prog, inst="r08_choir", lo="F3", hi="G4", against=[MID], roles=("padL1", "padL2"), key="pads2")
     b.fcurve("sid8", (0, -150), (4, 0), (8, 150), (12, 0), (15, 250), (17, 0))
     sl, sr = interlock(MID_DESCANT, ring=1)
@@ -388,9 +395,7 @@ def build():
     b.fcurve("sid1", (0, 0), (2, 300), (4, 0), (6, 300), (8, 0), (10, 300), (14, 0))
     b.fcurve("sid5", (0, 300), (2, 0), (4, 300), (6, 0), (8, 300), (10, 0), (14, 0))
     b.fcurve("sid8", (0, 0), (9, 300), (11, 100), (14, -100))
-    # The pads start half a beat late: a legato instrument that follows another instrument without a gap would
-    # keep the previous instrument (here the band-passed choir).
-    pads(b, "r:0.5 Dm9:1.5 " + " ".join(VERSE_PROG2.split()[1:]) + " r:0.5 F69:1.5 " + " ".join(CANON_PROG.split()[1:])
+    pads(b, VERSE_PROG2 + " r:0.5 F69:1.5 " + " ".join(CANON_PROG.split()[1:])
          + " " + TAG_PROG, lo="A3", hi="A4", against=[lead_line, fl_line])   # a new attack where the level rises
     b.line("brass", ANG_VERSE + " C4:4 Bb3:4 C4:2 G3:2 G3:2 Bb3:2 A4:1 G4:1 F4:1 D4:1 C4:2 Bb3:2 Ab3:2 G3:2 r:12",
            human=1)

@@ -255,7 +255,7 @@ def build():
         b.line(role, windows("r:36 " + octave(part, 1), spans), inst="strings")
     later(b, 36, arp_pair, "Db69:1 Abadd9:1 Bbm7:1 Abadd9/C:1 Cm7:2 Db69:1 Dbm6:1 Abadd9/Eb:2 Eb9sus4:2 Abadd9:4",
           roles=("pluckL2", "pluckR2"), lo="Ab2", hi="Eb4")
-    b.line("spare", CH_DESCANT, inst=FL)
+    b.line("spare", CH_DESCANT, inst="r08_air")
     b.fcurve("sid1", (9, 100), (13, 200)).fcurve("sid5", (9, 150), (13, 200)).fcurve("sid8", (3, -100), (9, 100), (12, 250), (13, 100))
     b.dyn("wind", (0, 8), (3, 9), (5, 8), (9, 9), (13, 8)).dyn("brass", (3, 7), (5, 8), (9, 9), (13, 8))
     b.dyn("lead", (5, 9), (8, 9), (9, 10), (12, 11), (13, 9)).dyn("bass", (0, 7), (5, 9), (9, 10), (13, 9))
