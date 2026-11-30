@@ -75,6 +75,12 @@ Update 08:10: scene ready (build/upic/scene.reu with old cycle music; rebuild wi
 to session c64bridge-8c until 11:00. The master capture needs host load < 4: wait for all renders, and ask
 sessions c64bridge-8c and farwater-6f (cross-session messages) to throttle; send them "capture starting/done".
 
+Update 13:05: the C64U is back with sid-noel. Before 13:00, 9 SID/mixer settings were found changed by an
+unknown session (addresses collapsed to $D400, mirroring on, split off, pans swapped). c64bridge-8c restored
+them in RAM (diff 0 against its 08:08 snapshot). Before every capture, read back the SID addressing and
+mixer settings and compare them with the expected baseline (UltiSID 1 $D400, UltiSID 2 $D420, sockets
+$D440/$D460, range split 1/4, mirroring disabled); abort the capture on any difference.
+
 Remaining work, in order:
 1. Regions 2-9 (`music/regions/r02..r09`): check whether each exists and builds. If one is missing or broken,
    compose it per `docs/briefs/regions.md`.
