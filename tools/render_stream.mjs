@@ -213,7 +213,7 @@ function verifyWindow(yamlPath, trace, startGlobal, k0, k1, totalFrames, margin 
 function summarizeDisc(disc) {
   const byVoice = {};
   for (const d of disc) (byVoice[d.voice] ??= []).push(d.frame);
-  return Object.entries(byVoice).map(([v, fr]) => `voice ${v}: ${fr.length} (${[...new Set(disc.filter((d) => d.voice === +v).map((d) => d.kind))].join(",")}) frames ${fr.slice(0, 6).join(",")}${fr.length > 6 ? ",..." : ""}`).join("; ");
+  return Object.entries(byVoice).map(([v, fr]) => `voice ${v}: ${fr.length} (${[...new Set(disc.filter((d) => d.voice === +v).map((d) => d.kind))].join(",")}) frames ${fr.slice(0, 6).join(",")}${fr.length > 6 ? ",..." : ""} [${disc.find((d) => d.voice === +v).detail}]`).join("; ");
 }
 
 // Safe order for a full write: per SID, filter and volume last; per voice, gate (control) last.

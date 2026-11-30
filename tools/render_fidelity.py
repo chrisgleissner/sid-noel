@@ -155,6 +155,7 @@ def expected_notes(d):
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -437,6 +438,30 @@ def summarize(res):
     return out
 
 
+def cached_oracle(yamlp):
+    """Parsed score and expected notes; cached in the temp directory (keyed by path, size and mtime) because every
+    window verification of one render needs the same oracle and parsing the YAML takes several seconds."""
+    import hashlib
+    import pickle
+    import tempfile
+    st = Path(yamlp).stat()
+    key = hashlib.sha1(f"{Path(yamlp).resolve()}:{st.st_size}:{st.st_mtime_ns}".encode()).hexdigest()[:16]
+    cache = Path(tempfile.gettempdir()) / f"sidnoel-oracle-{key}.pkl"
+    try:
+        return pickle.loads(cache.read_bytes())
+    except Exception:
+        pass
+    d = load(yamlp)
+    oracle = (d,) + expected_notes(d)
+    try:
+        tmp = cache.with_suffix(f".{os.getpid()}.tmp")
+        tmp.write_bytes(pickle.dumps(oracle))
+        tmp.replace(cache)
+    except OSError:
+        pass
+    return oracle
+
+
 def verify_window(yamlp, state_file, f0, keep, oracle=None):
     """Compare one rendered window against the oracle.
 
@@ -444,8 +469,7 @@ def verify_window(yamlp, state_file, f0, keep, oracle=None):
     f0 ...; only discrepancies that start inside `keep` = (k0, k1) are returned.
     """
     if oracle is None:
-        d = load(yamlp)
-        oracle = (d,) + expected_notes(d)
+        oracle = cached_oracle(yamlp)
     d, notes, sec, total, voices = oracle
     raw = np.fromfile(state_file, dtype=np.uint8)
     state = raw.reshape(-1, D.NREG)

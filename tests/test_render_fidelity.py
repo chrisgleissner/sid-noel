@@ -218,3 +218,13 @@ def test_to_csv(tmp_path):
     res = {"disc": [{"time": "00:01.00", "frame": 5, "voice": 2, "section": "s", "kind": "timing", "frames": 1, "at_splice": False, "detail": "d"}]}
     R.to_csv(res, tmp_path / "o.csv")
     assert (tmp_path / "o.csv").read_text().splitlines()[1].startswith("00:01.00,5,2")
+
+
+def test_cached_oracle_roundtrip(tmp_path, monkeypatch):
+    monkeypatch.setattr("tempfile.gettempdir", lambda: str(tmp_path))
+    y = tmp_path / "s.yaml"
+    y.write_text(yaml.safe_dump(fixture_doc()))
+    first = R.cached_oracle(y)
+    assert list(tmp_path.glob("sidnoel-oracle-*.pkl"))
+    second = R.cached_oracle(y)          # served from the cache
+    assert [n.pitches for n in second[1][1]] == [n.pitches for n in first[1][1]]
