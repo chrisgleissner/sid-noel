@@ -173,9 +173,10 @@ def warm_window_frame(lin, glass):
     a warm wood tone of similar brightness, lit by the fire."""
     out = lin.copy()
     x0, y0, x1, y1 = sc.WINDOW
-    box = out[y0 - 2:y1 + 2, x0 - 4:x1]
+    ya, xa = max(0, y0 - 12), x0 - 14              # include the inner jamb and the top rail
+    box = out[ya:y1 + 2, xa:x1]
     lab = sc.oklab(box)
-    cool = (lab[..., 2] < -0.005) & ~glass[y0 - 2:y1 + 2, x0 - 4:x1]
+    cool = (lab[..., 2] < -0.005) & ~glass[ya:y1 + 2, xa:x1]
     lum = box @ np.array([0.2126, 0.7152, 0.0722])
     wood = np.array([1.0, 0.55, 0.30]) / (np.array([1.0, 0.55, 0.30]) @ np.array([0.2126, 0.7152, 0.0722]))
     box[cool] = (lum[cool, None] * 0.8) * wood
