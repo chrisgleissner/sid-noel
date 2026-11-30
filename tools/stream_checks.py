@@ -136,7 +136,33 @@ def check_image(data: bytes, max_writes: int = MAX_WRITES_PER_FRAME) -> list:
                         f"{len(parsed.frames[heavy[0]])} writes)")
     if parsed.frames and not parsed.frames[0]:
         problems.append("the first frame (keyframe) writes nothing")
+    raises = sustain_raises(parsed.frames)
+    if raises:
+        by_voice = {}
+        for v, f, a, b in raises:
+            by_voice.setdefault(v, []).append(f"frame {f} {a}->{b}")
+        problems.append(f"{len(raises)} sustain raises under a held gate (the voice goes silent): " +
+                        "; ".join(f"voice {v}: {', '.join(e[:3])}{'...' if len(e) > 3 else ''}" for v, e in sorted(by_voice.items())))
     return problems
+
+
+def sustain_raises(frames):
+    """Sustain increases under a held gate: (voice 1-30, frame, old level, new level) for every frame in which a voice's
+    gate is on at the end of the previous and of this frame while the sustain nibble of its SR register rises.
+
+    The SID envelope only decays toward the sustain level (the comparison is "not equal"), so a raise under a held gate
+    sends the envelope counter down to zero and the voice stays silent until its next gate-on. tools/render_stream.mjs
+    rewrites such raises into a one-frame retrigger; any that remain are renderer bugs."""
+    out = []
+    prev = None
+    for f, state in enumerate(replay(frames)):
+        if prev is not None:
+            for v in range(SIDS * 3):
+                ctl = (v // 3) * REGS_PER_SID + (v % 3) * 7 + 4
+                if prev[ctl] & 1 and state[ctl] & 1 and state[ctl + 2] >> 4 > prev[ctl + 2] >> 4:
+                    out.append((v + 1, f, prev[ctl + 2] >> 4, state[ctl + 2] >> 4))
+        prev = list(state)
+    return out
 
 
 def replay(frames):

@@ -515,6 +515,8 @@ def summarize(res):
            "allowlist_reasons": dict(collections.Counter(x["allowed"] for x in allowed)),
            "discrepancies": len(failing),
            "by_kind_voice": {f"{k}:v{v}": n for (k, v), n in sorted(collections.Counter((x["kind"], x["voice"]) for x in failing).items())}}
+    out["sustain_raises"] = len(res.get("sustain_raises", []))
+    out["sustain_raise_examples"] = res.get("sustain_raises", [])[:10]
     if "routing" in res:
         out["routing_problems"] = routing_problems(res["routing"], res["stream"])
         out["routing_sids_wrong"] = [r["sid"] for r in res["routing"]["sid_regs"]
@@ -613,13 +615,16 @@ def main(argv=None):
     res["routing"] = routing_checks(s, d, notes, roles, d["sids"], sec)
     res["wrap"] = wrap_check(s)
     res["stream"] = dict(frames=s.nframes, wrap_marker=s.wrap_marker, trailing=s.trailing, writes=int(s.nwrites.sum()), max_writes_frame=int(s.nwrites.max()))
+    import stream_checks as SC
+    raises = SC.sustain_raises(SC.parse_stream(SC.parse_image(Path(a.reu).read_bytes()).stream).frames)
+    res["sustain_raises"] = [dict(voice=v, frame=f, old=o, new=n) for v, f, o, n in raises]
     summ = summarize(res)
     print(json.dumps(summ, indent=1))
     if a.json:
         json.dump(res, open(a.json, "w"), indent=1)
     if a.summary:
         json.dump(summ, open(a.summary, "w"), indent=1)
-    return 0 if not summ["discrepancies"] and not summ.get("routing_problems") else 1
+    return 0 if not summ["discrepancies"] and not summ.get("routing_problems") and not summ["sustain_raises"] else 1
 
 
 def to_csv(res, path):

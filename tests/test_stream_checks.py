@@ -176,3 +176,47 @@ def test_a_wrap_marker_that_is_not_last():
 def test_replay_applies_writes_cumulatively():
     states = [list(s) for s in sk.replay([[(0, 1), (1, 2)], [(0, 9)]])]
     assert states[0][:2] == [1, 2] and states[1][:2] == [9, 2]
+
+
+# Sustain raises under a held gate (the SID envelope then decays to zero)
+CTL, SR = 4, 6      # voice 1 of SID 1
+
+
+def raise_frames(second_sr=0x30, gate_between=True):
+    return [[(CTL, 0x41), (SR, 0x20)], [(SR, second_sr)] if gate_between else [(CTL, 0x40), (SR, second_sr)], []]
+
+
+def test_sustain_raise_under_held_gate_is_reported():
+    assert sk.sustain_raises(raise_frames()) == [(1, 1, 2, 3)]
+
+
+def test_sustain_decrease_and_equal_are_fine():
+    assert sk.sustain_raises(raise_frames(0x10)) == []
+    assert sk.sustain_raises(raise_frames(0x2F)) == []        # only the release nibble changed
+
+
+def test_sustain_raise_with_gate_off_is_fine():
+    assert sk.sustain_raises(raise_frames(gate_between=False)) == []
+
+
+def test_sustain_raise_at_new_note_is_fine():
+    # hard restart: gate off with sustain 0, then gate on with the new SR in the same frame
+    frames = [[(CTL, 0x41), (SR, 0x20)], [(CTL, 0x40), (SR, 0)], [(CTL, 0x41), (SR, 0x50)]]
+    assert sk.sustain_raises(frames) == []
+
+
+def test_retrigger_form_is_fine():
+    # the renderer's rewrite: gate off at the end of the raising frame, gate on at the start of the next
+    frames = [[(CTL, 0x41), (SR, 0x20)], [(SR, 0x30), (CTL, 0x40)], [(CTL, 0x41)], []]
+    assert sk.sustain_raises(frames) == []
+
+
+def test_other_voices_are_tracked_separately():
+    v2 = 7 + 4          # voice 2 of SID 1
+    frames = [[(v2, 0x41), (v2 + 2, 0x20)], [(v2 + 2, 0x40)]]
+    assert sk.sustain_raises(frames) == [(2, 1, 2, 4)]
+
+
+def test_check_image_fails_on_sustain_raise():
+    img = make_image(frames=raise_frames() + [[]] * 0)
+    assert any("sustain raises" in p for p in problems_of(img))

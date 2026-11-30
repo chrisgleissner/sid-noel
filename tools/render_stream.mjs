@@ -237,6 +237,41 @@ function summarizeDisc(disc) {
   return Object.entries(byVoice).map(([v, fr]) => `voice ${v}: ${fr.length} (${[...new Set(disc.filter((d) => d.voice === +v).map((d) => d.kind))].join(",")}) frames ${fr.slice(0, 6).join(",")}${fr.length > 6 ? ",..." : ""} [${disc.find((d) => d.voice === +v).detail}]`).join("; ");
 }
 
+
+/** Rewrites a sustain increase under a held gate into a one-frame gate-off / gate-on retrigger.
+ *
+ * The SID envelope only decays toward the sustain level: its comparison is "not equal", so when the sustain nibble
+ * of a voice rises above the current envelope level while the gate stays on, the counter keeps decaying past the new
+ * level down to zero and the voice is silent until the next gate-on. SIDWave writes such a rise whenever the level of
+ * a legato voice (whose gate is held across notes) changes between timeline entries (`levels`, `dyn` crescendos).
+ * A retrigger resumes the attack from the current level, so the voice swells to the new level instead of dying.
+ * The gate-off is written at the end of the frame that raises the sustain and the gate-on at the start of the next
+ * frame, using the voice's control value at that time (waveform and other bits preserved).
+ * Returns the list of rewritten events {voice, frame, from, to}. */
+function retriggerSustainRaises(frameW) {
+  const state = new Uint8Array(NREG);
+  const fixes = [];
+  const total = frameW.length;
+  for (let g = 0; g < total; g++) {
+    const prevGate = [], prevSus = [];
+    const voices = [];
+    for (let sid = 0; sid < 10; sid++) for (let ch = 0; ch < 3; ch++) {
+      const ctl = sid * 25 + ch * 7 + 4, sr = ctl + 2;
+      voices.push([ctl, sr]);
+      prevGate.push(state[ctl] & 1); prevSus.push(state[sr] >> 4);
+    }
+    for (const [idx, v] of frameW[g]) state[idx] = v;
+    voices.forEach(([ctl, sr], k) => {
+      if (prevGate[k] && (state[ctl] & 1) && (state[sr] >> 4) > prevSus[k] && g + 1 < total) {
+        fixes.push({ voice: k + 1, frame: g, from: prevSus[k], to: state[sr] >> 4 });
+        frameW[g].push([ctl, state[ctl] & ~1]);
+        frameW[g + 1].unshift([ctl, state[ctl]]);
+      }
+    });
+  }
+  return fixes;
+}
+
 // Safe order for a full write: per SID, filter and volume last; per voice, gate (control) last.
 const SAFE_ORDER = [];
 for (let sid = 0; sid < 10; sid++) {
@@ -412,6 +447,9 @@ function main() {
     for (let g = 0; g < totalFrames; g++) frameW[g] = shifted[g].concat(late[g]);
   }
 
+  const sustainFixes = retriggerSustainRaises(frameW);
+  if (sustainFixes.length) process.stderr.write(`sustain raises under a held gate rewritten as retriggers: ${sustainFixes.length}\n`);
+
   // Emit, skipping writes that repeat the value the SID already holds
   const out = [];
   const emitted = new Uint8Array(NREG);
@@ -460,6 +498,8 @@ function main() {
     windows: traced.map((t) => ({ entries: [t.a, t.b], prgBytes: t.trace.compile.prg.length, worstCycles: Math.max(...t.trace.cycles) })),
     splices: spliceReport, wrapStateDiff: wrapDiff,
   };
+  stats.sustainRetriggers = sustainFixes.length;
+  stats.sustainRetriggerEvents = sustainFixes.slice(0, 200);
   stats.windowRetries = retryLog;
   stats.verification = { windowsVerified: o.verify && circular, windowsNeedingRetry: retryLog.length, retries: retryLog.reduce((x, r) => x + r.failedAttempts, 0) };
   const bad = spliceReport.filter((s) => s.stateDiff > 0);
