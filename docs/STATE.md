@@ -649,3 +649,16 @@ native/upic/build.sh build/upic/scene.reu build/upic/scene.prg
 - Scene with the full cycle: `art/upic_build.py build/cycle.reu build/upic/scene.reu`
   (7,062,803-byte stream fits beside 1,024 fire frames). Master capture on hold until the
   final music arrives (coordinator).
+- **Window frame and baubles (2026-11-30)**: the top rail's cool-lit bevel was inside the
+  glass mask, so it showed sky colours. `scene_masks()` now fits the glass's top edge
+  (a diagonal, rows 31 to 16 across the window) and removes glass above it, and
+  `warm_window_frame()` gives every remaining cool pixel of the frame and inner jamb a warm
+  wood tone. The three round baubles (57,65), (52,109), (49,143) get a 3-pixel firelight
+  glint on the side facing the fire, in palette entries 8-9, which follow the fire level.
+- **Current scene** = `build/upic/scene.reu` built from `build/cycle.reu` (7,062,803-byte
+  stream, fits; graphics end $456E00, music base $470000). Hardware runs on 2026-11-30:
+  engine clean every time (0 late IRQs, 0 overruns, music in step, palettes OK), 0 bad
+  frames in `upic_check.py`, audio checks PASS in `tools/check_capture.py`. Video packet
+  loss depends on host load: at a load average of 30-60 (other agents) the receiver lost
+  15-25 % of frames, which also trips the fire-glitch and capture-report checks. A clean
+  capture needs a quiet machine. The 4.5 h master is on hold for the coordinator.
