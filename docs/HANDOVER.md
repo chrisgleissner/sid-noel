@@ -81,6 +81,9 @@ them in RAM (diff 0 against its 08:08 snapshot). Before every capture, read back
 mixer settings and compare them with the expected baseline (UltiSID 1 $D400, UltiSID 2 $D420, sockets
 $D440/$D460, range split 1/4, mirroring disabled); abort the capture on any difference.
 
+Update 2026-11-30 evening: the C64U is in use by the user's 1541ultimate session (user). Do not touch it.
+Before any capture, ask that session (cross-session message) for a free window, and wait for its release.
+
 Remaining work, in order:
 1. Regions 2-9 (`music/regions/r02..r09`): check whether each exists and builds. If one is missing or broken,
    compose it per `docs/briefs/regions.md`.
