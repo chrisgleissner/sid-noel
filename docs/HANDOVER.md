@@ -71,6 +71,10 @@ render, re-review, then the uPic scene and the 4.5 h C64U master capture, then c
 Auto-continuation: the live session has a recurring cron job (minutes 17 and 47 every hour) that resumes the
 work after token exhaustion. If the session itself ended, start a new session with this prompt.
 
+Update 08:10: scene ready (build/upic/scene.reu with old cycle music; rebuild with the final music). C64U lent
+to session c64bridge-8c until 11:00. The master capture needs host load < 4: wait for all renders, and ask
+sessions c64bridge-8c and farwater-6f (cross-session messages) to throttle; send them "capture starting/done".
+
 Remaining work, in order:
 1. Regions 2-9 (`music/regions/r02..r09`): check whether each exists and builds. If one is missing or broken,
    compose it per `docs/briefs/regions.md`.

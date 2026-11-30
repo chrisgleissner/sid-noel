@@ -72,6 +72,12 @@ and are labelled as such.
 
 ## Log
 
+- 2026-11-30 08:10: Scene complete. Fire glitch root cause: fire frames crossing a 512 KB REU boundary (the C64U's
+  REU DMA does not carry into the next block); fixed, 90 s capture 0 bad frames. Blue-hour window with moon, solid
+  frame, bauble glints, full-cycle REU layout (room for ~9.7 MB music). Capture receiver drops 15-25% of video
+  frames at host load 30-60: the verification and master captures need a quiet machine (all renders finished,
+  other sessions throttled). C64U lent to c64bridge-8c 08:10-11:00 while the music is finished.
+
 - 2026-11-30 07:45: Second limit stop (03:xx to 07:40). All six agents resumed. Committed so far: regions 2, 3, 6
   and 7 rewritten (deep bass, fugati, cantus firmus, recital to climax), region 1 outro, renderer window
   verification and sparse pre-roll retries, window frame fully warm wood. In progress: regions 4, 5, 8, 9, 10,
