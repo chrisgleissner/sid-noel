@@ -30,7 +30,7 @@ INSTRUMENTS["r02_subm"] = {
 }
 # Low strings on SID 8 (detuned second desk on socket SID 9): sawtooth through a dark low-pass.
 INSTRUMENTS["r02_warm"] = {
-    "waveform": "sawtooth", "adsr": [9, 8, 11, 10], "legato": True, "hard_restart": {"frames": 0},
+    "waveform": "sawtooth", "adsr": [9, 8, 11, 10], "hard_restart": {"frames": 0},
     "vibrato": {"depth": 0.06, "rate": 4.5, "delay": 40, "fade": 60},
     "filtertable": [{"cutoff": "900Hz", "resonance": 3, "type": "lowpass"}],
 }
@@ -307,7 +307,7 @@ def build():
     # One voice only for the left harp here: every arpeggio chord at every speed is one SIDWave instrument
     # variant, and with two voices per side the tutti's render window exceeded the player's limit.
     harp(b, "r:15 " + pa1 + " " + pb + " " + pa2, ("keysL1",), "Ab4", "Eb6", (4, 6),
-         against=[flute, horn, lead], key="harp", min_beats=2)
+         against=[flute, horn, lead], key="harp")
     harp(b, "r:39 " + pa2, ("keysR1", "keysR3"), "Eb5", "C7", (2, 3), against=[flute, lead], key="harpR", min_beats=2)
     b.line("atmos", "r:39 Ab5:8 Bb5:2 Ab5:2")
     b.fcurve("sid4", (0, 0), (9, 20), (11, 90), (13, 60), (15, 140), (17, 40))
