@@ -72,6 +72,11 @@ and are labelled as such.
 
 ## Log
 
+- 2026-11-30 07:45: Second limit stop (03:xx to 07:40). All six agents resumed. Committed so far: regions 2, 3, 6
+  and 7 rewritten (deep bass, fugati, cantus firmus, recital to climax), region 1 outro, renderer window
+  verification and sparse pre-roll retries, window frame fully warm wood. In progress: regions 4, 5, 8, 9, 10,
+  scene items, verification render.
+
 - 2026-11-30 02:50: All agents stopped at the 5-hour limit (reset 02:40) and were resumed from their saved state:
   four Fable composers (regions 1-10), renderer self-verification (Sonnet), scene and captures (Opus). Render
   fidelity review found 22 wrong-music clusters caused by SIDWave context sensitivity; the renderer now verifies
