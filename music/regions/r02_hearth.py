@@ -304,7 +304,9 @@ def build():
     bass += [(t + "@" + SUB, d) for t, d in parse_line("Db1:3 C1:3 Gb1:2 Eb1:1 Eb1:1 Ab1:2")]
     b.line("bass", bass)
     strings(b, "r:15 " + pa1 + " " + pb + " " + pa2, lo="C3", hi="Eb4", against=[flute, horn, vox, lead, cel])
-    harp(b, "r:15 " + pa1 + " " + pb + " " + pa2, ("keysL1", "keysL3"), "Ab4", "Eb6", (4, 6),
+    # One voice only for the left harp here: every arpeggio chord at every speed is one SIDWave instrument
+    # variant, and with two voices per side the tutti's render window exceeded the player's limit.
+    harp(b, "r:15 " + pa1 + " " + pb + " " + pa2, ("keysL1",), "Ab4", "Eb6", (4, 6),
          against=[flute, horn, lead], key="harp", min_beats=2)
     harp(b, "r:39 " + pa2, ("keysR1", "keysR3"), "Eb5", "C7", (2, 3), against=[flute, lead], key="harpR", min_beats=2)
     b.line("atmos", "r:39 Ab5:8 Bb5:2 Ab5:2")
@@ -315,7 +317,7 @@ def build():
     b.dyn("wind", (0, 8), (5, 9), (9, 9), (13, 10), (15, 11), (17, 9)).dyn("brass", (0, 9), (5, 9), (9, 10), (13, 11), (15, 13), (17, 10))
     b.dyn("lead2", (5, 9), (9, 9), (13, 11), (17, 9)).dyn("lead", (12, 11), (15, 13), (17, 10))
     b.dyn("pluckR2", (5, 7), (9, 8), (13, 9), (17, 8)).dyn("bass", (0, 8), (9, 8), (10, 10), (13, 10), (17, 8))
-    b.dyn(PADS, (5, 4), (9, 6), (13, 8), (15, 10), (17, 6)).dyn(["keysL1", "keysL3"], (5, 4), (13, 6), (15, 9), (17, 5))
+    b.dyn(PADS, (5, 4), (9, 6), (13, 8), (15, 10), (17, 6)).dyn("keysL1", (5, 4), (13, 6), (15, 9), (17, 5))
     b.dyn(["keysR1", "keysR3"], (13, 6), (15, 9), (17, 4)).dyn("atmos", (13, 4), (15, 6), (17, 3))
 
     # -----------------------------------------------------------------------------------------------------------
