@@ -100,6 +100,6 @@ def build():
     b = P.block("embers-outro", 4)
     arp_keys(b, EMBERS_OUT_PROG, speeds=(3, 4), against=[OUTRO_VIB])
     b.line("vib", OUTRO_VIB, human=1)
-    b.line("bass", "Db2:4 Bb1:4 Ab1:4 Db1:4")
+    b.line("bass", "Db2:4 Bb1:4 Ab1:4 Db1:3.75 r:0.25")
     b.fcurve("sid1", (0, 0), (4, -250)).fcurve("sid5", (0, 0), (4, -250))
     b.dyn(KEYS, (0, 6), (2, 4), (4, 2)).dyn("vib", (1, 8), (3, 6)).dyn("bass", (0, 9), (4, 7))

@@ -105,7 +105,7 @@ CS_C = ("E3:0.5 D3:0.5 C3:0.5 D3:0.5 E3:0.5 F3:0.5 E3:0.5 D3:0.5 "
 CS_F = ("A3:0.5 G3:0.5 F3:0.5 G3:0.5 A3:0.5 Bb3:0.5 A3:0.5 G3:0.5 "
         "F3:0.5 A3:0.5 C4:0.5 A3:0.5 D4:0.5 C4:0.5")
 
-SNOW_BB = "C6:0.5 G5:0.5 A5:3"       # snow motif (Eb6 Bb5 C6 in D-flat) in B-flat, held
+SNOW_BB = "C6:0.5 G5:0.5 A5:2.5"     # snow motif (Eb6 Bb5 C6 in D-flat) in B-flat, held
 
 
 def bassline(prog, lo="C2"):
@@ -230,7 +230,6 @@ def build():
     rtop = place(48, (8, HARK_3), (24, h4b), (32, counter))
     rprog = " ".join(["F:8", p3b, "F:8", p4b, p5])
     r2, r3 = choir(rtop, rprog)
-    b.line("padL1", with_inst(v1, "r03_section") + [("r", F(48))])
     b.line("wind", v2 + " " + ltop)
     b.line("brass", v3 + " " + rtop)
     b.line("lead2", with_inst(v4, "vox") + with_inst(l2, "r03_wood"))
@@ -241,22 +240,25 @@ def build():
     b.line("lead", vln, inst="r03_violin")
     tutti = " ".join([p3a, p3b, p4a, p4b, p5])
     b.line("bass", "r:32 " + bassline(tutti), inst=BASS)
-    b.line("padL2", [("r", F(80))])
+    # SID 8's filter follows padL1 (the owner voice), so padL1 plays whenever the section plays: the fugue
+    # subject first, then the lowest part of the string bed.
     cap = _Cap()
     strings(cap, "r:64 " + p5, lo="A3", hi="C5", inst=STR, against=["r:32 " + x for x in (ltop, l2, l3, rtop, r2, r3)] + [vln],
-            key="r3str", roles=("padL2", "padL3"))
-    for role, ev in cap.lines.items():
-        b.line(role, ev)
+            key="r3str")
+    assert cap.lines["padL1"][0] == ("r", F(64))
+    b.line("padL1", with_inst(v1, "r03_section") + [("r", F(32))] + cap.lines["padL1"][1:])
+    b.line("padL2", cap.lines["padL2"])
+    b.line("padL3", cap.lines["padL3"])
     harp(b, "r:64 " + p5, ("keysL1", "keysL3"), "A4", "F6", (4, 6), key="r3harpL", min_beats=2)
     harp(b, "r:64 " + p5, ("keysR1", "keysR3"), "F5", "C7", (2, 3), key="r3harpR", min_beats=2)
     b.fcurve("sid8", (0, -60), (8, 40), (16, 80), (18, 220), (20, 60)).fcurve("sid2", (2, -40), (8, 40), (16, 60), (20, 80))
     b.fcurve("sid6", (4, -20), (8, 40), (16, 80), (18, 160), (20, 60)).fcurve("sid1", (16, 0), (18, 150), (20, 0))
     b.fcurve("sid5", (16, 0), (18, 220), (20, 0))
-    b.dyn("padL1", (0, 9), (2, 10), (8, 9)).dyn("wind", (2, 9), (8, 10), (10, 11), (14, 11), (16, 11), (20, 10))
+    b.dyn("wind", (2, 9), (8, 10), (10, 11), (14, 11), (16, 11), (20, 10))
     b.dyn("brass", (4, 9), (8, 10), (12, 11), (16, 11), (18, 13), (20, 10)).dyn("lead2", (6, 9), (8, 9), (16, 9), (20, 8))
     b.dyn(["pluckL2"], (8, 9), (16, 9), (20, 8)).dyn(["vib", "pluckR2"], (8, 9), (16, 10), (18, 11), (20, 9))
     b.dyn("lead", (16, 10), (18, 12), (20, 9)).dyn("bass", (8, 9), (16, 10), (18, 11), (20, 9))
-    b.dyn(["padL2", "padL3"], (16, 6), (18, 9), (20, 6)).dyn(["keysL1", "keysL3", "keysR1", "keysR3"], (16, 5), (18, 8), (20, 4))
+    b.dyn("padL1", (0, 9), (2, 10), (8, 9), (16, 6), (18, 9), (20, 6)).dyn(["padL2", "padL3"], (16, 6), (18, 9), (20, 6)).dyn(["keysL1", "keysL3", "keysR1", "keysR3"], (16, 5), (18, 8), (20, 4))
 
     # -----------------------------------------------------------------------------------------------------------
     # The First Noel, second statement (3/4).
@@ -330,7 +332,7 @@ def build():
     # King of Israel". Then the strings alone on E-flat maj9 over F and F13, and a solo flute plays the snow
     # motif in B-flat: the dominant of Region 4.
     b = P.block("noel-coda", 11)
-    prog = "Fadd9:4 Bb69/F:4 Fadd9:4 Dm9:4 Bbmaj7:4 Gm9:4 C9sus4:4 Fmaj9:4 Ebmaj9/F:4 F13sus4:4 F13:4"
+    prog = "Fadd9:4 Bb69/F:4 Fadd9:4 Dm9:4 Bbmaj7:4 Gm9:4 C9sus4:4 Fmaj9:4 Ebmaj9/F:4 F13sus4:4 F13:3.75 r:0.25"
     inc = "A5:0.5 G5:0.5 F5:1.5 G5:0.5 A5:0.5 Bb5:0.5 C6:2"
     flute = place(44, (2, inc), (40, SNOW_BB))
     vib = place(44, (10, octave(inc, -1)))

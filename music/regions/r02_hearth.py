@@ -326,15 +326,15 @@ def build():
     b = P.block("hearth-coda", 18, meter="3/4", seg=2)
     clar = place(54, (0, GKW_W3))
     vox = place(54, (12, GKW_W4))
-    vib = place(54, (31, JB_HEAD), (40, JB_HEAD), (48, "C5:1 C5:1 C5:4"))
+    vib = place(54, (31, JB_HEAD), (40, JB_HEAD), (48, "C5:1 C5:1 C5:3"))
     prog = ("Db69:1 Fm7:2 Bbm9:1 Db69:2 Gbmaj9:2 Eb9:1 Fm9:3 "
             "Eb9sus4:2 Eb9:1 Fm7:1 Gbmaj9:2 Db69:2 Bbm9:1 Eb9sus4:3 Dbm6:3 Abadd9:3 "
-            "Fm9:6 Dbmaj7#11:9 C9sus4:3 C9:6")
+            "Fm9:6 Dbmaj7#11:9 C9sus4:3 C9:5.75 r:0.25")
     b.line("wind", clar)
     b.line("lead2", vox)
     b.line("vib", vib)
     b.line("bass", "Db1:1 F1:2 Bb1:1 Db1:2 Gb1:2 Eb1:1 F1:3 Eb1:3 F1:1 Gb1:2 Db1:2 Bb1:1 Eb1:3 Db1:3 Ab1:3 "
-                   "F1:6 Db1:9 C1:9", inst=SUB)
+                   "F1:6 Db1:9 C1:8.75 r:0.25", inst=SUB)
     strings(b, prog, lo="Ab2", hi="Eb4", against=[clar, vox, vib])
     b.fcurve("sid8", (0, 40), (10, 0), (15, 40), (18, 100)).fcurve("sid4", (0, 20), (4, 0), (18, 0))
     b.fcurve("sid2", (0, 20), (4, -40))
