@@ -341,11 +341,3 @@ def build():
     b.dyn("wind", (0, 9), (2, 10), (4, 8)).dyn("lead2", (4, 8), (6, 10), (8, 9), (10, 7))
     b.dyn("vib", (10, 7), (13, 6), (16, 7), (18, 5)).dyn("bass", (0, 8), (10, 7), (15, 8), (18, 7))
     b.dyn(PADS, (0, 5), (6, 6), (10, 4), (15, 5), (18, 6))
-
-
-def arp_pair_at(b, pre, prog, post=0, **kw):
-    """arp_pair over prog, with pre beats of rest before and post beats after (kept for Region 3)."""
-    cap = _Capture()
-    arp_pair(cap, prog, **kw)
-    for role, ev in cap.lines.items():
-        b.line(role, ([("r", F(pre))] if pre else []) + ev + ([("r", F(post))] if post else []))

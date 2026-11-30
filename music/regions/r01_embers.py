@@ -46,9 +46,10 @@ INTRO_PROG = "Dbmaj9:4 Gbmaj7#11/Bb:4 Dbmaj9:4 Gbmaj9/Ab:4 Dbmaj9:4 Gbmaj7#11/Bb
 # "Jingle bells, jingle bells" and "jingle all the way" as a music box, far away.
 INTRO_BELLS_L = "r:8 F6:1 F6:1 F6:2 F6:1 F6:1 F6:2 r:8 F6:1 Ab6:1 Db6:1.5 Eb6:0.5 F6:4"
 INTRO_BELLS_R = "r:20 F5:1 F5:1 F5:2 r:8"
+OUTRO_PROG = INTRO_PROG  # used by Region 10
 # Outro (review finding: the region stopped on a full texture): the harmony settles onto a D-flat pedal and the
 # last chord, G-flat maj7#11 over D-flat, lets Region 2's D-flat sub bass enter as a change of colour.
-OUTRO_PROG = "Dbmaj9:4 Gbmaj7#11/Bb:4 Dbmaj9/Ab:4 Gbmaj7#11/Db:4"
+EMBERS_OUT_PROG = "Dbmaj9:4 Gbmaj7#11/Bb:4 Dbmaj9/Ab:4 Gbmaj7#11/Db:4"
 # Deck the Halls' half cadence ("C5 Bb4 Ab4"): its last note, A-flat, is the tonic of Region 2.
 OUTRO_VIB = "r:5 Db5:1 C5:1 Bb4:1 Ab4:4 r:4"
 
@@ -97,7 +98,7 @@ def build():
     # Outro: the arpeggio thins and darkens, the pads stop, the bass sinks to D-flat 1, and a solo vibraphone
     # closes with Deck the Halls' half cadence on A-flat. Two bars of near silence lead into Region 2.
     b = P.block("embers-outro", 4)
-    arp_keys(b, OUTRO_PROG, speeds=(3, 4), against=[OUTRO_VIB])
+    arp_keys(b, EMBERS_OUT_PROG, speeds=(3, 4), against=[OUTRO_VIB])
     b.line("vib", OUTRO_VIB, human=1)
     b.line("bass", "Db2:4 Bb1:4 Ab1:4 Db1:4")
     b.fcurve("sid1", (0, 0), (4, -250)).fcurve("sid5", (0, 0), (4, -250))
