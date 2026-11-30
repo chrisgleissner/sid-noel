@@ -9,7 +9,7 @@ from r01_embers import JB, JB_A, JB_B, JB_PROG, JOY, JOY_PROG, SN_MEL, SN_PROG
 # Outro: not Region 1's intro progression (the loop would play it twice in a row). The bass walks down the Joy to
 # the World scale, four beats per note, and stops on the dominant; the last four bars are Gb - Fm - Ebm - Gb/Ab.
 OUTRO_PROG = "Dbmaj9:4 Abadd9/C:4 Bbm9:4 Dbmaj9/Ab:4 Gbmaj9:4 Fm9:4 Ebm9:4 Gbmaj9/Ab:4"
-OUTRO_BASS = "r:0.5 Db2:3.5 C2:4 Bb1:4 Ab1:4 Gb1:4 F1:4 Eb1:4 Ab1:4"
+OUTRO_BASS = "Db2:4 C2:4 Bb1:4 Ab1:4 Gb1:4 F1:4 Eb1:4 Ab1:4"
 
 # Region-local instruments for the two socket SIDs (optional layers) and the outro bass.
 INSTRUMENTS["r10_halo"] = {
@@ -21,24 +21,11 @@ INSTRUMENTS["r10_air"] = {
     "waveform": "triangle", "adsr": [4, 6, 12, 9], "vibrato": {"depth": 0.12, "rate": 5, "delay": 20, "fade": 30},
 }
 INSTRUMENTS["r10_deep"] = {
-    "waveform": "triangle", "adsr": [5, 0, 15, 10], "legato": True, "hard_restart": {"frames": 2, "test": True},
+    "waveform": "triangle", "adsr": [5, 0, 15, 10], "hard_restart": {"frames": 2, "test": True},
     "filtertable": [{"cutoff": "1200Hz", "resonance": 2, "type": "lowpass"}],
 }
 # SID 10, Silent Night: a slow line of held notes far above the voice, from the second half on.
 SN_HALO = "r:24 Bb5:6 Ab5:6 Bb5:6 Ab5:6 Bb5:3 C6:3 Ab5:12 F5:6"
-
-
-def resplit(line, every):
-    """Cut every note at multiples of `every` beats (the section length): the renderer builds each window from one
-    section of pre-roll, so a note that began two sections earlier would be silent there. Inaudible with legato."""
-    out, pos = [], F(0)
-    for tok in line.split():
-        t, d = tok.split(":")
-        d = F(d)
-        while d > 0:
-            step = min(d, every - pos % every)
-            out.append((t, step)); pos += step; d -= step
-    return out
 
 
 def build():
@@ -53,11 +40,11 @@ def build():
     b.line("lead2", SN_MEL, human=1)
     b.line("bass", two_feel(SN_PROG, meter=3))
     b.line("bellL", "r:9 Eb6:0.5 Bb5:0.5 C6:2 r:60", human=1)   # the snow motif once (the seam from Region 9)
-    b.line("atmos", resplit(SN_HALO, 12), inst="r10_halo")
+    b.line("atmos", SN_HALO, inst="r10_halo")
     b.line("vib", "r:48 Eb6:2 Eb6:1 Gb6:1.5 Eb6:0.5 C6:1 Db6:3 F6:3 r:12", human=1)
     b.dyn("lead2", (0, 8), (8, 10), (16, 9), (20, 12), (24, 7)).dyn(PADS, (0, 4), (12, 8), (20, 10), (24, 5))
     b.dyn(["pluckL2", "pluckR1"], (0, 9), (12, 8), (20, 10), (24, 6)).dyn("vib", (16, 6), (20, 9), (24, 6))
-    b.dyn(["keysL1", "keysR1"], (0, 5), (20, 8), (24, 5)).dyn("atmos", (8, 5), (20, 8), (24, 5))
+    b.dyn(["keysL1", "keysR1"], (0, 5), (20, 8), (24, 5)).dyn("atmos", (0, 6))   # legato: one level (a rise under a held gate would silence it)
 
     # Jingle Bells again, the melody passed between instruments: first half on the brass (right), second half on
     # the lead (centre), with a guide-tone counter-melody on the voice and the sparkle and ostinato layers.
@@ -99,6 +86,6 @@ def build():
     b.line("bellR", "r:22 Ab5:0.5 Bb5:0.5 C6:9", human=1)
     b.line("bass", OUTRO_BASS, inst="r10_deep")
     b.line("spare", "r:16 Db6:2 C6:1.5 Bb5:0.5 Ab5:4 r:8", inst="r10_air")
-    b.line("atmos", resplit("r:4 Ab6:24 r:4", 8), inst="r10_halo")
+    b.line("atmos", "r:4 Ab6:24 r:4", inst="r10_halo")
     b.dyn(KEYS, (0, 8), (8, 6)).dyn(PADS, (0, 6), (8, 2)).dyn("bass", (0, 8), (6, 7), (8, 5))
-    b.dyn("spare", (4, 5)).dyn("atmos", (1, 4), (5, 6), (8, 3))
+    b.dyn("spare", (4, 5)).dyn("atmos", (0, 5))

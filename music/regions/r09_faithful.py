@@ -9,7 +9,7 @@ from kit import *  # noqa: F401,F403
 from kit import F, P, KEYS, PADS, st, to_abs, from_abs, parse_line, octave, transpose, split_at  # noqa: F401
 from kit import bass_of  # noqa: F401
 
-from r08_gloria import interlock, later, pslice, fresh, pads_i, ring, resplit, _Capture  # noqa: F401  (also defines r08_flute)
+from r08_gloria import interlock, later, pslice, fresh, pads_i, ring, _Capture  # noqa: F401  (also defines r08_flute)
 
 # Material: public-domain carols in A-flat, quarter note = 1 beat.
 
@@ -111,7 +111,7 @@ INSTRUMENTS["r09_celesta"] = {
     "wavetable": [{"note": "+12", "frames": 1}, {"note": "+0", "frames": 1}, {"note": "+12", "frames": 1}, {"note": "+0"}],
 }
 INSTRUMENTS["r09_deep"] = {
-    "waveform": "triangle", "adsr": [5, 0, 15, 10], "legato": True, "hard_restart": {"frames": 2, "test": True},
+    "waveform": "triangle", "adsr": [5, 0, 15, 10], "hard_restart": {"frames": 2, "test": True},
     "filtertable": [{"cutoff": "1200Hz", "resonance": 2, "type": "lowpass"}],
 }
 
@@ -180,7 +180,7 @@ def build():
     tl, tr = "Eb4:6 r:6 Eb4:6 r:6", "r:6 Bb3:6 r:6 Bb3:6"
     ring(b, "bellL", tl, "r09_toll", semis=16)
     ring(b, "bellR", tr, "r09_toll", semis=16)
-    b.line("bass", resplit("r:2 Eb2:22", 8), inst="r09_deep")
+    b.line("bass", "r:2 Eb2:22", inst="r09_deep")
     b.line("brass", "r:12 Eb4:2 Bb3:1 Eb4:1 F4:2 Bb3:2 r:4", human=1)
     choirs(b, TOLL_PROG, "-LR")
     b.fcurve("sid1", (2, -100), (6, 100)).fcurve("sid5", (2, -150), (6, 100))
@@ -198,8 +198,8 @@ def build():
     b.fcurve("sid1", (0, 0), (4, 150), (8, 100), (13, 0)).fcurve("sid5", (0, 0), (4, 100), (8, 200), (13, 0))
     b.fcurve("sid8", (7, -100), (9, 100), (13, -100))
     b.dyn("wind", (0, 8), (2, 10), (4, 9), (6, 10), (8, 9), (10, 11), (13, 8)).dyn("brass", (1, 6), (5, 8), (8, 7), (11, 8), (13, 6))
-    b.dyn("bass", (0, 7), (5, 8), (8, 9), (13, 7)).dyn(KEYS, (0, 5), (4, 7), (8, 8), (11, 8), (13, 5))
-    b.dyn(PADS, (7, 3), (9, 6), (12, 6), (13, 3))
+    b.dyn("bass", (0, 7), (5, 8), (8, 9), (13, 7)).dyn(KEYS, (0, 7))
+    b.dyn(PADS, (0, 5), (12, 5), (13, 4))   # legato strings: never louder inside a phrase (see NOTES)
 
     # Away in a Manger, a true duo: vibraphone and one nylon guitar (low note on 1, chord tones on 2 and 3), with
     # a plucked bass note on each downbeat. Two bars of guitar alone come first.
@@ -222,7 +222,7 @@ def build():
     b.fcurve("sid8", (9, -150), (15, 50), (21, -100))
     b.line("bass", downbeats(MANGER_PROG2), inst="r09_pizz")
     b.dyn("lead2", (0, 8), (4, 10), (8, 9), (12, 10), (17, 7)).dyn("wind", (1, 6), (5, 7), (9, 7), (13, 8), (17, 9), (21, 7))
-    b.dyn(["bellL", "bellR"], (5, 8), (13, 12), (21, 8)).dyn(PADS, (9, 2), (15, 5), (21, 3)).dyn("bass", (0, 6), (21, 6))
+    b.dyn(["bellL", "bellR"], (5, 8), (13, 12), (21, 8)).dyn(PADS, (0, 4), (19, 4), (21, 3)).dyn("bass", (0, 6), (21, 6))
 
     # Fugato on "O come, all ye faithful". Four real parts and nothing else: cello, horn, reed, lead.
     b = P.block("r09-fugato", 10)
@@ -259,7 +259,7 @@ def build():
     b.fcurve("sid1", (9, 100), (13, 200)).fcurve("sid5", (9, 150), (13, 200)).fcurve("sid8", (3, -100), (9, 100), (12, 250), (13, 100))
     b.dyn("wind", (0, 8), (3, 9), (5, 8), (9, 9), (13, 8)).dyn("brass", (3, 7), (5, 8), (9, 9), (13, 8))
     b.dyn("lead", (5, 9), (8, 9), (9, 10), (12, 11), (13, 9)).dyn("bass", (0, 7), (5, 9), (9, 10), (13, 9))
-    b.dyn(PADS, (3, 3), (5, 5), (9, 7), (12, 8), (13, 6)).dyn(KEYS, (9, 6), (12, 8), (13, 6))
+    b.dyn(PADS, (0, 4), (5, 4), (6, 7), (12, 7), (13, 6)).dyn(KEYS, (9, 6), (12, 8), (13, 6))
     b.dyn(["pluckL2", "pluckR2"], (9, 8)).dyn("spare", (9, 5), (12, 6), (13, 4))
 
     # Outro: quiet. The horn says the fugue subject once more at half speed over the returning shimmer; then
