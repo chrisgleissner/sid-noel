@@ -69,6 +69,9 @@ INSTRUMENTS["r06_shawm"] = {      # waits' shawm: combined sawtooth+pulse wavefo
     "vibrato": {"depth": 0.08, "rate": 5, "delay": 20, "fade": 30},
     "filtertable": [{"cutoff": "1400Hz", "resonance": 5, "type": "lowpass"}],
 }
+# Pads are not legato here: a held legato note goes silent when its sustain level rises (SID envelope).
+INSTRUMENTS["r06_pad"] = {k: v for k, v in INSTRUMENTS["pwmpad"].items() if k != "legato"}
+INSTRUMENTS["r06_strings"] = {k: v for k, v in INSTRUMENTS["strings"].items() if k != "legato"}
 INSTRUMENTS["r06_wind"] = {       # winter wind outside: low noise, slow swell (socket SID 10 only, optional)
     "waveform": "noise", "adsr": [12, 0, 8, 12],
 }
@@ -115,6 +118,7 @@ def build():
     arp_keys(b, "r:8 Eb69:8 Abmaj9/Eb:4 Eb69:4", n=3, lo="Eb5", hi="Bb6", speeds=(4, 3), roles=("keysL3", "keysR3"),
              key="halo6")
     pads(b, "r:16 Abmaj9/Eb:4 Eb69:4", lo="D3", hi="D4")
+    reinst(b, PADS, "r06_pad")
     b.line("bass", "Eb1:16 Eb1:8", inst="r06_deepbass")
     b.line("atmos", "G3:12 r:12", inst="r06_wind")
     b.fcurve("sid1", (0, -200), (6, -50)).fcurve("sid5", (0, -200), (6, -50)).fcurve("sid8", (4, -250), (6, -100))
@@ -134,6 +138,7 @@ def build():
     mel = [horn, voice, vib, clar]
     b = P.block("rest-ye", 20)
     pads(b, GRY_PROG_A, lo="D3", hi="D4", against=mel)
+    reinst(b, PADS, "r06_pad")
     arp_keys(b, "r:20 " + " ".join(GRY_PROG_A.split()[5:]), n=3, lo="Eb5", hi="Bb6", speeds=(4, 3), against=[vib],
              min_beats=2)
     b.line("brass", horn, human=1)
@@ -170,6 +175,7 @@ def build():
     clar = "r:12 Eb4:1 D4:1 C4:2 r:2 Eb4:0.5 D4:0.5 C4:1 D4:6 r:2"
     b = P.block("tidings", 7)
     pads(b, IL, lo="G3", hi="G4", against=[vib, clar])
+    reinst(b, PADS, "r06_pad")
     b.line("vib", vib, human=1)
     b.line("wind", clar, human=1)
     b.line("bass", "Eb1:7 D1:1 C1:4 Ab1:4 F1:4 G1:8", inst="r06_deepbass")
@@ -199,7 +205,7 @@ def build():
     mel = [lead, horn, clar, vib]
     b = P.block("rest-ye2", 22)
     pads(b, "r:32 " + GRY_PROG_B, lo="Eb3", hi="Eb4", against=mel)
-    reinst(b, PADS, "strings")
+    reinst(b, PADS, "r06_strings")
     arp_keys(b, "r:48 " + " ".join(GRY_PROG_B.split()[6:]), n=3, lo="C6", hi="C7", speeds=(2, 3), against=[lead],
              min_beats=2)
     b.line("bass", bass)
@@ -226,6 +232,7 @@ def build():
     b = P.block("ships2", 10, meter=M68, seg=4)
     rolling(b, TS_PROG_CF, against=[TS + " r:6", horn])
     pads(b, "r:12 " + " ".join(TS_PROG_CF.split()[5:]), lo="Eb3", hi="Eb4", against=[TS + " r:6", horn])
+    reinst(b, PADS, "r06_pad")
     b.line("wind", shawm, human=1)
     b.line("brass", horn, human=1)
     b.line("bass", "G1:4.5 Ab1:1.5 G1:3 G1:3 F1:3 Eb1:6 D1:1.5 C1:7.5", inst="r06_deepbass")
@@ -244,6 +251,7 @@ def build():
     voice = "r:18 G4:1.5 Ab4:1.5 Bb4:1.5 C5:1.5 G4:3 F4:1.5 Eb4:1.5 D4:6 C4:3 B3:3 Bb3:6 r:6"
     b = P.block("home6", 18, meter=M68, seg=4)
     pads(b, HOME, lo="G3", hi="G4", against=[voice])
+    reinst(b, PADS, "r06_pad")
     rolling(b, " ".join(HOME.split()[:8]) + " r:30", against=[voice])
     b.line("bellL", bell_l, human=1)
     b.line("bellR", bell_r, human=1)

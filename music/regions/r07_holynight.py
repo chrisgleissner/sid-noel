@@ -24,6 +24,7 @@ OHN_REFRAIN = (
     "E5:2 D5:1.75 G4:0.25 C5:3 B4:0.75 A4:0.25 G4:3 A4:0.75 G4:0.25 G4:3.75 C5:0.25 "
     "D5:3.75 G4:0.25 E5:3 D5:0.75 D5:0.25 C5:2 B4:0.75 B4:0.25 C5:0.75 D5:0.25 C5:4")
 
+HALO = ("keysL3", "keysR1")   # arpeggio halo; voice 1 (keysL1) stays silent, see NOTES-r07.md
 M = "6/8"   # one bar = two dotted-quarter pulses = three beats
 
 
@@ -66,10 +67,14 @@ INSTRUMENTS["r07_sync"] = {       # hard-synced sawtooth: its own pitch only cha
     "filtertable": [{"cutoff": "1500Hz", "resonance": 7, "type": "lowpass"}],
 }
 INSTRUMENTS["r07_strings"] = {    # string section for the climax: brighter and more resonant than "strings"
-    "waveform": "sawtooth", "adsr": [9, 8, 12, 10], "legato": True, "hard_restart": {"frames": 0},
+    "waveform": "sawtooth", "adsr": [9, 8, 12, 10], "hard_restart": {"frames": 0},
     "vibrato": {"depth": 0.08, "rate": 4.6, "delay": 30, "fade": 60},
     "filtertable": [{"cutoff": "1200Hz", "resonance": 8, "type": "lowpass"}],
 }
+
+# Pads are not legato here: a held legato note goes silent when its sustain level rises (SID envelope), so every
+# chord is bowed again and takes the level of its own attack.
+INSTRUMENTS["r07_pad"] = {k: v for k, v in INSTRUMENTS["pwmpad"].items() if k != "legato"}
 
 # Harmony. The verse keeps Adam's functions (real dominants, the turn to E minor through B7b9); the refrain
 # starts on vi as in the original. The first refrain ends deceptively on A minor, where the fugato begins.
@@ -174,6 +179,7 @@ def build():
     piano(b, VERSE_PROG, against=[VERSE, clar, horn], sparse={0, 1, 2, 3, 4},
           lh_over={9: "E3:2.5 E3:0.5", 10: "G3:3"})
     pads(b, PADS_V, lo="D3", hi="D4", against=[VERSE, clar, horn])
+    reinst(b, PADS, "r07_pad")
     b.line("lead2", VERSE, human=1)
     b.line("wind", clar, human=1)
     b.line("brass", horn, human=1)
@@ -190,6 +196,7 @@ def build():
     b = P.block("refrain", 24, meter=M, seg=4)
     piano(b, REF1_PROG, against=[REFRAIN], flow=True, lo="E3", hi="G4")
     pads(b, PADS_R, lo="E3", hi="E4", against=[REFRAIN])
+    reinst(b, PADS, "r07_pad")
     b.line("lead2", REFRAIN, human=1)
     b.line("bass", "r:24 G1:6 C2:3 A1:3 G1:6 C2:3 A1:3 G1:6 C2:3 F1:3 G1:6 A1:6", inst="r07_cbass")
     b.fcurve("sid1", (0, 0), (18, 150), (24, 0)).fcurve("sid5", (0, 0), (18, 150), (24, 0))
@@ -215,7 +222,7 @@ def build():
     b = P.block("fugato", 14, meter=M, seg=4)
     pads(b, FUG_PADS, lo="G3", hi="G4", against=[wind, brass, voice])
     reinst(b, PADS, "r07_strings")
-    arp_keys(b, "r:36 G7b9:6", n=3, lo="G5", hi="G6", speeds=(2, 3), against=[wind])
+    arp_keys(b, "r:36 G7b9:6", n=3, lo="G5", hi="G6", speeds=(2, 3), against=[wind], roles=HALO)
     b.line("wind", wind, human=1)
     b.line("brass", brass, human=1)
     b.line("lead2", voice, human=1)
@@ -223,7 +230,7 @@ def build():
     b.fcurve("sid8", (8, -200), (14, 150)).fcurve("sid5", (12, 100), (14, 150)).fcurve("sid1", (12, 100), (14, 150))
     b.dyn("wind", (0, 8), (4, 8), (8, 9), (14, 11)).dyn("brass", (2, 8), (8, 9), (14, 11))
     b.dyn("lead2", (4, 8), (8, 9), (14, 11)).dyn("bass", (6, 10), (8, 9), (14, 12))
-    b.dyn(PADS, (8, 3), (14, 9)).dyn(["keysL1", "keysR1"], (12, 6), (14, 9))
+    b.dyn(PADS, (8, 3), (14, 9)).dyn(HALO, (12, 6), (14, 9))
 
     # ---------------------------------------------------------------------------------------------------------
     # "Fall on your knees" in E-flat, the peak of the cycle. The lead sings in octave 5 and takes the optional
@@ -232,7 +239,8 @@ def build():
     # double bass an octave below everything, two string desks left and right holding an inverted pedal. Under
     # the top note the clarinet voice turns into a hard-synced sawtooth whose vowel opens while the note holds.
     knees = transpose(REFRAIN, 3)
-    lead = bars(knees, 0, 18) + " Bb5:4.5 F5:1 F5:0.5 " + bars(knees, 20, 24)
+    # the last note ends 1.5 beats early so that both echoes of the lead finish inside the block
+    lead = bars(knees, 0, 18) + " Bb5:4.5 F5:1 F5:0.5 " + bars(knees, 20, 22) + " Eb5:4.5 r:1.5"
     horn = J("C4:1 Eb4:0.5 G4:1.5", "F4:1.5 Eb4:1.5", "D4:1 F4:0.5 G4:1.5", "G4:1.5 E4:1.5", "Ab4:1.5 G4:1 F4:0.5",
              "Eb4:3", "G3:1 C4:0.5 Eb4:1 G4:0.5", "F4:1.5 G4:1 A4:0.5", "Bb4:1 Ab4:0.5 G4:1.5", "F4:1.5 Ab4:1.5",
              "G4:1.5 F4:1 Eb4:0.5", "C4:3", "Bb3:1 C4:0.5 Eb4:1.5", "Ab4:3", "G4:1 F4:0.5 Eb4:1 C4:0.5", "B3:3",
@@ -244,7 +252,7 @@ def build():
               "C5:1.5 Eb5:1.5", "D5:3") + " " + sweep + " Eb5:1.5 "
             + J("Bb4:1.5 C5:1.5", "Bb4:3", "Bb4:1.5 C5:1.5", "Bb4:3"))
     b = P.block("knees", 24, meter=M, seg=4)
-    arp_keys(b, K_PROG, n=3, lo="G5", hi="G6", speeds=(2, 3), against=[lead], min_beats=3)
+    arp_keys(b, K_PROG, n=3, lo="G5", hi="G6", speeds=(2, 3), against=[lead], min_beats=3, roles=HALO)
     pads(b, K_PROG, lo="Eb3", hi="Bb4", against=[lead, horn, alto.replace("@r07_sync", "")])
     reinst(b, PADS, "r07_strings")
     piano(b, K_PROG, roles=("pluckL2", "pluckR1"), inst="nylon", lo="Eb3", hi="Ab4", against=[lead, horn],
@@ -253,7 +261,7 @@ def build():
     b.line("brass", horn, human=1)
     b.line("wind", alto, human=1)
     b.line("bellL", "r:54 Eb5:4.5 r:13.5", inst="r07_carrier")
-    b.line("atmos", "r:48 F5:6 Bb5:4.5 r:13.5")
+    b.line("atmos", "r:48 F5:6 Bb5:4.5 r:13.5", inst="r07_pad")
     b.line("bass", "C2:3 Ab1:3 G1:3 C2:3 F1:3 Eb1:3 C2:3 A1:3 Bb1:6 C2:3 Ab1:3 Bb1:6 G1:3 Ab1:3 Bb1:6 Eb1:6 "
                    "Bb1:6 Eb1:6", inst="r07_cbass")
     b.fcurve("sid1", (0, 150), (16, 150), (20, 300), (24, 150)).fcurve("sid5", (0, 150), (16, 150), (20, 300), (24, 150))
@@ -263,8 +271,8 @@ def build():
     b.dyn("brass", (0, 11), (8, 12), (12, 10), (16, 12), (18, 13), (24, 10))
     b.dyn("wind", (0, 10), (8, 11), (12, 9), (16, 11), (18, 12), (20, 11), (24, 9))
     b.dyn(PADS, (0, 10), (8, 12), (12, 9), (16, 12), (18, 14), (22, 12), (24, 9))
-    b.dyn(["keysL1", "keysR1"], (0, 9), (12, 8), (18, 12), (24, 8))
-    b.dyn(["pluckL2", "pluckR1"], (0, 8), (12, 7), (18, 10), (24, 7)).dyn("atmos", (16, 6), (18, 9))
+    b.dyn(HALO, (0, 9), (12, 8), (18, 12), (24, 8))
+    b.dyn(["pluckL2", "pluckR1"], (0, 8), (12, 7), (18, 10), (24, 7)).dyn("atmos", (16, 8))
     b.dyn("bass", (0, 12), (12, 11), (18, 15), (24, 11))
 
     # ---------------------------------------------------------------------------------------------------------
@@ -278,6 +286,7 @@ def build():
     horn = J("r:3", "r:3", "G3:2.5 F3:0.5", "Eb3:3", "r:3", "Eb3:2.5 D3:0.5", "C3:3") + " r:21"
     b = P.block("hn-coda", 14, meter=M, seg=4)
     pads(b, CODA, lo="Eb3", hi="Eb4", against=[vib, voice, horn])
+    reinst(b, PADS, "r07_pad")
     piano(b, "r:21 " + "Dbmaj7#11:3 " * 4 + "C13sus4:3 " * 3, against=[vib], sparse={12, 13})
     b.line("vib", vib, human=1)
     b.line("lead2", voice, human=1)
