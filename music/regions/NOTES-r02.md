@@ -30,7 +30,7 @@ register is kept free of arpeggios and guitars, so the written lines can be hear
 
 | SID | Voices | Job |
 | --- | --- | --- |
-| 1 (left) | keysL1, keysL3 (keysL2 is the kit's echo of the lead) | Left harp: slow chord arpeggio, octaves 4-6 (wenceslas lines 3-4, quodlibet a' to a''). Silent in ground, fugato, prelude, coda. |
+| 1 (left) | keysL1, keysL3 (keysL2 is the kit's echo of the lead) | Left harp: slow chord arpeggio, octaves 4-6 (wenceslas lines 3-4 on both voices; quodlibet a' to a'' on keysL3 with a soft inner pedal A-flat 4 / B-flat 4 on keysL1). Silent in ground, fugato, prelude, coda. |
 | 5 (right) | keysR1, keysR3 (keysR2 echo) | Right harp, a different voicing, register and speed from SID 1: one voice in tannenbaum A2-B, fast high arpeggio in the tutti only. |
 | 2 (left) | wind | Clarinet: Wenceslas tune, canon leader, counter-lines, fugue answer and countersubject, stretto entry; flute (`r02_flute`) in the quodlibet (Tannenbaum, Wenceslas inverted, descant). |
 | 6 (right) | brass | Flugelhorn: Wenceslas lines 3-4, tenor line in Tannenbaum B, third fugue entry, Wenceslas waltz in the quodlibet. |
@@ -101,6 +101,19 @@ Correction in this pass: bar 1 was "Ab(3/4) Ab(1/4) Ab(1) Bb(1)". The second "O"
   above B5 and makes the SIDWave compiler fail. The local flute uses a fixed chiff pitch.
 - Bass level: the first render had 61 % of its energy below 80 Hz and the preview normalised everything else
   down. The bass levels were reduced by a third (dyn 7-10).
+- Strings are not legato. A legato voice whose level rises while its gate is held goes silent (coordinator's
+  finding; the first renders had the strings dead for more than half of their notes). `r02_warm` now re-attacks
+  on every chord with its slow attack.
+- Renderer constraints found in this pass:
+  - A SID's filter-owner voice (keysL1, keysR1, padL1) has to sound in every render window in which other voices
+    of that SID sound; otherwise the player never routes them through the filter and the fidelity gate counts
+    routing errors. In the quodlibet keysL1 therefore holds a soft pedal.
+  - The left harp on keysL1 came out with wrong pitches in the tutti's window in every context the renderer
+    tried (three variants tested in isolation: two voices, one voice, unmerged chords). On keysL3 it verifies.
+    I did not find the cause in the player.
+  - Socket SID 10 has no filter owner, so `atmos` uses `r02_air` (kit's `pwmpad` without its filter table).
+  - Notes held to the last frame of the region wrap into frame 0 of a standalone render and fail the gate, so
+    the last bass, string and vibraphone notes end a quarter beat early.
 
 ## Known weaknesses
 

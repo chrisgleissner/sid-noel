@@ -22,7 +22,7 @@ by step is the climax of the region.
 | r03-dawn | 8 (3/4) | 24 | High divisi strings (A4 to G6) and the right harp alone for two bars; bass and left harp from bar 3. A solo violin plays the Noel incipit A G F in long notes. |
 | noel | 25 (3/4) | 75 | Verse phrase 1: solo flute over quiet strings (bass from bar 5). Phrase 2: flugelhorn (right) with a written clarinet counter-line (left) that starts above the tune and crosses it. Refrain: solo violin (centre, echoes on SIDs 1 and 5), clarinet inner line, strings, both harps. |
 | hark | 20 (4/4) | 80 | Bars 1-8: four-part fugal exposition on bars 1-2 of the tune: subject in the string basses, answer on the clarinet, subject on the flugelhorn, answer on the voice; countersubject in eighths. Bars 9-12 and 13-16: woodwind choir (left) answered by brass choir (right), three real parts each. Bars 17-20: tutti (see below). |
-| noel2 | 21 (3/4) | 63 | Verse in D-flat major (a major third down; F is the common tone): flute high over divisi strings, nothing else. The last F is held while the harmony turns to C9sus4. Refrain: canon at the octave two bars apart (solo violin above; flugelhorn and cello below) over a bass descending F E D D B-flat A G; harps, full strings and a pedal C on SID 10 join. The violin adds four free notes over the follower's last phrase. Two-bar plagal close, the incipit on flute then vibraphone. |
+| noel2 | 21 (3/4) | 63 | Verse in D-flat major (a major third down; F is the common tone): flute high over divisi strings, nothing else until the harps enter very softly in the last bar. The last F is held while the harmony turns to C9sus4. Refrain: canon at the octave two bars apart (solo violin above; flugelhorn and cello below) over a bass descending F E D D B-flat A G; the harps grow, full strings and a pedal C on SID 10 join. The violin adds four free notes over the follower's last phrase. Two-bar plagal close, the incipit on flute then vibraphone. |
 | hark2 | 12 (4/4) | 48 | Bars 1-4 of Hark from the woodwind choir, bars 5-8 from the brass choir, quiet, over a contrabass. Bars 9-12 ("Hark! the herald angels sing, glory to the new-born King"): the tune in the strings, with E-flat maj7 under "sing"; a two-note sigh from the clarinet and from the horn. |
 | noel-coda | 11 (4/4) | 44 | Two ring-modulated bells toll F (left) and C (right). Noel incipit on flute, then vibraphone; Hark's rising fourth on the horn; "the King of Israel" on the clarinet. Strings alone on E-flat maj9/F, F13sus4, F13; a solo flute plays the snow motif in B-flat. |
 
@@ -93,6 +93,11 @@ Hark! The Herald Angels Sing (`HARK_1` to `HARK_5`, unchanged from the first ver
   these silent notes like any other, so one of the reported clashes (pluckL1 A5 against the flute's B-flat 5) is
   not audible. A hidden `source_note` would have failed the renderer's score check.
 - Regions 2 and 3 share `place`, `strings` and `harp` from `r02_hearth.py`.
+- Strings are not legato (a legato voice goes silent when its level rises while the gate is held).
+- Renderer constraints (see NOTES-r02.md): the filter-owner voice of a SID sounds wherever that SID sounds. So
+  both harps start with the canon, the right harp starts one bar before the violin in the first refrain, and
+  padL1 carries the lowest string part in the tutti after its fugue subject. `atmos` uses `r03_air` (no filter
+  table). The last flute and string notes end a quarter beat before the region's end.
 
 ## Known weaknesses
 
