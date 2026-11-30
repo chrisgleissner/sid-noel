@@ -65,12 +65,12 @@ CELL = {"C": "C7:1 D7:0.5 C7:0.5 Bb6:0.5 A6:0.5", "A": "A6:1 Bb6:0.5 A6:0.5 G6:0
 MID_DESCANT = " ".join(CELL[c] for c in "-CA-CCAGC---GCAGC")   # bars 0..16
 
 SPHERE_PROG = "Fadd9:8 Bbmaj9#11/F:8 Fmaj9:8 Fadd9:8"
-REF_PROG = "F69:4 Gm9:2 C9:2 Fmaj7/A:2 Bb69:2 C9sus4:2 C9:2 Dm7:1 Gm7:1 Fadd9/A:1 Bb69:1 F69/C:2 C9:2"       # refrain, 24
+REF_PROG = "F69:4 Gm9:2 C9:2 Fmaj9:2 Gm7:2 C9sus4:2 C9:2 Dm7:1 Cadd9:1 Fadd9/A:1 Gm7:1 F69/C:2 C9:2"       # refrain, 24
 # The refrain over a chromatically falling bass (F E Eb D Db C), ending deceptively on bVI.
 REF_PROG2 = "Fmaj9:2 C9/E:2 Ebmaj9:2 Bb69/D:2 Dbmaj7#5:2 C13sus4:4 C13:2 Dm7:2 Bb69:2 F69/C:2 C9:2 Dbmaj7:4"
 INTER_PROG = "Dm9:6 Bbmaj9:6 Gm9:6 C9sus4:6"
-VERSE_PROG2 = "Bbmaj9:2 Fmaj9/A:2 Gm9:1 C13sus4:1 Fmaj9:2 Dm9:2 Bbmaj9:2 Gm9:1 C13sus4:1 F69:2"
-CANON_PROG = ("F69:2 Dm9:2 Gm7:2 C13:2 Fmaj9/A:2 Bb69:2 C9:2 C13sus4:2 Dm7:1 Gm7:1 Fadd9/A:1 Bb69:1 F69/C:2 C13:2 "
+VERSE_PROG2 = "Dm9:2 Fmaj9/A:2 Gm9:1 C13sus4:1 Fmaj9:2 Dm9:2 Fmaj9/C:2 Gm9:1 C13sus4:1 F69:2"
+CANON_PROG = ("F69:2 Dm9:2 Gm7:2 C13:2 Fmaj9:2 Bb69/D:2 C9:2 C13sus4:2 Dm7:1 Cadd9/E:1 Fadd9:1 Gm7:1 F69/C:2 C13:2 "
               "Db69:2 Ebadd9:2")                                                                    # 28
 TAG_PROG = "Fadd9:2 Dm7:1 Bb69:1 F69/C:2 Bbm6:2 Fadd9:4"                                                    # 12
 OUTRO_PROG = "Fmaj9:4 Dm9:4 Bb69:4 Gm9:4 Dbmaj9:4 Dbmaj9#11:4 Eb13sus4:4 Eb13:4"   # bVI of F = IV of A-flat, V of A-flat
@@ -309,7 +309,7 @@ def build():
     gl, gr = interlock(ANG_REF2, k=1)
     ring(b, "bellL", [("r", F(24))] + gl, GL)
     ring(b, "bellR", [("r", F(24))] + gr, GL)
-    b.line("bass", "F1:4 G1:2 C2:2 A1:2 Bb1:2 C2:4 D2:1 G1:1 A1:1 Bb1:1 C2:4 "
+    b.line("bass", "F1:4 G1:2 C2:2 F1:2 G1:2 C2:4 D2:1 C2:1 A1:1 G1:1 C2:4 "
                    "F2:2 E2:2 Eb2:2 D2:2 Db2:2 C2:6 D2:2 Bb1:2 C2:4 Db2:4", inst=DEEP)
     b.line("atmos", "r:24 A6:4 G6:2 A6:10 G6:4 A6:2 G6:2 Ab6:4", inst="r08_halo")   # a held tone above the falling bass
     b.dyn("lead", (0, 9), (2, 10), (4, 9), (6, 8)).dyn("brass", (0, 6), (3, 8), (6, 6)).dyn("wind", (0, 7), (1, 5))
@@ -375,7 +375,7 @@ def build():
     exc_deo = octave(ANG_EXC + " A4:2 G4:2 F4:4", 1)
     lead_line = "r:16 " + ref2 + " r:12"
     fl_line = ("C6:2 A5:1 G5:1 G5:1 F5:1 C6:2 D6:1 E6:1 F6:2 D6:1 C6:1 A5:2 "       # descant over the verse
-               "r:2 " + ANG_ANSWER + " r:10 " + exc_deo)
+               "r:2 " + " ".join(ANG_ANSWER.split()[:-1]) + " F4:1 r:11 " + exc_deo)
     prog = VERSE_PROG2 + " " + CANON_PROG + " " + TAG_PROG
     arp_keys(b, VERSE_PROG2 + " " + CANON_PROG + " r:12", n=3, lo="F5", hi="C7", speeds=(4, 6),
              against=[lead_line, fl_line])
@@ -383,7 +383,7 @@ def build():
     b.fcurve("sid5", (0, 300), (2, 0), (4, 300), (6, 0), (8, 300), (10, 0), (14, 0))
     b.fcurve("sid8", (0, 0), (9, 300), (11, 100), (14, -100))
     pads(b, prog, lo="A3", hi="A4", against=[lead_line, fl_line])
-    b.line("brass", ANG_VERSE + " A3:2 A3:2 Bb3:2 Bb3:2 C4:2 D4:2 E4:2 F4:2 A4:1 G4:1 F4:1 D4:1 C4:2 Bb3:2 Ab3:2 G3:2 r:12",
+    b.line("brass", ANG_VERSE + " C4:4 Bb3:4 C4:2 G3:2 G3:2 Bb3:2 A4:1 G4:1 F4:1 D4:1 C4:2 Bb3:2 Ab3:2 G3:2 r:12",
            human=1)
     b.line("lead", lead_line, human=1)
     b.line("wind", fl_line, inst=FL, human=1)
@@ -391,8 +391,8 @@ def build():
     gl, gr = interlock("r:40 F6:1 Ab6:1 G6:1 Bb6:1 r:8 A6:2 G6:2", ring=1)
     ring(b, "bellL", gl, GL)
     ring(b, "bellR", gr, GL)
-    b.line("bass", "Bb1:2 A1:2 G1:1 C2:1 F1:2 D2:2 Bb1:2 G1:1 C2:1 F1:2 "
-                   "F1:2 D2:2 G1:2 C2:2 A1:2 Bb1:2 C2:4 D2:1 G1:1 A1:1 Bb1:1 C2:4 Db2:2 Eb2:2 "
+    b.line("bass", "D2:2 A1:2 G1:1 C2:1 F1:2 D2:2 C2:2 G1:1 C2:1 F1:2 "
+                   "F1:2 D2:2 G1:2 C2:2 F1:2 D2:2 C2:4 D2:1 E2:1 F2:1 G2:1 C2:4 Db2:2 Eb2:2 "
                    "F1:2 D2:1 Bb1:1 C2:2 Bb1:2 F1:4", inst=DEEP)
     b.line("atmos", "r:16 C7:8 A6:2 G6:6 F6:4 C7:4 Ab6:2 Bb6:2 r:12", inst="r08_halo")
     b.dyn("brass", (0, 9), (2, 10), (4, 8), (6, 6), (9, 8), (11, 6)).dyn("wind", (0, 7), (3, 9), (4, 8), (8, 9), (11, 8), (12, 9), (14, 7))

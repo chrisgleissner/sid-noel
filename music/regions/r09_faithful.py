@@ -77,18 +77,18 @@ FUGA_SOP = "r:24 Eb6:2 Ab5:1 Eb6:1 F6:2 Bb5:2 Ab5:2 Eb5:1 Ab5:1 Bb5:2 Eb5:2"
 # through a minor subdominant (Dbm/Fb) and a 4-3 suspension over the dominant.
 CH_TUNE = "r:2 Eb4:1 Ab4:1 " + A_REF1 + " " + A_REF3 + " Ab4:2 Bb4:1 C5:1 " + A_REF3 + " Ab4:4"        # 52 beats
 CH_SOP = "r:20 " + octave(A_REF3 + " Ab4:2 Bb4:1 C5:1 " + A_REF3 + " Ab4:4", 1)
-CH_ALTO = ("Ab4:1 Ab4:1 F4:1 Eb4:1 Eb4:2 C4:1 Db4:1 C4:2 Db4:2 C4:2 Eb4:1 Eb4:1 "
-           "Ab4:1 Ab4:1 F4:1 Eb4:1 Eb4:2 Db4:1 E4:1 Eb4:2 Db4:2 C4:4")                                  # from beat 20
+CH_ALTO = ("Ab4:1 Ab4:1 F4:1 Eb4:1 Eb4:2 C4:1 F4:1 Eb4:2 Db4:2 C4:2 Eb4:1 Eb4:1 "
+           "F4:1 Eb4:1 Db4:1 Eb4:1 Eb4:2 Db4:1 Db4:1 Eb4:2 Db4:2 C4:4")                                  # from beat 20
 CH_TENOR = ("Ab3:1 Bb3:1 Ab3:1 F3:1 Ab3:2 Eb4:1 Eb4:1 "                                                 # from beat 12
-            "Db4:1 Eb4:1 Db4:1 Ab3:1 Bb3:2 Ab3:1 F3:1 Ab3:2 G3:1.5 Ab3:0.5 Ab3:2 Bb3:1 Ab3:1 "
-            "F4:1 Eb4:1 Db4:1 C4:1 C4:2 Ab3:1 Ab3:1 Ab3:3 G3:0.5 Ab3:0.5 Ab3:4")
+            "Db4:1 Eb4:1 Db4:1 Ab3:1 Bb3:2 Ab3:1 F3:1 Ab3:2 G3:1.5 Ab3:0.5 Ab3:2 G3:1 Ab3:1 "
+            "Ab3:1 Ab3:1 F3:1 C4:1 C4:2 Ab3:1 Ab3:1 Ab3:3 G3:0.5 Ab3:0.5 Ab3:4")
 CH_BASS = ("Eb2:4 Ab2:1 Eb2:1 Ab2:1 Eb2:1 Ab2:2 C3:2 Ab2:3 Db3:1 Ab2:2 G2:1 Ab2:1 "
-           "F2:1 Ab2:1 Bb2:1 C3:1 Eb3:2 F3:1 Bb2:1 Eb3:2 Eb2:2 F2:2 G2:1 Ab2:1 "
+           "F2:1 Ab2:1 Bb2:1 C3:1 Eb3:2 F3:1 Bb2:1 Eb3:2 Eb2:2 F2:2 Eb2:1 Ab2:1 "
            "Db3:1 Ab2:1 Bb2:1 C3:1 C3:2 F2:1 E2:1 Eb2:4 Ab2:4")
-CH_DESCANT = "r:36 Ab6:4 Eb6:2 Ab6:2 Eb6:2 Db6:2 Eb6:4"     # SID 10 only: a descant that exists with the socket SIDs
+CH_DESCANT = "r:36 Ab6:4 Eb6:2 Ab6:2 Eb6:8"     # SID 10 only: a descant that exists with the socket SIDs
 
 TOLL_PROG = "r:8 Eb9sus4:8 Eb7:8"
-OUTRO_PROG = "Abmaj9:4 Db69/Ab:4 Bbm9:4 Eb13:4 Abmaj9:4 Dbmaj9:4 Gbmaj9/Ab:4 Ab13sus4:4"   # Ab13sus4 = V of D-flat
+OUTRO_PROG = "Ab69:4 Db69/Ab:4 Bbm9:4 Eb13:4 Abmaj9:4 Dbmaj9:4 Gbmaj9/Ab:4 Ab13sus4:4"   # Ab13sus4 = V of D-flat
 
 # Region-local instruments.
 # Cello: a sawtooth through the bass SID's low-pass, bowed (it carries the fugue subject and the chorale bass).
@@ -253,7 +253,7 @@ def build():
     left, right = [(36, 38), (40, 42), (44, 46), (48, 52)], [(38, 40), (42, 44), (46, 48), (48, 52)]
     for role, part, spans in (("keysL1", ten, left), ("keysL3", alt, left), ("keysR1", ten, right), ("keysR3", alt, right)):
         b.line(role, windows("r:36 " + octave(part, 1), spans), inst="strings")
-    later(b, 36, arp_pair, "Db69:1 Abadd9:1 Bbm7:1 Abadd9/C:1 Cm7:2 Db69/F:2 Abadd9/Eb:2 Eb9sus4:2 Abadd9:4",
+    later(b, 36, arp_pair, "Db69:1 Abadd9:1 Bbm7:1 Abadd9/C:1 Cm7:2 Db69:1 Dbm6:1 Abadd9/Eb:2 Eb9sus4:2 Abadd9:4",
           roles=("pluckL2", "pluckR2"), lo="Ab2", hi="Eb4")
     b.line("spare", CH_DESCANT, inst=FL)
     b.fcurve("sid1", (9, 100), (13, 200)).fcurve("sid5", (9, 150), (13, 200)).fcurve("sid8", (3, -100), (9, 100), (12, 250), (13, 100))
