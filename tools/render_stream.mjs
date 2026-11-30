@@ -142,19 +142,33 @@ function framesWrites(trace, frame) {
 }
 
 
-// Registers of SIDs without a configured filter owner (sids.overrides.sidN.filter) are forced to the configured
+// Registers of SIDs without a configured filter owner (sids.overrides.sidN.filter), and whose voices ask for no
+// filter in the score (no filtertable, filter_mod or filter_env), are forced to the configured
 // values: cutoff 0, no routing or resonance, filter mode off, volume from the override. SIDWave's player writes
 // filter and volume registers for the socket SIDs 9 and 10 ($D455-$D458 for SID 9) that the score does not
 // configure (routing of gated voices through a filter, high-pass or 3-off bits, volume ramps), which changes the
 // sound of the optional sockets. The note data is unaffected, so those writes are removed from every trace and
 // the init state is overridden.
+/** True when the score can ask for a filter on a SID that has no filter owner (a voice of the SID uses an instrument
+ *  with a filtertable, or has filter_mod / filter_env). Such a SID's filter registers are the score's, not forced. */
+function sidUsesFilter(master, sid) {
+  const names = new Set(Object.entries(master.instruments ?? {}).filter(([, v]) => v?.filtertable).map(([k]) => k));
+  for (const v of master.voices ?? []) {
+    if (v.id < (sid - 1) * 3 + 1 || v.id > (sid - 1) * 3 + 3) continue;
+    const text = JSON.stringify(v);
+    if (text.includes("filter_mod") || text.includes("filter_env")) return true;
+    if (text.split(/[^A-Za-z0-9_]+/).some((t) => names.has(t))) return true;
+  }
+  return false;
+}
+
 function forcedRegisters(master) {
   const forced = new Int16Array(NREG).fill(-1);
   const ov = master.sids?.overrides;
   if (!ov) return forced;
   for (let i = 1; i <= BASES.length; i++) {
     const o = ov[`sid${i}`];
-    if (!o || o.filter) continue;
+    if (!o || o.filter || sidUsesFilter(master, i)) continue;
     const b = (i - 1) * 25;
     forced[b + 21] = 0; forced[b + 22] = 0; forced[b + 23] = 0;
     forced[b + 24] = (o.volume ?? 15) & 15;
@@ -180,6 +194,13 @@ function pythonBin() {
   if (process.env.PYTHON) return process.env.PYTHON;
   const venv = `${REPO}/.venv/bin/python`;
   return existsSync(venv) ? venv : "python3";
+}
+
+/** Number of entries before entry i whose notes are still sounding at its start (from the score oracle). */
+function tieNeeds(yamlPath, n) {
+  const r = spawnSync(pythonBin(), [`${REPO}/tools/render_fidelity.py`, "--tie-origins", "--yaml", yamlPath], { encoding: "utf8", maxBuffer: 1 << 26 });
+  if (r.status !== 0) { process.stderr.write(`warning: tie origins unavailable (${String(r.stderr).split("\n").filter(Boolean).pop()})\n`); return new Array(n).fill(0); }
+  return JSON.parse(r.stdout).map((origin, i) => i - origin);
 }
 
 /** Register file after each local frame lf0 .. lf1-1 of a trace (undelayed), as one flat array. */
@@ -247,11 +268,14 @@ function main() {
   const totalFrames = acc;
 
   const forced = forcedRegisters(master);
+  // Notes tied across section boundaries: the pre-roll must start at or before the entry where a note sounding at the
+  // window start began, or the player has nothing to continue and the tie is silent.
+  const needLen = tieNeeds(o.input, all.length);
   const retryLog = [];
   const traced = windows.map(([a, b], w) => {
     const pre = [], post = [];
     let pb = 0;
-    for (let i = a - 1; pb < o.preBars && (circular || i >= lo) && pre.length < all.length; i--) { pre.unshift(at(i)); pb += bars[at(i)]; }
+    for (let i = a - 1; (pb < o.preBars || pre.length < needLen[a]) && (circular || i >= lo) && pre.length < all.length; i--) { pre.unshift(at(i)); pb += bars[at(i)]; }
     let qb = 0;
     for (let i = b; qb < o.postBars && (circular || i < hi) && post.length < all.length; i++) { post.push(at(i)); qb += bars[at(i)]; }
     const t0 = Date.now();
@@ -263,11 +287,11 @@ function main() {
     // Attempts: [entries dropped from the pre-roll start, entries dropped from the post-roll end]; negative values
     // add entries (a longer pre-roll or post-roll), which changes the player's data layout as well.
     const attempts = [[0, 0]];
-    for (let dp = 1; dp < pre.length; dp++) attempts.push([dp, 0]);
+    for (let dp = 1; dp < pre.length - needLen[a] + 1 && pre.length - dp >= needLen[a]; dp++) attempts.push([dp, 0]);
     for (let dq = 1; dq <= post.length; dq++) attempts.push([0, dq]);
     if (circular || a - pre.length > lo) attempts.push([-1, 0], [-2, 0]);
     if (circular || b + post.length < hi) attempts.push([0, -1], [0, -2], [-1, -1]);
-    for (let dp = 1; dp < pre.length; dp++) for (let dq = 1; dq <= post.length; dq++) attempts.push([dp, dq]);
+    for (let dp = 1; pre.length - dp >= needLen[a] && dp < pre.length; dp++) for (let dq = 1; dq <= post.length; dq++) attempts.push([dp, dq]);
     attempts.push([-2, -1], [-1, -2], [-2, -2], [-3, 0], [0, -3], [-3, -3]);
     // Sparse pre-roll: a longer pre-roll with one entry left out (the third element). The player's data layout and
     // level/ADSR bookkeeping change with the entries it has seen, and some of those layouts play the score exactly.
@@ -278,7 +302,7 @@ function main() {
       for (let k = 1; k <= -dp; k++) extraPre.unshift(at(a - pre.length - k));
       for (let k = 0; k < -dq; k++) extraPost.push(at(b + post.length + k));
       let pr = dp >= 0 ? pre.slice(dp) : [...extraPre, ...pre];
-      if (skip !== undefined) pr = pr.filter((_, k) => k !== skip);
+      if (skip !== undefined) pr = pr.filter((_, k) => k !== skip || k >= pr.length - needLen[a]);
       const po = dq >= 0 ? post.slice(0, post.length - dq) : [...post, ...extraPost];
       if (!circular && (a - pr.length < lo || b + po.length > hi)) continue;
       const idx = [...pr, ...Array.from({ length: b - a }, (_, k) => a + k), ...po];

@@ -156,6 +156,7 @@ def expected_notes(d):
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -355,7 +356,80 @@ def compare_stream(s, d, notes, sec, total, voices, delays, splices, f0=0, keep=
     return res, s, d, notes, sec
 
 
-def routing_checks(s, d, notes, roles, sids):
+MODE_BITS = {"lowpass": 0x10, "bandpass": 0x20, "highpass": 0x40, "all": 0x70}
+
+
+def mode_of(name):
+    """$D418 filter-mode nibble (bits 4-6) of a SIDWave filter type name such as 'bandpass+highpass'."""
+    return sum(MODE_BITS[x.strip()] for x in str(name).split("+"))
+
+
+def table_modes(inst):
+    """Filter modes an instrument's filtertable asks for (a table starts as lowpass until a step sets `type`)."""
+    steps = (inst or {}).get("filtertable") or []
+    if not steps:
+        return set()
+    out = {0x10}
+    for st in steps:
+        if isinstance(st, dict) and st.get("type"):
+            out.add(mode_of(st["type"]))
+    return out
+
+
+def voice_ids_of_sid(sid):
+    return range((sid - 1) * 3 + 1, (sid - 1) * 3 + 4)
+
+
+def sid_uses_filter(d, sid):
+    """True when the score can ask for a filter on a SID without a configured filter owner: a voice of the SID uses an
+    instrument with a filtertable, or has filter_mod/filter_env in its patterns. (SIDWave then lets the most recent
+    table win and the filter registers are whatever the score asks for.)"""
+    names = {k for k, v in (d.get("instruments") or {}).items() if v.get("filtertable")}
+    vs = {v["id"]: v for v in d["voices"]}
+    for vid in voice_ids_of_sid(sid):
+        v = vs.get(vid)
+        if not v:
+            continue
+        text = json.dumps(v)
+        if "filter_mod" in text or "filter_env" in text:
+            return True
+        if names & set(re.split(r"[^A-Za-z0-9_]+", text)):
+            return True
+    return False
+
+
+def expected_modes(d, notes, sec, sid):
+    """Allowed $D418 mode nibbles (as ints) of one SID for each section: the filter types of the instruments that
+    the filter owner plays in the section, those of the last section in which it played (the filter holds its last
+    setting while the owner is silent), the types of any filter_env of the SID, and 0 and lowpass (table start)."""
+    ov = d["sids"]["overrides"][f"sid{sid}"]
+    owner = (ov.get("filter") or {}).get("owner")
+    base = {0, 0x10}
+    flt = ov.get("filter") or {}
+    envs = [flt.get("filter_env")] + ([(d.get("global_fx") or {}).get("filter_env")] if sid == 1 else [])
+    for e in envs:
+        if isinstance(e, dict) and e.get("type"):
+            base.add(mode_of(e["type"]))
+    for tl in d["timeline"]:
+        f = (tl.get("filter") or {}).get(f"sid{sid}")
+        if isinstance(f, dict) and f.get("type"):
+            base.add(mode_of(f["type"]))
+    if not owner:
+        return [base | {0x10, 0x20, 0x40, 0x50, 0x60, 0x70} if sid_uses_filter(d, sid) else {0}] * len(sec)
+    ovid = int(str(owner).lstrip("v"))
+    insts = d.get("instruments") or {}
+    per = {}
+    for n in notes.get(ovid, []):
+        per.setdefault(n.section_index, set()).update(table_modes(insts.get(n.inst)))
+    out, last = [], set()
+    for (i, _n, _a, _b, _bt) in sec:
+        if per.get(i):
+            last = per[i]
+        out.append(base | per.get(i, set()) | last)
+    return out
+
+
+def routing_checks(s, d, notes, roles, sids, sec):
     """Voice to SID routing, index range, and the filter/volume registers (r21..r24) of every SID against its configuration."""
     out = {"bad_index": s.bad_index, "roles": [], "sid_regs": []}
     # highest register index written anywhere in the stream (decoder rejects >= 250; none expected beyond SID 10 = index 249)
@@ -369,6 +443,7 @@ def routing_checks(s, d, notes, roles, sids):
                                  gate_rises=int((ser["gate"][1:] & ~ser["gate"][:-1]).sum()),
                                  gated_frames=int(ser["gate"].sum()), register_writes=int(s.written[:, (sid - 1) * 25 + ((v - 1) % 3) * 7:(sid - 1) * 25 + ((v - 1) % 3) * 7 + 7].sum())))
     ov = sids["overrides"]
+    sec_starts = np.array([round(x[2]) for x in sec])
     for i in range(1, 11):
         o = ov[f"sid{i}"]
         route = 0
@@ -381,10 +456,17 @@ def routing_checks(s, d, notes, roles, sids):
         vol = o["volume"]
         # frames where routing bits, volume nibble or filter mode/3-off differ from the configuration
         # (modes: SIDWave writes LP (0x10) for owned filters; unowned SIDs must have mode 0 and no routing)
-        bad_route = (r23 & 7) != route
+        free = not owner and sid_uses_filter(d, i)      # no owner: the score's own filter tables decide the routing
+        bad_route = ((r23 & 7) != route) & (not free)
         bad_vol = (r24 & 15) != vol
         modes = r24 & 0xF0
-        bad_mode = (modes & 0xE0) != 0 if not owner else (modes & 0xE0) != 0
+        allowed = expected_modes(d, notes, sec, i)
+        sec_of = np.maximum(np.searchsorted(sec_starts, np.arange(s.nframes), side="right") - 1, 0)
+        bad_mode = np.zeros(s.nframes, bool)
+        for si, al in enumerate(allowed):
+            m = sec_of == si
+            if m.any():
+                bad_mode[m] = ~np.isin(modes[m], sorted(al))
         any_bad = bad_route | bad_vol | bad_mode
         gated = np.zeros(s.nframes, bool)
         for ch in range(3):
@@ -396,7 +478,7 @@ def routing_checks(s, d, notes, roles, sids):
             gch = D.voice_series(s, (i - 1) * 3 + ch + 1)["gate"]
             want = bool(route >> ch & 1)
             have = (r23 >> ch & 1).astype(bool)
-            rv[ch + 1] = int((gch & (have != want)).sum())
+            rv[ch + 1] = 0 if free else int((gch & (have != want)).sum())
         first = int(np.nonzero(any_bad)[0][0]) if any_bad.any() else None
         out["sid_regs"].append(dict(sid=i, owner=bool(owner), route=route, volume=vol, frames_route_wrong=int(bad_route.sum()), frames_volume_wrong=int(bad_vol.sum()),
                                     frames_mode_bits=int(bad_mode.sum()), frames_any_wrong=int(any_bad.sum()), frames_any_wrong_while_gated=int(both.sum()), gated_frames_wrong_route_by_channel=rv,
@@ -439,6 +521,23 @@ def summarize(res):
         out["routing_sids_wrong"] = [r["sid"] for r in res["routing"]["sid_regs"]
                                      if sum(r["gated_frames_wrong_route_by_channel"].values()) + r["frames_volume_wrong"] + r["frames_mode_bits"]]
     return out
+
+
+def tie_origins(oracle):
+    """For each timeline entry, the first entry whose notes are still sounding at its start (notes tied across section
+    boundaries). A rendered window must start its pre-roll at or before this entry, or the player has no note to
+    continue and the tie turns into silence."""
+    _d, notes, sec, _total, _voices = oracle
+    starts = [x[2] for x in sec]
+    origin = list(range(len(sec)))
+    for lst in notes.values():
+        for n in lst:
+            for i in range(n.section_index + 1, len(sec)):
+                if n.end > starts[i] + 0.5:
+                    origin[i] = min(origin[i], n.section_index)
+                else:
+                    break
+    return origin
 
 
 def cached_oracle(yamlp):
@@ -492,9 +591,13 @@ def main(argv=None):
     ap.add_argument("--json", default=None)
     ap.add_argument("--summary", default=None, help="write the summary JSON (gate mode used by render_stream.mjs)")
     ap.add_argument("--window-state", default=None, help="verify one rendered window from a raw nframes x 250 state file")
+    ap.add_argument("--tie-origins", action="store_true", help="print, per timeline entry, the first entry of a note sounding at its start")
     ap.add_argument("--f0", type=int, default=0)
     ap.add_argument("--keep", type=int, nargs=2, default=None)
     a = ap.parse_args(argv)
+    if a.tie_origins:
+        print(json.dumps(tie_origins(cached_oracle(a.yaml))))
+        return 0
     if a.window_state:
         disc = verify_window(a.yaml, a.window_state, a.f0, tuple(a.keep) if a.keep else None)
         print(json.dumps(disc))
@@ -508,7 +611,7 @@ def main(argv=None):
         roles = I.ROLES
     except Exception:  # music package unavailable: derive from the YAML voice names
         roles = {v["name"]: v["id"] for v in d["voices"]}
-    res["routing"] = routing_checks(s, d, notes, roles, d["sids"])
+    res["routing"] = routing_checks(s, d, notes, roles, d["sids"], sec)
     res["wrap"] = wrap_check(s)
     res["stream"] = dict(frames=s.nframes, wrap_marker=s.wrap_marker, trailing=s.trailing, writes=int(s.nwrites.sum()), max_writes_frame=int(s.nwrites.max()))
     summ = summarize(res)

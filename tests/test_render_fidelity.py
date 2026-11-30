@@ -76,6 +76,7 @@ def test_oracle_chord_arp():
 import json  # noqa: E402
 
 import numpy as np  # noqa: E402
+import pytest  # noqa: E402
 import yaml  # noqa: E402
 
 FPB = 44      # frames per beat of the fixture tempo
@@ -228,3 +229,64 @@ def test_cached_oracle_roundtrip(tmp_path, monkeypatch):
     assert list(tmp_path.glob("sidnoel-oracle-*.pkl"))
     second = R.cached_oracle(y)          # served from the cache
     assert [n.pitches for n in second[1][1]] == [n.pitches for n in first[1][1]]
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Filter modes derived from the score, and notes tied across sections
+
+def filter_doc(ftype):
+    doc = fixture_doc()
+    doc["instruments"] = {"x": {"waveform": "pulse", "adsr": [0, 5, 4, 3], "filtertable": [{"cutoff": 900, "type": ftype}]}}
+    doc["sids"] = {"overrides": {f"sid{i}": {"volume": 15} for i in range(1, 11)}}
+    doc["sids"]["overrides"]["sid1"]["filter"] = {"owner": "v1", "route": [1]}
+    return doc
+
+
+def routing_for(tmp_path, doc, mode_nibble):
+    frames = [[(23, 1), (24, mode_nibble | 15)] + [(25 * i + 24, 15) for i in range(1, 10)], [], [], []]
+    build_reu(frames, tmp_path / "m.reu")
+    s = D.decode(tmp_path / "m.reu")
+    notes, sec, total, voices = R.expected_notes(doc)
+    return R.routing_checks(s, doc, notes, {}, doc["sids"], sec)["sid_regs"][0]
+
+
+@pytest.mark.parametrize("ftype,nibble", [("bandpass", 0x20), ("highpass", 0x40), ("lowpass", 0x10), ("bandpass+highpass", 0x60), ("all", 0x70)])
+def test_filter_mode_taken_from_score(tmp_path, ftype, nibble):
+    assert routing_for(tmp_path, filter_doc(ftype), nibble)["frames_mode_bits"] == 0
+
+
+def test_filter_mode_not_asked_for_is_reported(tmp_path):
+    assert routing_for(tmp_path, filter_doc("bandpass"), 0x40)["frames_mode_bits"] == 4      # high-pass is not in the score
+    assert routing_for(tmp_path, filter_doc("lowpass"), 0x80)["frames_mode_bits"] == 4       # 3-off is never asked for
+
+
+def test_mode_helpers():
+    assert R.mode_of("lowpass") == 0x10 and R.mode_of("bandpass+highpass") == 0x60 and R.mode_of("all") == 0x70
+    assert R.table_modes({}) == set() and R.table_modes({"filtertable": [{"add": 1}]}) == {0x10}
+    doc = filter_doc("highpass")
+    assert R.sid_uses_filter(doc, 1) and not R.sid_uses_filter(doc, 2)
+    doc["voices"][0]["patterns"]["a"]["filter_mod"] = {"sweep": 10}
+    doc["voices"].append({"id": 4, "patterns": {"b": {"filter_mod": 1}}})
+    assert R.sid_uses_filter(doc, 2)
+
+
+def test_unowned_sid_with_filter_use_is_not_constrained(tmp_path):
+    doc = filter_doc("bandpass")
+    del doc["sids"]["overrides"]["sid1"]["filter"]       # no owner, but the voice's instrument has a filtertable
+    assert routing_for(tmp_path, doc, 0x20)["frames_mode_bits"] == 0
+
+
+def test_tie_origins_across_sections():
+    doc = fixture_doc(groove="C4 ~ ~ ~")
+    doc["timeline"] = [{"section": "s", "bars": 1, "layers": {"v1": "a"}}] * 1 + [
+        {"section": "t", "bars": 1, "layers": {"v1": "tied"}}, {"section": "u", "bars": 1, "layers": {"v1": "tied"}},
+        {"section": "w", "bars": 1, "layers": {"v1": "a"}}]
+    doc["voices"][0]["patterns"]["tied"] = {"length": 4, "groove": "~"}
+    assert R.tie_origins(oracle_of(doc)) == [0, 0, 0, 3]
+
+
+def test_tie_origins_cli(tmp_path, capsys):
+    y = tmp_path / "s.yaml"
+    y.write_text(yaml.safe_dump(fixture_doc()))
+    assert R.main(["--tie-origins", "--yaml", str(y)]) == 0
+    assert json.loads(capsys.readouterr().out) == [0]
