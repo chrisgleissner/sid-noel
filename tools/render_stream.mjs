@@ -269,16 +269,20 @@ function main() {
     if (circular || b + post.length < hi) attempts.push([0, -1], [0, -2], [-1, -1]);
     for (let dp = 1; dp < pre.length; dp++) for (let dq = 1; dq <= post.length; dq++) attempts.push([dp, dq]);
     attempts.push([-2, -1], [-1, -2], [-2, -2], [-3, 0], [0, -3], [-3, -3]);
+    // Sparse pre-roll: a longer pre-roll with one entry left out (the third element). The player's data layout and
+    // level/ADSR bookkeeping change with the entries it has seen, and some of those layouts play the score exactly.
+    for (const dpx of [-1, -2, -3]) for (let sk = 0; sk < pre.length - dpx - 1; sk++) attempts.push([dpx, 0, sk]);
     const tried = [];
-    for (const [dp, dq] of attempts) {
+    for (const [dp, dq, skip] of attempts) {
       const extraPre = [], extraPost = [];
       for (let k = 1; k <= -dp; k++) extraPre.unshift(at(a - pre.length - k));
       for (let k = 0; k < -dq; k++) extraPost.push(at(b + post.length + k));
-      const pr = dp >= 0 ? pre.slice(dp) : [...extraPre, ...pre];
+      let pr = dp >= 0 ? pre.slice(dp) : [...extraPre, ...pre];
+      if (skip !== undefined) pr = pr.filter((_, k) => k !== skip);
       const po = dq >= 0 ? post.slice(0, post.length - dq) : [...post, ...extraPost];
       if (!circular && (a - pr.length < lo || b + po.length > hi)) continue;
       const idx = [...pr, ...Array.from({ length: b - a }, (_, k) => a + k), ...po];
-      const label = `pre ${dp >= 0 ? "-" : "+"}${Math.abs(dp)} post ${dq >= 0 ? "-" : "+"}${Math.abs(dq)}`;
+      const label = `pre ${dp >= 0 ? "-" : "+"}${Math.abs(dp)} post ${dq >= 0 ? "-" : "+"}${Math.abs(dq)}${skip !== undefined ? ` skip-pre-${skip}` : ""}`;
       let t;
       try {
         t = applyForced(traceWindow(master, idx.map((i) => all[i]), `window ${w} [${a},${b})`), forced);
