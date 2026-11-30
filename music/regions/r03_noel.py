@@ -61,21 +61,14 @@ INSTRUMENTS["r03_bass"] = {
     "filtertable": [{"cutoff": "1000Hz", "resonance": 2, "type": "lowpass"}],
 }
 # Ring-modulated church bell on bellL / bellR. The source oscillator is the preceding voice of the same SID
-# (pluckL1 / pluckR1, which must rest); a minor tenth above gives inharmonic sidebands like a bell's hum.
+# (pluckL1 / pluckR1), which plays a silent note a major tenth above: inharmonic sidebands, like a bell's hum.
 INSTRUMENTS["r03_bell"] = {
     "waveform": "triangle", "adsr": [0, 11, 0, 11], "hard_restart": {"frames": 0}, "ring": True,
     "wavetable": [{"wave": "tri", "ring": True, "note": "+12"}, {"wave": "tri", "ring": True}],
-    "source_note": "+15",
 }
-# Hard-sync "silver" voice for one phrase at the top of the canon. The source (the unused kick voice of SID 4)
-# is driven an octave below the written note; the pitch heard is the source's, so the phrase is written an
-# octave above where it sounds.
-INSTRUMENTS["r03_silver"] = {
-    "waveform": "sawtooth", "adsr": [3, 6, 11, 8], "sync": True,
-    "wavetable": [{"wave": "pulse", "sync": True}, {"wave": "saw", "sync": True}],
-    "pulse_width": 0.3, "vibrato": {"depth": 0.3, "rate": 5.2, "delay": 14, "fade": 30},
-    "source_note": "-12",
-}
+# Silent voice that only sets an oscillator's pitch: the ring source of the bells, written as ordinary notes
+# so the renderer's score check sees them (a hidden `source_note` fails that check).
+INSTRUMENTS["r03_mute"] = {"waveform": "triangle", "adsr": [0, 0, 0, 0], "hard_restart": {"frames": 0}}
 
 # ---------------------------------------------------------------------------------------------------------------
 # Material: public-domain melodies in F, quarter note = 1 beat.
@@ -271,24 +264,24 @@ def build():
     # divisi strings, no bass, no harp. The last F is held while the harmony turns back to C9.
     # Refrain: a canon at the octave, two bars apart, over a bass that descends an octave by step: solo violin
     # above (echoes left and right), flugelhorn and cello an octave below. Harps, a dominant pedal on socket
-    # SID 10 and the full strings come in on the way. Where the leader has finished, a hard-sync voice sings
-    # four notes above the follower's last phrase. A two-bar plagal close with the incipit on flute and
+    # SID 10 and the full strings come in on the way. Where the leader has finished, it adds four free notes
+    # above the follower's last phrase. A two-bar plagal close with the incipit on flute and
     # vibraphone.
     b = P.block("noel2", 21, meter="3/4", seg=4)
     pv = "Dbmaj9:3 Dbadd9:3 Db/F:3 Gbmaj7:3 Db/Ab:3 Bbm7:3 Fm7:3 Gbmaj7:1 Db/F:1 Ebm7:1 Dbadd9:2 C9sus4:1"
     pc = "F:3 C/E:2 Gm7:1 Dm7:3 Dm7:3 Bbmaj7:3 Am7:3 Gm7:3 F/C:2 C7:1 F:1 F/A:1 C7:1 Fadd9:3 Bb/F:3 Fadd9:3"
     flute = place(63, (2, transpose(PICK + " " + NOEL_PH, 8) + " F5:2"), (57, "A5:0.5 G5:0.5 F5:2"))
     lead = place(63, (26, octave(REFRAIN, 1)))
-    silver = place(63, (51, "C7:1 A6:1 G6:1 F6:3"))
+    desc = place(63, (51, "C6:1 A5:1 G5:1 F5:3"))
     foll = place(63, (32, REFRAIN))
     vib = place(63, (58.5, "A5:0.5 G5:0.5 F5:3"))
     b.line("wind", flute, inst="r03_flute")
-    b.line("lead", _two_inst(lead, silver, 51, "r03_violin", "r03_silver"))
+    b.line("lead", _merge(63, lead, desc, 51), inst="r03_violin")
     b.line("brass", foll)
     b.line("pluckL2", octave(foll, -1), inst="r03_cello")
     b.line("vib", vib)
     strings(b, pv + " " + pc, lo="Ab3", hi="C5", inst=STR,
-            against=[flute, lead, foll, octave(foll, -1), place(63, (51, "C6:1 A5:1 G5:1 F5:3"))], key="r3str")
+            against=[flute, lead, foll, octave(foll, -1), desc], key="r3str")
     b.line("bass", "r:27 F2:3 E2:2 G2:1 D2:6 Bb1:3 A1:3 G1:3 C2:3 F2:1 A2:1 C3:1 F2:3 F2:6", inst=BASS)
     harp(b, "r:39 " + " ".join(pc.split()[5:]), ("keysL1", "keysL3"), "A4", "F6", (4, 6), key="r3harpL", min_beats=2)
     harp(b, "r:39 " + " ".join(pc.split()[5:]), ("keysR1", "keysR3"), "F5", "C7", (2, 3), key="r3harpR", min_beats=2)
@@ -348,6 +341,8 @@ def build():
     b.line("brass", horn)
     b.line("bellL", place(44, (0, "F4:8 F4:8 F4:8")), inst="r03_bell")
     b.line("bellR", place(44, (4, "C5:8 C5:8")), inst="r03_bell")
+    b.line("pluckL1", place(44, (0, "A5:8 A5:8 A5:8")), inst="r03_mute")   # ring sources, silent
+    b.line("pluckR1", place(44, (4, "E6:8 E6:8")), inst="r03_mute")
     strings(b, prog, lo="A3", hi="C5", inst=STR, against=[flute, vib, horn, clar], key="r3str")
     b.line("bass", "F2:8 F2:4 D2:4 Bb1:4 G2:4 C2:4 F2:4 F2:8 r:4", inst=BASS)
     b.fcurve("sid8", (0, 0), (6, -40), (9, 40), (11, -120)).fcurve("sid2", (0, 0), (11, 0))

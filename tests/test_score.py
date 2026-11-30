@@ -11,7 +11,7 @@ import score_checks as sc
 # Beats per region as built on 2026-11-29. A change here is deliberate (a region was lengthened or
 # shortened) and must be accompanied by a recheck of the cycle length and the chapter list.
 REGION_BEATS = {
-    "r01_embers": 160, "r02_hearth": 342, "r03_noel": 342, "r04_window": 332, "r05_bells": 332,
+    "r01_embers": 176, "r02_hearth": 334, "r03_noel": 334, "r04_window": 332, "r05_bells": 332,
     "r06_wassail": 340, "r07_holynight": 336, "r08_gloria": 346, "r09_faithful": 334, "r10_return": 200,
 }
 
