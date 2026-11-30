@@ -318,7 +318,7 @@ def build():
     # otherwise the player never routes them through the filter.
     harp(b, "r:15 " + pa1 + " " + pb + " " + pa2, ("keysL3",), "Ab4", "Eb6", (4, 6),
          against=[flute, horn, lead], key="harp")
-    b.line("keysL1", "r:15 Ab4:8 Bb4:2 Ab4:2 Ab4:7 Bb4:2 Ab4:3 Ab4:8 Bb4:2 Ab4:2")
+    b.line("keysL1", "r:15 Ab4:3 Ab4:3 Ab4:2 Bb4:2 Ab4:2 Ab4:3 Ab4:4 Bb4:2 Ab4:3 Ab4:3 Ab4:3 Ab4:2 Bb4:2 Ab4:2")
     harp(b, "r:39 " + pa2, ("keysR1", "keysR3"), "Eb5", "C7", (2, 3), against=[flute, lead], key="harpR", min_beats=2)
     b.line("atmos", "r:39 Ab5:8 Bb5:2 Ab5:2", inst="r02_air")
     b.fcurve("sid4", (0, 0), (9, 20), (11, 90), (13, 60), (15, 140), (17, 40))
@@ -328,7 +328,7 @@ def build():
     b.dyn("wind", (0, 8), (5, 9), (9, 9), (13, 10), (15, 11), (17, 9)).dyn("brass", (0, 9), (5, 9), (9, 10), (13, 11), (15, 13), (17, 10))
     b.dyn("lead2", (5, 9), (9, 9), (13, 11), (17, 9)).dyn("lead", (12, 11), (15, 13), (17, 10))
     b.dyn("pluckR2", (5, 7), (9, 8), (13, 9), (17, 8)).dyn("bass", (0, 8), (9, 8), (10, 10), (13, 10), (17, 8))
-    b.dyn(PADS, (5, 4), (9, 6), (13, 8), (15, 10), (17, 6)).dyn("keysL3", (5, 4), (13, 6), (15, 9), (17, 5)).dyn("keysL1", (5, 3), (13, 4), (15, 5), (17, 3))
+    b.dyn(PADS, (5, 4), (9, 6), (13, 8), (15, 10), (17, 6)).dyn("keysL3", (5, 4), (13, 6), (15, 9), (17, 5)).dyn("keysL1", (5, 4), (17, 4))
     b.dyn(["keysR1", "keysR3"], (13, 6), (15, 9), (17, 4)).dyn("atmos", (13, 4), (15, 6), (17, 3))
 
     # -----------------------------------------------------------------------------------------------------------

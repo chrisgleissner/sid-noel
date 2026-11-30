@@ -295,7 +295,9 @@ def build():
             against=[flute, lead, foll, octave(foll, -1), desc], key="r3str")
     b.line("bass", "r:27 F2:3 E2:2 G2:1 D2:6 Bb1:3 A1:3 G1:3 C2:3 F2:1 A2:1 C3:1 F2:3 F2:6", inst=BASS)
     # both harps play from the start of the canon (the violin's echoes on SIDs 1 and 5 need the filter owners)
-    harp(b, "r:24 C9sus4:3 " + pc, ("keysL1", "keysL3"), "A4", "F6", (4, 6), against=[lead], key="r3harpL", min_beats=2)
+    harp(b, "r:24 C9sus4:3 " + pc, ("keysL3",), "A4", "F6", (4, 6), against=[lead], key="r3harpL", min_beats=2)
+    # keysL1 (filter owner) holds a soft pedal; an arpeggio on it fails the render check here (see NOTES-r02.md)
+    b.line("keysL1", "r:24 " + "C4:3 " * 13)
     harp(b, "r:24 C9sus4:3 " + pc, ("keysR1", "keysR3"), "F5", "C7", (2, 3), against=[lead], key="r3harpR", min_beats=2)
     b.line("atmos", "r:39 C5:18 r:6", inst="r03_air")
     b.fcurve("sid8", (0, -150), (8, -60), (9, 0), (13, 100), (17, 260), (19, 80), (21, -40))
@@ -304,7 +306,7 @@ def build():
     b.dyn("wind", (0, 8), (4, 9), (8, 7), (19, 7), (21, 6)).dyn(PADS, (0, 3), (8, 4), (9, 6), (13, 9), (17, 13), (19, 9), (21, 4))
     b.dyn("lead", (8, 10), (13, 12), (17, 14), (19, 11)).dyn("brass", (10, 10), (13, 12), (17, 14), (19, 10))
     b.dyn("pluckL2", (10, 9), (17, 13), (19, 9)).dyn("bass", (9, 8), (13, 9), (17, 12), (19, 9), (21, 7))
-    b.dyn(["keysL1", "keysL3", "keysR1", "keysR3"], (8, 3), (13, 6), (17, 11), (19, 6), (21, 3)).dyn("atmos", (13, 4), (17, 7), (19, 3))
+    b.dyn(["keysL3", "keysR1", "keysR3"], (8, 3), (13, 6), (17, 11), (19, 6), (21, 3)).dyn("keysL1", (8, 3), (21, 3)).dyn("atmos", (13, 4), (17, 7), (19, 3))
     b.dyn("vib", (19, 7), (21, 5))
 
     # -----------------------------------------------------------------------------------------------------------
