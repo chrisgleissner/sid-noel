@@ -294,7 +294,8 @@ def compare_stream(s, d, notes, sec, total, voices, delays, splices, f0=0, keep=
             if (b - a) <= 4 and at_bound(a, b):
                 continue
             held = [x for x in ends if x[0] <= a + 4]
-            hi = insts.get((held[-1][1].inst if held else None) or voices[vid].get("instrument") or voices[fol[vid][0] if vid in fol else vid].get("instrument"), {}) if held else None
+            iname = (held[-1][1].inst if held else None) or voices[vid].get("instrument") or voices[fol[vid][0] if vid in fol else vid].get("instrument")
+            hi = insts.get(iname, {})
             add("stuck-on" if b - a >= 40 else "extra-gate", vid, a, f"gate on {b - a} frames where the score has a rest/no note", b - a, hi)
         # per note: onset, pitch, waveform, ADSR
         rises = np.nonzero(g[1:] & ~g[:-1])[0] + 1
@@ -419,7 +420,8 @@ def routing_problems(routing, stream):
     """Count of configuration problems in the routing/filter/volume registers and the stream framing."""
     n = len(routing["bad_index"]) + (0 if stream["wrap_marker"] else 1) + (1 if stream["trailing"] else 0)
     for r in routing["sid_regs"]:
-        n += r["frames_any_wrong"]
+        # an owner SID drops the routing bit of its filtered voice while that voice is silent; only gated voices count
+        n += sum(r["gated_frames_wrong_route_by_channel"].values()) + r["frames_volume_wrong"] + r["frames_mode_bits"]
     return n
 
 
@@ -434,7 +436,8 @@ def summarize(res):
            "by_kind_voice": {f"{k}:v{v}": n for (k, v), n in sorted(collections.Counter((x["kind"], x["voice"]) for x in failing).items())}}
     if "routing" in res:
         out["routing_problems"] = routing_problems(res["routing"], res["stream"])
-        out["routing_sids_wrong"] = [r["sid"] for r in res["routing"]["sid_regs"] if r["frames_any_wrong"]]
+        out["routing_sids_wrong"] = [r["sid"] for r in res["routing"]["sid_regs"]
+                                     if sum(r["gated_frames_wrong_route_by_channel"].values()) + r["frames_volume_wrong"] + r["frames_mode_bits"]]
     return out
 
 
