@@ -6,7 +6,7 @@ session ends before the work is done. This file is updated at every milestone.
 ---
 
 You are continuing "Christmas After Dark": a 45-minute circular, carol-driven Christmas composition for ten SIDs,
-played from the REU on the C64 Ultimate with a full-frame uPic fireplace animation, delivered as a 4 h 30 min
+played from the REU on the C64 Ultimate with a full-frame uPic fireplace animation, delivered as a 4 h 26 min 20 s
 YouTube video (six repeats of the cycle) plus a release package. The user is away and asked you to continue to
 the end without stopping and without asking questions. Decide yourself, record decisions, commit and push after
 every step (private repo github.com/chrisgleissner/sid-noel, no attribution lines in commits).
@@ -102,9 +102,9 @@ Remaining work, in order (current as of 2026-11-30 evening):
    (6 x the cycle), the single-cycle edition and a thumbnail. The chapters in docs/YOUTUBE.md assume the
    music starts at its original opening. For that opening, capture through the first wrap and the end of
    the next cycle, then trim the earlier footage.
-   Use `--verify` to check every exported video timestamp. Trim to audio-covered frames for a silent-padding-free
-   master, and select exactly one stream cycle for the sixfold export. Review the envelope offsets in the sync
-   sidecar and run the capture audio checks against the matching emulation before release.
+   Use `--verify` to check every exported video timestamp and every audio join. Verified repeated exports reject
+   a trim that needs silence padding. Select exactly one stream cycle for the sixfold export. Review the
+   envelope offsets in the sync sidecar and run the capture audio checks against the matching emulation.
 5. `tools/package_release.sh` for the release package; finish docs/REPORT.md (remove TODO(final) markers).
 
 Update 2026-12-03: capture baseline comparison now runs under both device locks before uploads. The build

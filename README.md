@@ -12,7 +12,7 @@ without physical chips.
 
 - A release package: `sidnoel.prg`, `sidnoel.reu`, `sidnoel.cfg`, a user README and `SHA256SUMS`
   (`./build.sh package`).
-- A YouTube video of 4 h 30 min (six repeats of the cycle) captured from the hardware.
+- A YouTube video of 4 h 26 min 20 s (six repeats of the cycle) captured from the hardware.
 
 ## Build and run
 
@@ -45,7 +45,7 @@ To continue in a new Claude Code session started in this directory, paste this p
 Continue "Christmas After Dark" in this repository. Read docs/HANDOVER.md first: it holds the binding rules,
 the pipeline commands, the latest "Update" lines and the remaining work in order. Then read the last entries of
 docs/PROGRESS.md and check git log for what changed since. Work autonomously to the end: the final music,
-the 4 h 30 min C64U master capture, the YouTube export, the release package and docs/REPORT.md. Decide
+the full-cycle C64U master capture, the six-cycle YouTube export, the release package and docs/REPORT.md. Decide
 yourself and record decisions in the docs. Use tokens sparingly: at most one Opus agent at a time, Sonnet for
 everything else, short reports. Commit and push to main after every step and keep CI green. Before using the
 C64U, check that no other session holds it.

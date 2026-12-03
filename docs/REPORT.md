@@ -46,7 +46,7 @@ Open items:
 - The REU layout must be proven for the full-length stream on hardware (fire frame count against music size).
 - Per-SID level calibration between UltiSID and ARMSID has not been done.
 - The Ultimate 64 Elite has not been tested with the uPic build.
-- The 4 h 30 min YouTube video has not been captured. The user uploads it after the review gate. `TODO(final)`
+- The 4 h 26 min 20 s YouTube video has not been captured. The user uploads it after the review gate. `TODO(final)`
 - Independent reviews 2 and 3 are open.
 
 The music was judged by reasoning and analysis only. The assistant cannot hear audio. Statements about mood and
@@ -194,5 +194,5 @@ tools/package_release.sh build/upic/scene.reu build/upic/scene.prg capture/out/r
 ```
 
 The PRG must be built after the image, because the loader checks the image's build and graphics ids.
-The YouTube master (6 repeats of the 45-minute cycle, 4 h 30 min) and its upload kit are described in `docs/YOUTUBE.md`.
+The YouTube master (six complete cycles, 4 h 26 min 20 s) and its upload kit are described in `docs/YOUTUBE.md`.
 Capture command, encoding settings, file size and checksum: `TODO(final)`.

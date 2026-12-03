@@ -4,7 +4,7 @@
 
 "Christmas After Dark": a 45-minute circular, carol-driven Christmas composition for ten SIDs, played natively from
 the REU on the C64 Ultimate (C64U), with a full-frame uPic fireplace animation. Deliverables: the on-device
-program (PRG, REU image, configuration), a 4 h 30 min YouTube video (six repeats of the cycle, uploaded by the
+program (PRG, REU image, configuration), a 4 h 26 min 20 s YouTube video (six repeats of the cycle, uploaded by the
 user) and a release package. Private repository, github.com/chrisgleissner/sid-noel.
 
 Priority order:

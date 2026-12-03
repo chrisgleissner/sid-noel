@@ -126,3 +126,39 @@ def test_mp4_sync_is_part_of_the_run(tmp_path, scene):
     late = synth.make_mp4(tmp_path / "late.mp4", audio_delay=0.6, audio_seconds=3.4)
     assert status(cc.run_checks(d, scene=scene, mp4=ok))["audio/video sync"] == "PASS"
     assert status(cc.run_checks(d, scene=scene, mp4=late))["audio/video sync"] == "FAIL"
+
+
+def test_export_detects_an_audio_packet_gap_at_a_repeat_join(tmp_path, monkeypatch):
+    import shutil
+    import subprocess
+    import wave
+    from pathlib import Path
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg not installed")
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "capture"))
+    from release_export import OUT_RATE, verify_audio_joins
+
+    frame = np.arange(OUT_RATE)
+    mono = (12000 * np.sin(2 * np.pi * 440 * frame / OUT_RATE)).astype("<i2")
+    segment = np.column_stack((mono, mono))
+
+    def write_wav(path, samples):
+        with wave.open(str(path), "wb") as wav:
+            wav.setparams((2, 2, OUT_RATE, 0, "NONE", "not compressed"))
+            wav.writeframes(samples.tobytes())
+
+    source = tmp_path / "segment.wav"
+    write_wav(source, segment)
+    repeated = np.tile(segment, (3, 1))
+    wav, encoded = tmp_path / "repeated.wav", tmp_path / "repeated.m4a"
+    command = ["ffmpeg", "-y", "-v", "error", "-i", str(wav), "-c:a", "aac", "-b:a", "320k", str(encoded)]
+    write_wav(wav, repeated)
+    subprocess.run(command, check=True)
+    assert len(verify_audio_joins(encoded, source, 3)) == 2
+
+    repeated[OUT_RATE:OUT_RATE + 192] = 0
+    write_wav(wav, repeated)
+    subprocess.run(command, check=True)
+    with pytest.raises(RuntimeError, match="audio join 1"):
+        verify_audio_joins(encoded, source, 3)

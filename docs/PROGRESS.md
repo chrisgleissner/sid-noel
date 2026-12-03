@@ -46,7 +46,7 @@ Last update: 2026-11-29 (Claude)
 
 - [ ] Full-cycle hardware recording on C64U (doubles as long-run test); U64 check
 - [ ] **Composition review gate passed** (below), then:
-- [ ] YouTube master: 4 h 30 min video (6 repeats of the 45-minute cycle), cropped borderless picture, from a
+- [ ] YouTube master: 4 h 26 min 20 s video (six complete cycles), cropped borderless picture, from a
       hardware capture; thumbnail, title, description, credits (user uploads)
 - [ ] Commands for the 45-minute edition
 - [ ] Release package (PRG, REU image, cfg, README, checksums); independent review 3
@@ -94,6 +94,9 @@ and are labelled as such.
   compiler trace. Native timing still requires zero raster faults and packet loss on the C64U. The matching
   PRG, REU and checksums are in `build/final/`. The accepted six-cycle runtime is 4 h 26 min 20 s.
   The full hardware recording is pending release of the console by the other agent.
+  The native candidate archive and hardware-derived thumbnail are staged locally. Export validation checks
+  every video timestamp, rejects audio padding and compares all five repeat joins against the source PCM.
+  The six-repeat smoke export passed. An injected 192-sample audio gap at a join failed the regression test.
 
 - 2026-11-30 17:45: Fourth limit stop (to 17:40); five agents resumed. Since 12:45: renderer self-verification
   done (0 discrepancies on the old cycle, 3 allowlisted inaudible; SIDs 9/10 registers fixed; filter modes from

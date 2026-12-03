@@ -297,7 +297,7 @@ def estimate_sync(cap, work, args):
 
 # ---------------------------------------------------------------- encoding
 
-def audio_filter(sync, start, nframes):
+def audio_filter(sync, start, nframes, source_samples=None):
     """Filter chain giving 48 kHz audio of exactly nframes*T, placed against the video."""
     rate = sync["rate_used"]
     rate_int = int(round(rate))
@@ -307,6 +307,11 @@ def audio_filter(sync, start, nframes):
     # asetrate is integer: centre the residual rate error on the middle of the clip
     shift = delta - start * T + n_mid * (1.0 / rate - 1.0 / rate_int)
     total = int(round(nframes * T * OUT_RATE))
+    if source_samples is not None:
+        first = int(round(-shift * OUT_RATE))
+        available = source_samples * OUT_RATE // rate_int
+        if first < 0 or first + total > available:
+            raise RuntimeError("the repeated cycle extends outside the recorded audio")
     chain = [f"asetrate={rate_int}", f"aresample={OUT_RATE}"]
     if shift < 0:
         chain += [f"atrim=start_sample={int(round(-shift * OUT_RATE))}", "asetpts=N/SR/TB"]
@@ -395,6 +400,54 @@ def verify_video_cadence(mp4, video, nframes, repeat):
     return int(error.max())
 
 
+def verify_audio_joins(mp4, segment, repeat):
+    """Compare the encoded audio across each join to the uncompressed loop."""
+    with wave.open(str(segment)) as pcm:
+        n = pcm.getnframes()
+        half = min(round(OUT_RATE * 0.25), n // 2)
+        pcm.setpos(n - half)
+        tail = pcm.readframes(half)
+        pcm.rewind()
+        expected = np.frombuffer(tail + pcm.readframes(half), "<i2").astype(np.float64)
+    command = ["ffmpeg", "-xerror", "-v", "error", "-i", str(mp4), "-map", "0:a:0",
+               "-c:a", "pcm_s16le", "-ar", str(OUT_RATE), "-ac", "2", "-f", "s16le", "pipe:1"]
+    result = []
+    # Decode continuously so an AAC packet seek cannot shift the samples
+    # around a join. Skip unneeded PCM in chunks without storing it.
+    with subprocess.Popen(command, stdout=subprocess.PIPE) as decoder, decoder.stdout as decoded:
+        offset = 0
+        for join in range(1, repeat):
+            start = (n * join - half) * 4
+            while offset < start:
+                chunk = decoded.read(min(1 << 20, start - offset))
+                if not chunk:
+                    raise RuntimeError(f"audio ended before repeat join {join}")
+                offset += len(chunk)
+            raw = decoded.read(2 * half * 4)
+            offset += len(raw)
+            received = np.frombuffer(raw, "<i2").astype(np.float64)
+            if len(received) != len(expected):
+                raise RuntimeError(f"audio ended during repeat join {join}")
+            block = OUT_RATE // 100 * 2  # ten milliseconds, stereo
+            errors = []
+            for i in range(0, len(expected), block):
+                reference = expected[i:i + block]
+                difference = received[i:i + block] - reference
+                floor = 64 * np.sqrt(len(reference))
+                errors.append(float(np.linalg.norm(difference) / max(np.linalg.norm(reference), floor)))
+            # A single packet's worth of missing audio is visible at this scale.
+            error = max(errors)
+            if error > 0.45:
+                raise RuntimeError(f"audio join {join} differs from its PCM source by {error:.1%} RMS over 10 ms")
+            result.append(dict(join=join, time_s=n * join / OUT_RATE, max_relative_rms_error=error))
+        for _ in iter(lambda: decoded.read(1 << 20), b""):
+            pass
+        if decoder.wait():
+            raise RuntimeError("could not decode the full exported audio track")
+
+    return result
+
+
 def make_thumbnail(cap, frame, out, crop):
     """1280x720: a 320x180 crop of the 384x256 picture at x4 (integer nearest-neighbour scale)."""
     rgb = next(stream_rgb(cap, frame, 1))
@@ -418,6 +471,8 @@ def verify(cap, sync, mp4, start, nframes, repeat, work, args):
     res["video_cadence_error_ticks"] = verify_video_cadence(mp4, v, nframes, repeat)
     if abs(res["mp4_audio_s"] - expect) > T or abs(res["mp4_video_s"] - expect) > T:
         raise RuntimeError(f"unexpected audio or video duration: {res}")
+    if repeat > 1:
+        res["audio_joins"] = verify_audio_joins(mp4, work / "segment-audio.wav", repeat)
     wav = work / "mp4-audio.wav"
     run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(mp4), "-vn", "-ac", "2", "-ar", str(OUT_RATE),
          "-t", str(nframes * T), "-c:a", "pcm_s16le", str(wav)])
@@ -481,7 +536,8 @@ def main():
         work = Path(tmp.name)
     sidecar = args.output.with_suffix(".sync.json")
     sync = estimate_sync(cap, work, args)
-    af, total, rate_int = audio_filter(sync, args.start_frame, nframes)
+    audio_samples = cap.samples if args.verify and args.repeat > 1 else None
+    af, total, rate_int = audio_filter(sync, args.start_frame, nframes, source_samples=audio_samples)
     sync.update(start_frame=args.start_frame, frames=nframes, repeat=args.repeat, fps=FPS,
                 fps_value=PAL_CLOCK / FRAME_CYCLES, audio_filter=af, asetrate_integer=rate_int,
                 resample_rate_error_ppm=(rate_int / sync["rate_used"] - 1) * 1e6)
