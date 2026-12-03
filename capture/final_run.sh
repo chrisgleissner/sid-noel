@@ -3,7 +3,8 @@
 # exports and release package. Every stage stops at the first failed check.
 #
 # Usage: capture/final_run.sh probe|master|export|package|all [RUN_DIR]
-#   probe    120 s native probe; strict raster and fire checks, packet and audio checks
+#   probe    native probe (PROBE_SECONDS, default 60); strict raster and fire checks, packet and audio
+#            checks, then a two-repeat MP4 export of the probe with timestamp and audio join checks
 #   master   continuous recording through the first wrap and one full cycle after it
 #   export   select the cycle, verify it, export the 6x master and the single cycle
 #   package  release package from the hardware-verified PRG, REU and configuration
@@ -47,9 +48,13 @@ probe() {
     say "probe"
     preflight
     local dir=$run/probe
-    $py capture/upic_play.py --reu "$reu" --prg "$prg" --cfg "$cfg" --seconds 120 --video --samples 0 \
-        --temporary-baseline --output "$dir"
+    $py capture/upic_play.py --reu "$reu" --prg "$prg" --cfg "$cfg" --seconds "${PROBE_SECONDS:-60}" --video \
+        --samples 0 --temporary-baseline --output "$dir"
     check_run "$dir" "$probe_ref"
+    # Rendering smoke test: 40 s of the probe, exported twice in a row, with every check of the real export.
+    $py capture/release_export.py "$dir" "$run/probe-export.mp4" --start-frame 250 --frames 2000 --repeat 2 \
+        --verify --work "$run/probe-export-work" --thumbnail "$run/probe-thumbnail.png"
+    $py tools/check_capture.py "$dir" --reference "$probe_ref" --mp4 "$run/probe-export.mp4"
 }
 
 master() {
