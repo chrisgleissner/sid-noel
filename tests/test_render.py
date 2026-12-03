@@ -33,3 +33,16 @@ def test_region_one_renders_to_a_sound_stream(cycle, need_sidwave, tmp_path):
     assert sk.check_stats(json.loads(stats.read_text())) == []
     img = sk.parse_image(data)
     assert img.frames == round(regions[0].beats * sc.FRAMES_PER_BEAT)
+
+
+def test_render_splices_windows_with_no_overlap(cycle, need_sidwave, tmp_path):
+    _, _, score = cycle
+    image, stats = tmp_path / "excerpt.reu", tmp_path / "excerpt.json"
+    subprocess.run(
+        ["node", "tools/render_stream.mjs", str(score), "-o", str(image), "--stats", str(stats),
+         "--from", "0", "--to", "2", "--window-bars", "1", "--pre-bars", "0", "--post-bars", "0"],
+        check=True, cwd=sc.ROOT, stdout=subprocess.DEVNULL,
+    )
+    splice, = json.loads(stats.read_text())["splices"]
+    assert splice["splice"] == splice["boundary"]
+    assert sk.check_image(image.read_bytes()) == []

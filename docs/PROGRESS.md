@@ -80,6 +80,9 @@ and are labelled as such.
   The renderer's waveform check now recognises the score's combined saw-and-pulse shawm in Region 6.
   An export smoke test from an older hardware capture preserved 1,200 pictures across six repeats. The largest
   timestamp deviation was two PAL clock ticks. The score review is in `docs/REPORT.md`.
+  All 165 windows passed in the next trace. Two verified windows had no overlap and the merge stopped without
+  an image. The merge now compares register states at that cut and passes a regression test with zero pre-roll
+  and post-roll. The full-cycle render was restarted.
 
 - 2026-11-30 17:45: Fourth limit stop (to 17:40); five agents resumed. Since 12:45: renderer self-verification
   done (0 discrepancies on the old cycle, 3 allowlisted inaudible; SIDs 9/10 registers fixed; filter modes from

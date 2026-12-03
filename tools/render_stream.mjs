@@ -397,13 +397,14 @@ function main() {
   for (let w = 1; w < traced.length; w++) {
     const B = globalStart[traced[w].a];
     let best = null;
-    // search the overlap: both windows must have traced the frame
-    const first = Math.max(traced[w].startGlobal + 1, B - 4 * 40), last = B + 2 * 40;
+    // Search shared register states. With no overlap, compare the outgoing
+    // trace's final state to the incoming trace's initial state at the cut.
+    const first = Math.max(traced[w].startGlobal, B - 4 * 40), last = B + 2 * 40;
     for (let d = 0; d <= Math.max(B - first, last - B); d++) {
       for (const g of [B - d, B + d]) {
         if (g < first || g > last) continue;
         const lp = local(w - 1, g), ln = local(w, g);
-        if (lp >= traced[w - 1].trace.callCount || ln < 0) continue;
+        if (lp < 0 || lp > traced[w - 1].trace.callCount || ln < 0 || ln >= traced[w].trace.callCount) continue;
         const sp = stateAt(traced[w - 1].trace, lp, traced[w - 1].init), sn = stateAt(traced[w].trace, ln, traced[w].init);
         let diff = 0;
         const regs = [];
@@ -411,7 +412,8 @@ function main() {
           if (sp[k] === sn[k]) continue;
           // a silent voice (gate off in both traces) does not count; its registers are rewritten before its next note
           const r = k % 25, v = r < 21 ? Math.floor(r / 7) : -1, ctl = Math.floor(k / 25) * 25 + v * 7 + 4;
-          if (v >= 0 && !(sp[ctl] & 1) && !(sn[ctl] & 1) && quiet(w - 1, lp, ctl) && quiet(w, ln, ctl)) continue;
+          if (v >= 0 && !(sp[ctl] & 1) && !(sn[ctl] & 1) && quiet(w - 1, lp, ctl) &&
+              (ln === 0 || quiet(w, ln, ctl))) continue;
           diff++;
           regs.push(`sid${Math.floor(k / 25) + 1}.r${r}:${sp[k]}->${sn[k]}`);
         }
