@@ -4,7 +4,9 @@
 import argparse
 import json
 from pathlib import Path
+import queue
 import struct
+import threading
 import time
 import zlib
 
@@ -41,21 +43,66 @@ def write_png(output, blocks, height, palette=PALETTE):
                        + chunk(b"IEND", b""))
 
 
+class FrameWriter:
+    """Encode and write PNG frames on a background thread.
+
+    The receive loop must not stall on zlib and disk writes, or the socket buffer overflows and
+    the device's UDP packets are lost. Frames are queued in order and written by one thread; the
+    first write error is raised by close().
+    """
+
+    def __init__(self, palette):
+        self.palette = palette
+        self.queue = queue.Queue()
+        self.error = None
+        self.thread = threading.Thread(target=self._run, name="png-writer", daemon=True)
+        self.thread.start()
+
+    def _run(self):
+        while (item := self.queue.get()) is not None:
+            if self.error is None:
+                try:
+                    write_png(*item, self.palette)
+                except Exception as error:  # noqa: BLE001 - re-raised by close()
+                    self.error = error
+
+    def put(self, name, blocks, height):
+        if self.error is not None:
+            raise RuntimeError(f"PNG writer failed: {self.error}") from self.error
+        self.queue.put((name, dict(blocks), height))
+
+    def close(self):
+        self.queue.put(None)
+        self.thread.join()
+        if self.error is not None:
+            raise RuntimeError(f"PNG writer failed: {self.error}") from self.error
+
+
 def capture_video(host, ip, port, output, count, mode, *, seconds=None, cancel=None, palette=PALETTE):
     if seconds is None and (count is None or count <= 0):
         raise ValueError("frame count must be positive")
     if seconds is not None and seconds <= 0:
         raise ValueError("capture seconds must be positive")
     height = HEIGHTS[mode]
-    sequence = Sequence()
-    frame = None
-    blocks = {}
-    first = last_saved = None
-    packets = complete = incomplete = missing_frames = malformed = frame_order = line_order = 0
     if seconds is None:
         output.parent.mkdir(parents=True, exist_ok=True)
     else:
         output.mkdir(parents=True, exist_ok=True)
+    state = {}
+    writer = FrameWriter(palette)
+    try:
+        _receive(host, ip, port, output, count, height, seconds, cancel, writer, state)
+    finally:
+        writer.close()
+    return _report(state, sequence=state["sequence"], count=count)
+
+
+def _receive(host, ip, port, output, count, height, seconds, cancel, writer, state):
+    sequence = state["sequence"] = Sequence()
+    frame = None
+    blocks = {}
+    first = last_saved = None
+    packets = complete = incomplete = missing_frames = malformed = frame_order = line_order = 0
     with udp_stream(host, "video", ip, port) as (receiver, device_ip):
         deadline = time.monotonic() + 5 + (count or 0) / 20
         while complete != count and (remaining := deadline - time.monotonic()) > 0:
@@ -105,14 +152,24 @@ def capture_video(host, ip, port, output, count, mode, *, seconds=None, cancel=N
                     name = output / f"{complete:06d}.png"
                 else:
                     name = output if count == 1 else output.with_stem(f"{output.stem}-{complete:04d}")
-                write_png(name, blocks, height, palette)
+                writer.put(name, blocks, height)
                 complete += 1
                 last_saved = now
                 blocks.clear()
-    report = dict(**sequence.report(), packets=packets, complete=complete, incomplete=incomplete,
-                  trailing_partial=bool(blocks),
-                  missing_frames=missing_frames, malformed=malformed, frame_order=frame_order,
-                  line_order=line_order, last_frame=frame, width=WIDTH, height=height,
+    state.update(packets=packets, complete=complete, incomplete=incomplete,
+                 trailing_partial=bool(blocks), missing_frames=missing_frames, malformed=malformed,
+                 frame_order=frame_order, line_order=line_order, last_frame=frame, height=height,
+                 first=first, last_saved=last_saved)
+
+
+def _report(state, sequence, count):
+    complete = state["complete"]
+    first, last_saved = state["first"], state["last_saved"]
+    report = dict(**sequence.report(), packets=state["packets"], complete=complete,
+                  incomplete=state["incomplete"], trailing_partial=state["trailing_partial"],
+                  missing_frames=state["missing_frames"], malformed=state["malformed"],
+                  frame_order=state["frame_order"], line_order=state["line_order"],
+                  last_frame=state["last_frame"], width=WIDTH, height=state["height"],
                   first_monotonic=first, last_monotonic=last_saved,
                   wall_seconds=last_saved - first if complete else 0)
     print(json.dumps(report), flush=True)

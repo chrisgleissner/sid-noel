@@ -34,7 +34,8 @@ def udp_stream(host, stream, ip, port):
             route.connect((device_ip, 64))
             ip = route.getsockname()[0]
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
-        receiver.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 2**20)
+        # 8 MiB (the usual net.core.rmem_max) holds about 3 s of the 2.7 MB/s video stream.
+        receiver.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 2**23)
         receiver.bind((ip, port))
         receiver.settimeout(5)
         target = f"{ip}:{receiver.getsockname()[1]}"
