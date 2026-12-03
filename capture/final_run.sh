@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Final C64U run for the release: verification probe, master recording, cycle selection,
+# exports and release package. Every stage stops at the first failed check.
+#
+# Usage: capture/final_run.sh probe|master|export|package|all [RUN_DIR]
+#   probe    120 s native probe; strict raster and fire checks, packet and audio checks
+#   master   continuous recording through the first wrap and one full cycle after it
+#   export   select the cycle, verify it, export the 6x master and the single cycle
+#   package  release package from the hardware-verified PRG, REU and configuration
+#   all      every stage in order
+#
+# Hardware stages (probe, master) need the user's authorisation for the current session, the C64U
+# only (never the Ultimate 64), no flash and no power switching. upic_play.py takes the device locks,
+# verifies the SID and mixer baseline, applies it in RAM only and verifies the restoration on exit.
+set -euo pipefail
+root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+py=.venv/bin/python
+final=build/final
+reu=$final/scene.reu
+prg=$final/scene.prg
+cfg=$final/sidnoel.cfg
+cycle_ref=$final/full-cycle-reference.wav
+probe_ref=$final/proof-reference.wav
+stage=${1:?usage: $0 probe|master|export|package|all [RUN_DIR]}
+run=${2:-capture/out/upic/final}
+fps=50.124542
+
+say() { printf '\n== %s ==\n' "$*"; }
+
+preflight() {
+    (cd "$final" && sha256sum -c --quiet candidate.sha256)
+    load=$(cut -d' ' -f1 /proc/loadavg)
+    if awk -v l="$load" 'BEGIN { exit !(l >= 4) }'; then
+        echo "host load $load is 4 or more; stop renders and other heavy jobs first" >&2
+        exit 1
+    fi
+}
+
+check_run() {  # directory, reference wav
+    local dir=$1 ref=$2
+    $py capture/upic_check.py "$dir/frames" --strict --report "$dir/check.json" --palettes "$dir/palettes.npy"
+    $py tools/check_capture.py "$dir" --reference "$ref"
+}
+
+probe() {
+    say "probe"
+    preflight
+    local dir=$run/probe
+    $py capture/upic_play.py --reu "$reu" --prg "$prg" --cfg "$cfg" --seconds 120 --video --samples 0 \
+        --temporary-baseline --output "$dir"
+    check_run "$dir" "$probe_ref"
+}
+
+master() {
+    say "master"
+    preflight
+    [ -f "$cycle_ref" ] || { echo "missing $cycle_ref (tools/preview.py --loop)" >&2; exit 1; }
+    local dir=$run/master frames seconds
+    frames=$($py -c "import sys; sys.path.insert(0, 'capture'); import select_cycle as s; print(s.reu_frames('$reu'))")
+    # Engine start to the first wrap is at most one cycle; then one full cycle and 60 s of margin.
+    seconds=$(awk -v f="$frames" -v r="$fps" 'BEGIN { printf "%.0f", 2 * f / r + 60 }')
+    $py capture/upic_play.py --reu "$reu" --prg "$prg" --cfg "$cfg" --seconds "$seconds" --video --samples 0 \
+        --temporary-baseline --output "$dir"
+    check_run "$dir" "$cycle_ref"
+}
+
+export_video() {
+    say "export"
+    local dir=$run/master out=$run/export sel start frames
+    mkdir -p "$out"
+    sel=$($py capture/select_cycle.py "$dir" --reu "$reu")
+    echo "$sel" | tee "$out/selection.json"
+    start=$(echo "$sel" | $py -c "import json, sys; print(json.load(sys.stdin)['start_frame'])")
+    frames=$(echo "$sel" | $py -c "import json, sys; print(json.load(sys.stdin)['frames'])")
+    [ "$frames" = 133496 ] || { echo "cycle is $frames frames, expected 133496" >&2; exit 1; }
+    $py capture/release_export.py "$dir" "$out/christmas-after-dark-single-cycle.mp4" \
+        --start-frame "$start" --frames "$frames" --verify --work "$out/work" \
+        --thumbnail "$out/thumbnail.png"
+    $py capture/release_export.py "$dir" "$out/christmas-after-dark-6x.mp4" \
+        --start-frame "$start" --frames "$frames" --repeat 6 --verify --work "$out/work"
+    # The selected cycle's audio, as exported, against the emulation of one cycle from its opening.
+    mkdir -p "$out/cycle-audio"
+    ffmpeg -v error -y -i "$out/christmas-after-dark-single-cycle.mp4" -vn -c:a pcm_s16le "$out/cycle-audio/audio.wav"
+    $py tools/check_capture.py "$out/cycle-audio" --reference "$cycle_ref" \
+        --mp4 "$out/christmas-after-dark-single-cycle.mp4"
+    $py -c "
+import json, subprocess, sys
+want = {'christmas-after-dark-6x.mp4': 800976, 'christmas-after-dark-single-cycle.mp4': 133496}
+for name, n in want.items():
+    p = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-count_packets', '-show_entries',
+                        'stream=nb_read_packets', '-of', 'csv=p=0', '$out/' + name], capture_output=True, text=True, check=True)
+    got = int(p.stdout.strip())
+    print(f'{name}: {got} frames (expected {n})')
+    if got != n:
+        sys.exit(1)
+"
+    (cd "$out" && sha256sum ./*.mp4 thumbnail.png > SHA256SUMS)
+}
+
+package() {
+    say "package"
+    local out=$run/package
+    tools/package_release.sh "$reu" "$prg" "$out"
+    (cd "$out" && sha256sum christmas-after-dark.zip)
+}
+
+case $stage in
+    probe) probe ;;
+    master) master ;;
+    export) export_video ;;
+    package) package ;;
+    all) probe; master; export_video; package ;;
+    *) echo "unknown stage $stage" >&2; exit 2 ;;
+esac
