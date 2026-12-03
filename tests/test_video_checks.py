@@ -122,6 +122,15 @@ def test_report_defects(path, value, message):
     assert any(message in p for p in vc.check_capture_report(report))
 
 
+def test_raster_lateness_during_warmup_is_outside_capture():
+    report = good_report()
+    report["start"] = {"render_late": 2}
+    report["end"]["render_late"] = 2
+    assert vc.check_capture_report(report) == []
+    report["end"]["render_late"] = 3
+    assert "engine: render_late = 1 during capture" in vc.check_capture_report(report)
+
+
 def test_palette_deadline_misses_are_counted():
     report = good_report()
     report["end"].update(pal_missed=3, pal_late=4, pal_done_late=2)

@@ -84,6 +84,17 @@ and are labelled as such.
   an image. The merge now compares register states at that cut and passes a regression test with zero pre-roll
   and post-roll. The full-cycle render was restarted.
 
+- 2026-12-03, continuation: A C64U reference probe delivered 6,015 complete pictures with no corrupt
+  rasters, replay gaps, lost packets or audio check failures. Original RAM settings were verified after
+  restoration. Raster telemetry now counts late pictures over the recording interval, since the old sticky
+  flag could be set during warm-up. The final 133,496-frame render has zero unallowlisted score discrepancies,
+  routing errors or held-gate sustain rises. Twelve envelope restarts are aligned with the scored phrasing
+  and remain part of the hardware listening check. Native stream checks passed, with at most 30 register
+  corrections at a splice. The SIDWave ceiling was raised from 45,000 to 50,000 cycles for the offline
+  compiler trace. Native timing still requires zero raster faults and packet loss on the C64U. The matching
+  PRG, REU and checksums are in `build/final/`. The accepted six-cycle runtime is 4 h 26 min 20 s.
+  The full hardware recording is pending release of the console by the other agent.
+
 - 2026-11-30 17:45: Fourth limit stop (to 17:40); five agents resumed. Since 12:45: renderer self-verification
   done (0 discrepancies on the old cycle, 3 allowlisted inaudible; SIDs 9/10 registers fixed; filter modes from
   the score; tied-note pre-roll). CI green after a B008 lint exemption and range-based region length tests.

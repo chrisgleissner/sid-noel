@@ -32,6 +32,7 @@ const { parse: yamlParse } = await import(`${SIDWAVE}/../node_modules/yaml/dist/
 const PAL_FPS = 985248 / 19656;
 const BASES = [0xd400, 0xd480, 0xd500, 0xd580, 0xd420, 0xd4a0, 0xd520, 0xd5a0, 0xd440, 0xd460];
 const NREG = 250;
+const MAX_SIDWAVE_TICK_CYCLES = 50_000; // offline trace ceiling from tools/stream_checks.py
 // index = sid * 25 + reg, from a write offset relative to $D400
 const OFFSET_TO_INDEX = new Int16Array(0x400).fill(-1);
 BASES.forEach((base, sid) => { for (let r = 0; r < 25; r++) OFFSET_TO_INDEX[base - 0xd400 + r] = sid * 25 + r; });
@@ -249,7 +250,7 @@ function summarizeDisc(disc) {
  * The gate-off is written at the end of the frame that raises the sustain and the gate-on at the start of the next
  * frame, using the voice's control value at that time (waveform and other bits preserved).
  * Returns the list of rewritten events {voice, frame, from, to}. */
-function retriggerSustainRaises(frameW) {
+function retriggerSustainRaises(frameW, noteStarts) {
   const state = new Uint8Array(NREG);
   const fixes = [];
   const total = frameW.length;
@@ -265,8 +266,18 @@ function retriggerSustainRaises(frameW) {
     voices.forEach(([ctl, sr], k) => {
       if (prevGate[k] && (state[ctl] & 1) && (state[sr] >> 4) > prevSus[k] && g + 1 < total) {
         fixes.push({ voice: k + 1, frame: g, from: prevSus[k], to: state[sr] >> 4 });
+        const scheduled = noteStarts[k + 1];
+        if (scheduled?.has(g)) {
+          frameW[g - 1].push([ctl, state[ctl] & ~1]);
+          frameW[g].unshift([ctl, state[ctl]]);
+          return;
+        }
         frameW[g].push([ctl, state[ctl] & ~1]);
-        frameW[g + 1].unshift([ctl, state[ctl]]);
+        const onset = scheduled?.has(g + 2) ? g + 2 : g + 1;
+        for (let f = g + 1; f < onset; f++) {
+          frameW[f] = frameW[f].map(([idx, v]) => [idx, idx === ctl ? v & ~1 : v]);
+        }
+        frameW[onset]?.unshift([ctl, state[ctl]]);
       }
     });
   }
@@ -342,6 +353,7 @@ function main() {
       let pr = dp >= 0 ? pre.slice(dp) : [...extraPre, ...pre];
       if (skip !== undefined) pr = pr.filter((_, k) => k !== skip || k >= pr.length - needLen[a]);
       const po = dq >= 0 ? post.slice(0, post.length - dq) : [...post, ...extraPost];
+      if (!po.length && b < hi && needLen[b] > 0) continue;
       if (!circular && (a - pr.length < lo || b + po.length > hi)) continue;
       const idx = [...pr, ...Array.from({ length: b - a }, (_, k) => a + k), ...po];
       const label = `pre ${dp >= 0 ? "-" : "+"}${Math.abs(dp)} post ${dq >= 0 ? "-" : "+"}${Math.abs(dq)}${skip !== undefined ? ` skip-pre-${skip}` : ""}`;
@@ -350,6 +362,11 @@ function main() {
         t = applyForced(traceWindow(master, idx.map((i) => all[i]), `window ${w} [${a},${b})`), forced);
       } catch (e) { tried.push(`${label}: player fault (${e.message.split(": ").slice(1).join(": ").trim()})`); continue; }
       const pf = pr.reduce((x, i) => x + frames[i], 0);
+      const peak = Math.max(...t.cycles.slice(pf, pf + globalStart[b] - globalStart[a]));
+      if (o.verify && peak >= MAX_SIDWAVE_TICK_CYCLES) {
+        tried.push(`${label}: player used ${peak} cycles in a retained frame`);
+        continue;
+      }
       let disc = [];
       if (o.verify && circular) disc = verifyWindow(o.input, t, globalStart[a] - pf, globalStart[a], globalStart[b], totalFrames);
       if (disc.length) {
@@ -381,68 +398,61 @@ function main() {
     traced.push({ a, b, trace, preFrames, init, startGlobal: globalStart[a] - preFrames });
   }
 
-  function quiet(w, lf, ctlIdx) {
-    const t = traced[w].trace;
-    for (let f = Math.max(0, lf - 150); f < lf; f++) {
-      for (let i = t.starts[f]; i < t.starts[f + 1]; i++) {
-        if (OFFSET_TO_INDEX[t.writes[i] >> 8] === ctlIdx && (t.writes[i] & 1)) return false;
-      }
-    }
-    return lf >= 150;
-  }
-  // local frame of global frame g in window w
-  const local = (w, g) => g - traced[w].startGlobal;
   const spliceReport = [];
-  const splices = new Map(); // global frame -> window that takes over
-  for (let w = 1; w < traced.length; w++) {
-    const B = globalStart[traced[w].a];
-    let best = null;
-    // Search shared register states. With no overlap, compare the outgoing
-    // trace's final state to the incoming trace's initial state at the cut.
-    const first = Math.max(traced[w].startGlobal, B - 4 * 40), last = B + 2 * 40;
-    for (let d = 0; d <= Math.max(B - first, last - B); d++) {
-      for (const g of [B - d, B + d]) {
-        if (g < first || g > last) continue;
-        const lp = local(w - 1, g), ln = local(w, g);
-        if (lp < 0 || lp > traced[w - 1].trace.callCount || ln < 0 || ln >= traced[w].trace.callCount) continue;
-        const sp = stateAt(traced[w - 1].trace, lp, traced[w - 1].init), sn = stateAt(traced[w].trace, ln, traced[w].init);
-        let diff = 0;
-        const regs = [];
-        for (let k = 0; k < NREG; k++) {
-          if (sp[k] === sn[k]) continue;
-          // a silent voice (gate off in both traces) does not count; its registers are rewritten before its next note
-          const r = k % 25, v = r < 21 ? Math.floor(r / 7) : -1, ctl = Math.floor(k / 25) * 25 + v * 7 + 4;
-          if (v >= 0 && !(sp[ctl] & 1) && !(sn[ctl] & 1) && quiet(w - 1, lp, ctl) &&
-              (ln === 0 || quiet(w, ln, ctl))) continue;
-          diff++;
-          regs.push(`sid${Math.floor(k / 25) + 1}.r${r}:${sp[k]}->${sn[k]}`);
-        }
-        if (best === null || diff < best.diff) best = { g, diff, regs: regs.slice(0, 16) };
-        if (diff === 0) break;
-      }
-      if (best && best.diff === 0) break;
-    }
-    splices.set(best.g, w);
-    spliceReport.push({ window: w, boundary: B, splice: best.g, stateDiff: best.diff, regs: best.regs });
-  }
+  const splices = new Map(traced.slice(1).map((window, i) => [globalStart[window.a], i + 1]));
+  const voiceControl = SAFE_ORDER.reduce((map, idx) => {
+    const reg = idx % 25;
+    if (reg < 21) map[idx] = idx - reg + Math.floor(reg / 7) * 7 + 4;
+    return map;
+  }, new Int16Array(NREG).fill(-1));
 
-  // Collect the wanted writes per frame, then delay whole voices (rolled chords, laid-back melody).
+  // Switch between verified spans at their score boundary. An idle voice's
+  // incoming register state is applied at its next gate-on so the outgoing
+  // waveform, pitch and envelope can finish releasing across the cut.
   const frameW = new Array(totalFrames);
-  {
-    let owner = 0;
-    const shadow = new Uint8Array(NREG);
-    for (let g = 0; g < totalFrames; g++) {
-      if (splices.has(g)) owner = splices.get(g);
-      const tw = traced[owner];
-      const lf = local(owner, g);
-      const w = [];
-      if (g === 0 || splices.has(g)) {
-        const want = stateAt(tw.trace, lf, tw.init);
-        for (const idx of SAFE_ORDER) if (g === 0 || want[idx] !== shadow[idx]) { w.push([idx, want[idx]]); shadow[idx] = want[idx]; }
+  let owner = 0;
+  const shadow = new Uint8Array(NREG);
+  const source = new Uint8Array(NREG);
+  const deferred = new Uint8Array(NREG);
+  for (let g = 0; g < totalFrames; g++) {
+    const cutting = splices.has(g);
+    if (cutting) owner = splices.get(g);
+    const tw = traced[owner];
+    const lf = g - tw.startGlobal;
+    const writes = [];
+    const write = (idx, value) => {
+      writes.push([idx, value]);
+      shadow[idx] = value;
+    };
+    if (g === 0 || cutting) {
+      source.set(stateAt(tw.trace, lf, tw.init));
+      const differences = [];
+      for (const idx of SAFE_ORDER) {
+        const control = voiceControl[idx];
+        const idle = cutting && control >= 0 && !(source[control] & 1);
+        if (control === idx) deferred[control] = +idle;
+        if (idle && control !== idx) continue;
+        const want = idle ? shadow[idx] & ~1 : source[idx];
+        if (cutting && want === shadow[idx]) continue;
+        if (cutting) differences.push(`sid${Math.floor(idx / 25) + 1}.r${idx % 25}:${shadow[idx]}->${want}`);
+        write(idx, want);
       }
-      for (const [idx, v] of framesWrites(tw.trace, lf)) { w.push([idx, v]); shadow[idx] = v; }
-      frameW[g] = w;
+      if (cutting) spliceReport.push({ window: owner, boundary: g, splice: g, stateDiff: differences.length,
+        regs: differences.slice(0, 16) });
     }
+    for (const [idx, value] of framesWrites(tw.trace, lf)) {
+      source[idx] = value;
+      const control = voiceControl[idx];
+      if (control >= 0 && deferred[control]) {
+        if (control !== idx || !(value & 1)) continue;
+        for (const reg of [control - 4, control - 3, control - 2, control - 1, control + 1, control + 2]) {
+          if (source[reg] !== shadow[reg]) write(reg, source[reg]);
+        }
+        deferred[control] = 0;
+      }
+      write(idx, value);
+    }
+    frameW[g] = writes;
   }
   const delayOf = new Int16Array(NREG);
   for (const [voice, d] of Object.entries(o.voiceDelay)) {
@@ -459,7 +469,15 @@ function main() {
     for (let g = 0; g < totalFrames; g++) frameW[g] = shifted[g].concat(late[g]);
   }
 
-  const sustainFixes = o.sustainFix ? retriggerSustainRaises(frameW) : [];
+  let noteStarts = {};
+  if (o.sustainFix && circular && o.verify) {
+    const result = spawnSync(pythonBin(), [`${REPO}/tools/render_fidelity.py`, "--yaml", o.input, "--note-onsets"],
+      { encoding: "utf8" });
+    if (result.status !== 0) throw new Error(`could not read score onsets: ${result.stderr || result.error}`);
+    noteStarts = Object.fromEntries(Object.entries(JSON.parse(result.stdout)).map(([voice, frames]) =>
+      [voice, new Set(frames.map((g) => (g + (o.voiceDelay[voice] ?? 0)) % totalFrames))]));
+  }
+  const sustainFixes = o.sustainFix ? retriggerSustainRaises(frameW, noteStarts) : [];
   if (sustainFixes.length) process.stderr.write(`WARNING: sustain raises under a held gate rewritten as retriggers (the score should not contain any; fix the dynamics in music/expr.py or the region): ${sustainFixes.length}\n`);
 
   // Emit, skipping writes that repeat the value the SID already holds
@@ -470,14 +488,38 @@ function main() {
   const frameBytes = new Uint32Array(totalFrames);
   // A SIDWave trace starts with a volume ramp. The native player ramps on
   // launch, so keep the score's mixer level when the stream wraps or splices.
-  const volume = BASES.map((_, sid) => master.sids?.overrides?.[`sid${sid + 1}`]?.volume);
+  const overrides = BASES.map((_, sid) => master.sids?.overrides?.[`sid${sid + 1}`]);
+  const routes = overrides.map((o) => o?.filter?.route?.reduce((mask, voice) => mask | (1 << (voice - 1)), 0));
+  const filterRegs = new Uint8Array(NREG);
   for (let g = 0; g < totalFrames; g++) {
     const startLen = out.length;
+    let dirtyFilters = 0;
+    const emit = (idx, value) => {
+      if (g === 0 || emitted[idx] !== value) { out.push(idx, value); emitted[idx] = value; }
+    };
     for (const [idx, value] of frameW[g]) {
-      const level = volume[Math.floor(idx / 25)];
-      const v = idx % 25 === 24 && level !== undefined ? (value & 0xf0) | level : value;
-      if ([4, 11, 18].includes(idx % 25) && (emitted[idx] & 1) && !(v & 1)) gateReleased.set(idx, g);
-      if (g === 0 || emitted[idx] !== v) { out.push(idx, v); emitted[idx] = v; }
+      const sid = Math.floor(idx / 25);
+      const reg = idx % 25;
+      if (reg >= 21) {
+        filterRegs[idx] = value;
+        dirtyFilters |= 1 << sid;
+      } else {
+        if ([4, 11, 18].includes(reg) && (emitted[idx] & 1) && !(value & 1)) gateReleased.set(idx, g);
+        emit(idx, value);
+      }
+    }
+    for (let sid = 0; sid < BASES.length; sid++) {
+      if (!(dirtyFilters & (1 << sid))) continue;
+      const base = sid * 25 + 21;
+      const [lo, hi, res, mix] = filterRegs.subarray(base, base + 4);
+      const route = routes[sid];
+      // Keep configured routes when a SIDWave filter owner rests. An owner
+      // with no active filter table needs an audible, neutral low-pass.
+      const fallback = route && !(mix & 0x70);
+      emit(base, lo);
+      emit(base + 1, fallback && !lo && !hi ? 0x80 : hi);
+      emit(base + 2, route === undefined ? res : (res & 0xf8) | route);
+      emit(base + 3, (mix & 0xf0) | (fallback ? 0x10 : 0) | (overrides[sid]?.volume ?? (mix & 15)));
     }
     if (g === 0) firstFrame.set(emitted);
     out.push(0xff);
@@ -524,7 +566,7 @@ function main() {
   const stats = {
     frames: totalFrames, seconds: +(totalFrames / PAL_FPS).toFixed(2), streamBytes: stream.length,
     bytesPerFrame: { mean: +(stream.length / totalFrames).toFixed(1), p99: sorted[Math.floor(sorted.length * 0.99)], max: sorted[sorted.length - 1] },
-    windows: traced.map((t) => ({ entries: [t.a, t.b], prgBytes: t.trace.compile.prg.length, worstCycles: Math.max(...t.trace.cycles) })),
+    windows: traced.map((t) => ({ entries: [t.a, t.b], prgBytes: t.trace.compile.prg.length, worstCycles: Math.max(...t.trace.cycles.slice(t.preFrames, t.preFrames + globalStart[t.b] - globalStart[t.a])) })),
     splices: spliceReport, wrapStateDiff: wrapDiff,
   };
   stats.sustainRetriggers = sustainFixes.length;

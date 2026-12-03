@@ -154,6 +154,15 @@ def test_cut_note_pitch_checked_without_onset(tmp_path):
     assert [x["kind"] for x in d] == ["wrong-pitch"]
 
 
+def test_window_detects_dropout_continuing_over_its_start(tmp_path):
+    path = tmp_path / "state.bin"
+    state = voice1_state([(0, 87, 60), (132, 175, 62)], 176)
+    state[40:50, 4] = 0x40
+    state.tofile(path)
+    discrepancies = R.verify_window(None, path, 0, (45, 60), oracle_of(fixture_doc()))
+    assert [d["kind"] for d in discrepancies] == ["dropout"]
+
+
 def test_held_gate_with_sustain_zero_is_allowlisted(tmp_path):
     p = tmp_path / "s.bin"
     st = voice1_state([(0, 87, 60), (132, 175, 62)], 176)

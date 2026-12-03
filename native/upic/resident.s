@@ -50,7 +50,7 @@ vol_applied  = vars+$28          ; 10
 vol_target   = vars+$32          ; 10
 warmed       = vars+$3c
 fire_frame   = vars+$3d          ; 2
-render_late  = vars+$50          ; sticky flag for an unexpected final raster line
+render_late  = vars+$50          ; 24-bit count of unexpected final raster lines
 base_palette = $0c00             ; 48 bytes initial palette (REU low block, 1 KiB at $0c00)
 sm_cmd       = $0c80             ; 64-byte UCI command buffer (palette updates)
 blk_cmd      = $0cc0             ; 64-byte UCI command buffer (blocking)
@@ -420,8 +420,11 @@ irq_line:
     bit $d011
     bmi picture_done
 picture_late:
-    lda #1
-    sta render_late
+    inc render_late
+    bne picture_done
+    inc render_late+1
+    bne picture_done
+    inc render_late+2
 picture_done:
     lda #1
     sta $d019

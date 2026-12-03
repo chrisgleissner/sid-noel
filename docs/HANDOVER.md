@@ -98,8 +98,10 @@ Remaining work, in order (current as of 2026-11-30 evening):
    --palettes <capture>/palettes.npy`, then `tools/check_capture.py <capture> --reference <matching-preview.wav>`.
    Require every raster pixel and fire replay step to pass, zero transport gaps, and zero flagged late picture
    finishes. Use the frame count in the final REU header and the exact PAL cadence to select the export range.
-4. Export with `capture/release_export.py` (true 50.1245 Hz rate, A/V sync): the 4 h 30 min YouTube master
-   (6 x the cycle), the 45 min edition and a thumbnail. Fill docs/YOUTUBE.md (chapters from build/chapters.txt).
+4. Export with `capture/release_export.py` (true 50.1245 Hz rate, A/V sync): the 4 h 26 min 20 s YouTube master
+   (6 x the cycle), the single-cycle edition and a thumbnail. The chapters in docs/YOUTUBE.md assume the
+   music starts at its original opening. For that opening, capture through the first wrap and the end of
+   the next cycle, then trim the earlier footage.
    Use `--verify` to check every exported video timestamp. Trim to audio-covered frames for a silent-padding-free
    master, and select exactly one stream cycle for the sixfold export. Review the envelope offsets in the sync
    sidecar and run the capture audio checks against the matching emulation before release.
@@ -108,4 +110,12 @@ Remaining work, in order (current as of 2026-11-30 evening):
 Update 2026-12-03: capture baseline comparison now runs under both device locks before uploads. The build
 monitors the final raster line of every picture, and strict scene validation fails on any corrupt frame or
 fire replay gap. The C64U at 192.168.1.146 did not answer stock or TRX status probes. Awaiting availability.
-Render and host validation logs are under `build/final/`.
+Render and host validation logs are under `build/final/`. The console came online for a 120 s reference probe
+with 6,015 clean pictures and no lost packets. SID settings were applied in RAM and restored. The user reports
+another LLM now owns the console. Wait for release before the next hardware operation.
+
+The current candidate is `build/final/scene.reu` and `build/final/scene.prg`. Verify against
+`build/final/candidate.sha256`. Its full score and stream checks passed. Use `--temporary-baseline` with the
+candidate if the bench's SID addressing or mixer differs from the project's settings. The capture command
+reads the current values, applies and verifies the requested baseline in RAM, and verifies restoration
+when it exits. Use a fresh output directory for every try.

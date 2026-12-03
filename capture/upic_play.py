@@ -51,7 +51,7 @@ def telemetry(host):
         u1_deferred=u16(v, 0x62), u1_readback_ok=v[0x64], u1_readback_len=v[0x65],
         pal_late=u16(v, 0x40), jumps_taken=u16(v, 0x42), fire_skipped=u16(v, 0x44), snow_skipped=u16(v, 0x46),
         pal_done_late=u16(v, 0x48), work_line=v[0x4a], effects_peak=u16(v, 0x4c), pal_missed=u16(v, 0x4e),
-        render_late=v[0x50])
+        render_late=u24(v, 0x50))
 
 
 def wait_for_engine(host, frames=260):
@@ -92,6 +92,8 @@ def main():
     parser.add_argument("--seconds", type=float, required=True)
     parser.add_argument("--video", action="store_true")
     parser.add_argument("--no-upload", action="store_true")
+    parser.add_argument("--temporary-baseline", action="store_true",
+                        help="apply the supplied SID and mixer settings in RAM and restore them after capture")
     parser.add_argument("--samples", type=float, default=0,
                         help="telemetry interval in seconds; 0 = only before and after the capture. "
                              "REST memory reads stall the CPU and displace the uPic picture")
@@ -103,7 +105,8 @@ def main():
     args.output.mkdir(parents=True)
     with device_lock():
         report = dict(reu=str(args.reu), prg=str(args.prg), seconds=args.seconds)
-        with playback_settings(args.host, args.cfg, "turbo", "pal", require_baseline=True):
+        with playback_settings(args.host, args.cfg, "turbo", "pal", require_baseline=True,
+                               temporary_baseline=args.temporary_baseline):
             if not args.no_upload:
                 upload_release(args.host, f"/USB{args.usb}/sid-noel", args.prg, args.reu, args.cfg)
             try:

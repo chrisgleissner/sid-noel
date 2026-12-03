@@ -8,8 +8,8 @@ from r01_embers import JB, JB_A, JB_B, JB_PROG, JOY, JOY_PROG, SN_MEL, SN_PROG
 
 # Outro: not Region 1's intro progression (the loop would play it twice in a row). The bass walks down the Joy to
 # the World scale, four beats per note, and stops on the dominant; the last four bars are Gb - Fm - Ebm - Gb/Ab.
-OUTRO_PROG = "Dbmaj9:4 Abadd9/C:4 Bbm9:4 Dbmaj9/Ab:4 Gbmaj9:4 Fm9:4 Ebm9:4 Gbmaj9/Ab:4"
-OUTRO_BASS = "Db2:4 C2:4 Bb1:4 Ab1:4 Gb1:4 F1:4 Eb1:4 Ab1:4"
+OUTRO_PROG = "Dbmaj9:4 Abadd9/C:4 Bbm9:4 Dbmaj9/Ab:4 Gbmaj9:4 Fm9:4 Ebm9:4 Gbmaj9/Ab:0.5 r:3.5"
+OUTRO_BASS = "Db2:4 C2:4 Bb1:4 Ab1:4 Gb1:4 F1:4 Eb1:4 Ab1:0.5 r:3.5"
 
 # Region-local instruments for the two socket SIDs (optional layers) and the outro bass.
 INSTRUMENTS["r10_halo"] = {
@@ -79,6 +79,7 @@ def build():
 
     # Outro. No music box: Region 1's intro has it, and the loop must not play it twice. The Joy scale that the
     # bell has just played returns in the deep bass at an eighth of the speed; SID 10 remembers "Joy to the world".
+    # The closing space lets bass and pad releases decay behind the bell before the wrap.
     b = P.block("outro", 8)
     arp_keys(b, OUTRO_PROG, speeds=(3, 4))
     b.fcurve("sid1", (0, -100), (8, -300)).fcurve("sid5", (0, 0), (8, -250)).fcurve("sid8", (0, 0), (8, -300))

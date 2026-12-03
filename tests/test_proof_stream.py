@@ -1,3 +1,6 @@
+from pathlib import Path
+
+import pytest
 from test_stream import write_image
 
 
@@ -40,4 +43,32 @@ def test_reu_round_trip(tmp_path):
     assert [onsets[0] for onsets in gate_on] == list(range(0, 500, 50))
     for onsets in gate_on:
         assert all(b - a == 100 for a, b in zip(onsets, onsets[1:]))
+
+
+def test_temporary_sid_baseline_is_restored_on_capture_failure(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "capture"))
+    import prove
+
+    config = tmp_path / "probe.cfg"
+    config.write_text("[SID Addressing]\nAuto Address Mirroring=Disabled\n")
+    address = "Auto Address Mirroring"
+    state = {"SID Addressing": {address: "Enabled"},
+             prove.TURBO: {"CPU Speed": " 1", "Turbo Control": "Manual", "System Mode": "PAL"}}
+
+    def snapshot(_host, keys):
+        return {store: {key: state[store][key] for key in names} for store, names in keys.items()}
+
+    def set_configs(_host, changes):
+        for store, values in changes.items():
+            state[store].update(values)
+
+    monkeypatch.setattr(prove, "snapshot", snapshot)
+    monkeypatch.setattr(prove, "set_configs", set_configs)
+    with pytest.raises(RuntimeError, match="capture interrupted"):
+        with prove.playback_settings("test", config, "turbo", "pal", temporary_baseline=True):
+            assert state["SID Addressing"][address] == "Disabled"
+            assert state[prove.TURBO]["CPU Speed"] == "64"
+            raise RuntimeError("capture interrupted")
+    assert state["SID Addressing"][address] == "Enabled"
+    assert state[prove.TURBO] == {"CPU Speed": " 1", "Turbo Control": "Manual", "System Mode": "PAL"}
 

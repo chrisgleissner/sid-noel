@@ -8,9 +8,9 @@ technical state in `docs/STATE.md`.
 
 - A 45-minute circular Christmas composition for ten SIDs, played natively from the REU on the C64 Ultimate,
   with an animated fireplace scene. It runs indefinitely with no host.
-- A YouTube video of 4 h 30 min: six repeats of the 45-minute cycle, captured from the hardware's video and
-  audio streams. YouTube cannot loop on the uploader's side, so the repeats are in the file. The user uploads it
-  after the composition review gate in PROGRESS.md has passed.
+- A YouTube master of six complete cycles, about 4 h 26 min 20 s as accepted by the user. The picture and
+  audio come from the C64 Ultimate. The user uploads the master after the composition review gate in
+  PROGRESS.md has passed.
 - A downloadable release (PRG, REU image, configuration, documentation, checksums).
 
 ## Hardware rules (user decisions)

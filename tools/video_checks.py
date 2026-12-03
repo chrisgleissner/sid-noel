@@ -152,9 +152,12 @@ def check_capture_report(report, fps=PAL_FPS):
         if expected and abs(v["complete"] - expected) > FRAME_RATE_TOLERANCE * expected + 2:
             problems.append(f"video: {v['complete']} complete frames in {v['wall_seconds']:.1f} s (expected about {expected:.0f})")
     end = report.get("end") or {}
-    for key in ("late_irq", "render_late", "overruns", "work_skipped", "pal_err", "rejections"):
+    for key in ("late_irq", "overruns", "work_skipped", "pal_err", "rejections"):
         if end.get(key):
             problems.append(f"engine: {key} = {end[key]}")
+    late_pictures = end.get("render_late", 0) - (report.get("start") or {}).get("render_late", 0)
+    if late_pictures:
+        problems.append(f"engine: render_late = {late_pictures} during capture")
     return problems
 
 

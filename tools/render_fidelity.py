@@ -248,7 +248,7 @@ def compare_stream(s, d, notes, sec, total, voices, delays, splices, f0=0, keep=
 
     def add(kind, voice, frame, detail, span=1, held_inst=None, reason=None):
         frame = frame + f0
-        if keep is not None and not (keep[0] <= frame < keep[1]):
+        if keep is not None and (frame >= keep[1] or frame + span <= keep[0]):
             return
         reason = reason or allowlist_reason(kind, held_inst)
         res["disc"].append(dict(allowed=reason, kind=kind, voice=voice, frame=int(frame), time=D.fmt_time(frame), section=where(frame),
@@ -602,9 +602,19 @@ def main(argv=None):
     ap.add_argument("--summary", default=None, help="write the summary JSON (gate mode used by render_stream.mjs)")
     ap.add_argument("--window-state", default=None, help="verify one rendered window from a raw nframes x 250 state file")
     ap.add_argument("--tie-origins", action="store_true", help="print, per timeline entry, the first entry of a note sounding at its start")
+    ap.add_argument("--note-onsets", action="store_true", help="print scored note starts per SID voice")
     ap.add_argument("--f0", type=int, default=0)
     ap.add_argument("--keep", type=int, nargs=2, default=None)
     a = ap.parse_args(argv)
+    if a.note_onsets:
+        document, notes, *_ = cached_oracle(a.yaml)
+        derived = followers(document)
+        onsets = {}
+        for voice in range(1, 31):
+            source, delay, _ = derived.get(voice, (voice, 0, None))
+            onsets[voice] = [round(n.start) + delay for n in notes.get(source, [])]
+        print(json.dumps(onsets))
+        return 0
     if a.tie_origins:
         print(json.dumps(tie_origins(cached_oracle(a.yaml))))
         return 0

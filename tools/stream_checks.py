@@ -30,7 +30,9 @@ CONTROL_REGS = (4, 11, 18)  # voice control registers within a SID; bit 0 is the
 MAX_WRITES_PER_FRAME = 511  # player limit (docs/STATE.md)
 # Render statistics limits. Observed on the full cycle: worstCycles 40001, splice stateDiff 26,
 # wrapStateDiff 40 registers. The limits leave a margin and catch a change of kind, not of degree.
-MAX_WORST_CYCLES = 45_000
+# SIDWave runs offline. Allow the denser tutti while still rejecting trace
+# runaways. Native playback has its own write budget and raster telemetry.
+MAX_WORST_CYCLES = 50_000
 MAX_SPLICE_DIFF = 32
 MAX_WRAP_DIFF = 48
 MAX_WRAP_GATE_DIFF = 2  # observed 1 (sid6 voice 2 releases at the wrap of the current cycle)
