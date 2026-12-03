@@ -76,8 +76,8 @@ Built and verified on the C64U so far:
 
 Open items:
 
-- The full 45-minute cycle has been rendered, verified on the host and built into the release candidate. It has
-  not yet been played end to end on the C64U, because the user put the hardware on hold. `TODO(final)`
+- The full cycle was recorded on the C64U on 2026-12-03 (results below). The user skipped the composition
+  review (listening) gate on 2026-12-03, so the verdicts in the table above remain symbolic.
 - The composition review gate (`docs/PROGRESS.md`) needs the recorded cycle for its listening verdicts.
 - The fire glitch fix (round 4) has not been confirmed by the user. `TODO(final)`
 - Per-SID level calibration between UltiSID and ARMSID has not been done.
@@ -182,8 +182,29 @@ All on a C64 Ultimate, firmware 1.2.1, FPGA 126, core 1.50, PAL, 16 MB REU, two 
   this is attributed to emulation-versus-hardware difference and not to an engine fault. This is an inference.
 - **Release candidate scene image.** `build/final/scene.reu` is 8,314,641 bytes and holds the full 133,496-frame
   cycle (3,661,585 stream bytes).
-- **Full-cycle results.** Cycle length, wrap check, missed frames over the whole run, build id, audio correlation: `TODO(final)`
-- **Long run (45 min and longer) on the C64U.** `TODO(final)`
+- **Release candidate probe (2026-12-03, 60 s).** C64U firmware 1.2.1, FPGA 126, core 1.50. 3,012 frames, all
+  pixel-exact, fire replay without a gap, no lost packet, all audio checks passed. A two-repeat export of 2,000
+  frames had 0 PAL clock ticks of timestamp error and passed the audio join and A/V sync checks.
+- **Master recording (2026-12-03, 5,387 s, `capture/out/upic/final-20261203-1751-b/master`).** Build id
+  `5280e5d7`, engine frames 270 to 270,302, two wraps. 270,008 complete frames, every one pixel-exact against
+  the scene (static picture, fire, candles, lamps, window), and the fire sequence matches the engine replay
+  for all of them. 0 late music IRQs, 0 overruns, 0 skipped work. One late picture between the start and
+  end telemetry snapshots: each REST telemetry read stalls the CPU and makes about one picture late (6 reads
+  gave 6 late pictures in a test run), and the strict pixel check shows no late picture inside the recording.
+  SID and mixer settings were applied in RAM and restored.
+- **Packet loss.** 11 video packets and 1 audio packet were lost on the way to the host (the socket's own
+  drop counter stayed at 0 in a follow-up test). The recorder discards an incomplete frame, so 11 frames were
+  missing, 6 of them inside the selected cycle. `capture/repair_capture.py` restores the timeline the way
+  c64stream does: each missing frame repeats the previous frame exactly, with its palette, and the 4 ms audio
+  gap is bridged by a crossfade. The video therefore shows 6 single-frame (20 ms) repeats in 44 minutes.
+- **Audio against the emulation (whole recording).** Envelope correlation 0.831 (gate 0.8), peak 0.89, no
+  clipping, loudness range 10.0 dB, click rate within the emulation's. Two silences of about 1.3 s per cycle
+  (223.7 s and 1,912.1 s into the recording, and one cycle later) are scored general pauses: no voice of
+  the 30 is gated for about 1.1 s, and the release tails decay to silence on the hardware, while the
+  emulation keeps a noise floor of about -45 dB there. They fail the generic 1 s dropout check by design.
+- **Palette deadlines.** 9 of 8,158 palette updates (0.11%) missed their frame, above the 0.10% check limit.
+  The exported video takes each frame's palette from the engine model (`capture/upic_check.py` palettes from
+  the work counters), so these late hardware updates are not in the video.
 - **Ultimate 64 Elite.** Not tested. The user restricted playback and recording to the C64U (2026-11-29).
 
 ## Known limitations

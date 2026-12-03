@@ -121,3 +121,6 @@ Resulting direction:
 - Commit and push often, including direction and progress documents (user request).
 - Track progress in `docs/PROGRESS.md` after every step and report milestones without being asked.
 - The user judges sound. Claude cannot hear, so musical verdicts from Claude are reasoned, not heard.
+
+- 2026-12-03: The user skips the composition review (listening) gate. The recorded cycle goes to the
+  YouTube master and the release without a listening verdict.
