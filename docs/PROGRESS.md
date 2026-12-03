@@ -72,6 +72,12 @@ and are labelled as such.
 
 ## Log
 
+- 2026-12-03 13:10: User instruction: as soon as neither c64bridge session (c64bridge-5f, c64bridge-b3) needs
+  the C64U, run a 1-minute rendering smoke test, verify it, then record and export the full 4 h 26 min 20 s
+  YouTube video ready for upload. The user is unavailable and asked not to stop until done. The c64bridge
+  sessions have priority (user) and will send "C64U free"; sid-noel waits for that message. No power cycle
+  was authorised, so the recording runs on the firmware the C64U has then; its version is recorded.
+
 - 2026-12-03 13:20: All host work is done; only the C64U recordings remain (user hold on hardware).
   The committed tools rebuild the score, the stream (`build/cycle.reu`, 1,162 s), the scene REU and the PRG
   bit for bit, so the candidate is reproducible. The full-cycle host preview passes the level, silence,
