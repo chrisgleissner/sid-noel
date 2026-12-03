@@ -308,7 +308,9 @@ function main() {
   // window start began, or the player has nothing to continue and the tie is silent.
   const needLen = tieNeeds(o.input, all.length);
   const retryLog = [];
-  const traced = windows.map(([a, b], w) => {
+  const traced = [];
+  for (let w = 0; w < windows.length; w++) {
+    const [a, b] = windows[w];
     const pre = [], post = [];
     let pb = 0;
     for (let i = a - 1; (pb < o.preBars || pre.length < needLen[a]) && (circular || i >= lo) && pre.length < all.length; i--) { pre.unshift(at(i)); pb += bars[at(i)]; }
@@ -363,14 +365,21 @@ function main() {
       break;
     }
     if (!trace) {
+      if (b - a > 1) {
+        const middle = a + Math.floor((b - a) / 2);
+        process.stderr.write(`window ${w}: splitting entries [${a},${b}) at ${middle} after ${tried.length} failed contexts\n`);
+        windows.splice(w, 1, [a, middle], [middle, b]);
+        w--;
+        continue;
+      }
       throw new Error(`window ${w} entries [${a},${b}) frames ${globalStart[a]}-${globalStart[b]}: no context traced and matched the score${best ? `; best (${best.label}): ${summarizeDisc(best.disc)}` : ""}\n  tried: ${tried.join("\n         ")}`);
     }
     const preFrames = pre.reduce((s, i) => s + frames[i], 0);
     // init state: writes made by init are not in the trace; the player clears the SIDs at init, so start from 0
     const init = trace.initState;
     process.stderr.write(`window ${w}: entries [${a},${b}) pre ${pre.length} post ${post.length}, ${trace.callCount} frames, ${Date.now() - t0} ms, PRG ${trace.compile.prg.length} B\n`);
-    return { a, b, trace, preFrames, init, startGlobal: globalStart[a] - preFrames };
-  });
+    traced.push({ a, b, trace, preFrames, init, startGlobal: globalStart[a] - preFrames });
+  }
 
   function quiet(w, lf, ctlIdx) {
     const t = traced[w].trace;
@@ -454,23 +463,40 @@ function main() {
   // Emit, skipping writes that repeat the value the SID already holds
   const out = [];
   const emitted = new Uint8Array(NREG);
+  const firstFrame = new Uint8Array(NREG);
+  const gateReleased = new Map();
   const frameBytes = new Uint32Array(totalFrames);
+  // A SIDWave trace starts with a volume ramp. The native player ramps on
+  // launch, so keep the score's mixer level when the stream wraps or splices.
+  const volume = BASES.map((_, sid) => master.sids?.overrides?.[`sid${sid + 1}`]?.volume);
   for (let g = 0; g < totalFrames; g++) {
     const startLen = out.length;
-    for (const [idx, v] of frameW[g]) if (g === 0 || emitted[idx] !== v) { out.push(idx, v); emitted[idx] = v; }
+    for (const [idx, value] of frameW[g]) {
+      const level = volume[Math.floor(idx / 25)];
+      const v = idx % 25 === 24 && level !== undefined ? (value & 0xf0) | level : value;
+      if ([4, 11, 18].includes(idx % 25) && (emitted[idx] & 1) && !(v & 1)) gateReleased.set(idx, g);
+      if (g === 0 || emitted[idx] !== v) { out.push(idx, v); emitted[idx] = v; }
+    }
+    if (g === 0) firstFrame.set(emitted);
     out.push(0xff);
     frameBytes[g] = out.length - startLen;
   }
   out.push(0xfe);
 
-  // Wrap check: state the last window reaches at the end of the cycle vs the keyframe state.
+  // Compare the emitted states on either side of the wrap.
   let wrapDiff = null;
   if (circular) {
-    const tl = traced[traced.length - 1];
-    const endState = stateAt(tl.trace, local(traced.length - 1, totalFrames), tl.init);
-    const startState = stateAt(traced[0].trace, local(0, 0), traced[0].init);
     wrapDiff = [];
-    for (let k = 0; k < NREG; k++) if (endState[k] !== startState[k]) wrapDiff.push(`sid${Math.floor(k / 25) + 1}.r${k % 25}:${endState[k]}->${startState[k]}`);
+    for (let k = 0; k < NREG; k++) {
+      if (emitted[k] === firstFrame[k]) continue;
+      const reg = k % 25;
+      if (reg < 21) {
+        const control = k - reg + Math.floor(reg / 7) * 7 + 4;
+        if (!((emitted[control] | firstFrame[control]) & 1) &&
+            totalFrames - (gateReleased.get(control) ?? -150) >= 150) continue;
+      }
+      wrapDiff.push(`sid${Math.floor(k / 25) + 1}.r${reg}:${emitted[k]}->${firstFrame[k]}`);
+    }
   }
 
   const stream = Uint8Array.from(out);

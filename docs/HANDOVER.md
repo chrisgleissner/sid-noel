@@ -92,8 +92,17 @@ Remaining work, in order (current as of 2026-11-30 evening):
    scene itself is done: fire glitch fixed (512 KB REU boundary), blue-hour window with moon, solid frame,
    bauble glints.
 3. When the C64U is free (ask the session that holds it) and host load is below 4: verify the C64U SID and mixer
-   config against the baseline, run a 120 s verification capture (`tools/check_capture.py` must pass), then the
-   continuous 45 min cycle capture into capture/out/upic/master/.
+   config against the baseline, run a 120 s verification capture, then capture a full music cycle with trim
+   margin into `capture/out/upic/master/`. Leave `--samples` at zero so REST memory reads stay outside the
+   capture. For both runs, use `capture/upic_check.py <capture>/frames --strict --report <capture>/check.json
+   --palettes <capture>/palettes.npy`, then `tools/check_capture.py <capture> --reference <matching-preview.wav>`.
+   Require every raster pixel and fire replay step to pass, zero transport gaps, and zero flagged late picture
+   finishes. Use the frame count in the final REU header and the exact PAL cadence to select the export range.
 4. Export with `capture/release_export.py` (true 50.1245 Hz rate, A/V sync): the 4 h 30 min YouTube master
    (6 x the cycle), the 45 min edition and a thumbnail. Fill docs/YOUTUBE.md (chapters from build/chapters.txt).
 5. `tools/package_release.sh` for the release package; finish docs/REPORT.md (remove TODO(final) markers).
+
+Update 2026-12-03: capture baseline comparison now runs under both device locks before uploads. The build
+monitors the final raster line of every picture, and strict scene validation fails on any corrupt frame or
+fire replay gap. The C64U at 192.168.1.146 did not answer stock or TRX status probes. Awaiting availability.
+Render and host validation logs are under `build/final/`.

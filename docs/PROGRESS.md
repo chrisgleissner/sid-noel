@@ -72,6 +72,12 @@ and are labelled as such.
 
 ## Log
 
+- 2026-12-03: Native raster telemetry now flags any unexpected final picture line. The strict scene check
+  passed a contiguous 100-frame hardware sample and failed the same sample with one raster line corrupted.
+  The capture script checks the live SID and mixer baseline under the hardware locks before uploading. The
+  renderer splits a window after exhausting its verified contexts and holds the configured SID master volume
+  across window and cycle boundaries. The C64U is unreachable, so final playback and capture remain pending.
+
 - 2026-11-30 17:45: Fourth limit stop (to 17:40); five agents resumed. Since 12:45: renderer self-verification
   done (0 discrepancies on the old cycle, 3 allowlisted inaudible; SIDs 9/10 registers fixed; filter modes from
   the score; tied-note pre-roll). CI green after a B008 lint exemption and range-based region length tests.

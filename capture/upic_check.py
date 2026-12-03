@@ -39,7 +39,11 @@ def main():
     parser.add_argument("--report", type=Path)
     parser.add_argument("--palettes", type=Path, help="write per-frame palettes (.npy, frames x 16 x 3)")
     parser.add_argument("--limit", type=int)
+    parser.add_argument("--strict", action="store_true",
+                        help="fail unless every frame passes the pixel checks and fire replay without gaps")
     args = parser.parse_args()
+    if args.strict and args.limit is not None:
+        parser.error("--strict requires checking the entire capture")
     meta = json.loads((args.scene / "scene.json").read_text())
     still = np.load(args.scene / "scene.indices.npy")
     fire = np.load(args.scene / "fire.indices.npy")
@@ -113,13 +117,16 @@ def main():
                   fire_unmatched=sum(1 for s in seq if s < 0), alignment=align, work_counters=work,
                   snow_changed_pixels_mean=float(np.mean(snow_pixels)) if snow_pixels else 0,
                   distinct_fire_frames=len(set(s for s in seq if s >= 0)))
-    if work is not None and args.palettes:
+    clean = (work is not None and not (bad or align["mismatches"] or align["gaps"])
+             and align["compared"] == len(files))
+    if work is not None and args.palettes and (clean or not args.strict):
         pals = frame_palettes(meta, work, replay)
         np.save(args.palettes, pals)
         report["palettes"] = str(args.palettes)
     print(json.dumps({k: v for k, v in report.items() if k != "work_counters"}, indent=1))
     if args.report:
         args.report.write_text(json.dumps(report, indent=2) + "\n")
+    return int(args.strict and not clean)
 
 
 def meta_lamp_dim(meta):
@@ -190,4 +197,4 @@ def frame_palettes(meta, work, replay):
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

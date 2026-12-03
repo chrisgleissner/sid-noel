@@ -119,17 +119,27 @@ def upload_release(host, directory, prg, reu, cfg):
 
 
 @contextmanager
-def playback_settings(host, cfg, speed, mode=None):
+def playback_settings(host, cfg, speed, mode=None, *, require_baseline=False):
     config = ConfigParser(interpolation=None)
     config.optionxform = str
     with cfg.open() as source:
         config.read_file(source)
-    keys = {store: list(config[store]) for store in config.sections()}
+    baseline = {store: dict(config[store]) for store in config.sections()}
+    keys = {store: list(items) for store, items in baseline.items()}
     keys.setdefault(TURBO, [])
     keys[TURBO] = set(keys[TURBO]) | {"CPU Speed", "Turbo Control"}
     if mode is not None:
         keys[TURBO].add("System Mode")
     original = snapshot(host, keys)
+    if require_baseline:
+        differences = [
+            f"{store}/{name} is {original[store][name]!r}, expected {value!r}"
+            for store, items in baseline.items()
+            for name, value in items.items()
+            if str(original[store][name]).strip() != value
+        ]
+        if differences:
+            raise RuntimeError("C64U playback settings differ from the baseline\n" + "\n".join(differences))
     control, cpu_speed = SPEEDS[speed]
     settings = {"CPU Speed": cpu_speed, "Turbo Control": control}
     if mode is not None:

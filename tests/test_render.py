@@ -16,7 +16,7 @@ pytestmark = [pytest.mark.slow, pytest.mark.render]
 
 
 def test_region_one_renders_to_a_sound_stream(cycle, need_sidwave, tmp_path):
-    _, doc, _ = cycle
+    regions, _, _ = cycle
     # Region 1 alone: build it in a fresh process so that the score is that region only.
     import sys
 
@@ -32,4 +32,4 @@ def test_region_one_renders_to_a_sound_stream(cycle, need_sidwave, tmp_path):
     assert sk.check_image(data) == []
     assert sk.check_stats(json.loads(stats.read_text())) == []
     img = sk.parse_image(data)
-    assert abs(img.frames - 160 * sc.FRAMES_PER_BEAT) < 400  # region length plus pre/post roll
+    assert img.frames == round(regions[0].beats * sc.FRAMES_PER_BEAT)

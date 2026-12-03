@@ -111,6 +111,8 @@ def test_good_capture_report_passes():
     (("video", "incomplete"), 1, "incomplete = 1"),
     (("audio", "missing"), 4, "audio: missing = 4"),
     (("end", "late_irq"), 1, "engine: late_irq = 1"),
+    (("end", "render_late"), 1, "engine: render_late = 1"),
+    (("end", "work_skipped"), 1, "engine: work_skipped = 1"),
     (("end", "overruns"), 2, "engine: overruns = 2"),
     (("video", "complete"), 5000, "complete frames"),
 ])
