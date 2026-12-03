@@ -72,6 +72,14 @@ and are labelled as such.
 
 ## Log
 
+- 2026-12-03 13:20: All host work is done; only the C64U recordings remain (user hold on hardware).
+  The committed tools rebuild the score, the stream (`build/cycle.reu`, 1,162 s), the scene REU and the PRG
+  bit for bit, so the candidate is reproducible. The full-cycle host preview passes the level, silence,
+  clipping, loudness and loop seam checks; click detections are scored pulse attacks and low pulse edges.
+  Draft GitHub pre-release `1.0.0-rc1` holds the PRG, REU, configuration, README and checksums
+  (`tools/github_release.sh`, c64stream tag scheme, never published by the tooling). The hardware run is
+  scripted as `capture/final_run.sh probe|master|export|package`. `docs/REPORT.md` is updated.
+
 - 2026-12-03 12:20: The ecru session released the C64 Ultimate at 12:15. The device still runs ecru's
   RAM-loaded Ultimate 64-II 3.15a test firmware; the normal firmware needs an authorised power cycle through
   the dedicated C64U outlet. The user asked to leave every physical device alone for now because of other work

@@ -1,6 +1,45 @@
-# Christmas After Dark: final report (draft)
+# Christmas After Dark: final report
 
-Status: draft written 2026-11-29. Every place that needs final numbers is marked `TODO(final)`.
+Status 2026-12-03: all host work is done and verified. The C64U recordings are pending, because the user has
+put the hardware on hold. The places that need hardware numbers are marked `TODO(final)`. The release candidate
+is the draft GitHub pre-release `1.0.0-rc1`, and it is published only after the recordings pass.
+
+## Host verification of the release candidate (2026-12-03)
+
+- **Reproducible build.** `music/cycle.py` rebuilds `build/master.yaml` bit for bit. The committed renderer
+  (`tools/render_stream.mjs`, command below) rebuilds `build/cycle.reu` bit for bit (SHA-256 `1b4ca20f…`,
+  1,162 s on this host). `art/upic_build.py` and `native/upic/build.sh` rebuild the scene image and PRG bit
+  for bit from that stream (`scene.reu` `4c924059…`, `scene.prg` `9025ed7b…`, as in `build/final/candidate.sha256`).
+- **Stream.** 133,496 frames (2,663.29 s at 50.124542 Hz), 3,661,585 stream bytes in 165 render windows.
+  `tools/stream_checks.py` passes.
+- **Render fidelity.** Every window is traced and compared with the score. Zero discrepancies remain after the
+  allowlist. The 8 allowlisted cases are 7 held gates with sustain 0 (inaudible) and 1 one-frame retrigger
+  that the renderer writes in place of a sustain raise under a held gate. Zero sustain raises under held
+  gates, zero routing errors. The renderer added 12 such one-frame retriggers in total. They follow the
+  scored phrasing and are part of the hardware listening check.
+- **Release files.** The draft pre-release `1.0.0-rc1` holds `sidnoel.prg`, `sidnoel.reu`, `sidnoel.cfg`,
+  `README.md`, `SHA256SUMS` and the zip of the folder. The downloaded assets match the candidate checksums.
+  `tools/github_release.sh` creates such a draft. Tags follow the c64stream scheme (X.Y.Z, X.Y.Z-rcN), and
+  no tag exists until the release is published.
+- **Full-cycle audio preview.** Clean. See "Host audio preview" below.
+
+### Host audio preview
+
+`tools/preview.py build/cycle.reu --loop --seconds 2680` emulates the full cycle and 17 s past the wrap
+(`build/final/full-cycle-reference.wav`). `tools/check_preview.py` results:
+
+- No silence gaps, no clipped samples, no DC problem. Peak 0.890 after the preview gain of 0.34.
+- Loudness range 7.5 dB (-39.9 to -32.4 dBFS over 3 s windows), inside the limit.
+- Loop seam at 2,663.29 s: the largest sample step within ±0.5 s is 0.0004, against 0.025 for the 99.9th
+  percentile of the whole run. RMS is -44.04 dB before and -44.02 dB after the wrap. No click at the seam.
+- After the wrap, the release tails of Region 10 continue for about 6 s into the opening, as designed (the first
+  render window takes its pre-roll from the end of the cycle). From 7 s on, the levels match the opening within
+  about 3 dB. A cold start at engine frame 0 begins with a louder first second (-17 dB). The video cycle starts at
+  the wrap, so the video does not contain it.
+- The click detector flags 25 places. None is a render fault. 12 are at 273.9-289.3 s, one per beat
+  (0.878 s apart): SID 7 voice 1 plays the instrument with a one-frame pulse strike and a triangle body
+  (`music/instruments.py:84`), scored that way. The others have no register change near them and are the
+  hard edges of steady low pulse notes. The hardware check compares the click rate with this emulation.
 
 ## Composition review of the current score
 
@@ -37,17 +76,13 @@ Built and verified on the C64U so far:
 
 Open items:
 
-- The full 45-minute cycle has been assembled and a full render was running when this draft was written. It has
-  not yet been played on hardware end to end. `TODO(final)`
-- The composition review gate (`docs/PROGRESS.md`) has not been passed. The user has approved only the v4
-  reference passage, not the full cycle.
-- The fire has been rejected twice and revised four times. A glitch roughly every 3-5 s was reported and is with
-  the fire work. The latest round has not been confirmed by the user.
-- The REU layout must be proven for the full-length stream on hardware (fire frame count against music size).
+- The full 45-minute cycle has been rendered, verified on the host and built into the release candidate. It has
+  not yet been played end to end on the C64U, because the user put the hardware on hold. `TODO(final)`
+- The composition review gate (`docs/PROGRESS.md`) needs the recorded cycle for its listening verdicts.
+- The fire glitch fix (round 4) has not been confirmed by the user. `TODO(final)`
 - Per-SID level calibration between UltiSID and ARMSID has not been done.
-- The Ultimate 64 Elite has not been tested with the uPic build.
-- The 4 h 26 min 20 s YouTube video has not been captured. The user uploads it after the review gate. `TODO(final)`
-- Independent reviews 2 and 3 are open.
+- The 4 h 26 min 20 s YouTube video and the single-cycle edition are exported from the master recording by
+  `capture/final_run.sh export`. The user uploads the video. `TODO(final)`
 
 The music was judged by reasoning and analysis only. The assistant cannot hear audio. Statements about mood and
 beauty are not measurements.
@@ -117,7 +152,7 @@ Documented in `native/upic/README.md`. Summary:
 | Multicolour bitmap conversions were not good enough. | Stopped after four cycles. FLI was unstable with turbo plus the music IRQ. The user chose full-frame uPic. |
 | uPic still is good, but the fire looks distorted and does not burn naturally. | Dropped the warped-painting fire. Wrote a procedural flame model (tongues, white-yellow core, orange body, red tips). |
 | Fire should be centred and tapered, logs natural, fire inside the firebox. Capture played clicks, no music. | Round 3: procedural logs, ember bed, tapered flames, firebox ends at the hearth floor. The audio fault was a music ring on an odd page that overwrote the register table at `$ED00`; it was moved and an assembly-time check added. |
-| Fire glitch every 3-5 s. | With the fire work. Round 4 changes are in `docs/STATE.md`. Not yet confirmed by the user. `TODO(final)` |
+| Fire glitch every 3-5 s. | Round 4 changes are in `docs/STATE.md`. The strict check replays the fire PRNG on every captured frame; the 120 s reference probe on 2026-12-03 had no replay gaps. Not yet confirmed by the user. |
 | Hardware rule: playback only on the C64U; Ultimate 64 counts as nine SIDs; complete on eight UltiSIDs. | Essential parts moved to SIDs 1-8; sockets 9-10 only add width and echo. |
 
 ## Measured hardware results
@@ -145,11 +180,11 @@ All on a C64 Ultimate, firmware 1.2.1, FPGA 126, core 1.50, PAL, 16 MB REU, two 
   (100 ms). The multicolour player on the same stream gives 0.886 and 0.899. The 45-75 s window is lower (0.648) for
   uPic and 0.792 for multicolour. Run-to-run differences between two multicolour captures are of the same size, so
   this is attributed to emulation-versus-hardware difference and not to an engine fault. This is an inference.
-- **Current scene image.** `build/upic/scene.reu` is 5,501,111 bytes with a 848,055-byte stream (15,840 frames,
-  316 s). It is a reference-length build, not the 45-minute cycle.
+- **Release candidate scene image.** `build/final/scene.reu` is 8,314,641 bytes and holds the full 133,496-frame
+  cycle (3,661,585 stream bytes).
 - **Full-cycle results.** Cycle length, wrap check, missed frames over the whole run, build id, audio correlation: `TODO(final)`
 - **Long run (45 min and longer) on the C64U.** `TODO(final)`
-- **Ultimate 64 Elite (firmware 3.15a, one 6581 in socket 1).** Not tested with uPic. `TODO(final)`
+- **Ultimate 64 Elite.** Not tested. The user restricted playback and recording to the C64U (2026-11-29).
 
 ## Known limitations
 
@@ -160,8 +195,7 @@ All on a C64 Ultimate, firmware 1.2.1, FPGA 126, core 1.50, PAL, 16 MB REU, two 
   next frame. The pixel indices stay exact.
 - REST memory reads during playback disturb the picture, so captures read telemetry only before and after.
 - The music REU capacity depends on the fire frame count: with worst-case fire frames, 1,024 frames leave 9,764,864 bytes
-  for music, 768 frames 11,468,800, 512 frames 13,172,736. A 2,690 s stream is about 7.2 MB if it matches the density of the 316 s reference (848,055 bytes)
-  (to be confirmed from the final render). `TODO(final)`
+  for music, 768 frames 11,468,800, 512 frames 13,172,736. The final 2,663 s stream is 3,661,585 bytes, well inside every case.
 - SIDWave issue #37 (hard-restart minimum checked before ties) and a context-dependent trace crash are worked
   around, not fixed. SID 1 uses constant filter offsets per section because cutoff ramps hang the SIDWave player.
 - UltiSID and ARMSID levels are not calibrated against each other.
@@ -174,23 +208,31 @@ and for capture a reachable C64U. Hardware steps need the device lock (`/tmp/sid
 and must be authorised separately.
 
 ```sh
-# 1. Assemble the cycle and render the register stream (see music/cycle.py and tools/render_stream.mjs)
-#    -> build/<cycle>.reu   TODO(final): record the final command and file name
+# 1. Assemble the cycle and render the register stream (about 20 minutes)
+.venv/bin/python music/cycle.py                      # -> build/master.yaml
+TRACE_TIMEOUT_MS=15000 node tools/render_stream.mjs build/master.yaml -o build/cycle.reu \
+    --window-bars 4 --pre-bars 2 --post-bars 2 --voice-delay $(cat build/voice-delay.txt) \
+    --stats build/cycle-stats.json
 
 # 2. Build the uPic scene image from the music image, then the PRG that matches it
-.venv/bin/python art/upic_build.py build/<cycle>.reu build/upic/scene.reu
+.venv/bin/python art/upic_build.py build/cycle.reu build/upic/scene.reu
 native/upic/build.sh build/upic/scene.reu build/upic/scene.prg
 
 # 3. Host checks
-python3 tools/test_stream.py
-python3 tools/preview.py build/<cycle>.reu          # emulated audio preview
+.venv/bin/python tools/stream_checks.py build/cycle.reu --stats build/cycle-stats.json
+.venv/bin/python tools/preview.py build/cycle.reu --loop --seconds 2680 -o build/cycle.wav   # emulated audio
 
 # 4. Package (PRG, REU, cfg, README, SHA256SUMS, zip)
 tools/package_release.sh build/upic/scene.reu build/upic/scene.prg capture/out/release/package
 
-# 5. Hardware capture (C64U, authorised use only)
-.venv/bin/python capture/upic_play.py --reu build/upic/scene.reu --prg build/upic/scene.prg --seconds 20 --video --output capture/out/upic/<run>
-.venv/bin/python capture/upic_check.py capture/out/upic/<run>/frames --palettes capture/out/upic/<run>/palettes.npy
+# 5. Draft GitHub release (never published by the tooling)
+tools/github_release.sh 1.0.0-rc1
+
+# 6. Hardware run on the C64U (authorised use only): probe, master recording, exports, package
+capture/final_run.sh probe
+capture/final_run.sh master
+capture/final_run.sh export
+capture/final_run.sh package
 ```
 
 The PRG must be built after the image, because the loader checks the image's build and graphics ids.

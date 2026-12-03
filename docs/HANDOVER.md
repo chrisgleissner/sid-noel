@@ -119,6 +119,11 @@ The ecru session has released the C64U, but it still runs ecru's RAM-loaded 3.15
 probe, ask the user whether to power cycle through the dedicated C64U outlet (REST poweroff first, automatic
 startup verified, never Mickey) to return to the normal firmware.
 
+Update 2026-12-03 13:20: host work is complete (see docs/REPORT.md). When the user lifts the hold and has
+decided on the power cycle, run `capture/final_run.sh probe`, then `master` (about 90 minutes, quiet host),
+`export` and `package`, finish the hardware `TODO(final)` items in docs/REPORT.md and the listening gate, and
+replace the draft release (a new rc via `tools/github_release.sh` if anything changed). The user publishes.
+
 The current candidate is `build/final/scene.reu` and `build/final/scene.prg`. Verify against
 `build/final/candidate.sha256`. Its full score and stream checks passed. Use `--temporary-baseline` with the
 candidate if the bench's SID addressing or mixer differs from the project's settings. The capture command
