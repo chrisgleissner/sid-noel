@@ -114,6 +114,11 @@ Render and host validation logs are under `build/final/`. The console came onlin
 with 6,015 clean pictures and no lost packets. SID settings were applied in RAM and restored. The user reports
 another LLM now owns the console. Wait for release before the next hardware operation.
 
+Update 2026-12-03 12:20: HARDWARE HOLD by the user: do not use any physical device until the user says so.
+The ecru session has released the C64U, but it still runs ecru's RAM-loaded 3.15a test firmware. Before the
+probe, ask the user whether to power cycle through the dedicated C64U outlet (REST poweroff first, automatic
+startup verified, never Mickey) to return to the normal firmware.
+
 The current candidate is `build/final/scene.reu` and `build/final/scene.prg`. Verify against
 `build/final/candidate.sha256`. Its full score and stream checks passed. Use `--temporary-baseline` with the
 candidate if the bench's SID addressing or mixer differs from the project's settings. The capture command

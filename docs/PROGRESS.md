@@ -72,6 +72,14 @@ and are labelled as such.
 
 ## Log
 
+- 2026-12-03 12:20: The ecru session released the C64 Ultimate at 12:15. The device still runs ecru's
+  RAM-loaded Ultimate 64-II 3.15a test firmware; the normal firmware needs an authorised power cycle through
+  the dedicated C64U outlet. The user asked to leave every physical device alone for now because of other work
+  in progress. No hardware step until the user lifts that hold, and then ask about the power cycle first.
+  The video receiver now writes PNG frames on a background thread with an 8 MiB socket buffer (00d4992).
+  OBS with the c64stream plugin was assessed and not used: it conceals audio gaps and drops engine frame
+  numbers. The full-cycle host reference was restarted after the first run died without output.
+
 - 2026-12-03: Native raster telemetry now flags any unexpected final picture line. The strict scene check
   passed a contiguous 100-frame hardware sample and failed the same sample with one raster line corrupted.
   The capture script checks the live SID and mixer baseline under the hardware locks before uploading. The
