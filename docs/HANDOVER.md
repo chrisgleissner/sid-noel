@@ -124,6 +124,19 @@ decided on the power cycle, run `capture/final_run.sh probe`, then `master` (abo
 `export` and `package`, finish the hardware `TODO(final)` items in docs/REPORT.md and the listening gate, and
 replace the draft release (a new rc via `tools/github_release.sh` if anything changed). The user publishes.
 
+Update 2026-12-03 20:00 (usage limit stop): the master recording is done: capture/out/upic/final-20261203-1751-b/master (270,008 frames,
+5,387 s, C64U firmware 1.2.1, 0 bad frames, 0 replay mismatches, 0 late IRQs, settings restored). 11 video
+packets and 1 audio packet were lost before reaching the host socket (socket drop counter 0), so 11 frames
+were dropped, 6 inside the selected cycle. capture/repair_capture.py (uncommitted tests pending) rebuilt
+them in capture/out/upic/final-20261203-1751-b/master-repaired (exact static picture, fire and palette; snow, candles and lamps held for one
+frame; one 4 ms audio packet crossfaded). The repaired capture passes upic_check --strict (270,019 frames,
+0 bad, 0 gaps). Next: tools/check_capture.py on master-repaired with build/final/full-cycle-reference.wav,
+then 
+== export == with the run dir pointing at master-repaired (edit dir=$run/master or
+symlink), add a test for repair_capture.py, run ./build.sh ci, document the repair in docs/REPORT.md, then
+package and a new draft rc via tools/github_release.sh. The 60 s probe and export smoke test passed
+(capture/out/upic/final-20261203-1751-b/probe-export.mp4).
+
 The current candidate is `build/final/scene.reu` and `build/final/scene.prg`. Verify against
 `build/final/candidate.sha256`. Its full score and stream checks passed. Use `--temporary-baseline` with the
 candidate if the bench's SID addressing or mixer differs from the project's settings. The capture command
