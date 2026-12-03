@@ -16,7 +16,7 @@ machine while it plays the music. The C64 streams the flame frames from REU and 
 Picture and sound are captured from the C64 Ultimate.
 
 Chapters (six complete cycles):
-0:00:00 Embers: Jingle Bells, Deck the Halls (cycle 1)
+00:00 Embers: Jingle Bells, Deck the Halls (cycle 1)
 0:02:34 Hearth: Good King Wenceslas, O Tannenbaum
 0:07:27 Noel: The First Noel, Hark! The Herald Angels Sing
 0:12:20 Window: We Wish You a Merry Christmas, Jolly Old St Nicholas
@@ -94,7 +94,12 @@ Credits:
 ## Settings
 
 - Category: Music. Not made for kids (background music; choose per your preference).
-- Chapters: the first timestamp must be 0:00:00 (it is); YouTube accepts the full list above.
+- Verify the uploading account for videos longer than 15 minutes. The published limit is 12 hours or
+  256 GB, whichever is reached first. [YouTube upload limits](https://support.google.com/youtube/answer/71673?hl=en)
+- The chapter list starts at 00:00, is chronological, and every chapter exceeds ten seconds.
+  [YouTube chapter requirements](https://support.google.com/youtube/answer/9884579?hl=en)
+- The master uses H.264 video and 48 kHz AAC stereo in MP4 at the captured PAL cadence.
+  [YouTube encoding settings](https://support.google.com/youtube/answer/1722171?hl=en)
 - License: standard. The carols are public domain; the arrangements and recording are your own, so no Content ID
   match is expected.
 - Thumbnail: `capture/out/release/thumbnail.png` (1280×720).
