@@ -1,4 +1,4 @@
-"""capture/repair_capture.py: rebuild dropped frames and conceal zero-filled audio packets."""
+"""capture/repair_capture.py: repeat the last frame for dropped frames and conceal zero audio packets."""
 
 import json
 import sys
@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "art"))
 import upic_build as ub  # noqa: E402
 
 BASE = 281
+ROW0 = 9                                  # first picture row in a captured frame
 
 
 @pytest.fixture(scope="module")
@@ -40,7 +41,7 @@ def frame(scene, work, snow=0):
     region = pic[fy0:fy1, bx0:bx1]
     region[fmask] = fire[replay[work]][fmask]
     pic[0, 0] = snow                       # stands in for the state that is held from the previous frame
-    full[rc.ROW0:rc.ROW0 + 256] = pic
+    full[ROW0:ROW0 + 256] = pic
     return full
 
 
@@ -69,22 +70,25 @@ def write_capture(tmp_path, scene, drop, zero_packet):
     return src, works
 
 
-def test_rebuilds_dropped_frames_and_conceals_audio(tmp_path, scene):
+def test_repeats_the_last_frame_and_conceals_audio(tmp_path, scene):
     src, works = write_capture(tmp_path, scene, drop={5, 12}, zero_packet=9)
     dst = tmp_path / "dst"
     result = rc.repair(src, dst, SCENE)
-    assert result == dict(frames=20, rebuilt=2, concealed_audio_packets=1)
+    assert result == dict(frames=20, repeated=2, concealed_audio_packets=1)
+    pals = np.load(dst / "palettes.npy")
+    assert pals.shape == (20, 16, 3)
     for i in range(20):
         got = np.array(Image.open(dst / "frames" / f"{i:06d}.png"))
+        shown = i - 1 if i in (5, 12) else i          # a dropped frame repeats the one before it
+        assert np.array_equal(got, frame(scene, BASE + shown, snow=(BASE + shown) % 7))
         if i in (5, 12):
-            # fire from the replay for the missing work counter, held state from the previous frame
-            assert np.array_equal(got, frame(scene, BASE + i, snow=(BASE + i - 1) % 7))
-        else:
-            assert np.array_equal(got, frame(scene, BASE + i, snow=(BASE + i) % 7))
+            assert np.array_equal(pals[i], pals[i - 1])
+    check = json.loads((dst / "check.json").read_text())
+    assert check["alignment"]["offset"] == BASE and check["alignment"]["mismatches"] == 0
+    assert [r["frame"] for r in check["repeated_frames"]] == [5, 12]
     report = json.loads((dst / "report.json").read_text())
     assert report["video"]["complete"] == 20 and report["video"]["missing"] == 0
     assert report["video"]["line_order"] == 0 and report["repair"]["original_video"]["line_order"] == 30
-    assert [r["frame"] for r in report["repair"]["rebuilt_frames"]] == [5, 12]
     with wave.open(str(dst / "audio.wav")) as w:
         pcm = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, 2)
     assert pcm[9 * 192:10 * 192].any() and rc.zero_packets(pcm) == []
