@@ -100,6 +100,9 @@ Remaining work, in order (current as of 2026-11-30 evening):
    finishes. Use the frame count in the final REU header and the exact PAL cadence to select the export range.
 4. Export with `capture/release_export.py` (true 50.1245 Hz rate, A/V sync): the 4 h 30 min YouTube master
    (6 x the cycle), the 45 min edition and a thumbnail. Fill docs/YOUTUBE.md (chapters from build/chapters.txt).
+   Use `--verify` to check every exported video timestamp. Trim to audio-covered frames for a silent-padding-free
+   master, and select exactly one stream cycle for the sixfold export. Review the envelope offsets in the sync
+   sidecar and run the capture audio checks against the matching emulation before release.
 5. `tools/package_release.sh` for the release package; finish docs/REPORT.md (remove TODO(final) markers).
 
 Update 2026-12-03: capture baseline comparison now runs under both device locks before uploads. The build

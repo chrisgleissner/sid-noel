@@ -2,6 +2,23 @@
 
 Status: draft written 2026-11-29. Every place that needs final numbers is marked `TODO(final)`.
 
+## Composition review of the current score
+
+Symbolic review on 2026-12-03 used the ten region modules and the generated score, which has 348 sections,
+3,034 beats and 9,932 explicit notes. The previous independent reviews informed the region rewrites.
+The verdicts below cover the written arrangement. The recorded-cycle listening and sound checks are pending.
+
+| Criterion | Verdict and evidence |
+| --- | --- |
+| Expressiveness | The written phrasing varies. Holy Night opens with a sparse recital, adds bass under “A thrill of hope,” then opens the filters and expands the register at the tutti. Gloria pairs two frost figures with different subdivisions and opposite filter motion. |
+| Composition | The score develops its source motifs over multiple settings. Faithful passes the Adeste subject from cello to horn, reed and lead, then tightens the entries to a two-beat stretto. Wassail combines I Saw Three Ships in compound metre with the God Rest Ye chorus in quarters and a bass cantus firmus. |
+| Mood | The quiet piano-bar writing in Window, the recitals in Holy Night and Faithful, and the sparse opening of Gloria support the winter-evening brief on paper. Timbre warmth and fatigue need a listening verdict. |
+| Christmas identity | Recognisable carols anchor all ten regions. The First Noel moves through solo flute, horn with counter-line, violin and canon. The score includes altered statements and overlaps, so the 20–30% target still needs a timed annotation of audible quotations. |
+| Stylistic evolution | The score makes room for contrast through changes in metre, density and orchestration. Faithful uses Ab13sus4 to hand off to the D-flat opening of Silent Night. The audible pacing across all ten transitions is pending. |
+| Ensemble | The score assigns the eight UltiSIDs the melody, bass and primary accompaniment. SID 9 follows the strings with detuned unison and SID 10 adds echo and colour. Stereo balance and melody audibility still need the hardware capture. |
+| Sound | Pending. The stream fidelity and audio signal checks must precede recorded listening. |
+| Circularity | The Return leads to Embers through the D-flat material and the recurring Jingle Bells motif. The loop still needs a captured wrap with timing and audio checks. |
+
 ## Summary
 
 Christmas After Dark is a circular Christmas composition of about 45 minutes for ten SID chips, with a full-screen

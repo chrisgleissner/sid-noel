@@ -185,14 +185,13 @@ class Emulation:
 
     def __init__(self, reu, work):
         self.reu, self.work = Path(reu), Path(work)
-        data = self.reu.read_bytes()
-        assert data[:8] == b"SIDNOEL1", f"{reu} is not a SIDNOEL1 image"
-        self.nframes = data[9] | data[10] << 8 | data[11] << 16
+        with self.reu.open("rb") as source:
+            if source.read(8) != b"SIDNOEL1":
+                raise ValueError(f"{reu} is not a SIDNOEL1 image")
 
     def window(self, f0, f1):
         """Mono float audio (48 kHz) for engine frames f0..f1 and its start time f0*T."""
         f0 = max(0, f0)
-        f1 = min(self.nframes, f1)
         for c in sorted(self.work.glob(f"emu-{self.reu.stem}-*-*.wav")):     # reuse a covering cache entry
             a, b = (int(v) for v in c.stem.rsplit("-", 2)[1:])
             if a <= f0 and b >= f1:
@@ -204,7 +203,7 @@ class Emulation:
             start = (f0 + 0.5) / (PAL_CLOCK / FRAME_CYCLES)       # preview floors start*fps to f0
             tmp = out.with_suffix(".part.wav")
             subprocess.run([str(ROOT / ".venv/bin/python"), str(ROOT / "tools/preview.py"), str(self.reu),
-                            "-o", str(tmp), "--start", f"{start:.9f}",
+                            "-o", str(tmp), "--start", f"{start:.9f}", "--loop",
                             "--seconds", f"{(f1 - f0) * T:.6f}"],
                            check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
             tmp.rename(out)
@@ -350,12 +349,14 @@ def encode_repeat(cap, sync, out, start, nframes, repeat, work):
     seg = work / "segment.mp4"
     encode(cap, sync, seg, start, nframes)
     vid = work / "segment-video.mp4"
-    run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(seg), "-map", "0:v", "-c", "copy", str(vid)])
+    timescale = ["-video_track_timescale", str(PAL_CLOCK)]
+    run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(seg), "-map", "0:v", "-c", "copy", *timescale,
+         str(vid)])
     lst = work / "concat.txt"
-    lst.write_text("".join(f"file '{vid}'\n" for _ in range(repeat)))
+    lst.write_text(f"file '{vid.name}'\nduration {nframes * T:.6f}\n" * repeat)
     vcat = work / "video-repeat.mp4"
     run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy",
-         str(vcat)])
+         *timescale, str(vcat)])
     af, total, _ = audio_filter(sync, start, nframes)
     pcm = work / "segment-audio.wav"
     run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(cap.dir / "audio.wav"), "-af", af,
@@ -364,14 +365,34 @@ def encode_repeat(cap, sync, out, start, nframes, repeat, work):
     run(["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", str(repeat - 1), "-i", str(pcm),
          "-c:a", "aac", "-b:a", "320k", "-ar", str(OUT_RATE), str(acat)])
     run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(vcat), "-i", str(acat), "-map", "0:v", "-map", "1:a",
-         "-c", "copy", "-movflags", "+faststart", str(out)])
+         "-c", "copy", *timescale, "-movflags", "+faststart", str(out)])
 
 
 def probe(path):
-    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,duration,nb_frames",
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,duration,nb_frames,time_base",
                         "-show_entries", "format=duration", "-of", "json", str(path)],
                        capture_output=True, text=True, check=True)
     return json.loads(r.stdout)
+
+
+def verify_video_cadence(mp4, video, nframes, repeat):
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts",
+         "-of", "default=noprint_wrappers=1:nokey=1", str(mp4)],
+        capture_output=True, text=True, check=True,
+    )
+    pts = np.sort(np.array(result.stdout.split(), dtype=np.int64))
+    expected_count = nframes * repeat
+    if len(pts) != expected_count or video["time_base"] != f"1/{PAL_CLOCK}":
+        raise RuntimeError(f"wrong picture count or video clock: {len(pts)}/{expected_count}, {video['time_base']}")
+    spacing_error = np.abs(np.diff(pts) - FRAME_CYCLES)
+    # Segment starts pass through the concat demuxer's microsecond timebase.
+    limits = np.zeros_like(spacing_error)
+    limits[nframes - 1::nframes] = 2
+    if pts[0] != 0 or np.any(spacing_error > limits):
+        raise RuntimeError("video has an unexpected starting timestamp or picture spacing")
+    error = np.abs(pts - FRAME_CYCLES * np.arange(expected_count))
+    return int(error.max())
 
 
 def make_thumbnail(cap, frame, out, crop):
@@ -394,9 +415,12 @@ def verify(cap, sync, mp4, start, nframes, repeat, work, args):
                mp4_video_s=float(v["duration"]), mp4_audio_s=float(a["duration"]),
                video_frames=int(v.get("nb_frames", 0)),
                duration_error_ms=(float(v["duration"]) - expect) * 1000.0)
+    res["video_cadence_error_ticks"] = verify_video_cadence(mp4, v, nframes, repeat)
+    if abs(res["mp4_audio_s"] - expect) > T or abs(res["mp4_video_s"] - expect) > T:
+        raise RuntimeError(f"unexpected audio or video duration: {res}")
     wav = work / "mp4-audio.wav"
     run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(mp4), "-vn", "-ac", "2", "-ar", str(OUT_RATE),
-         "-c:a", "pcm_s16le", str(wav)])
+         "-t", str(nframes * T), "-c:a", "pcm_s16le", str(wav)])
     with wave.open(str(wav)) as w:
         x = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, 2).astype(np.float32).mean(1) / 32768.0
     emu = Emulation(args.music or cap.reu, work)
@@ -442,8 +466,10 @@ def main():
     args = ap.parse_args()
 
     cap = Capture(args.capture)
-    nframes = args.frames if args.frames else cap.n - args.start_frame
-    if args.start_frame < 0 or args.start_frame + nframes > cap.n:
+    nframes = args.frames if args.frames is not None else cap.n - args.start_frame
+    if args.repeat < 1:
+        ap.error("--repeat must be positive")
+    if nframes < 1 or args.start_frame < 0 or args.start_frame + nframes > cap.n:
         raise SystemExit(f"frames {args.start_frame}+{nframes} outside the capture ({cap.n})")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     tmp = None

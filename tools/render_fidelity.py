@@ -164,7 +164,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import decode_stream as D  # noqa: E402
 
-WAVECODE = {"triangle": 1, "tri": 1, "sawtooth": 2, "saw": 2, "pulse": 4, "noise": 8}
+WAVECODE = {"none": 0, "triangle": 1, "tri": 1, "sawtooth": 2, "saw": 2, "pulse": 4, "noise": 8}
 # followers: voice -> (source voice, extra delay in frames); `unison` copies with no delay
 ROLE_NAMES = {}
 
@@ -351,7 +351,10 @@ def compare_stream(s, d, notes, sec, total, voices, delays, splices, f0=0, keep=
                     if y - x >= 3:
                         add("wrong-pitch", vid, a + x, f"pitch {np.nanmedian(seg[x:y]):.2f} vs score {sorted(set(n.pitches))} ({y - x} frames)", y - x)
                 if vid not in fol:
-                    wc = WAVECODE.get(inst.get("waveform", "pulse"), 4)
+                    wave = inst.get("waveform", inst.get("wave", "pulse")).lower()
+                    wc = 0
+                    for name in wave.split("+"):
+                        wc |= WAVECODE[name.strip()]
                     bw = gs & ~(ser["wave"][a:b] == wc)
                     st, en = runs(bw)
                     for x, y in zip(st, en):

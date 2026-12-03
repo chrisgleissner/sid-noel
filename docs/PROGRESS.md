@@ -77,6 +77,9 @@ and are labelled as such.
   The capture script checks the live SID and mixer baseline under the hardware locks before uploading. The
   renderer splits a window after exhausting its verified contexts and holds the configured SID master volume
   across window and cycle boundaries. The C64U is unreachable, so final playback and capture remain pending.
+  The renderer's waveform check now recognises the score's combined saw-and-pulse shawm in Region 6.
+  An export smoke test from an older hardware capture preserved 1,200 pictures across six repeats. The largest
+  timestamp deviation was two PAL clock ticks. The score review is in `docs/REPORT.md`.
 
 - 2026-11-30 17:45: Fourth limit stop (to 17:40); five agents resumed. Since 12:45: renderer self-verification
   done (0 discrepancies on the old cycle, 3 allowlisted inaudible; SIDs 9/10 registers fixed; filter modes from

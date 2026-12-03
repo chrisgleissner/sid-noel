@@ -2,12 +2,13 @@
 """Host preview of a SIDNOEL1 register stream with ten reSIDfp instances (analysis only, never a release artifact).
 
 Usage: .venv/bin/python tools/preview.py build/music.reu -o build/preview.wav [--start SEC] [--seconds SEC]
-       [--model 8580|6581] [--solo 1,9] [--mono-stems DIR]
+       [--model 8580|6581] [--solo 1,9] [--loop]
 
 Pan follows the planned mixer: SIDs 1-4 (UltiSID 1) left 3, SIDs 5-8 (UltiSID 2) right 3, SIDs 9-10 centre.
 Writes before --start are applied without rendering so the state is correct.
 """
 import argparse, struct, sys, wave
+from itertools import chain
 import numpy as np
 from pyresidfp import SoundInterfaceDevice
 from pyresidfp._pyresidfp import ChipModel
@@ -44,6 +45,7 @@ def main():
     ap.add_argument("--seconds", type=float, default=60.0)
     ap.add_argument("--model", default="8580")
     ap.add_argument("--solo", default="")
+    ap.add_argument("--loop", action="store_true", help="continue through the stream wrap")
     args = ap.parse_args()
 
     data = open(args.image, "rb").read()
@@ -58,7 +60,8 @@ def main():
     model = ChipModel.MOS8580 if args.model == "8580" else ChipModel.MOS6581
     sids = [SoundInterfaceDevice(model=model, clock_frequency=PAL_CLOCK, sampling_frequency=RATE) for _ in range(10)]
     left, right = [], []
-    for n, fr in enumerate(frames(stream)):
+    repeats = (f1 + nframes - 1) // nframes if args.loop and nframes else 1
+    for n, fr in enumerate(chain.from_iterable(frames(stream) for _ in range(repeats))):
         if n >= f1:
             break
         for idx, val in fr:

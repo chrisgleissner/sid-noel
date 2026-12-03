@@ -113,6 +113,19 @@ def test_verify_window_matches(tmp_path):
     assert [x for x in disc if not x["allowed"]] == []
 
 
+def test_combined_waveform_matches_the_score(tmp_path):
+    doc = fixture_doc()
+    doc["instruments"] = {"x": dict(INSTS["x"], waveform="saw+pulse")}
+    state = voice1_state([(0, 87, 60), (132, 175, 62)], 176)
+    path = tmp_path / "s.bin"
+    state.tofile(path)
+    disc = R.verify_window(None, path, 0, (0, 176), oracle_of(doc))
+    assert any(d["kind"] == "wrong-waveform" for d in disc)
+    state[state[:, 4] == 0x41, 4] = 0x61
+    state.tofile(path)
+    assert R.verify_window(None, path, 0, (0, 176), oracle_of(doc)) == []
+
+
 def test_verify_window_reports_wrong_pitch_and_missing_note(tmp_path):
     p = tmp_path / "s.bin"
     voice1_state([(0, 87, 61)], 176).tofile(p)      # wrong pitch, second note absent
