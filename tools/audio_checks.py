@@ -65,7 +65,10 @@ def silence_gaps(x, rate, threshold_db=SILENCE_DB, min_seconds=MAX_SILENCE_S, bl
     quiet = np.concatenate(([False], block_rms_db(x, rate, block) < threshold_db, [False]))
     edges = np.flatnonzero(quiet[1:] != quiet[:-1])
     runs = zip(edges[0::2], edges[1::2])
-    return [(a * block, (b - a) * block) for a, b in runs if (b - a) * block >= min_seconds]
+    # A block is a whole number of samples, which at a rate such as 47,983 Hz is not exactly `block`
+    # seconds; time the runs by the samples actually used.
+    step = max(1, int(block * rate)) / rate
+    return [(a * step, (b - a) * step) for a, b in runs if (b - a) * step >= min_seconds]
 
 
 def check_silence(x, rate, max_seconds=MAX_SILENCE_S, threshold_db=SILENCE_DB):

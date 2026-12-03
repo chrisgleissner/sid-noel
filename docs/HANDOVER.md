@@ -131,9 +131,7 @@ were dropped, 6 inside the selected cycle. capture/repair_capture.py (uncommitte
 them in capture/out/upic/final-20261203-1751-b/master-repaired (exact static picture, fire and palette; snow, candles and lamps held for one
 frame; one 4 ms audio packet crossfaded). The repaired capture passes upic_check --strict (270,019 frames,
 0 bad, 0 gaps). Next: tools/check_capture.py on master-repaired with build/final/full-cycle-reference.wav,
-then 
-== export == with the run dir pointing at master-repaired (edit dir=$run/master or
-symlink), add a test for repair_capture.py, run ./build.sh ci, document the repair in docs/REPORT.md, then
+then `capture/final_run.sh export` with the run dir pointing at master-repaired (MASTER=master-repaired), add a test for repair_capture.py, run ./build.sh ci, document the repair in docs/REPORT.md, then
 package and a new draft rc via tools/github_release.sh. The 60 s probe and export smoke test passed
 (capture/out/upic/final-20261203-1751-b/probe-export.mp4).
 

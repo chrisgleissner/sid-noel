@@ -208,3 +208,13 @@ def test_ffprobe_parsing_and_missing_tool(monkeypatch, tmp_path):
     monkeypatch.setattr(ac.shutil, "which", lambda name: None)
     with pytest.raises(FileNotFoundError):
         ac.ffprobe_streams(tmp_path / "x.mp4")
+
+
+def test_silence_gap_time_at_a_non_round_rate():
+    # 10 ms blocks hold 479 samples at 47,983 Hz; a gap at 1,000 s was reported at 1,001.7 s.
+    rate = 47983
+    t = np.arange(int(1003 * rate)) / rate
+    x = 0.2 * np.sin(2 * np.pi * 220 * t)
+    x[int(1000 * rate):int(1001.5 * rate)] = 0
+    (start, length), = ac.silence_gaps(np.repeat(x[:, None], 2, axis=1), rate)
+    assert abs(start - 1000) < 0.02 and abs(length - 1.5) < 0.02

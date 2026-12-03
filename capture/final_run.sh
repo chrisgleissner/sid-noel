@@ -7,6 +7,7 @@
 #            checks, then a two-repeat MP4 export of the probe with timestamp and audio join checks
 #   master   continuous recording through the first wrap and one full cycle after it
 #   export   select the cycle, verify it, export the 6x master and the single cycle
+#            (MASTER=master-repaired after capture/repair_capture.py)
 #   package  release package from the hardware-verified PRG, REU and configuration
 #   all      every stage in order
 #
@@ -72,7 +73,7 @@ master() {
 
 export_video() {
     say "export"
-    local dir=$run/master out=$run/export sel start frames
+    local dir=$run/${MASTER:-master} out=$run/export sel start frames
     mkdir -p "$out"
     sel=$($py capture/select_cycle.py "$dir" --reu "$reu")
     echo "$sel" | tee "$out/selection.json"

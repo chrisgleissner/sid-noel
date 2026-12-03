@@ -124,11 +124,12 @@ def repair(src, dst, scene):
     video, audio = report["video"], report["audio"]
     report["repair"] = dict(
         source=str(src), rebuilt_frames=rebuilt, concealed_audio_samples=zeros,
-        original_video={k: video.get(k) for k in ("missing", "gaps", "incomplete", "complete")},
+        original_video={k: video.get(k) for k in ("missing", "gaps", "incomplete", "complete", "line_order")},
         original_audio={k: audio.get(k) for k in ("missing", "gaps")})
     if len(zeros) != audio.get("missing", 0):
         raise ValueError(f"found {len(zeros)} zero audio packets, the capture reported {audio.get('missing')}")
-    video.update(missing=0, gaps=[], incomplete=0, complete=out)
+    # Packets after a hole in a frame count as out of line order, so the losses also set line_order.
+    video.update(missing=0, gaps=[], incomplete=0, complete=out, line_order=0)
     audio.update(missing=0, gaps=[])
     (dst / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     return dict(frames=out, rebuilt=len(rebuilt), concealed_audio_packets=len(zeros))
