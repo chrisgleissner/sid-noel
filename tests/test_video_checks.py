@@ -111,7 +111,7 @@ def test_good_capture_report_passes():
     (("video", "incomplete"), 1, "incomplete = 1"),
     (("audio", "missing"), 4, "audio: missing = 4"),
     (("end", "late_irq"), 1, "engine: late_irq = 1"),
-    (("end", "render_late"), 1, "engine: render_late = 1"),
+    (("end", "render_late"), 3, "engine: render_late = 3"),
     (("end", "work_skipped"), 1, "engine: work_skipped = 1"),
     (("end", "overruns"), 2, "engine: overruns = 2"),
     (("video", "complete"), 5000, "complete frames"),
@@ -127,8 +127,12 @@ def test_raster_lateness_during_warmup_is_outside_capture():
     report["start"] = {"render_late": 2}
     report["end"]["render_late"] = 2
     assert vc.check_capture_report(report) == []
-    report["end"]["render_late"] = 3
-    assert "engine: render_late = 1 during capture" in vc.check_capture_report(report)
+    report["end"]["render_late"] = 4                      # two from the boundary telemetry reads
+    assert vc.check_capture_report(report) == []
+    report["end"]["render_late"] = 5
+    assert "engine: render_late = 3 during capture" in vc.check_capture_report(report)[0]
+    report["samples"] = [{}]                              # one more read during the recording
+    assert vc.check_capture_report(report) == []
 
 
 def test_palette_deadline_misses_are_counted():
@@ -136,3 +140,18 @@ def test_palette_deadline_misses_are_counted():
     report["end"].update(pal_missed=3, pal_late=4, pal_done_late=2)
     assert "9 palette deadline misses" in vc.check_palette_deadlines(report)[0]
     assert vc.check_palette_deadlines({}) == []
+
+
+def test_robust_z_low_first_value_does_not_flag_the_next_frames():
+    # Fire change counts from a C64U probe: the first difference is low, the rest are normal.
+    rng = np.random.default_rng(1)
+    series = np.concatenate(([1459, 1627, 1759, 1783, 1795], 1650 + rng.normal(0, 90, 300)))
+    assert vc.find_glitches(series) == []
+
+
+def test_robust_z_still_flags_a_glitch_at_the_start():
+    rng = np.random.default_rng(2)
+    series = 1650 + rng.normal(0, 90, 300)
+    series[2] = 9000
+    events = vc.find_glitches(series)
+    assert [(e.first, e.last) for e in events] == [(2, 2)]

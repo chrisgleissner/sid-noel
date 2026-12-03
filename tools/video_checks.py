@@ -30,12 +30,14 @@ FRAME_RATE_TOLERANCE = 0.01
 
 
 def robust_z(series, window=LOCAL_WINDOW):
-    """(x - local median) / (1.4826 x local MAD) over a centred window, edge-padded."""
+    """(x - local median) / (1.4826 x local MAD) over a centred window, reflected at the ends."""
     x = np.asarray(series, dtype=np.float64)
     if len(x) < 3:
         return np.zeros(len(x))
     window = min(window, len(x)) | 1
-    padded = np.pad(x, window // 2, mode="edge")
+    # Reflect at the ends: repeating the first or last value would make a one-frame outlier look like a
+    # flat stretch, and the normal frames next to it would get a near-zero MAD and a large z.
+    padded = np.pad(x, window // 2, mode="reflect")
     windows = sliding_window_view(padded, window)
     med = np.median(windows, axis=1)
     mad = np.median(np.abs(windows - med[:, None]), axis=1)
@@ -155,9 +157,15 @@ def check_capture_report(report, fps=PAL_FPS):
     for key in ("late_irq", "overruns", "work_skipped", "pal_err", "rejections"):
         if end.get(key):
             problems.append(f"engine: {key} = {end[key]}")
+    # Every REST telemetry read stalls the CPU and can make one picture late (measured on the C64U,
+    # 2026-12-03: 6 reads, 6 late pictures). The start and end snapshots are read just outside the
+    # recording, and --samples adds reads inside it, so those late pictures are allowed here. A late
+    # picture inside the recording also fails the strict pixel check of capture/upic_check.py.
     late_pictures = end.get("render_late", 0) - (report.get("start") or {}).get("render_late", 0)
-    if late_pictures:
-        problems.append(f"engine: render_late = {late_pictures} during capture")
+    read_stalls = 2 + len(report.get("samples") or [])
+    if late_pictures > read_stalls:
+        problems.append(f"engine: render_late = {late_pictures} during capture "
+                        f"(at most {read_stalls} from telemetry reads)")
     return problems
 
 
