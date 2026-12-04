@@ -725,12 +725,18 @@ def render(source, out_dir, width, height, settings, encoder, headless, cache, s
         ws.call("TriggerMediaInputAction", inputName=SOURCE,
                 mediaAction="OBS_WEBSOCKET_MEDIA_INPUT_ACTION_STOP")
         time.sleep(1.0)
-        ws.call("StartRecord")
-        deadline = time.monotonic() + 30
-        while not ws.call("GetRecordStatus").get("outputActive"):
-            if time.monotonic() > deadline:
-                raise RuntimeError("the recording did not start")
-            time.sleep(0.5)
+        # OBS sometimes ignores the first StartRecord after a fresh configuration (seen on the CI runner even
+        # after the warm-up start), so the request is repeated up to three times.
+        for attempt in range(3):
+            ws.call("StartRecord")
+            deadline = time.monotonic() + 15
+            while not ws.call("GetRecordStatus").get("outputActive") and time.monotonic() < deadline:
+                time.sleep(0.5)
+            if ws.call("GetRecordStatus").get("outputActive"):
+                break
+            log(f"the recording did not start (attempt {attempt + 1})")
+        else:
+            raise RuntimeError("the recording did not start")
         time.sleep(1.0)
         ws.call("TriggerMediaInputAction", inputName=SOURCE,
                 mediaAction="OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART")
