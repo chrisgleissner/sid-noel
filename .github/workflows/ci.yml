@@ -59,7 +59,9 @@ jobs:
     # OpenGL), then the frame match against the source and the scanline check. Software rendering can
     # fall behind real time, so a few repeated or skipped frames are tolerated here; the local GPU
     # render of the release allows none.
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04: on the 26.04 runner image apt does not read the OBS PPA's package index (only its
+    # translations) and installs Ubuntu's older OBS instead.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Check out repository

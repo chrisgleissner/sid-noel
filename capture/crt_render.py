@@ -219,6 +219,15 @@ ENCODERS = {
 PIXEL_ASPECT = 1456 / 1536
 
 
+def scanline_rows(scan_line_distance):
+    """(rows per C64 line, bright rows) inside the filter, per scanline mode; the remaining rows of the
+    line are its gap. The README modes: Tight 4+1, Normal 2+1, Wide 2+2, Extra Wide 1+2."""
+    f = pattern_factor(scan_line_distance)
+    d = float(scan_line_distance)
+    bright = {5: 4, 4: 2}.get(f, 1 if d > 1.0 else 2)
+    return f, bright
+
+
 def pattern_factor(scan_line_distance):
     """Internal scale of a scanline mode (c64stream src/video/c64-effect-geometry.c)."""
     d = float(scan_line_distance)
@@ -556,13 +565,7 @@ def scanline_peak(recording, box, frame):
     """Scanline evidence in one recorded frame: the spectral peak of the row-mean luma profile at one
     cycle per C64 line (256 over the picture height), relative to the median of its neighbourhood.
     About 90 for c64stream's Classic CRT at 768 to 2160 lines; below 1 for a plain upscale."""
-    x, y, w, h = box
-    t = frame * FRAME_CYCLES / PAL_CLOCK
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.4f}", "-i", str(recording), "-frames:v", "1",
-                          "-vf", f"crop={w}:{h}:{x}:{y},format=gray", "-f", "rawvideo", "-"],
-                         capture_output=True, check=True).stdout
-    img = np.frombuffer(raw, np.uint8).reshape(h, w).astype(np.float64)
-    return line_peak(img)
+    return line_peak(picture_frame(recording, box, frame))
 
 
 def line_peak(img):
@@ -574,6 +577,30 @@ def line_peak(img):
         return 0.0                                # too few rows to resolve a line period
     noise = np.median(np.r_[spec[k - 40:k - 5], spec[k + 6:k + 41]])
     return float(spec[k - 2:k + 3].max() / noise) if noise > 0 else 0.0
+
+
+def scanline_gaps(img, rows_per_line, bright_rows, block=64, floor=40):
+    """Check that every C64 line shows one scanline: its bright rows first, then one contiguous gap
+    of the remaining rows, every gap row darker than every bright row. Checked per block of `block`
+    columns where the line is not near black. Returns (lines checked, lines that fail)."""
+    h, w = img.shape
+    checked = failed = 0
+    for x0 in range(0, w - block + 1, block):
+        rows = img[:, x0:x0 + block].mean(axis=1)[:h - h % rows_per_line].reshape(-1, rows_per_line)
+        lit = rows.max(axis=1) > floor
+        ok = rows[:, :bright_rows].min(axis=1) > rows[:, bright_rows:].max(axis=1)
+        checked += int(lit.sum())
+        failed += int((lit & ~ok).sum())
+    return checked, failed
+
+
+def picture_frame(recording, box, frame):
+    x, y, w, h = box
+    t = frame * FRAME_CYCLES / PAL_CLOCK
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.4f}", "-i", str(recording), "-frames:v", "1",
+                          "-vf", f"crop={w}:{h}:{x}:{y},format=gray", "-f", "rawvideo", "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.uint8).reshape(h, w).astype(np.float64)
 
 
 # ---------------------------------------------------------------- render
@@ -745,6 +772,8 @@ def main(argv=None):
     ap.add_argument("--max-problems", type=int, default=0, help="frame mismatches allowed (default 0)")
     ap.add_argument("--min-scanline-peak", type=float, default=10.0,
                     help="required scanline evidence when the filter draws scanlines (default 10)")
+    ap.add_argument("--max-gap-failures", type=int, default=0,
+                    help="C64 line samples allowed without one contiguous scanline gap (default 0)")
     ap.add_argument("--smoke", action="store_true", help="synthetic scene input of --frames (default 150)")
     args = ap.parse_args(argv)
 
@@ -801,11 +830,28 @@ def main(argv=None):
     filt = info["filter"]
     draws_scanlines = float(filt.get("scan_line_distance", 0)) > 0 and float(filt.get("scan_line_strength", 0)) > 0
     result["scanline_peak"] = scanline_peak(rec, box, m["first"] + nframes // 2)
+    if draws_scanlines:
+        f, bright = scanline_rows(filt["scan_line_distance"])
+        per_line = box[3] // H
+        k = per_line // f
+        checked = failed = 0
+        for frac in (0.1, 0.5, 0.9):
+            c, bad = scanline_gaps(picture_frame(rec, box, m["first"] + int(nframes * frac)), per_line, bright * k)
+            checked, failed = checked + c, failed + bad
+        result["scanline_gaps"] = dict(rows_per_line=per_line, bright_rows=bright * k, gap_rows=per_line - bright * k,
+                                       lines_checked=checked, lines_failed=failed)
     (out / "crt.json").write_text(json.dumps(result, indent=2) + "\n")
     log(f"scanline peak {result['scanline_peak']:.1f}")
-    if draws_scanlines and result["scanline_peak"] < args.min_scanline_peak:
-        log(f"the recording shows no scanlines (peak {result['scanline_peak']:.1f} < {args.min_scanline_peak})")
-        return 1
+    if draws_scanlines:
+        g = result["scanline_gaps"]
+        log(f"scanlines: {g['bright_rows']} bright + {g['gap_rows']} gap rows per C64 line; "
+            f"{g['lines_failed']} of {g['lines_checked']} line samples without one contiguous gap")
+        if result["scanline_peak"] < args.min_scanline_peak:
+            log(f"the recording shows no scanlines (peak {result['scanline_peak']:.1f} < {args.min_scanline_peak})")
+            return 1
+        if g["lines_failed"] > args.max_gap_failures:
+            log("the scanline gaps are not exact")
+            return 1
     log(f"matched {m['matched']}/{nframes} frames (minimum margin {m['margin']}, median "
         f"{m.get('median_margin')}); {len(m['problems'])} problems")
     if len(m["problems"]) > args.max_problems:

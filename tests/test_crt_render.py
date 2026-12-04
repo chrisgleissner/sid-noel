@@ -74,6 +74,28 @@ def test_line_peak_separates_scanlines_from_a_plain_upscale():
     assert cr.line_peak(np.ones((200, 8))) == 0.0          # too few rows
 
 
+def test_scanline_rows_follow_the_readme_modes():
+    assert cr.scanline_rows(0.25) == (5, 4) and cr.scanline_rows(0.5) == (3, 2)
+    assert cr.scanline_rows(1.0) == (4, 2) and cr.scanline_rows(2.0) == (3, 1)
+
+
+def test_scanline_gaps_accepts_one_contiguous_gap_per_line_only():
+    rng = np.random.default_rng(7)
+    pic = np.repeat(rng.integers(60, 250, (cr.H, 128)).astype(float), 6, axis=0)   # Normal x2: 6 rows per line
+    good = pic.copy()
+    good[4::6] *= 0.4
+    good[5::6] *= 0.4
+    assert cr.scanline_gaps(good, 6, 4) == (2 * cr.H, 0)
+    split = pic.copy()                                    # two separate one-row gaps in each line
+    split[2::6] *= 0.4
+    split[5::6] *= 0.4
+    assert cr.scanline_gaps(split, 6, 4)[1] == 2 * cr.H
+    blurred = good.copy()
+    blurred[3::6] = blurred[4::6]                         # the gap bleeds into a bright row
+    assert cr.scanline_gaps(blurred, 6, 4)[1] == 2 * cr.H
+    assert cr.scanline_gaps(np.zeros((60, 128)), 6, 4) == (0, 0)                  # black: nothing to judge
+
+
 # ---------------------------------------------------------------- layout and configuration
 
 def test_picture_box_uses_integer_vertical_multiples_of_the_filter_size():
