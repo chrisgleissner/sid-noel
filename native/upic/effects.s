@@ -35,20 +35,27 @@ cand_i  = $39
 save_lo  = $0400                     ; snow save list
 save_hi  = $04a0
 save_val = $0540
-flakes   = 72
+flakes   = 64                       ; far 0-31, mid 32-51, near 52-63 (art/snow_model.py)
 fxl = $0600
 fxh = fxl+flakes
 fyl = fxh+flakes
 fyh = fyl+flakes
 fvl = fyh+flakes
 fvh = fvl+flakes
-flayer = fvh+flakes                  ; ends $07f8
+flayer = fvh+flakes
+fph = flayer+flakes                  ; flutter phase
+fdp = fph+flakes                     ; flutter phase step; ends $083f
 lamp_as  = $0900                     ; 0 = L1, 1 = L2, 2 = off
 lamp_gl  = $0920                     ; glint frames left
 cand_sway = $0940
 cand_h    = $0943
 pal_pending = $0950
 fl_front  = $0951                    ; nonzero while a mid or near flake is drawn
+eddy      = $0952                    ; 16-bit: mean-wind displacement, 1/64 px (near layer)
+eddy_t    = $0954                    ; slow change of the eddy field, one step per two frames
+tick      = $0955
+eddy_off  = $0956                    ; 3: eddy displacement per layer in px (far, mid, near)
+sine      = $0a00                    ; 256 signed bytes, amplitude 12 (wind units)
 pal_late  = $0280                    ; 16-bit telemetry in $0280-$029f
 jumps_taken = $0282
 fire_skipped = $0284
@@ -144,7 +151,38 @@ effects_init:
     sta wind_t
     lda #100
     sta gust_timer
+    lda #0
+    sta eddy
+    sta eddy+1
+    sta eddy_t
+    sta tick
+    ; sine table from the quarter wave: s(64+i) = q(64-i), s(128+i) = -q(i), s(192+i) = -q(64-i)
+    ldx #0
+-   stx tmp
+    lda #64
+    sec
+    sbc tmp
+    tay
+    lda quarter_sine,y
+    sta sine+64,x
+    eor #$ff
+    clc
+    adc #1
+    sta sine+192,x
+    lda quarter_sine,x
+    sta sine,x
+    eor #$ff
+    clc
+    adc #1
+    sta sine+128,x
+    inx
+    cpx #64
+    bne -
     rts
+quarter_sine:                        ; round(12 sin(2 pi i / 256)), i = 0..64 (art/snow_model.py)
+    .byte 0,0,1,1,1,1,2,2,2,3,3,3,3,4,4,4,5,5,5,5,6,6,6,6,7,7,7,7,8,8,8,8
+    .byte 8,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,11,11,11,12,12,12,12,12,12,12,12,12,12,12
+    .byte 12
 
 ; ---- PRNGs: one output byte = eight Galois steps ----
 rand_fire:
@@ -621,7 +659,7 @@ cd_draw:
     bpl cd_loop
     rts
 
-; ---- snow: restore, move, draw. Three depths, wind gusts, masked to the glass ----
+; ---- snow: restore, move, draw. Three depths, mean wind with drifting eddies, flutter ----
 snow:
     ; restore in reverse order
     ldx save_n
@@ -638,43 +676,74 @@ snow:
     bne -
     stx save_n
 sn_move:
-    ; wind eases toward its target; new gusts at random intervals
+    ; Mean wind: a new target every 100-227 frames (-10..21, mostly a light breeze to the right),
+    ; approached as wind += (target - wind) / 64 (time constant 1.3 s). Wind is signed 8.8, the
+    ; high byte in 1/64 px per frame for the near layer. Model and physics: art/snow_model.py.
     dec gust_timer
-    bne +
+    bne sn_ease
     jsr rand_fx
-    and #$7f
+    lsr a
     clc
-    adc #60
+    adc #100
     sta gust_timer
     jsr rand_fx
+    and #31
     sec
-    sbc #128
-    cmp #$80
-    ror a                            ; signed /2: -64..63
+    sbc #10
     sta wind_t
-+   lda wind_t
+sn_ease:
     sec
+    lda #0
+    sbc wind
+    sta tmp
+    lda wind_t
     sbc wind+1
-    beq sn_wind_done
-    bmi +
-    lda wind
+    ldy #6
+-   cmp #$80
+    ror a
+    ror tmp
+    dey
+    bne -
+    sta tmp2
     clc
-    adc #6
+    lda wind
+    adc tmp
     sta wind
-    bcc sn_wind_done
-    inc wind+1
-    bne sn_wind_done
-+   lda wind
-    sec
-    sbc #6
-    sta wind
-    bcs sn_wind_done
-    dec wind+1
-sn_wind_done:
+    lda wind+1
+    adc tmp2
+    sta wind+1
+    ; the eddies drift with the mean wind (eddy += wind high byte, signed) and change slowly
+    ldy #0
+    lda wind+1
+    bpl +
+    dey
++   clc
+    adc eddy
+    sta eddy
+    tya
+    adc eddy+1
+    sta eddy+1
+    lda tick
+    clc
+    adc #$80
+    sta tick
+    bcc +
+    inc eddy_t
++   lda eddy+1                       ; far: eddy >> 8, mid: >> 7, near: >> 6 (px of each layer)
+    sta eddy_off
+    lda eddy
+    asl a
+    sta tmp
+    lda eddy+1
+    rol a
+    sta eddy_off+1
+    asl tmp
+    rol a
+    sta eddy_off+2
     ldx #flakes-1
 sn_flake:
     stx fl_i
-    ; y += v
+    ; fall: y += v (terminal velocity per flake)
     clc
     lda fyl,x
     adc fvl,x
@@ -683,9 +752,40 @@ sn_flake:
     adc fvh,x
     sta fyh,x
     cmp #win_h
-    bcs sn_respawn
-    ; x += wind * depth: far /4, mid /2, near /1 (wind+1 is -64..63 in 1/64 px)
-    lda wind+1
+    bcc +
+    jsr flake_spawn
+    jmp sn_next
+    ; eddy at the flake: sine((x + y/2 - drift) << (3 - layer) + eddy_t)
++   ldy flayer,x
+    lsr a
+    clc
+    adc fxh,x
+    sec
+    sbc eddy_off,y
+    cpy #2
+    beq +
+    asl a
+    cpy #1
+    beq +
+    asl a
++   asl a
+    clc
+    adc eddy_t
+    tay
+    lda sine,y
+    sta tmp
+    ; flutter
+    lda fph,x
+    clc
+    adc fdp,x
+    sta fph,x
+    tay
+    lda sine,y
+    clc
+    adc tmp
+    clc
+    adc wind+1
+    ; perspective: far /4, mid /2, near /1
     ldy flayer,x
     cpy #2
     beq +
@@ -695,48 +795,46 @@ sn_flake:
     beq +
     cmp #$80
     ror a
-+   sta tmp                          ; signed, 1/64 px per frame
-    ; sway: small per-flake oscillation from the low y byte
-    lda fyl,x
-    and #$40
++   sta tmp                          ; x += 4 h (h signed, 1/64 px per frame)
+    and #$80
     beq +
-    inc tmp
-+   lda tmp
-    asl a
-    asl a                            ; to 1/256 px
-    sta tmp2
-    lda tmp
-    cmp #$80
-    lda #0
-    bcc +
     lda #$ff
-+   sta tmp
-    lda tmp2
++   sta tmp2
+    asl tmp
+    rol tmp2
+    asl tmp
+    rol tmp2
     clc
-    adc fxl,x
+    lda fxl,x
+    adc tmp
     sta fxl,x
-    lda tmp
-    adc fxh,x
+    lda fxh,x
+    adc tmp2
+    cmp #win_w                       ; wrap across the window width
+    bcc sn_xok
+    cmp #$80
+    bcs +
+    sec
+    sbc #win_w
+    bcs sn_xok
++   clc
+    adc #win_w
+sn_xok:
     sta fxh,x
-    cmp #win_w
-    bcs sn_respawn
     jsr flake_draw
-    jmp sn_next
-sn_respawn:
-    jsr flake_spawn
 sn_next:
     ldx fl_i
     dex
     bpl sn_flake
     rts
 
-flake_spawn:                         ; X = flake: new x, top row, speed by layer
+flake_spawn:                         ; X = fl_i: new x, top row, fall speed and flutter
     txa
     ldy #0
     cmp #32
     bcc +
     iny
-    cmp #56
+    cmp #52
     bcc +
     iny
 +   tya
@@ -745,23 +843,33 @@ flake_spawn:                         ; X = flake: new x, top row, speed by layer
     ldy #win_w
     jsr scale_y
     sta fxh,x
-    lda #0
-    sta fyh,x
     jsr rand_fx
     sta fxl,x
     sta fyl,x
+    lda #0
+    sta fyh,x
     jsr rand_fx
-    and #$3f
     ldy flayer,x
+    and flake_speed_mask,y
     clc
     adc flake_speed_lo,y
     sta fvl,x
     lda flake_speed_hi,y
     adc #0
     sta fvh,x
+    jsr rand_fx
+    sta fph,x
+    rol a                            ; step = 3 + (r >> 6)
+    rol a
+    rol a
+    and #3
+    clc
+    adc #3
+    sta fdp,x
     rts
-flake_speed_lo: .byte $50,$a0,$40
-flake_speed_hi: .byte $00,$00,$01
+flake_speed_lo:   .byte $40,$80,$00  ; 1/256 px per frame: far, mid, near
+flake_speed_hi:   .byte $00,$00,$01
+flake_speed_mask: .byte $1f,$3f,$7f
 
 flake_draw:                          ; X = flake. Far flakes fall behind the firs (sky only);
     lda flayer,x                     ; mid and near flakes fall in front of them.

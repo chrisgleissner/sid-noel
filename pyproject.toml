@@ -21,6 +21,7 @@ dev = [
   "ruff>=0.11.5",
   "pyresidfp",
   "scipy",
+  "py65",
 ]
 # Host emulation (tools/preview.py) and capture analysis. Not needed for lint and the default tests.
 render = [
