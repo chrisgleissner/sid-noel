@@ -8,6 +8,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    # Weekly: a new OBS or c64stream release must still render (crt-smoke).
+    - cron: "17 5 * * 1"
 
 permissions:
   contents: read
@@ -45,3 +48,44 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./coverage.xml
           fail_ci_if_error: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+  crt-smoke:
+    # The CRT rendering path end to end with the latest OBS (OBS PPA) and the latest c64stream release:
+    # a synthetic scene clip through the C64 Stream Effects filter in a headless OBS (Xvfb, software
+    # OpenGL), then the frame match against the source and the scanline check. Software rendering can
+    # fall behind real time, so a few repeated or skipped frames are tolerated here; the local GPU
+    # render of the release allows none.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the latest OBS
+        run: tools/install_obs.sh
+
+      - name: Install Python dependencies
+        run: python -m pip install numpy Pillow
+
+      - name: Render the smoke clip through c64stream in OBS
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          python capture/crt_render.py --smoke build/crt-smoke --frames 150 --width 1152 --height 768
+          --headless --encoder x264 --require-latest-obs --max-problems 30
+
+      - name: Keep the smoke results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crt-smoke
+          path: |
+            build/crt-smoke/crt.json
+            build/crt-smoke/obs/*.log
+            build/crt-smoke/obs/config/obs-studio/logs/
+          if-no-files-found: warn

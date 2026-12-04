@@ -8,6 +8,9 @@
 #   master   continuous recording through the first wrap and one full cycle after it
 #   export   select the cycle, verify it, export the 6x master and the single cycle
 #            (MASTER=master-repaired after capture/repair_capture.py)
+#   crt      the same exports with c64stream's CRT look: the cycle rendered through the C64 Stream
+#            Effects filter in OBS (capture/crt_render.py, PRESET, default Classic CRT), every frame
+#            matched against the capture, then exported like `export` into export-crt/
 #   package  release package from the hardware-verified PRG, REU and configuration
 #   all      every stage in order
 #
@@ -24,7 +27,7 @@ prg=$final/scene.prg
 cfg=$final/sidnoel.cfg
 cycle_ref=$final/full-cycle-reference.wav
 probe_ref=$final/proof-reference.wav
-stage=${1:?usage: $0 probe|master|export|package|all [RUN_DIR]}
+stage=${1:?usage: $0 probe|master|export|crt|package|all [RUN_DIR]}
 run=${2:-capture/out/upic/final}
 fps=50.124542
 
@@ -71,17 +74,23 @@ master() {
     check_run "$dir" "$cycle_ref"
 }
 
-export_video() {
-    say "export"
-    local dir=$run/${MASTER:-master} out=$run/export sel start frames
+export_video() {  # [crt]
+    say "export ${1:-}"
+    local dir=$run/${MASTER:-master} out=$run/export sel start frames crt=()
+    [ "${1:-}" = crt ] && out=$run/export-crt
     mkdir -p "$out"
     sel=$($py capture/select_cycle.py "$dir" --reu "$reu")
     echo "$sel" | tee "$out/selection.json"
     start=$(echo "$sel" | $py -c "import json, sys; print(json.load(sys.stdin)['start_frame'])")
     frames=$(echo "$sel" | $py -c "import json, sys; print(json.load(sys.stdin)['frames'])")
     [ "$frames" = 133496 ] || { echo "cycle is $frames frames, expected 133496" >&2; exit 1; }
+    if [ "${1:-}" = crt ]; then
+        $py capture/crt_render.py "$dir" "$out/crt" --start-frame "$start" --frames "$frames" \
+            --preset "${PRESET:-Classic CRT}"
+        crt=(--crt "$out/crt/crt.json")
+    fi
     # One 4K encode of the cycle: repeated six times for the master, and kept as the single-cycle edition.
-    $py capture/release_export.py "$dir" "$out/christmas-after-dark-6x.mp4" \
+    $py capture/release_export.py "$dir" "$out/christmas-after-dark-6x.mp4" "${crt[@]}" \
         --start-frame "$start" --frames "$frames" --repeat 6 --verify --work "$out/work" \
         --single-output "$out/christmas-after-dark-single-cycle.mp4" --thumbnail "$out/thumbnail.png"
     # The selected cycle's audio, as exported, against the emulation of one cycle from its opening.
@@ -114,6 +123,7 @@ case $stage in
     probe) probe ;;
     master) master ;;
     export) export_video ;;
+    crt) export_video crt ;;
     package) package ;;
     all) probe; master; export_video; package ;;
     *) echo "unknown stage $stage" >&2; exit 2 ;;

@@ -1,0 +1,307 @@
+"""capture/crt_render.py: the parts that run without OBS (matching, scanline check, configuration, websocket)."""
+
+import base64
+import hashlib
+import json
+import shutil
+import socket
+import struct
+import subprocess
+import threading
+from pathlib import Path
+
+import crt_render as cr
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+# ---------------------------------------------------------------- frame matching
+
+def sigs(n, seed=0):
+    rng = np.random.default_rng(seed)
+    # neighbouring frames are similar, as in the fire animation: a random walk
+    walk = np.cumsum(rng.normal(size=(n, cr.SIG_H, cr.SIG_W)) * 0.15, axis=0) + rng.normal(size=(1, cr.SIG_H, cr.SIG_W))
+    return np.asarray([cr.normalise(s) for s in walk], np.float32)
+
+
+def recorded(src, lead_in=17, tail=9):
+    """A recording: still frames of source frame 0 before playback, then the source, then the last frame held."""
+    return np.concatenate([np.repeat(src[:1], lead_in, axis=0), src, np.repeat(src[-1:], tail, axis=0)])
+
+
+def test_match_finds_every_frame_in_order():
+    src = sigs(300)
+    m = cr.match(recorded(src), src, 100, 120)
+    assert m["first"] == 17 + 100 and m["problems"] == [] and m["matched"] == 120 and m["margin"] > 0
+
+
+@pytest.mark.parametrize("edit", ["drop", "repeat"])
+def test_match_reports_a_dropped_or_repeated_frame(edit):
+    src = sigs(300)
+    rec = recorded(src)
+    k = 17 + 100 + 50
+    rec = np.delete(rec, k, axis=0) if edit == "drop" else np.insert(rec, k, rec[k], axis=0)
+    m = cr.match(rec, src, 100, 120)
+    assert m["problems"] and m["problems"][0]["position"] in (50, 51)
+
+
+def test_match_reports_a_short_recording():
+    src = sigs(200)
+    m = cr.match(src[:150], src, 100, 80)
+    assert m["matched"] == 0 and "early" in m["problems"][0]
+
+
+def test_signature_is_normalised_and_ignores_brightness_scale():
+    rng = np.random.default_rng(3)
+    rgb = rng.integers(0, 200, (cr.H, cr.W, 3)).astype(np.uint8)
+    a, b = cr.signature(rgb), cr.signature((rgb * 0.7).astype(np.uint8))
+    assert a.shape == (cr.SIG_H, cr.SIG_W) and abs(float(a.mean())) < 1e-5 and abs(float(a.std()) - 1) < 1e-4
+    assert float((a * b).mean()) > 0.99
+    assert not cr.normalise(np.zeros((4, 4))).any()
+
+
+# ---------------------------------------------------------------- scanline evidence
+
+def test_line_peak_separates_scanlines_from_a_plain_upscale():
+    rng = np.random.default_rng(5)
+    pic = rng.integers(0, 255, (cr.H, 64)).astype(float)
+    plain = np.repeat(pic, 3, axis=0)                     # 768 rows, no gaps
+    crt = plain.copy()
+    crt[2::3] *= 0.4                                      # every third row dark: Classic CRT at 768 rows
+    assert cr.line_peak(crt) > 10 > cr.line_peak(plain)
+    assert cr.line_peak(np.ones((200, 8))) == 0.0          # too few rows
+
+
+# ---------------------------------------------------------------- layout and configuration
+
+def test_picture_box_fits_and_centres():
+    assert cr.picture_box(3840, 2160, {}) == (300, 0, 3240, 2160)
+    assert cr.picture_box(1152, 768, {}) == (0, 0, 1152, 768)
+    x, y, w, h = cr.picture_box(3840, 2160, dict(pixel_width=0.9))
+    assert h == 2160 and w == 2916 and x == (3840 - w) // 2
+    x, y, w, h = cr.picture_box(1000, 1000, {})
+    assert w == 1000 and h == 666 and y == 167
+
+
+def test_scene_puts_the_filter_on_a_group_around_the_media_source(tmp_path):
+    s = cr.scene_collection(tmp_path / "source.mkv", 3840, 2160, dict(crt_preset="Classic CRT"))
+    scene, media = s["sources"]
+    (group,) = s["groups"]
+    assert media["id"] == "ffmpeg_source" and media["filters"] == []
+    assert media["settings"]["local_file"] == str(tmp_path / "source.mkv") and not media["settings"]["looping"]
+    assert group["filters"][0]["id"] == "c64_stream_effects"
+    assert group["filters"][0]["settings"] == dict(crt_preset="Classic CRT")
+    assert (group["settings"]["cx"], group["settings"]["cy"]) == (cr.W, cr.H)
+    assert group["settings"]["items"][0]["source_uuid"] == media["uuid"]
+    item = scene["settings"]["items"][0]
+    assert item["source_uuid"] == group["uuid"] and item["bounds"] == dict(x=3840.0, y=2160.0)
+
+
+def test_write_config_writes_an_isolated_profile(tmp_path):
+    cfg = tmp_path / "config"
+    cr.write_config(cfg, tmp_path / "rec", tmp_path / "src.mkv", 3840, 2160, "nvenc", dict(crt_preset="X"))
+    obs = cfg / "obs-studio"
+    basic = (obs / "basic/profiles" / cr.PROFILE / "basic.ini").read_text()
+    for line in ("FPSNum=985248", "FPSDen=19656", "BaseCX=3840", "OutputCY=2160", "RecEncoder=obs_nvenc_hevc_tex",
+                 f"RecFilePath={tmp_path / 'rec'}", "RecFormat2=mkv"):
+        assert line in basic
+    assert json.loads((obs / "basic/profiles" / cr.PROFILE / "recordEncoder.json").read_text())["rate_control"] == "CQP"
+    ws = json.loads((obs / "plugin_config/obs-websocket/config.json").read_text())
+    assert ws["server_port"] == cr.WS_PORT and not ws["auth_required"]
+    assert f"ServerPort={cr.WS_PORT}" in (obs / "user.ini").read_text()
+    scenes = json.loads((obs / "basic/scenes" / f"{cr.COLLECTION}.json").read_text())
+    assert scenes["groups"][0]["filters"][0]["settings"] == dict(crt_preset="X")
+
+
+def test_preset_values(tmp_path):
+    ini = tmp_path / "effect_presets.ini"
+    ini.write_text("# comment\n[Classic CRT]\nscan_line_distance=0.5\nafterglow_duration_ms=0\nPixel=1.0\n")
+    assert cr.preset_values("Classic CRT", ini) == dict(scan_line_distance=0.5, afterglow_duration_ms=0, Pixel=1.0)
+    assert cr.preset_values("Classic CRT", tmp_path / "missing.ini") == {}
+    with pytest.raises(SystemExit):
+        cr.preset_values("Nope", ini)
+
+
+# ---------------------------------------------------------------- tool lookups
+
+def test_latest_obs_and_c64stream(monkeypatch):
+    def fake(url):
+        if "launchpad" in url:
+            return dict(entries=[dict(source_package_version="33.0.2-0obsproject1~resolute",
+                                      distro_series_link="https://api.launchpad.net/1.0/ubuntu/resolute"),
+                                 dict(source_package_version="32.2.0-0obsproject1~noble",
+                                      distro_series_link="https://api.launchpad.net/1.0/ubuntu/noble")])
+        return dict(tag_name="1.2.1", assets=[dict(name="c64stream-1.2.1-windows-x64.zip", browser_download_url="w"),
+                                              dict(name="c64stream-1.2.1-x86_64-linux-gnu.deb",
+                                                   browser_download_url="https://example.invalid/c.deb")])
+    monkeypatch.setattr(cr, "http_json", fake)
+    assert cr.latest_obs("noble") == "32.2.0" and cr.latest_obs("resolute") == "33.0.2"
+    assert cr.latest_obs("plucky") is None and cr.latest_obs(None) is None
+    assert cr.latest_c64stream() == ("1.2.1", "https://example.invalid/c.deb")
+    monkeypatch.setattr(cr, "http_json", lambda url: dict(tag_name="9", assets=[]))
+    with pytest.raises(RuntimeError):
+        cr.latest_c64stream()
+
+
+@pytest.mark.skipif(shutil.which("dpkg-deb") is None, reason="needs dpkg-deb")
+def test_install_c64stream_from_a_deb(tmp_path):
+    pkg = tmp_path / "pkg"
+    (pkg / "DEBIAN").mkdir(parents=True)
+    (pkg / "DEBIAN/control").write_text("Package: c64stream\nVersion: 0.0.1\nArchitecture: amd64\n"
+                                        "Maintainer: test <t@example.invalid>\nDescription: test\n")
+    (pkg / "usr/lib/x86_64-linux-gnu/obs-plugins").mkdir(parents=True)
+    (pkg / "usr/lib/x86_64-linux-gnu/obs-plugins/c64stream.so").write_bytes(b"\x7fELF")
+    (pkg / "usr/share/obs/obs-plugins/c64stream").mkdir(parents=True)
+    (pkg / "usr/share/obs/obs-plugins/c64stream/effect_presets.ini").write_text("[Default]\n")
+    deb = tmp_path / "c.deb"
+    subprocess.run(["dpkg-deb", "--build", "--root-owner-group", str(pkg), str(deb)], check=True, capture_output=True)
+    cache, config = tmp_path / "cache", tmp_path / "config"
+    assert cr.install_c64stream(cache, config, "0.0.1", deb.as_uri()) == "0.0.1"
+    plugin = config / "obs-studio/plugins/c64stream"
+    assert (plugin / "bin/64bit/c64stream.so").read_bytes() == b"\x7fELF"
+    assert (plugin / "data/effect_presets.ini").exists()
+    deb.unlink()                                          # the second install comes from the cache
+    cr.install_c64stream(cache, config, "0.0.1", deb.as_uri())
+    assert (plugin / "bin/64bit/c64stream.so").exists()
+
+
+# ---------------------------------------------------------------- obs-websocket client
+
+class FakeObs(threading.Thread):
+    """Just enough of obs-websocket 5: handshake, Hello/Identify, a ping, and requests (the first answer 207)."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.server = socket.socket()
+        self.server.bind(("127.0.0.1", 0))
+        self.server.listen(1)
+        self.port = self.server.getsockname()[1]
+        self.requests = []
+
+    def frame(self, conn, data, op=1):
+        n = len(data)
+        head = bytes([0x80 | op]) + (bytes([n]) if n < 126 else bytes([126]) + struct.pack(">H", n))
+        conn.sendall(head + data)
+
+    def read(self, f):
+        b0, b1 = f.read(2)
+        n = b1 & 0x7F
+        if n == 126:
+            n = struct.unpack(">H", f.read(2))[0]
+        elif n == 127:
+            n = struct.unpack(">Q", f.read(8))[0]
+        mask = f.read(4)
+        data = bytes(c ^ mask[i % 4] for i, c in enumerate(f.read(n)))
+        return b0 & 0x0F, data
+
+    def run(self):
+        conn, _ = self.server.accept()
+        f = conn.makefile("rb")
+        key = ""
+        while (line := f.readline().decode().strip()):
+            if line.lower().startswith("sec-websocket-key:"):
+                key = line.split(":", 1)[1].strip()
+        accept = base64.b64encode(hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest())
+        conn.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                     b"Sec-WebSocket-Accept: " + accept + b"\r\n\r\n")
+        self.frame(conn, json.dumps(dict(op=0, d=dict(rpcVersion=1))).encode())
+        assert json.loads(self.read(f)[1])["op"] == 1
+        self.frame(conn, json.dumps(dict(op=2, d=dict(negotiatedRpcVersion=1))).encode())
+        self.frame(conn, b"ping", op=9)
+        first = True
+        while True:
+            try:
+                op, data = self.read(f)
+            except (ValueError, OSError):
+                return
+            if op == 0xA:
+                continue
+            req = json.loads(data)["d"]
+            self.requests.append(req["requestType"])
+            if first:
+                status = dict(result=False, code=207)
+                first = False
+            elif req["requestType"] == "Fail":
+                status = dict(result=False, code=600, comment="no")
+            else:
+                status = dict(result=True, code=100)
+            self.frame(conn, json.dumps(dict(op=5, d=dict(eventType="X"))).encode())    # an event to skip
+            body = dict(requestType=req["requestType"], requestId=req["requestId"], requestStatus=status,
+                        responseData=dict(echo=req.get("requestData"), pad="x" * 300))
+            self.frame(conn, json.dumps(dict(op=7, d=body)).encode())
+
+
+def test_obs_socket_handshake_requests_and_retries():
+    fake = FakeObs()
+    fake.start()
+    ws = cr.ObsSocket(fake.port, timeout=10)
+    assert ws.call("GetVersion", ready_timeout=5, a=1)["echo"] == dict(a=1)   # first answer 207, then retried
+    assert ws.call("GetStats")["pad"] == "x" * 300
+    with pytest.raises(RuntimeError):
+        ws.call("Fail")
+    ws.close()
+    assert fake.requests == ["GetVersion", "GetVersion", "GetStats", "Fail"]
+
+
+def test_obs_socket_gives_up_without_a_server():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    with pytest.raises(RuntimeError):
+        cr.ObsSocket(port, timeout=0.5)
+
+
+# ---------------------------------------------------------------- source round trip
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+def test_source_and_recording_signatures_agree(tmp_path):
+    frames = list(cr.smoke_frames(6))
+    assert all(f.shape == (cr.H, cr.W, 3) and f.dtype == np.uint8 for f in frames)
+    src = cr.write_source(iter(frames), 6, tmp_path / "s.mkv")
+    back = cr.recording_signatures(tmp_path / "s.mkv", (0, 0, cr.W, cr.H))
+    assert back.shape == src.shape
+    m = cr.match(back, src, 1, 4)
+    assert m["problems"] == [] and m["first"] == 1
+
+
+# ---------------------------------------------------------------- main with OBS replaced
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+@pytest.mark.parametrize("scanlines", [False, True])
+def test_main_matches_and_checks_scanlines(tmp_path, monkeypatch, scanlines):
+    """main() end to end with render() replaced by the source itself (no CRT effect in it)."""
+    monkeypatch.setattr(cr, "obs_version", lambda obs="obs": "33.0.2")
+    monkeypatch.setattr(cr, "latest_obs", lambda series: "33.0.2")
+    filt = dict(scan_line_distance=0.5, scan_line_strength=0.6) if scanlines else {}
+
+    def fake_render(source, out_dir, width, height, settings, encoder, headless, cache, seconds, obs="obs"):
+        assert (width, height) == (cr.W, cr.H) and settings["crt_preset"] == "Classic CRT"
+        return source, dict(obs="33.0.2", c64stream="1.2.1", stats={}, filter=dict(settings, **filt))
+    monkeypatch.setattr(cr, "render", fake_render)
+    out = tmp_path / "out"
+    code = cr.main(["--smoke", str(out), "--frames", "20", "--lead", "5", "--width", str(cr.W),
+                    "--height", str(cr.H)])
+    result = json.loads((out / "crt.json").read_text())
+    assert result["match"]["problems"] == [] and result["recording_first"] == 5 and result["source_first"] == 5
+    assert result["scanline_peak"] < 10
+    assert code == (1 if scanlines else 0)                 # a plain picture has no scanlines
+
+
+def test_main_refuses_an_old_obs_when_asked(tmp_path, monkeypatch):
+    monkeypatch.setattr(cr, "obs_version", lambda obs="obs": "32.0.0")
+    monkeypatch.setattr(cr, "latest_obs", lambda series: "33.0.2")
+    with pytest.raises(SystemExit):
+        cr.main(["--smoke", str(tmp_path), "--require-latest-obs"])
+
+
+def test_stop_obs_ends_the_whole_process_group(tmp_path):
+    # a shell that ignores SIGTERM in a child: the group is gone only after SIGKILL
+    p = cr.start_obs(["sh", "-c", "sleep 30 & trap '' TERM; sleep 30; wait"], {}, tmp_path / "log")
+    cr.stop_obs(p, timeout=0.5)
+    with pytest.raises(ProcessLookupError):
+        import os
+        os.killpg(p.pid, 0)
+    cr.stop_obs(p)                                         # already gone: no error

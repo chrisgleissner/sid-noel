@@ -32,6 +32,11 @@ estimated here (--av-trim-ms applies a hand-measured value).
 Frames are streamed (PNG decode with a bounded look-ahead), so a capture of 810,000 files is
 never held in memory.
 
+--crt CRT.json: the picture comes from a CRT rendering of the same frames instead (capture/crt_render.py:
+c64stream's C64 Stream Effects in OBS, already 3840x2160, every frame proven to be the capture frame of its
+position). The recording is cut at the first frame of the cycle and re-encoded with the settings above; the
+audio, its placement and all checks are unchanged. The thumbnail then comes from the CRT rendering too.
+
 --repeat N: the encoded segment is concatenated N times with the ffmpeg concat demuxer and
 -c copy for the video. The audio is the segment's PCM repeated at exact sample boundaries and
 encoded as one AAC stream, then muxed with -c copy; separately encoded AAC segments would each
@@ -326,13 +331,36 @@ def audio_filter(sync, start, nframes, source_samples=None):
     return ",".join(chain), total, rate_int
 
 
-def encode(cap, sync, out, start, nframes):
+def load_crt(path, start, nframes):
+    """The CRT rendering description (capture/crt_render.py crt.json), checked against the export range."""
+    crt = json.loads(Path(path).read_text())
+    m = crt["match"]
+    if crt["start_frame"] != start or crt["frames"] != nframes or m["problems"] or m["matched"] != nframes:
+        raise SystemExit(f"{path} does not prove capture frames {start}+{nframes}: start {crt['start_frame']}, "
+                         f"frames {crt['frames']}, matched {m['matched']}, problems {len(m['problems'])}")
+    if (crt["width"], crt["height"]) != (OUT_W, OUT_H):
+        raise SystemExit(f"{path} is {crt['width']}x{crt['height']}, the export needs {OUT_W}x{OUT_H}")
+    return crt
+
+
+def video_input(crt, nframes):
+    """ffmpeg input arguments, whether they read stdin, and the video filter."""
+    if crt is None:
+        vf = (f"scale={W * SCALE}:{H * SCALE}:flags=neighbor:out_color_matrix=bt709:out_range=tv,"
+              f"pad={OUT_W}:{OUT_H}:{(OUT_W - W * SCALE) // 2}:{(OUT_H - H * SCALE) // 2}:black,format=yuv420p")
+        return ["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", FPS, "-i", "-"], True, vf
+    first = crt["recording_first"]
+    # Frames are selected by number, then given exact PAL timestamps.
+    vf = (f"trim=start_frame={first}:end_frame={first + nframes},setpts=N*{FRAME_CYCLES}/{PAL_CLOCK}/TB,"
+          "format=yuv420p")
+    return ["-i", crt["recording"]], False, vf
+
+
+def encode(cap, sync, out, start, nframes, crt=None):
     """Encode one segment (video + audio) to out."""
     af, _, _ = audio_filter(sync, start, nframes)
-    vf = (f"scale={W * SCALE}:{H * SCALE}:flags=neighbor:out_color_matrix=bt709:out_range=tv,"
-          f"pad={OUT_W}:{OUT_H}:{(OUT_W - W * SCALE) // 2}:{(OUT_H - H * SCALE) // 2}:black,format=yuv420p")
-    cmd = ["ffmpeg", "-y", "-loglevel", "error",
-           "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", FPS, "-i", "-",
+    vin, from_stdin, vf = video_input(crt, nframes)
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", *vin,
            "-i", str(cap.dir / "audio.wav"),
            "-map", "0:v", "-map", "1:a",
            "-vf", vf, "-af", af, "-r", FPS, "-fps_mode", "cfr",
@@ -341,6 +369,10 @@ def encode(cap, sync, out, start, nframes):
            "-video_track_timescale", str(PAL_CLOCK),
            "-c:a", "aac", "-b:a", "320k", "-ar", str(OUT_RATE), "-ac", "2",
            "-movflags", "+faststart", str(out)]
+    if not from_stdin:
+        if subprocess.run(cmd).returncode:
+            raise SystemExit("ffmpeg failed")
+        return
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     try:
         for rgb in stream_rgb(cap, start, nframes):
@@ -355,9 +387,9 @@ def run(cmd):
     subprocess.run(cmd, check=True)
 
 
-def encode_repeat(cap, sync, out, start, nframes, repeat, work):
+def encode_repeat(cap, sync, out, start, nframes, repeat, work, crt=None):
     seg = work / "segment.mp4"
-    encode(cap, sync, seg, start, nframes)
+    encode(cap, sync, seg, start, nframes, crt)
     vid = work / "segment-video.mp4"
     timescale = ["-video_track_timescale", str(PAL_CLOCK)]
     run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(seg), "-map", "0:v", "-c", "copy", *timescale,
@@ -453,6 +485,19 @@ def verify_audio_joins(mp4, segment, repeat):
     return result
 
 
+def make_crt_thumbnail(crt, frame, out, crop):
+    """1280x720 from the CRT rendering: the same 320x180 picture region as make_thumbnail."""
+    x, y, w, h = crt["picture_box"]
+    sx, sy = w / W, h / H
+    x0 = min(max(0, crop[0]), W - 320)
+    y0 = min(max(0, crop[1]), H - 180)
+    cw, ch = int(round(320 * sx)), int(round(180 * sy))
+    t = (crt["recording_first"] + frame) * FRAME_CYCLES / PAL_CLOCK
+    run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.4f}", "-i", crt["recording"], "-frames:v", "1",
+         "-vf", f"crop={cw}:{ch}:{x + int(round(x0 * sx))}:{y + int(round(y0 * sy))},scale=1280:720:flags=lanczos",
+         str(out)])
+
+
 def make_thumbnail(cap, frame, out, crop):
     """1280x720: a 320x180 crop of the 384x256 picture at x4 (integer nearest-neighbour scale)."""
     rgb = next(stream_rgb(cap, frame, 1))
@@ -525,6 +570,7 @@ def main():
     ap.add_argument("--single-output", type=Path,
                     help="with --repeat N: also keep the encoded one-cycle segment as this MP4 (verified too)")
     ap.add_argument("--work", type=Path, help="work directory (emulation cache; default: temporary)")
+    ap.add_argument("--crt", type=Path, help="crt.json of capture/crt_render.py: take the picture from that CRT rendering")
     args = ap.parse_args()
 
     cap = Capture(args.capture)
@@ -552,18 +598,28 @@ def main():
     log(f"audio rate {sync['rate_used']:.3f} Hz ({sync['rate_source']}); length-based "
         f"{sync['rate_from_length']:.3f}, envelope slope {sync['rate_from_envelope_slope']:.3f}; audio starts "
         f"{sync['audio_start_vs_video0_s'] * 1000:.1f} ms after video frame 0")
+    crt = load_crt(args.crt, args.start_frame, nframes) if args.crt else None
+    if crt:
+        sync["crt"] = {k: crt[k] for k in ("recording", "recording_first", "obs_version", "c64stream", "filter",
+                                           "encoder", "match", "scanline_peak") if k in crt}
+        sidecar.write_text(json.dumps(sync, indent=2) + "\n")
     if args.thumbnail:
         x, y = (int(v) for v in args.thumb_crop.split(","))
-        make_thumbnail(cap, args.thumb_frame if args.thumb_frame is not None else args.start_frame,
-                       args.thumbnail, (x, y))
+        thumb = args.thumb_frame if args.thumb_frame is not None else args.start_frame
+        if crt:
+            if not args.start_frame <= thumb < args.start_frame + nframes:
+                raise SystemExit("--thumb-frame must lie in the exported frames with --crt")
+            make_crt_thumbnail(crt, thumb - args.start_frame, args.thumbnail, (x, y))
+        else:
+            make_thumbnail(cap, thumb, args.thumbnail, (x, y))
     if args.sync_only:
         return
     if args.repeat > 1:
-        encode_repeat(cap, sync, args.output, args.start_frame, nframes, args.repeat, work)
+        encode_repeat(cap, sync, args.output, args.start_frame, nframes, args.repeat, work, crt)
         if args.single_output:
             shutil.copyfile(work / "segment.mp4", args.single_output)
     else:
-        encode(cap, sync, args.output, args.start_frame, nframes)
+        encode(cap, sync, args.output, args.start_frame, nframes, crt)
     if args.verify:
         sync["verify"] = verify(cap, sync, args.output, args.start_frame, nframes, args.repeat, work, args)
         if args.repeat > 1 and args.single_output:
