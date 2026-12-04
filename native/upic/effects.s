@@ -40,17 +40,14 @@ fxl = $0660
 fxh = fxl+flakes
 fyl = fxh+flakes
 fyh = fyl+flakes                     ; win_h and above: parked below the window
-fvl = fyh+flakes
-fvh = fvl+flakes
-fph = fvh+flakes                     ; flutter phase; ends $08ff
-fdp = $0a00                          ; flutter phase step
+fvl = fyh+flakes                     ; fall speed, low byte (the high byte is fixed per layer: layer_vh)
+fph = fvl+flakes                     ; flutter phase
+fdp = fph+flakes                     ; flutter phase step; ends $08ff
 ; Tables in the REU low block ($0c00-$0fff, loaded at start; art/upic_build.py, art/snow_model.py).
 ; $0e00 is also the U1 test variant's scratch buffer; that variant does not run the scene.
 sine     = $0d00                     ; 256 signed bytes, amplitude 12 (wind units)
 snow_mood = $0e00                    ; 131 entries 0-15, indexed by frames_left >> 10
 frank    = $0e90                     ; 96 ranks: a flake is active while its rank is below the density
-perm_lo  = $0f00                     ; draw mode * 16 + pixel: the mode's colour where it may draw, else 0
-perm_hi  = $0f40                     ; the same, colour in the high nybble
 fire_burn = $0f80                    ; 128 entries 0-24, indexed by the frame counter >> 9 (art/upic_build.py)
 burn_span = 12
 lamp_as  = $0900                     ; 0 = L1, 1 = L2, 2 = off
@@ -844,6 +841,9 @@ sn_layer:
     sta cur_off
     lda layer_half,y
     sta half
+    lda layer_vh,y
+    sta sn_vh1+1
+    sta sn_vh2+1
     lda ks_lo,y
     sta sn_ks+1
     lda ks_hi,y
@@ -937,7 +937,8 @@ ds0a:
     adc fvl,x
     sta fyl,x
     lda fyh,x
-    adc fvh,x
+sn_vh1:
+    adc #0                           ; patched per layer: fall speed high byte
     jmp sn_ycheck
 sn_swirl:
     lda kk
@@ -971,7 +972,8 @@ ds0b:
     adc fvl,x
     sta fyl,x
     lda tmp2
-    adc fvh,x
+sn_vh2:
+    adc #0                           ; patched per layer
 sn_ycheck:
     cmp #win_h
     bcc sn_in

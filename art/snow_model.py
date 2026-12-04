@@ -226,17 +226,11 @@ def flake_pixels(xh, yh, lay):
             (xh + 1, yh + 1, SNOW, "front"), (xh, yh + 1, SNOW, "front")]
 
 
-MODES = ("haze", "back", "front", "tail")
-COLOUR = {"haze": HAZE, "back": SNOW, "front": SNOW, "tail": HAZE}
-
-
 def low_tables(mood):
     """The snow's tables for the REU low block ($0c00-$0fff): offset -> bytes (native/upic/effects.s)."""
     mood = bytes(mood)
     assert len(mood) == CYCLE_FRAMES // 1024 + 1 and max(mood) <= 15
-    perm_lo = bytes(COLOUR[m] if n in MAY[m] else 0 for m in MODES for n in range(16))
-    perm_hi = bytes(c << 4 for c in perm_lo)
-    return {0x100: bytes(sine_table()), 0x200: mood, 0x290: bytes(RANK), 0x300: perm_lo, 0x340: perm_hi}
+    return {0x100: bytes(sine_table()), 0x200: mood, 0x290: bytes(RANK)}
 
 
 def draw(still, pixels):

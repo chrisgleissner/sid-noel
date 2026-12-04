@@ -25,10 +25,8 @@ def test_tables_for_the_low_block():
     assert t[0] == 0 and t[64] == 12 and t[128] == 0 and t[192] == -12
     assert all(t[i] == -t[(i + 128) % 256] for i in range(256))
     tables = m.low_tables(MOOD)
-    assert tables[0x300][0x20 + m.FIR] == m.SNOW and tables[0x300][0x10 + m.FIR] == 0   # front over firs, far not
-    assert tables[0x300][0x30 + m.SNOW] == 0 and tables[0x340][0x00 + m.GLASS_LO] == m.HAZE << 4
     ends = sorted((o, o + len(v)) for o, v in tables.items())
-    assert all(e <= o for (_, e), (o, _) in zip(ends, ends[1:])) and ends[-1][1] <= 0x400
+    assert all(e <= o for (_, e), (o, _) in zip(ends, ends[1:])) and ends[-1][1] <= 0x380                     # $0f80: the fire's burn table
 
 
 def test_model_keeps_flakes_in_the_window_and_the_wind_gentle():
@@ -115,7 +113,7 @@ def test_engine_snow_matches_the_model_frame_by_frame(tmp_path, weather):
     mem[0x0801:0x0801 + len(data) - 2] = data[2:]
     img = sym["resident_image"]
     mem[sym["resident_start"]:sym["resident_start"] + sym["resident_size"]] = mem[img:img + sym["resident_size"]]
-    for block in ("low", "draw"):
+    for block in ("low", "draw", "drawb"):
         start, size = sym[block + "_start"], sym[block + "_size"]
         mem[start:start + size] = mem[sym[block + "_image"]:][:size]
     mood = (ROOT / "art/out/upic/snow-mood.bin").read_bytes()

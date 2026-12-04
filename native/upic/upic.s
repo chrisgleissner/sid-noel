@@ -936,7 +936,7 @@ resident_size = * - resident_start
     .cerror * > $fff8, "Resident code too large: ", *
     .here
 low_image:
-    .logical $0a60
+    .logical $0a00
 low_start:
     .include "snow_low.s"
 low_size = * - low_start
@@ -947,7 +947,14 @@ draw_image:
 draw_start:
     .include "snow_draw.s"
 draw_size = * - draw_start
-    .cerror * > nyb, "Snow drawing too large: ", *
+    .cerror * > ring, "Snow drawing A too large: ", *
+    .here
+drawb_image:
+    .logical wtimer+2
+drawb_start:
+    .include "snow_draw_b.s"
+drawb_size = * - drawb_start
+    .cerror * > $0a00, "Snow drawing B too large: ", *
     .here
 renderer_size = 144 + 5 + 24 * 2 + 168 * 3 + 192 * 9 + 8   ; build_renderer: patch list, code, line end
     .cerror renderer + renderer_size > draw_start, "Renderer overlaps the snow drawing"
