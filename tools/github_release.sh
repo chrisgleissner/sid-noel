@@ -5,6 +5,7 @@
 # Usage: tools/github_release.sh VERSION [SCENE.reu [SCENE.prg]]
 #   VERSION  X.Y.Z, or X.Y.Z-rcN / X.Y.Z-betaN for a pre-release (same tag scheme as c64stream).
 #            Default files: build/final/scene.reu and build/final/scene.prg.
+#   RELEASE_STATUS  optional sentence for the notes of a pre-release (default: not yet proven on hardware).
 #
 # The release is always created as a draft, so it is visible only to repository collaborators and
 # no tag is pushed until someone publishes it on GitHub. rc and beta versions are also marked as
@@ -50,7 +51,7 @@ notes=$out/NOTES.md
     echo "Christmas After Dark $version"
     echo
     if [ ${#prerelease[@]} -gt 0 ]; then
-        echo "Release candidate. Not yet proven by the full-length recording on the C64 Ultimate."
+        echo "Release candidate. ${RELEASE_STATUS:-Not yet proven by the full-length recording on the C64 Ultimate.}"
         echo
     fi
     echo "Copy the folder sid-noel (sidnoel.prg, sidnoel.reu, sidnoel.cfg) to a USB stick or SD card and run"

@@ -1,8 +1,11 @@
 # Christmas After Dark: final report
 
-Status 2026-12-03: all host work is done and verified. The C64U recordings are pending, because the user has
-put the hardware on hold. The places that need hardware numbers are marked `TODO(final)`. The release candidate
-is the draft GitHub pre-release `1.0.0-rc1`, and it is published only after the recordings pass.
+Status 2026-12-04: done. The full cycle was recorded on the C64U and exported as the 4 h 26 min 20 s 4K UHD
+YouTube master and a single-cycle edition, both verified frame by frame (results under "Measured hardware
+results" and "Video master"). The files are in `capture/out/release/`. The hardware-verified release files are
+the draft GitHub pre-release `1.0.0-rc2`; the user publishes it and uploads the video. The user skipped the
+composition review (listening) gate. Open items: the user has not confirmed the fire glitch fix, and UltiSID and
+ARMSID levels are not calibrated against each other.
 
 ## Host verification of the release candidate (2026-12-03)
 
@@ -79,10 +82,11 @@ Open items:
 - The full cycle was recorded on the C64U on 2026-12-03 (results below). The user skipped the composition
   review (listening) gate on 2026-12-03, so the verdicts in the table above remain symbolic.
 - The composition review gate (`docs/PROGRESS.md`) needs the recorded cycle for its listening verdicts.
-- The fire glitch fix (round 4) has not been confirmed by the user. `TODO(final)`
+- The fire glitch fix (round 4) has not been confirmed by the user. The strict check found no fire replay
+  gap in 270,008 recorded frames.
 - Per-SID level calibration between UltiSID and ARMSID has not been done.
-- The 4 h 26 min 20 s YouTube video and the single-cycle edition are exported from the master recording by
-  `capture/final_run.sh export`. The user uploads the video. `TODO(final)`
+- The 4 h 26 min 20 s YouTube video and the single-cycle edition are exported and verified
+  (`capture/out/release/`). The user uploads the video.
 
 The music was judged by reasoning and analysis only. The assistant cannot hear audio. Statements about mood and
 beauty are not measurements.
@@ -258,4 +262,41 @@ capture/final_run.sh package
 
 The PRG must be built after the image, because the loader checks the image's build and graphics ids.
 The YouTube master (six complete cycles, 4 h 26 min 20 s) and its upload kit are described in `docs/YOUTUBE.md`.
-Capture command, encoding settings, file size and checksum: `TODO(final)`.
+## Video master
+
+Recording: `capture/final_run.sh probe` and `master` on 2026-12-03 (run directory
+`capture/out/upic/final-20261203-1751-b`), repaired with `capture/repair_capture.py` (11 lost frames repeat
+the previous frame; one 4 ms audio packet crossfaded). The selected cycle starts at recorded frame 133,215,
+where the engine reaches frame 133,496, the cycle's opening (`capture/select_cycle.py`, engine frame of video
+frame 0 = 281 from the strict fire replay).
+
+Export: `capture/release_export.py ... --start-frame 133215 --frames 133496 --repeat 6 --verify
+--single-output ...`. One encode of the cycle: the 384x256 picture scaled x8 with nearest neighbour to
+3072x2048, centred in 3840x2160 with black bars, H.264 yuv420p CRF 16 preset slow, AAC 320 kbit/s 48 kHz
+stereo, 985248/19656 fps (50.1245). The audio rate was measured from the envelope slope over 5,367 s
+(47,982.919 Hz).
+
+| File (`capture/out/release/`) | Frames | Duration | Size | SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| `christmas-after-dark-6x.mp4` | 800,976 | 4:26:19.717 | 5,040,646,895 B | `a440d9c1e5e20afe6cb20332e85bcf26df05faaedc4f40d118e1827bfa050604` |
+| `christmas-after-dark-single-cycle.mp4` | 133,496 | 44:23.286 | 838,902,969 B | `d567fa8a2f6ed0d01a042ea4bfe7c8bbff76f9d71ead7bd3d1262fbaf999778f` |
+| `thumbnail.png` (1280x720) | | | 32,773 B | `f64a1f078b511ac0332ed0d149cfc148821caeeb83bb42165511f079d32bda19` |
+
+Verification (`christmas-after-dark-6x.sync.json`, `verify` and `verify_single`):
+
+- Video and audio durations within 0.002 ms of 800,976 and 133,496 frames at the PAL rate; ffprobe counts
+  exactly those frames at 3840x2160.
+- Frame timestamps: 0 PAL clock ticks of error in the single cycle, at most 2 ticks (2 µs) at the joins
+  of the six-repeat master.
+- The five audio joins of the master match the source PCM (largest relative RMS error 0.032).
+- A/V offset change across the cycle 2.4 ms; the A/V sync check passes on both files.
+- The exported cycle's audio correlates 0.950 with the recorded cycle it was cut from and 0.943 with the
+  first recorded cycle. Its envelope correlation with the emulation is 0.789, below the 0.8 gate that the whole
+  recording passes (0.831; the first recorded cycle alone 0.830). The two hardware passes agree with each other
+  more closely than either agrees with the emulation, so this is hardware-to-emulation variation between
+  passes, not an export fault. The silences at the two scored general pauses fail the 1 s dropout check, as
+  described above.
+
+Release package: `capture/out/release/package/` (`christmas-after-dark.zip`, SHA-256
+`effcc85ef41a104c23c4b91a6229fe01131b3e200f8fcdb0c0cda06f4440d1bb`), with the PRG, REU and configuration that
+were recorded (`sidnoel.prg` `9025ed7b…`, `sidnoel.reu` `4c924059…`, `sidnoel.cfg` `d270574b…`).

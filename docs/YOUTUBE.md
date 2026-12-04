@@ -1,6 +1,8 @@
 # YouTube upload kit
 
 The video file, thumbnail and this text are produced by the release pipeline (`capture/out/release/`).
+Upload `capture/out/release/christmas-after-dark-6x.mp4` (4:26:20, 3840x2160 4K UHD, 5.0 GB, checksums in
+`capture/out/release/SHA256SUMS`).
 The user uploads; nothing here is published automatically.
 
 ## Title
@@ -98,7 +100,9 @@ Credits:
   256 GB, whichever is reached first. [YouTube upload limits](https://support.google.com/youtube/answer/71673?hl=en)
 - The chapter list starts at 00:00, is chronological, and every chapter exceeds ten seconds.
   [YouTube chapter requirements](https://support.google.com/youtube/answer/9884579?hl=en)
-- The master uses H.264 video and 48 kHz AAC stereo in MP4 at the captured PAL cadence.
+- The master uses 3840x2160 H.264 video (the C64 picture scaled x8, centred with black bars) and 48 kHz AAC
+  stereo in MP4 at the captured PAL cadence. A 4K upload gets YouTube's higher-bitrate encodes; the 4K
+  versions can take hours longer to appear after the upload than the lower resolutions.
   [YouTube encoding settings](https://support.google.com/youtube/answer/1722171?hl=en)
 - License: standard. The carols are public domain; the arrangements and recording are your own, so no Content ID
   match is expected.

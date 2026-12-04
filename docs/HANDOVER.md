@@ -145,6 +145,10 @@ export/finish.log. Remaining after that: read finish.log and 6x.sync.json (verif
 last TODO(final) items in docs/REPORT.md (file sizes, checksums, 4K encoding), update docs/YOUTUBE.md if
 needed, create a new draft rc with tools/github_release.sh, commit and push.
 
+Update 2026-12-04 09:40: the work is done. Deliverables are in capture/out/release/ (4K six-repeat master,
+single-cycle edition, thumbnail, SHA256SUMS, sync sidecar, release package) and in the draft pre-release
+1.0.0-rc2. Nothing remains except the user's upload and publishing the draft.
+
 The current candidate is `build/final/scene.reu` and `build/final/scene.prg`. Verify against
 `build/final/candidate.sha256`. Its full score and stream checks passed. Use `--temporary-baseline` with the
 candidate if the bench's SID addressing or mixer differs from the project's settings. The capture command

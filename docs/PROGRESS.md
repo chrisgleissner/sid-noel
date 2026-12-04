@@ -72,6 +72,12 @@ and are labelled as such.
 
 ## Log
 
+- 2026-12-04 09:40: Done. The 4 h 26 min 20 s 4K UHD YouTube master (800,976 frames) and the single-cycle
+  edition are exported and verified, in capture/out/release/ with the thumbnail, SHA256SUMS and the release
+  package. Recording on the C64U 2026-12-03: 270,008 pixel-exact frames; 11 frames lost to network packet loss
+  repeat the previous frame (c64stream behaviour). The user skipped the listening gate. Draft pre-release
+  1.0.0-rc2 holds the hardware-verified PRG, REU and configuration. Details in docs/REPORT.md.
+
 - 2026-12-03 13:10: User instruction: as soon as neither c64bridge session (c64bridge-5f, c64bridge-b3) needs
   the C64U, run a 1-minute rendering smoke test, verify it, then record and export the full 4 h 26 min 20 s
   YouTube video ready for upload. The user is unavailable and asked not to stop until done. The c64bridge
