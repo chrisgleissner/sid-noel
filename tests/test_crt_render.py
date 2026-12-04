@@ -389,3 +389,29 @@ def test_main_puts_the_intro_head_before_the_cycle_and_checks_it(tmp_path, monke
     assert result["intro_frames"] == 120 and result["intro_first"] == 5 and result["recording_first"] == 125
     assert result["intro_check"] == dict(checked=120, problems=[])
     assert result["match"]["problems"] == [] and result["match"]["matched"] == 120
+
+
+class RecordingObs:
+    """Answers StartRecord only after `ignore` requests, as OBS on the CI runner sometimes does."""
+
+    def __init__(self, ignore):
+        self.ignore, self.active, self.calls = ignore, False, []
+
+    def call(self, name, **_):
+        self.calls.append(name)
+        if name == "StartRecord":
+            self.active = self.ignore <= 0
+            self.ignore -= 1
+        return dict(outputActive=self.active)
+
+
+def test_start_recording_repeats_the_request_and_reports_failure(monkeypatch):
+    monkeypatch.setattr(cr.time, "sleep", lambda s: None)
+    clock = iter(range(0, 10 ** 6, 5))
+    monkeypatch.setattr(cr.time, "monotonic", lambda: next(clock))
+    obs = RecordingObs(ignore=1)
+    assert cr.start_recording(obs, seconds=10)
+    assert obs.calls.count("StartRecord") == 2
+    obs = RecordingObs(ignore=5)
+    assert not cr.start_recording(obs, attempts=3, seconds=10)
+    assert obs.calls.count("StartRecord") == 3
