@@ -80,11 +80,10 @@ export_video() {
     start=$(echo "$sel" | $py -c "import json, sys; print(json.load(sys.stdin)['start_frame'])")
     frames=$(echo "$sel" | $py -c "import json, sys; print(json.load(sys.stdin)['frames'])")
     [ "$frames" = 133496 ] || { echo "cycle is $frames frames, expected 133496" >&2; exit 1; }
-    $py capture/release_export.py "$dir" "$out/christmas-after-dark-single-cycle.mp4" \
-        --start-frame "$start" --frames "$frames" --verify --work "$out/work" \
-        --thumbnail "$out/thumbnail.png"
+    # One 4K encode of the cycle: repeated six times for the master, and kept as the single-cycle edition.
     $py capture/release_export.py "$dir" "$out/christmas-after-dark-6x.mp4" \
-        --start-frame "$start" --frames "$frames" --repeat 6 --verify --work "$out/work"
+        --start-frame "$start" --frames "$frames" --repeat 6 --verify --work "$out/work" \
+        --single-output "$out/christmas-after-dark-single-cycle.mp4" --thumbnail "$out/thumbnail.png"
     # The selected cycle's audio, as exported, against the emulation of one cycle from its opening.
     mkdir -p "$out/cycle-audio"
     ffmpeg -v error -y -i "$out/christmas-after-dark-single-cycle.mp4" -vn -c:a pcm_s16le "$out/cycle-audio/audio.wav"

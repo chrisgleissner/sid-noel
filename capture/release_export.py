@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Turn a verified uPic hardware capture into a YouTube-ready MP4 (host only, no hardware access).
 
-Video: the 384x256 picture (VIC rows 9..264, colours from palettes.npy) scaled x4 with
-nearest-neighbour to 1536x1024, H.264 yuv420p, CRF 16, preset slow, -g 100, faststart, encoded
+Video: the 384x256 picture (VIC rows 9..264, colours from palettes.npy) scaled x8 with
+nearest-neighbour to 3072x2048 and centred in a 3840x2160 (4K UHD) frame with black bars, so every
+C64 pixel is an 8x8 block on a 4K screen. H.264 yuv420p, CRF 16, preset slow, -g 100, faststart, encoded
 at the true PAL rate 985248/19656 = 50.1245 fps. Frame timestamps are exact multiples of 19656
 PHI2 cycles (video track timescale 985248).
 
@@ -46,6 +47,7 @@ import collections
 import concurrent.futures as cf
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -57,6 +59,8 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 ROW0 = 9
 W, H = 384, 256
+SCALE = 8                      # integer nearest-neighbour scale of the C64 picture
+OUT_W, OUT_H = 3840, 2160      # 4K UHD frame; the 3:2 picture is centred with black bars
 PAL_CLOCK = 985248
 FRAME_CYCLES = 19656
 T = FRAME_CYCLES / PAL_CLOCK            # seconds per video / engine frame
@@ -325,7 +329,8 @@ def audio_filter(sync, start, nframes, source_samples=None):
 def encode(cap, sync, out, start, nframes):
     """Encode one segment (video + audio) to out."""
     af, _, _ = audio_filter(sync, start, nframes)
-    vf = f"scale={W * 4}:{H * 4}:flags=neighbor:out_color_matrix=bt709:out_range=tv,format=yuv420p"
+    vf = (f"scale={W * SCALE}:{H * SCALE}:flags=neighbor:out_color_matrix=bt709:out_range=tv,"
+          f"pad={OUT_W}:{OUT_H}:{(OUT_W - W * SCALE) // 2}:{(OUT_H - H * SCALE) // 2}:black,format=yuv420p")
     cmd = ["ffmpeg", "-y", "-loglevel", "error",
            "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", FPS, "-i", "-",
            "-i", str(cap.dir / "audio.wav"),
@@ -517,6 +522,8 @@ def main():
     ap.add_argument("--av-trim-ms", type=float, default=0.0, help="constant correction added to the measured offset")
     ap.add_argument("--sync-only", action="store_true", help="measure and write the sidecar, no encoding")
     ap.add_argument("--verify", action="store_true", help="after encoding: duration and start/end A/V check")
+    ap.add_argument("--single-output", type=Path,
+                    help="with --repeat N: also keep the encoded one-cycle segment as this MP4 (verified too)")
     ap.add_argument("--work", type=Path, help="work directory (emulation cache; default: temporary)")
     args = ap.parse_args()
 
@@ -553,10 +560,14 @@ def main():
         return
     if args.repeat > 1:
         encode_repeat(cap, sync, args.output, args.start_frame, nframes, args.repeat, work)
+        if args.single_output:
+            shutil.copyfile(work / "segment.mp4", args.single_output)
     else:
         encode(cap, sync, args.output, args.start_frame, nframes)
     if args.verify:
         sync["verify"] = verify(cap, sync, args.output, args.start_frame, nframes, args.repeat, work, args)
+        if args.repeat > 1 and args.single_output:
+            sync["verify_single"] = verify(cap, sync, args.single_output, args.start_frame, nframes, 1, work, args)
         sidecar.write_text(json.dumps(sync, indent=2) + "\n")
         log(json.dumps(sync["verify"], indent=2))
     print(json.dumps(dict(mp4=str(args.output), sidecar=str(sidecar), rate=sync["rate_used"],
