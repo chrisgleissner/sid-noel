@@ -39,8 +39,8 @@ from pathlib import Path
 import numpy as np
 
 WIN_X0, WIN_Y0, WIN_W, WIN_H = 318, 12, 66, 148
-FLAKES = 96
-LAYER_FIRST = (0, 32, 60, 82)          # haze 0-31, far 32-59, mid 60-81, near 82-95
+FLAKES = 104
+LAYER_FIRST = (0, 44, 76, 92)          # haze 0-43, far 44-75, mid 76-91, near 92-103: more in the distance
 DEPTH_SHIFT = (3, 2, 1, 0)             # apparent motion: haze 1/8, far 1/4, mid 1/2, near 1
 HALF_RATE = (True, True, False, False)  # haze and far flakes move every other frame, by two frames' worth
 STEP_SHIFT = (2, 1, 1, 0)              # DEPTH_SHIFT less one for the half-rate layers
@@ -49,14 +49,16 @@ SPEED_BASE = (0x40, 0x80, 0x80, 0x100)  # fall speed in 1/256 px per step (two f
 SPEED_MASK = (0x1F, 0x3F, 0x3F, 0x7F)   # + random 0..mask
 # Landing row in the window: the ground behind the firs projects higher in the picture than the ground in
 # front of them (the tree bases are at about row 122), so distant flakes land among the trees and never
-# reappear below the trunks. Row = base + (low byte of the fall speed & mask): a per-flake spread.
+# reappear below the trunks; flakes in front of the trees land anywhere on the visible ground (122-147).
+# Row = base + (r & 15) + (r >> 5 if mid) for a random byte r: haze 100-115, far 106-121, mid 122-144.
 LAND_BASE = (100, 106, 122, 148)
-LAND_MASK = (15, 15, 7, 0)
+LAND_LOW = (15, 15, 15, 0)
+LAND_HIGH = (0, 0, 7, 0)
 AMPLITUDE = 12                         # sine table: wind units (1/64 px per frame, near layer)
 GLASS_LO, FIR, HAZE, SNOW = 14, 0, 3, 15
 CALM_BELOW, SWIRL_FROM = 14, 18        # gustiness thresholds
 CYCLE_FRAMES = 133496
-SAVE_MAX = 200
+SAVE_MAX = 180
 
 
 def layer_of(i):
@@ -135,9 +137,10 @@ class Snow:
         self.y[i] = r
         r = self.rand()
         self.vy[i] = SPEED_BASE[lay] + (r & SPEED_MASK[lay])
-        self.land[i] = LAND_BASE[lay] + (self.vy[i] & LAND_MASK[lay])
         r = self.rand()
         self.ph[i] = r
+        r2 = self.rand()
+        self.land[i] = LAND_BASE[lay] + (r2 & LAND_LOW[lay]) + ((r2 >> 5) & LAND_HIGH[lay])
         self.dph[i] = (3 + (r >> 6)) << HALF_RATE[lay]
 
     @staticmethod

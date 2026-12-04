@@ -31,24 +31,28 @@ pix_c   = $37
 work_frame = $38
 cand_i  = $39
 
-; RAM. Snow layout (art/snow_model.py): 96 flakes, haze 0-31, far 32-59, mid 60-81, near 82-95.
-save_lo  = $0400                     ; snow save list: one entry per pixel written (at most 188)
-save_hi  = $04c8
-save_val = $0590
-flakes   = 96
-fxl = $0660
+; RAM. Snow layout (art/snow_model.py): 104 flakes, haze 0-43, far 44-75, mid 76-91, near 92-103.
+save_lo  = $0400                     ; snow save list: one entry per pixel written (at most 180)
+save_hi  = $04b4
+save_val = $0568
+flakes   = 104
+layer1   = 44
+layer2   = 76
+layer3   = 92
+fxl = $061c
 fxh = fxl+flakes
 fyl = fxh+flakes
 fyh = fyl+flakes                     ; win_h and above: parked below the window
 fvl = fyh+flakes                     ; fall speed, low byte (the high byte is fixed per layer: layer_vh)
 fph = fvl+flakes                     ; flutter phase
-fdp = fph+flakes                     ; flutter phase step; ends $08ff
+fdp = fph+flakes                     ; flutter phase step; ends $08f3
+    .cerror fdp + flakes > $0900, "snow arrays overlap the lamps"
 ; Tables in the REU low block ($0c00-$0fff, loaded at start; art/upic_build.py, art/snow_model.py).
 ; $0e00 is also the U1 test variant's scratch buffer; that variant does not run the scene.
 sine     = $0d00                     ; 256 signed bytes, amplitude 12 (wind units)
 snow_mood = $0e00                    ; 131 entries 0-15, indexed by frames_left >> 10
-frank    = $0e90                     ; 96 ranks: a flake is active while its rank is below the density
-fland    = $0f00                     ; 96 landing rows (art/snow_model.py LAND_BASE), set by flake_spawn
+frank    = $0e90                     ; 104 ranks: a flake is active while its rank is below the density
+fland    = $0f00                     ; 104 landing rows (art/snow_model.py LAND_BASE), set by flake_spawn
 fire_burn = $0f80                    ; 128 entries 0-24, indexed by the frame counter >> 9 (art/upic_build.py)
 burn_span = 12
 lamp_as  = $0900                     ; 0 = L1, 1 = L2, 2 = off
@@ -835,6 +839,8 @@ sn_wind:
     sta lay
     ldx #flakes-1
 sn_layer:
+    jsr too_late                     ; deadline: the remaining layers wait for the next frame (the raster IRQ
+    bcs sn_cut                       ; draws the picture and plays the music whatever this loop does)
     ldy lay
     lda layer_first,y
     sta lfirst
@@ -1043,6 +1049,11 @@ sn_next:
     jmp sn_layer
 sn_done:
     rts
+sn_cut:
+    inc snow_skipped                 ; counted with the skipped snow frames
+    bne +
+    inc snow_skipped+1
++   rts
 
 ks_lo: .byte <ks4, <ks3, <ks2, <ks1
 ks_hi: .byte >ks4, >ks3, >ks2, >ks1

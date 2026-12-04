@@ -49,3 +49,14 @@ draw_mid_o:
     jsr front_hi
     stx save_n
     jmp sn_next
+
+; Per-layer tables (haze, far, mid, near), kept here because the helper block is full.
+layer_first: .byte 0, layer1, layer2, layer3
+layer_half:  .byte $80, $80, 0, 0
+land_base: .byte 100, 106, 122, 148
+land_low:  .byte 15, 15, 15, 0
+land_high: .byte 0, 0, 7, 0
+flake_speed_lo:   .byte $40,$80,$80,$00  ; 1/256 px per step: haze, far, mid, near (art/snow_model.py)
+layer_vh:         .byte $00,$00,$00,$01  ; fall speed high byte (never carries: base + mask < 256)
+flake_speed_mask: .byte $1f,$3f,$3f,$7f
+hi4: .byte 0, 1, $fe, $ff             ; high byte of 4 A, by the top two bits of A

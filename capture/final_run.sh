@@ -37,8 +37,9 @@ say() { printf '\n== %s ==\n' "$*"; }
 preflight() {
     (cd "$final" && sha256sum -c --quiet candidate.sha256)
     load=$(cut -d' ' -f1 /proc/loadavg)
-    if awk -v l="$load" 'BEGIN { exit !(l >= 4) }'; then
-        echo "host load $load is 4 or more; stop renders and other heavy jobs first" >&2
+    # LOAD_LIMIT raises the gate for a short run the user asks for while other jobs keep the host busy.
+    if awk -v l="$load" -v m="${LOAD_LIMIT:-4}" 'BEGIN { exit !(l >= m) }'; then
+        echo "host load $load is ${LOAD_LIMIT:-4} or more; stop renders and other heavy jobs first" >&2
         exit 1
     fi
 }

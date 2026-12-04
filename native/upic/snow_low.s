@@ -1,13 +1,5 @@
 ; Snow helpers and tables, run from $0a00-$0bff (copied there by resident_init before the picture
 ; load overwrites the PRG image). Part of the snow in effects.s; the resident block at $ed00 is full.
-layer_first: .byte 0, 32, 60, 82
-layer_half:  .byte $80, $80, 0, 0
-flake_speed_lo:   .byte $40,$80,$80,$00  ; 1/256 px per step: haze, far, mid, near (art/snow_model.py)
-layer_vh:         .byte $00,$00,$00,$01  ; fall speed high byte (never carries: base + mask < 256)
-flake_speed_mask: .byte $1f,$3f,$3f,$7f
-land_base: .byte 100, 106, 122, 148
-land_mask: .byte 15, 15, 7, 0
-hi4: .byte 0, 1, $fe, $ff             ; high byte of 4 A, by the top two bits of A
 even_lo: .byte <draw_haze_e, <draw_far_e, <draw_mid_e, <draw_near_e
 even_hi: .byte >draw_haze_e, >draw_far_e, >draw_mid_e, >draw_near_e
 odd_lo:  .byte <draw_haze_o, <draw_far_o, <draw_mid_o, <draw_near_o
@@ -101,13 +93,13 @@ ease_v:
 flake_spawn:                         ; X = fl_i: new x, top row, fall speed and flutter
     txa
     ldy #0
-    cmp #32
+    cmp #layer1
     bcc +
     iny
-    cmp #60
+    cmp #layer2
     bcc +
     iny
-    cmp #82
+    cmp #layer3
     bcc +
     iny
 +   sty pix_c
@@ -126,10 +118,6 @@ flake_spawn:                         ; X = fl_i: new x, top row, fall speed and 
     clc
     adc flake_speed_lo,y
     sta fvl,x
-    and land_mask,y                  ; landing row: distant flakes land behind the firs
-    clc
-    adc land_base,y
-    sta fland,x
     jsr rand_fx
     sta fph,x
     rol a                            ; step = 3 + (r >> 6)
@@ -142,6 +130,23 @@ flake_spawn:                         ; X = fl_i: new x, top row, fall speed and 
     bcs +
     asl a
 +   sta fdp,x
+    jsr rand_fx                      ; landing row: base + (r & low) + (r >> 5 & high)
+    sta tmp
+    ldy pix_c
+    and land_low,y
+    clc
+    adc land_base,y
+    sta fland,x
+    lda tmp
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    and land_high,y
+    clc
+    adc fland,x
+    sta fland,x
     rts
 
 ; Snow drawing, part C: a near flake's column is its dim tail above two front pixels; a mid flake is the

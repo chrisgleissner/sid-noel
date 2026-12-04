@@ -111,10 +111,8 @@ MODEL_ATTR = {"den": "den", "den_t": "den_t", "gu": "gu", "gu_t": "gu_t", "wb": 
 WIDE = {"den", "gu", "wb", "wtimer"}
 
 
-@pytest.mark.skipif(not shutil.which("64tass") or not TABLES.exists(),
-                    reason="needs 64tass and build/upic/scene_tables.s (art/upic_build.py)")
-@pytest.mark.parametrize("weather", WEATHER)
-def test_engine_snow_matches_the_model_frame_by_frame(tmp_path, weather):
+def _engine(tmp_path):
+    """The assembled scene in py65 with the snow code and tables in place: (mpu, sym, call, picture, still, mood)."""
     mpu_mod = pytest.importorskip("py65.devices.mpu6502")
     prg = tmp_path / "scene.prg"
     subprocess.run(["64tass", "-D", "upic_test=0", "-D", "expected_id=0", "-D", "graphics_length=256",
@@ -156,6 +154,14 @@ def test_engine_snow_matches_the_model_frame_by_frame(tmp_path, weather):
             pic[:, x], pic[:, x + 1] = col & 15, col >> 4
         return pic
 
+    return mpu, sym, call, picture, still, mood
+
+
+@pytest.mark.skipif(not shutil.which("64tass") or not TABLES.exists(),
+                    reason="needs 64tass and build/upic/scene_tables.s (art/upic_build.py)")
+@pytest.mark.parametrize("weather", WEATHER)
+def test_engine_snow_matches_the_model_frame_by_frame(tmp_path, weather):
+    mpu, sym, call, picture, still, mood = _engine(tmp_path)
     call(sym["effects_init"])
     model = m.Snow(mood, frames_left=60000)
     n = m.FLAKES
@@ -183,16 +189,16 @@ def test_engine_snow_matches_the_model_frame_by_frame(tmp_path, weather):
         for name in ("den", "wb", "gu"):
             assert mpu.memory[sym[name]] | mpu.memory[sym[name] + 1] << 8 == getattr(model, name), (name, frame)
         assert (picture() == m.draw(still, drawn)).all(), frame
-    # The first routine (72 flakes, one global wind) took up to 36,950 cycles per frame on this harness and
-    # was never skipped in the 4.5-hour master capture, whose frame work peaked at 2,461 of 2,770 PHI2 cycles
-    # (effects_peak). At the 64 MHz turbo setting the remaining 300 PHI2 cycles are well over 10,000 CPU
-    # cycles, so a limit 1,000 above the old peak leaves most of that margin. The heaviest and gustiest weather
-    # (every flake active, swirls on) peaks just under it; the hardware probe checks snow_skipped.
-    # The forced weather makes every parked flake join in the first frames, which the real weather (at most
-    # two ranks per second) never does, so those frames are left out.
-    cycles = cycles[10:]
+    # The picture and the music run in the raster interrupt, which the snow never masks, and the snow stops
+    # at the deadline line before each layer (test_engine_snow_stops_at_the_deadline), so a slow frame can
+    # only leave distant flakes out for that frame. The first routine (72 flakes) peaked at 36,950 cycles on
+    # this harness, with frame work up to 2,461 of the 2,770 PHI2 cycles of the blank in the 4.5-hour master.
+    # This routine, on the 60 s hardware probe of 2026-12-04 in typical weather (about 24,000 cycles here),
+    # peaked at 2,276. The densest, gustiest weather costs about 10,000 cycles more than that, which fits the
+    # remaining 494 PHI2 cycles at 64 MHz with room to spare; snow_skipped counts any frame that does not.
+    cycles = cycles[10:]                    # forced weather makes every parked flake join in the first frames
     print(weather, "cycles max", max(cycles), "mean", sum(cycles) // len(cycles))
-    assert max(cycles) <= 38000, max(cycles)
+    assert max(cycles) <= 40000, max(cycles)
 
 
 def test_capture_check_accepts_every_snow_pixel_and_nothing_else():
@@ -229,4 +235,19 @@ def test_distant_flakes_land_behind_the_firs():
                 lowest[lay] = max(lowest.get(lay, 0), s.y[i] >> 8)
         s.step()
     assert lowest[0] < 116 and lowest[1] < 122        # among the trees, never below the trunks (row 122)
-    assert 122 <= lowest[2] < 130 and lowest[3] >= 140
+    assert 138 <= lowest[2] <= 144 and lowest[3] >= 140
+
+
+@pytest.mark.skipif(not shutil.which("64tass") or not TABLES.exists(), reason="needs 64tass and build/upic/scene_tables.s")
+def test_engine_snow_stops_at_the_deadline(tmp_path):
+    mpu, sym, call, picture, still, _ = _engine(tmp_path)
+    call(sym["effects_init"])
+    for _ in range(5):
+        call(sym["snow"])
+    assert (picture() != still).any()
+    y = bytes(mpu.memory[sym["fyh"]:sym["fyh"] + m.FLAKES])
+    mpu.memory[0xD011], mpu.memory[0xD012] = 0x1B, 0x20                    # raster line $20: past the deadline
+    cycles = call(sym["snow"])
+    assert mpu.memory[sym["snow_skipped"]] == 1
+    assert bytes(mpu.memory[sym["fyh"]:sym["fyh"] + m.FLAKES]) == y        # no flake moved
+    assert (picture() == still).all() and cycles < 6000                    # restored, nothing drawn

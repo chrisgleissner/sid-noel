@@ -40,7 +40,15 @@ def device_lock():
                         os.kill(pid, 0)
                 except ProcessLookupError:
                     LOCK.unlink(missing_ok=True)
-                except (ValueError, FileNotFoundError, PermissionError):
+                except ValueError:
+                    # no owner pid: a marker left by something else (an empty file from a lock test, say);
+                    # remove it once it is older than a writer could take to fill it
+                    try:
+                        if time.time() - LOCK.stat().st_mtime > 10:
+                            LOCK.unlink(missing_ok=True)
+                    except FileNotFoundError:
+                        pass
+                except (FileNotFoundError, PermissionError):
                     pass
                 time.sleep(1)
         try:
