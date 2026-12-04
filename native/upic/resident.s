@@ -58,6 +58,7 @@ scratch      = $0e00             ; 512 bytes, U1 hook fetch target
 
 ; ---- code ----
 resident_init:
+.if upic_test == 0
     ldx #0                           ; snow code while the PRG image is still intact (upic.s)
 -   lda low_image,x
     sta low_start,x
@@ -77,6 +78,7 @@ resident_init:
     dex
     cpx #$ff
     bne -
+.endif
     ldx #$bf
     lda #0
 -   sta vars,x

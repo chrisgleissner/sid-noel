@@ -134,10 +134,14 @@ class Snow:
         self.dph[i] = (3 + (r >> 6)) << HALF_RATE[lay]
 
     @staticmethod
-    def ease(v, target):
-        """v (16-bit 8.8) += (target * 256 - v) >> 8, applied every 16th frame (time constant 82 s)."""
-        d = ((target << 8) - v) & 0xFFFF
-        d = (d - 0x10000 if d & 0x8000 else d) >> 8
+    def ease(v, target, signed_values=False):
+        """v (16-bit 8.8) += (target * 256 - v) >> 8, applied every 16th frame (time constant 82 s). Density
+        and gustiness are unsigned (the difference needs 9 bits); the breeze is signed."""
+        if signed_values:
+            v_s = v - 0x10000 if v & 0x8000 else v
+            d = ((signed(target) << 8) - v_s) >> 8
+        else:
+            d = ((target << 8) - v) >> 8
         return (v + d) & 0xFFFF
 
     def step(self):
@@ -151,7 +155,7 @@ class Snow:
             self.gu_t = 6 + self.scale(self.rand(), 26)
         if self.weather_timer & 15 == 0:
             self.den = self.ease(self.den, self.den_t)
-            self.wb = self.ease(self.wb, self.wb_t)
+            self.wb = self.ease(self.wb, self.wb_t, signed_values=True)
             self.gu = self.ease(self.gu, self.gu_t)
         gu = self.gu >> 8
         self.gust_timer = (self.gust_timer - 1) & 0xFF

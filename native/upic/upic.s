@@ -935,6 +935,7 @@ resident_start:
 resident_size = * - resident_start
     .cerror * > $fff8, "Resident code too large: ", *
     .here
+.if upic_test == 0
 low_image:
     .logical $0a00
 low_start:
@@ -958,4 +959,5 @@ drawb_size = * - drawb_start
     .here
 renderer_size = 144 + 5 + 24 * 2 + 168 * 3 + 192 * 9 + 8   ; build_renderer: patch list, code, line end
     .cerror renderer + renderer_size > draw_start, "Renderer overlaps the snow drawing"
+.endif
     .cerror * > header, "PRG overlaps loader buffers"

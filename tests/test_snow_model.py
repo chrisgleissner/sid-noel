@@ -20,6 +20,17 @@ TABLES = ROOT / "build/upic/scene_tables.s"
 MOOD = bytes([8] * 131)
 
 
+def test_weather_eases_towards_targets_far_away():
+    assert m.Snow.ease(100 << 8, 235) > 100 << 8                           # a 9-bit difference
+    assert m.Snow.ease(235 << 8, 64) < 235 << 8
+    assert m.Snow.ease(0xF900, 15, signed_values=True) == 0xF916           # breeze -7 towards +15
+    assert m.Snow.ease(15 << 8, 0xF9, signed_values=True) == 0x0EEA        # and back
+    v = 64 << 8
+    for _ in range(2000):
+        v = m.Snow.ease(v, 235)
+    assert v >> 8 in (234, 235)
+
+
 def test_tables_for_the_low_block():
     t = [m.signed(v) for v in m.sine_table()]
     assert t[0] == 0 and t[64] == 12 and t[128] == 0 and t[192] == -12
@@ -92,9 +103,12 @@ WEATHER = {                                       # state set in both after init
     "default": {},
     "heavy_gusty": {"den": 235 << 8, "den_t": 235, "gu": 30 << 8, "gu_t": 30, "wtimer": 40},
     "calm_light": {"den": 90 << 8, "den_t": 90, "gu": 8 << 8, "gu_t": 8, "wtimer": 300},
+    "big_change": {"den": 70 << 8, "den_t": 235, "wb": 0xF900, "wb_t": 15, "gu": 30 << 8, "gu_t": 6,
+                   "wtimer": 2000},
 }
-MODEL_ATTR = {"den": "den", "den_t": "den_t", "gu": "gu", "gu_t": "gu_t", "wtimer": "weather_timer"}
-WIDE = {"den", "gu", "wtimer"}
+MODEL_ATTR = {"den": "den", "den_t": "den_t", "gu": "gu", "gu_t": "gu_t", "wb": "wb", "wb_t": "wb_t",
+              "wtimer": "weather_timer"}
+WIDE = {"den", "gu", "wb", "wtimer"}
 
 
 @pytest.mark.skipif(not shutil.which("64tass") or not TABLES.exists(),
@@ -166,7 +180,8 @@ def test_engine_snow_matches_the_model_frame_by_frame(tmp_path, weather):
         assert [lo | hi << 8 for lo, hi in zip(arr("fyl"), arr("fyh"))] == model.y, frame
         assert arr("fph") == model.ph, frame
         assert mpu.memory[sym["wind"]] | mpu.memory[sym["wind"] + 1] << 8 == model.wind, frame
-        assert mpu.memory[sym["den"]] | mpu.memory[sym["den"] + 1] << 8 == model.den, frame
+        for name in ("den", "wb", "gu"):
+            assert mpu.memory[sym[name]] | mpu.memory[sym[name] + 1] << 8 == getattr(model, name), (name, frame)
         assert (picture() == m.draw(still, drawn)).all(), frame
     # The first routine (72 flakes, one global wind) took up to 36,950 cycles per frame on this harness and
     # was never skipped in the 4.5-hour master capture, whose frame work peaked at 2,461 of 2,770 PHI2 cycles
@@ -193,3 +208,11 @@ def test_capture_check_accepts_every_snow_pixel_and_nothing_else():
     bad = still.copy()
     bad[win][still[win] == 14] = 7                                          # a fire colour in the sky
     assert not upic_check.window_ok(bad[win], still[win]).all()
+
+
+@pytest.mark.skipif(not shutil.which("64tass") or not TABLES.exists(), reason="needs 64tass and build/upic/scene_tables.s")
+@pytest.mark.parametrize("variant", [0, 1])
+def test_both_engine_variants_assemble(tmp_path, variant):
+    subprocess.run(["64tass", "-D", f"upic_test={variant}", "-D", "expected_id=0", "-D", "graphics_length=256",
+                    "-D", "graphics_id=0", "-D", "stream_sum=0", "--cbm-prg", "--long-branch", "-q",
+                    "-o", str(tmp_path / "t.prg"), "upic.s"], cwd=ROOT / "native/upic", check=True)

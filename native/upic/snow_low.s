@@ -67,7 +67,9 @@ new_weather:
     sta gu_t
     rts
 
-; X = den, wb or gu offset (0, 2, 4), Y = target offset (0, 1, 2): v += (target * 256 - v) >> 8
+; X = den, wb or gu offset (0, 2, 4), Y = target offset (0, 1, 2): v += (target * 256 - v) >> 8.
+; Density and gustiness are unsigned, so the difference has 9 bits: its sign is the borrow of the
+; subtraction. The breeze is signed and small: its sign is bit 7 of the high byte.
 ease_v:
     sec
     lda #0
@@ -75,11 +77,16 @@ ease_v:
     lda den_t,y
     sbc den+1,x
     sta tmp
-    lda #0
+    ldy #0
+    bcs +
+    dey                              ; borrow: negative
++   cpx #2
+    bne +
+    ldy #0
     bit tmp
     bpl +
-    lda #$ff
-+   sta tmp2
+    dey
++   sty tmp2
     clc
     lda den,x
     adc tmp
