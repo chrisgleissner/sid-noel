@@ -4,15 +4,11 @@
 [![codecov](https://codecov.io/gh/chrisgleissner/sid-noel/graph/badge.svg)](https://codecov.io/gh/chrisgleissner/sid-noel)
 
 A 45-minute circular Christmas composition for ten SIDs, built around public-domain carols, with a full-frame
-fireplace animation. It runs natively on the C64 Ultimate (C64U) from the REU with no host attached, and loops
+fireplace animation. 
+
+It runs natively on the C64 Ultimate (C64U) from the REU with no host attached, and loops
 seamlessly. Eight SIDs are the UltiSIDs; the two socket SIDs add optional width and echo, so the piece is complete
 without physical chips.
-
-## Deliverables
-
-- A release package: `sidnoel.prg`, `sidnoel.reu`, `sidnoel.cfg`, a user README and `SHA256SUMS`
-  (`./build.sh package`).
-- A YouTube video of 4 h 26 min 20 s (six repeats of the cycle) captured from the hardware.
 
 ## How it works
 
@@ -54,6 +50,12 @@ Requirements: Python 3.12 or newer, Node 20 or newer, and for the full render a 
 
 Playing on a C64U (copy `sidnoel.prg`, `sidnoel.reu` and `sidnoel.cfg` to the device and run the PRG) is described
 in the README inside the release package. CI (`.github/workflows/ci.yml`) runs the host gate on every push and pull request.
+
+## Deliverables
+
+- A release package: `sidnoel.prg`, `sidnoel.reu`, `sidnoel.cfg`, a user README and `SHA256SUMS`
+  (`./build.sh package`).
+- A YouTube video of 4 h 26 min 20 s (six repeats of the cycle) captured from the hardware.
 
 ## Layout
 
