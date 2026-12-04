@@ -7,13 +7,13 @@ appear, and there is a glossary at the end.
 
 ## Summary
 
-- **The machine.** A C64 Ultimate (C64U): a modern, FPGA-based Commodore 64. It has the original 6502-family CPU
+- **The machine.** A [C64 Ultimate](https://www.commodore.net) (C64U): a modern, FPGA-based Commodore 64. It has the original 6502-family CPU
   design, a CPU turbo of up to 64 MHz, a 16 MB RAM Expansion Unit (REU), and eight emulated SID sound chips (the
   "UltiSIDs") besides two real SID sockets.
 - **The music** is written as Python scores, rendered offline into a list of SID register writes per video frame
   (50.12 per second), and stored in the REU. On the C64 a small player copies one frame of register writes to the
   sound chips every frame. Nothing is synthesised on a PC: the C64's own sound chips make every sound.
-- **The picture** is 384 x 256 pixels in 16 colours, drawn with Aleksi Eeben's uPic technique: the normal display is
+- **The picture** is 384 x 256 pixels in 16 colours, drawn with Aleksi Eeben's [uPic](https://csdb.dk/release/?id=263889) technique: the normal display is
   switched off, and the CPU, at 64 MHz, changes the screen border colour once per pixel, in step with the TV beam.
 - **The animation** (fire, candles, falling snow, tree lights, the light outside) is computed on the C64 in the
   short pause between two pictures, the vertical blank. The fire is a pre-rendered "video texture" streamed from
@@ -21,6 +21,20 @@ appear, and there is a glossary at the end.
 - **The video** is captured from the C64U's digital video and audio streams, checked frame by frame against what the
   program must have drawn, and turned into a 4K video with a short title sequence. A second edition passes the
   frames through a CRT (tube TV) look.
+
+```mermaid
+flowchart LR
+  S["Python scores<br>music/"] --> W["SIDWave compiler<br>and 6502 trace"]
+  W --> R["Register stream<br>cycle.reu"]
+  A["Scene art<br>art/"] --> B["upic_build.py"]
+  R --> B
+  B --> REU["scene.reu<br>16 MB image"]
+  N["6502 source<br>native/upic/"] --> P["64tass"] --> PRG["scene.prg"]
+  REU --> C["C64 Ultimate"]
+  PRG --> C
+  C --> V["Video and audio<br>network streams"]
+  V --> X["Checks, intro,<br>4K and CRT export"] --> Y["YouTube video"]
+```
 
 ## 1. The machine
 
@@ -45,7 +59,7 @@ without physical SID chips.
 1. **Scores.** Each of the ten regions of the cycle is a Python module in `music/regions/`; `music/cycle.py` joins
    them. Carols are traditional and in the public domain; the arrangements are original. The tempo is fixed at
    44 video frames per beat.
-2. **Compile and trace.** `tools/render_stream.mjs` compiles windows of the score with the SIDWave compiler and runs
+2. **Compile and trace.** `tools/render_stream.mjs` compiles windows of the score with the [SIDWave](https://github.com/chrisgleissner/sidwave) compiler ([npm package](https://www.npmjs.com/package/sidwave)) and runs
    each in a 6502 emulation of the real player. The output is, for every frame, the list of SID registers that
    changed.
 3. **Splice.** Windows overlap and are joined at a frame where both traces have the same register state, so the
@@ -97,6 +111,13 @@ The dim haze snowflakes use entry 3, a dusky blue-grey of the room, which never 
 ## 4. One frame: what happens in 1/50 second
 
 A PAL frame is 312 lines of 63 cycles (19,656 cycles at about 1 MHz). The picture occupies 256 of those lines.
+
+```mermaid
+flowchart LR
+  I["Raster interrupt<br>draw 256 rows"] --> M["Play one<br>music frame"]
+  M --> F["Fire frame and<br>palette"] --> SN["Snow"] --> L["Lamps"]
+  L --> Wt["Wait for the<br>next interrupt"] --> I
+```
 
 1. **Line `$17`: raster interrupt.** The CPU draws picture rows 0-255 (lines `$19` to `$118`).
 2. **After the picture:** one frame of music is played, and counters are updated.
@@ -226,7 +247,7 @@ these areas would overlap.
 ## 7. How we know it is right
 
 - **Snow engine equals its model.** `tests/test_snow_model.py` assembles the real program, runs the snow code in a
-  6502 emulator (py65) for 400 frames in normal, heavy-and-gusty and calm weather, and compares every flake and
+  6502 emulator ([py65](https://github.com/mnaberez/py65)) for 400 frames in normal, heavy-and-gusty and calm weather, and compares every flake and
   every pixel with `art/snow_model.py`. It also measures the cost of every frame.
 - **Every captured frame is checked.** `capture/upic_check.py` rebuilds what the picture must be from the recorded
   frame counter: it replays the fire's random choices, the palette for that frame, the lamps and the light outside,
@@ -248,12 +269,27 @@ these areas would overlap.
    only colours of the scene's own palette.
 4. **Scale.** Each C64 pixel becomes an 8 x 8 block (3072 x 2048), centred in a 3840 x 2160 (4K) frame, at the
    true PAL rate of 50.1245 frames per second.
-5. **CRT edition.** The frames also run through the C64 Stream Effects of the c64stream OBS plugin for a tube-TV
+5. **CRT edition.** The frames also run through the C64 Stream Effects of the [c64stream](https://github.com/chrisgleissner/c64stream) plugin for [OBS Studio](https://obsproject.com) for a tube-TV
    look with scanlines. Every output frame is matched back to its source frame.
 6. **Repeat.** The cycle is joined to itself six times (4 h 26 min 20 s). The music and the snow repeat only
    with the cycle.
 
-## 9. Where things are
+## 9. Related projects and references
+
+- [C64 Ultimate](https://www.commodore.net) (Commodore) and the [Ultimate 64](https://ultimate64.com) family by
+  Gideon's Logic; [Ultimate documentation](https://1541u-documentation.readthedocs.io), including the command
+  interface (UCI).
+- [uPic](https://csdb.dk/release/?id=263889) by Aleksi Eeben: the picture technique.
+- [SIDWave](https://github.com/chrisgleissner/sidwave) ([npm](https://www.npmjs.com/package/sidwave)): the SID
+  music compiler used to render the score.
+- [c64stream](https://github.com/chrisgleissner/c64stream): OBS plugin for C64 Ultimate streams; its C64 Stream
+  Effects give the CRT edition its look. [OBS Studio](https://obsproject.com) runs it.
+- [c64bridge](https://github.com/chrisgleissner/c64bridge): tools for controlling a C64 Ultimate or the VICE
+  emulator from an AI agent.
+- [64tass](https://tass64.sourceforge.net): the 6502 assembler. [py65](https://github.com/mnaberez/py65): the
+  6502 emulator used by the tests.
+
+## 10. Where things are
 
 | Path | What |
 | --- | --- |
