@@ -76,13 +76,20 @@ def test_line_peak_separates_scanlines_from_a_plain_upscale():
 
 # ---------------------------------------------------------------- layout and configuration
 
-def test_picture_box_fits_and_centres():
-    assert cr.picture_box(3840, 2160, {}) == (300, 0, 3240, 2160)
-    assert cr.picture_box(1152, 768, {}) == (0, 0, 1152, 768)
-    x, y, w, h = cr.picture_box(3840, 2160, dict(pixel_width=0.9))
-    assert h == 2160 and w == 2916 and x == (3840 - w) // 2
-    x, y, w, h = cr.picture_box(1000, 1000, {})
-    assert w == 1000 and h == 666 and y == 167
+def test_picture_box_uses_integer_vertical_multiples_of_the_filter_size():
+    normal, wide = dict(scan_line_distance=0.5), dict(scan_line_distance=1.0)
+    assert cr.virtual_size(normal) == (1152, 768) and cr.virtual_size(wide) == (1536, 1024)
+    assert cr.virtual_size(dict(scan_line_distance=0.25)) == (1920, 1280)
+    assert cr.virtual_size(dict(scan_line_distance=2.0)) == (1152, 768) and cr.virtual_size({}) == (384, 256)
+    # README table, 1920x1080 canvas: Normal 1092x816 for the 272-line stream; here 256 lines
+    assert cr.picture_box(1152, 768, normal) == (30, 0, 1092, 768)
+    assert cr.picture_box(3840, 2160, normal) == (828, 312, 2184, 1536)          # x2: 4 bright + 2 dark rows
+    assert cr.picture_box(3840, 2160, wide) == (464, 56, 2912, 2048)             # x2: 4 bright + 4 dark rows
+    assert cr.picture_box(3840, 2160, {}) == (464, 56, 2912, 2048)               # x8, no scanlines
+    for box in (cr.picture_box(3840, 2160, normal), cr.picture_box(3840, 2160, wide)):
+        assert box[1] % 2 == 0 and box[3] % 2 == 0                               # 4:2:0 chroma rows stay aligned
+    with pytest.raises(SystemExit):
+        cr.picture_box(1000, 700, normal)
 
 
 def test_scene_puts_the_filter_on_a_group_around_the_media_source(tmp_path):
@@ -96,7 +103,8 @@ def test_scene_puts_the_filter_on_a_group_around_the_media_source(tmp_path):
     assert (group["settings"]["cx"], group["settings"]["cy"]) == (cr.W, cr.H)
     assert group["settings"]["items"][0]["source_uuid"] == media["uuid"]
     item = scene["settings"]["items"][0]
-    assert item["source_uuid"] == group["uuid"] and item["bounds"] == dict(x=3840.0, y=2160.0)
+    assert item["source_uuid"] == group["uuid"] and item["bounds_type"] == 0 and item["scale_filter"] == "point"
+    assert item["pos"] == dict(x=464.0, y=56.0) and item["scale"] == dict(x=2912 / 384, y=8.0)
 
 
 def test_write_config_writes_an_isolated_profile(tmp_path):
@@ -113,6 +121,16 @@ def test_write_config_writes_an_isolated_profile(tmp_path):
     assert f"ServerPort={cr.WS_PORT}" in (obs / "user.ini").read_text()
     scenes = json.loads((obs / "basic/scenes" / f"{cr.COLLECTION}.json").read_text())
     assert scenes["groups"][0]["filters"][0]["settings"] == dict(crt_preset="X")
+
+
+def test_obs_filter_settings_keep_overrides_from_being_replaced_by_the_preset(tmp_path):
+    ini = tmp_path / "effect_presets.ini"
+    ini.write_text("[Classic CRT]\nscan_line_distance=0.5\nscan_line_strength=0.6\n")
+    plain = cr.obs_filter_settings(dict(crt_preset="Classic CRT"), ini)
+    assert plain == dict(crt_preset="Classic CRT", scan_line_distance=0.5, scan_line_strength=0.6, preserve_size=False)
+    wide = cr.obs_filter_settings(dict(crt_preset="Classic CRT", scan_line_distance=1.0), ini)
+    assert wide == dict(crt_preset="", scan_line_distance=1.0, scan_line_strength=0.6, preserve_size=False)
+    assert cr.obs_filter_settings(dict(crt_preset="", bloom_strength=0.3), ini)["crt_preset"] == ""
 
 
 def test_preset_values(tmp_path):
@@ -277,13 +295,21 @@ def test_main_matches_and_checks_scanlines(tmp_path, monkeypatch, scanlines):
     monkeypatch.setattr(cr, "latest_obs", lambda series: "33.0.2")
     filt = dict(scan_line_distance=0.5, scan_line_strength=0.6) if scanlines else {}
 
+    width, height = (1152, 768) if scanlines else (cr.W, cr.H)
+
     def fake_render(source, out_dir, width, height, settings, encoder, headless, cache, seconds, obs="obs"):
-        assert (width, height) == (cr.W, cr.H) and settings["crt_preset"] == "Classic CRT"
-        return source, dict(obs="33.0.2", c64stream="1.2.1", stats={}, filter=dict(settings, **filt))
+        assert settings["crt_preset"] == "Classic CRT"
+        full = dict(settings, **filt)
+        x, y, w, h = cr.picture_box(width, height, full)
+        rec = out_dir / "recording.mkv"                   # the source placed like OBS would, without effects
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(source), "-vf",
+                        f"scale={w}:{h}:flags=neighbor,pad={width}:{height}:{x}:{y}", "-c:v", "ffv1", str(rec)],
+                       check=True)
+        return rec, dict(obs="33.0.2", c64stream="1.2.1", stats={}, filter=full)
     monkeypatch.setattr(cr, "render", fake_render)
     out = tmp_path / "out"
-    code = cr.main(["--smoke", str(out), "--frames", "20", "--lead", "5", "--width", str(cr.W),
-                    "--height", str(cr.H)])
+    code = cr.main(["--smoke", str(out), "--frames", "20", "--lead", "5", "--width", str(width),
+                    "--height", str(height)])
     result = json.loads((out / "crt.json").read_text())
     assert result["match"]["problems"] == [] and result["recording_first"] == 5 and result["source_first"] == 5
     assert result["scanline_peak"] < 10

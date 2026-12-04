@@ -211,28 +211,55 @@ ENCODERS = {
 }
 
 
-def picture_box(width, height, settings):
-    """Placement of the filtered picture on the canvas: scaled to fit, centred."""
-    aspect = (W * float(settings.get("pixel_width", 1.0))) / (H * float(settings.get("pixel_height", 1.0)))
-    if width / height > aspect:
-        h = height
-        w = int(round(h * aspect / 2)) * 2
-    else:
-        w = width
-        h = int(round(w / aspect / 2)) * 2
+# Pixel-perfect scanlines (c64stream README, "Perfect Scan Lines"): the filter draws the picture at an
+# internal size that is an integer multiple of the C64 picture (2 bright + 1 dark rows per C64 line for
+# Normal, so x3), and the scene item must show that size at an integer vertical multiple with point
+# (nearest-neighbour) scaling. Width does not affect horizontal scanlines; it is set explicitly to the
+# C64's PAL pixel aspect as in the README's table (1456 px wide for 1536 px of square pixels).
+PIXEL_ASPECT = 1456 / 1536
+
+
+def pattern_factor(scan_line_distance):
+    """Internal scale of a scanline mode (c64stream src/video/c64-effect-geometry.c)."""
+    d = float(scan_line_distance)
+    if d <= 0:
+        return 1
+    if d <= 0.25:
+        return 5                                  # Tight: 4 bright + 1 dark
+    if d <= 0.5:
+        return 3                                  # Normal: 2 bright + 1 dark
+    if d <= 1.0:
+        return 4                                  # Wide: 2 bright + 2 dark
+    return 3                                      # Extra Wide: 1 bright + 2 dark
+
+
+def virtual_size(settings):
+    """The filter's output size for a W x H source (preserve_size off), as c64_effect_scale_dimension."""
+    f = pattern_factor(settings.get("scan_line_distance", 0))
+    return (int(W * float(settings.get("pixel_width", 1.0)) * f),
+            int(H * float(settings.get("pixel_height", 1.0)) * f))
+
+
+def picture_box(width, height, settings, aspect=PIXEL_ASPECT):
+    """Placement of the filtered picture: the largest integer vertical multiple of the filter's size that
+    fits the canvas, the width at the PAL pixel aspect, centred. Returns (x, y, w, h)."""
+    vw, vh = virtual_size(settings)
+    k = min(height // vh, int(width // (vw * aspect)))
+    if k < 1:
+        raise SystemExit(f"a {width}x{height} canvas is smaller than the filter's {vw}x{vh} picture")
+    h = vh * k
+    w = int(round(vw * k * aspect / 2)) * 2
     return (width - w) // 2, (height - h) // 2, w, h
 
 
-def scene_item(name, uuid, item_id, pos, align, bounds=None):
-    """A scene item: at pos with the given alignment; with bounds, scaled to fit them (bounds_type 2)."""
-    item = dict(name=name, source_uuid=uuid, visible=True, locked=False, rot=0.0, align=align,
-                bounds_type=2 if bounds else 0, bounds_align=0, bounds_crop=False,
-                pos=dict(x=float(pos[0]), y=float(pos[1])), scale=dict(x=1.0, y=1.0),
-                bounds=dict(x=float(bounds[0]), y=float(bounds[1])) if bounds else dict(x=0.0, y=0.0),
-                crop_left=0, crop_top=0, crop_right=0, crop_bottom=0, id=item_id, group_item_backup=False,
-                scale_filter="lanczos" if bounds else "point", blend_method="default", blend_type="normal",
+def scene_item(name, uuid, item_id, pos, align, scale=(1.0, 1.0)):
+    """A scene item at pos with the given alignment and scale, drawn with point (nearest) scaling."""
+    return dict(name=name, source_uuid=uuid, visible=True, locked=False, rot=0.0, align=align,
+                bounds_type=0, bounds_align=0, bounds_crop=False,
+                pos=dict(x=float(pos[0]), y=float(pos[1])), scale=dict(x=float(scale[0]), y=float(scale[1])),
+                bounds=dict(x=0.0, y=0.0), crop_left=0, crop_top=0, crop_right=0, crop_bottom=0, id=item_id,
+                group_item_backup=False, scale_filter="point", blend_method="default", blend_type="normal",
                 private_settings={})
-    return item
 
 
 def scene_collection(source_path, width, height, filter_settings):
@@ -246,7 +273,8 @@ def scene_collection(source_path, width, height, filter_settings):
     """
     ids = dict(scene="5a6b7c8d-0000-4000-8000-000000000001", media="5a6b7c8d-0000-4000-8000-000000000002",
                group="5a6b7c8d-0000-4000-8000-000000000004", filter="5a6b7c8d-0000-4000-8000-000000000003")
-    centre = 0                                    # OBS_ALIGN_CENTER
+    x, y, w, h = picture_box(width, height, filter_settings)
+    vw, vh = virtual_size(filter_settings)
     top_left = 5                                  # OBS_ALIGN_LEFT | OBS_ALIGN_TOP
     group = dict(name=GROUP, uuid=ids["group"], id="group", versioned_id="group",
                  settings=dict(id_counter=1, custom_size=True, cx=W, cy=H,
@@ -256,8 +284,8 @@ def scene_collection(source_path, width, height, filter_settings):
                  enabled=True, muted=False, mixers=0, private_settings={})
     scene = dict(name="Scene", uuid=ids["scene"], id="scene", versioned_id="scene",
                  settings=dict(id_counter=1, custom_size=False,
-                               items=[scene_item(GROUP, ids["group"], 1, (width / 2, height / 2), centre,
-                                                 bounds=(width, height))]),
+                               items=[scene_item(GROUP, ids["group"], 1, (x, y), top_left,
+                                                 scale=(w / vw, h / vh))]),
                  enabled=True, muted=False, mixers=0, filters=[], private_settings={})
     media = dict(name=SOURCE, uuid=ids["media"], id="ffmpeg_source", versioned_id="ffmpeg_source",
                  settings=dict(is_local_file=True, local_file=str(source_path), looping=False,
@@ -267,6 +295,21 @@ def scene_collection(source_path, width, height, filter_settings):
     return dict(name=COLLECTION, current_scene="Scene", current_program_scene="Scene",
                 scene_order=[dict(name="Scene")], sources=[scene, media], groups=[group], transitions=[],
                 quick_transitions=[], current_transition="Cut", transition_duration=0, modules={})
+
+
+def obs_filter_settings(settings, presets_ini):
+    """The filter's settings: the preset's values with the overrides on top, all written explicitly.
+
+    c64stream re-applies a named preset when the filter is created or updated, which would undo any
+    override, so with overrides the preset name is left empty (the values still say exactly what is
+    drawn). Preserve size is off: pixel-perfect scanlines need the filter's own size on the canvas.
+    """
+    preset = settings.get("crt_preset") or ""
+    base = preset_values(preset, presets_ini) if preset else {}
+    overrides = {k: v for k, v in settings.items() if k != "crt_preset"}
+    full = {**base, **overrides, "preserve_size": False}
+    full["crt_preset"] = preset if all(base.get(k) == v for k, v in overrides.items()) else ""
+    return full
 
 
 def preset_values(preset, presets_ini=None):
@@ -547,10 +590,7 @@ def render(source, out_dir, width, height, settings, encoder, headless, cache, s
     rec_dir.mkdir(parents=True)
     tag = install_c64stream(cache, config)
     presets = config / "obs-studio/plugins/c64stream/data/effect_presets.ini"
-    full = dict(settings)
-    if full.get("crt_preset"):
-        base = preset_values(full["crt_preset"], presets)
-        full = {**base, **full}
+    full = obs_filter_settings(settings, presets)
     write_config(config, rec_dir.resolve(), source.resolve(), width, height, encoder, full)
     env = dict(os.environ, XDG_CONFIG_HOME=str(config))
     cmd = [obs, "--multi", "--disable-updater", "--disable-missing-files-check", "--disable-shutdown-check",

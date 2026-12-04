@@ -35,6 +35,10 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Install ffmpeg
+        # tests/test_crt_render.py encodes and decodes short clips
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
+
       - name: Run the hosted gate
         env:
           PYTHON_BIN: python
