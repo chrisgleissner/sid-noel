@@ -61,6 +61,11 @@ import wave
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import intro  # noqa: E402
+
+AUDIO_FADE_S = 0.5          # the first copy fades in over the decay of the cycle's closing chord
+
 ROOT = Path(__file__).resolve().parents[1]
 ROW0 = 9
 W, H = 384, 256
@@ -331,10 +336,15 @@ def audio_filter(sync, start, nframes, source_samples=None):
     return ",".join(chain), total, rate_int
 
 
-def load_crt(path, start, nframes):
+def load_crt(path, start, nframes, with_intro=False):
     """The CRT rendering description (capture/crt_render.py crt.json), checked against the export range."""
     crt = json.loads(Path(path).read_text())
     m = crt["match"]
+    head = crt.get("intro_frames", 0)
+    if with_intro and head != intro.INTRO_FRAMES:
+        raise SystemExit(f"{path} has no intro head of {intro.INTRO_FRAMES} frames (crt_render.py --intro)")
+    if with_intro and crt.get("intro_check", {}).get("problems", [1]):
+        raise SystemExit(f"{path}: the intro head of the CRT recording is not verified")
     if crt["start_frame"] != start or crt["frames"] != nframes or m["problems"] or m["matched"] != nframes:
         raise SystemExit(f"{path} does not prove capture frames {start}+{nframes}: start {crt['start_frame']}, "
                          f"frames {crt['frames']}, matched {m['matched']}, problems {len(m['problems'])}")
@@ -343,23 +353,33 @@ def load_crt(path, start, nframes):
     return crt
 
 
-def video_input(crt, nframes):
-    """ffmpeg input arguments, whether they read stdin, and the video filter."""
+def video_input(crt, nframes, with_intro=False):
+    """ffmpeg input arguments, whether they read stdin, and the video filter.
+
+    With the intro, the CRT recording holds the intro head (the cycle's first intro.INTRO_FRAMES frames with
+    the intro applied) at intro_first, before the plain cycle at recording_first."""
     if crt is None:
         vf = (f"scale={W * SCALE}:{H * SCALE}:flags=neighbor:out_color_matrix=bt709:out_range=tv,"
               f"pad={OUT_W}:{OUT_H}:{(OUT_W - W * SCALE) // 2}:{(OUT_H - H * SCALE) // 2}:black,format=yuv420p")
         return ["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", FPS, "-i", "-"], True, vf
     first = crt["recording_first"]
     # Frames are selected by number, then given exact PAL timestamps.
-    vf = (f"trim=start_frame={first}:end_frame={first + nframes},setpts=N*{FRAME_CYCLES}/{PAL_CLOCK}/TB,"
-          "format=yuv420p")
+    if with_intro:
+        head, n_head = crt["intro_first"], crt["intro_frames"]
+        pick = (f"select='between(n,{head},{head + n_head - 1})+between(n,{first + n_head},"
+                f"{first + nframes - 1})'")
+    else:
+        pick = f"trim=start_frame={first}:end_frame={first + nframes}"
+    vf = f"{pick},setpts=N*{FRAME_CYCLES}/{PAL_CLOCK}/TB,format=yuv420p"
     return ["-i", crt["recording"]], False, vf
 
 
-def encode(cap, sync, out, start, nframes, crt=None):
-    """Encode one segment (video + audio) to out."""
+def encode(cap, sync, out, start, nframes, crt=None, with_intro=False):
+    """Encode one segment (video + audio) to out; with_intro opens it with capture/intro.py."""
     af, _, _ = audio_filter(sync, start, nframes)
-    vin, from_stdin, vf = video_input(crt, nframes)
+    if with_intro:
+        af += f",afade=t=in:d={AUDIO_FADE_S}"
+    vin, from_stdin, vf = video_input(crt, nframes, with_intro)
     cmd = ["ffmpeg", "-y", "-loglevel", "error", *vin,
            "-i", str(cap.dir / "audio.wav"),
            "-map", "0:v", "-map", "1:a",
@@ -375,7 +395,9 @@ def encode(cap, sync, out, start, nframes, crt=None):
         return
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     try:
-        for rgb in stream_rgb(cap, start, nframes):
+        for k, rgb in enumerate(stream_rgb(cap, start, nframes)):
+            if with_intro:
+                rgb = intro.intro_frame(rgb, k)
             p.stdin.write(rgb.tobytes())
     finally:
         p.stdin.close()
@@ -387,15 +409,22 @@ def run(cmd):
     subprocess.run(cmd, check=True)
 
 
-def encode_repeat(cap, sync, out, start, nframes, repeat, work, crt=None):
+def encode_repeat(cap, sync, out, start, nframes, repeat, work, crt=None, with_intro=False):
+    """N copies of the cycle; with the intro, the first copy is segment-intro.mp4 (the single-cycle edition)."""
     seg = work / "segment.mp4"
     encode(cap, sync, seg, start, nframes, crt)
-    vid = work / "segment-video.mp4"
     timescale = ["-video_track_timescale", str(PAL_CLOCK)]
-    run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(seg), "-map", "0:v", "-c", "copy", *timescale,
-         str(vid)])
+    vids = []
+    for name in (["segment-intro.mp4"] if with_intro else []) + ["segment.mp4"]:
+        if name == "segment-intro.mp4":
+            encode(cap, sync, work / name, start, nframes, crt, with_intro=True)
+        vid = work / name.replace(".mp4", "-video.mp4")
+        run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(work / name), "-map", "0:v", "-c", "copy", *timescale,
+             str(vid)])
+        vids.append(vid)
+    order = [vids[0]] + [vids[-1]] * (repeat - 1)
     lst = work / "concat.txt"
-    lst.write_text(f"file '{vid.name}'\nduration {nframes * T:.6f}\n" * repeat)
+    lst.write_text("".join(f"file '{v.name}'\nduration {nframes * T:.6f}\n" for v in order))
     vcat = work / "video-repeat.mp4"
     run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy",
          *timescale, str(vcat)])
@@ -404,7 +433,15 @@ def encode_repeat(cap, sync, out, start, nframes, repeat, work, crt=None):
     run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(cap.dir / "audio.wav"), "-af", af,
          "-c:a", "pcm_s16le", str(pcm)])
     acat = work / "audio-repeat.m4a"
-    run(["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", str(repeat - 1), "-i", str(pcm),
+    first = pcm
+    if with_intro:
+        # ffmpeg restarts filters at every -stream_loop pass, so the fade gets its own first copy
+        first = work / "segment-audio-intro.wav"
+        run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(pcm), "-af", f"afade=t=in:d={AUDIO_FADE_S}",
+             "-c:a", "pcm_s16le", str(first)])
+    alst = work / "audio-concat.txt"
+    alst.write_text(f"file '{first.name}'\n" + f"file '{pcm.name}'\n" * (repeat - 1))
+    run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(alst),
          "-c:a", "aac", "-b:a", "320k", "-ar", str(OUT_RATE), str(acat)])
     run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(vcat), "-i", str(acat), "-map", "0:v", "-map", "1:a",
          "-c", "copy", *timescale, "-movflags", "+faststart", str(out)])
@@ -571,6 +608,8 @@ def main():
                     help="with --repeat N: also keep the encoded one-cycle segment as this MP4 (verified too)")
     ap.add_argument("--work", type=Path, help="work directory (emulation cache; default: temporary)")
     ap.add_argument("--crt", type=Path, help="crt.json of capture/crt_render.py: take the picture from that CRT rendering")
+    ap.add_argument("--intro", action=argparse.BooleanOptionalAction, default=False,
+                    help="open the video (the first copy with --repeat) with capture/intro.py")
     args = ap.parse_args()
 
     cap = Capture(args.capture)
@@ -598,7 +637,7 @@ def main():
     log(f"audio rate {sync['rate_used']:.3f} Hz ({sync['rate_source']}); length-based "
         f"{sync['rate_from_length']:.3f}, envelope slope {sync['rate_from_envelope_slope']:.3f}; audio starts "
         f"{sync['audio_start_vs_video0_s'] * 1000:.1f} ms after video frame 0")
-    crt = load_crt(args.crt, args.start_frame, nframes) if args.crt else None
+    crt = load_crt(args.crt, args.start_frame, nframes, args.intro) if args.crt else None
     if crt:
         sync["crt"] = {k: crt[k] for k in ("recording", "recording_first", "obs_version", "c64stream", "filter",
                                            "encoder", "match", "scanline_peak") if k in crt}
@@ -615,11 +654,11 @@ def main():
     if args.sync_only:
         return
     if args.repeat > 1:
-        encode_repeat(cap, sync, args.output, args.start_frame, nframes, args.repeat, work, crt)
+        encode_repeat(cap, sync, args.output, args.start_frame, nframes, args.repeat, work, crt, args.intro)
         if args.single_output:
-            shutil.copyfile(work / "segment.mp4", args.single_output)
+            shutil.copyfile(work / ("segment-intro.mp4" if args.intro else "segment.mp4"), args.single_output)
     else:
-        encode(cap, sync, args.output, args.start_frame, nframes, crt)
+        encode(cap, sync, args.output, args.start_frame, nframes, crt, args.intro)
     if args.verify:
         sync["verify"] = verify(cap, sync, args.output, args.start_frame, nframes, args.repeat, work, args)
         if args.repeat > 1 and args.single_output:

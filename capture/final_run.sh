@@ -89,12 +89,13 @@ export_video() {  # [crt]
         # Wide scanlines (2 bright + 2 gap rows per C64 line inside the filter) are drawn x2 at 2048 lines,
         # the height of the pixel-exact master; Normal fits only x2 = 1536 lines on a 4K canvas.
         # shellcheck disable=SC2086
-        $py capture/crt_render.py "$dir" "$out/crt" --start-frame "$start" --frames "$frames" \
+        $py capture/crt_render.py "$dir" "$out/crt" --start-frame "$start" --frames "$frames" --intro \
             --preset "${PRESET:-Classic CRT}" ${CRT_ARGS---set scan_line_distance=1.0}
         crt=(--crt "$out/crt/crt.json")
     fi
-    # One 4K encode of the cycle: repeated six times for the master, and kept as the single-cycle edition.
-    $py capture/release_export.py "$dir" "$out/christmas-after-dark-6x.mp4" "${crt[@]}" \
+    # Two 4K encodes of the cycle, with and without the intro (capture/intro.py): the master is the intro copy
+    # followed by five plain copies; the intro copy is also the single-cycle edition.
+    $py capture/release_export.py "$dir" "$out/christmas-after-dark-6x.mp4" "${crt[@]}" --intro \
         --start-frame "$start" --frames "$frames" --repeat 6 --verify --work "$out/work" \
         --single-output "$out/christmas-after-dark-single-cycle.mp4" --thumbnail "$out/thumbnail.png"
     # The selected cycle's audio, as exported, against the emulation of one cycle from its opening.

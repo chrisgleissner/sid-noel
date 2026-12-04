@@ -77,14 +77,14 @@ jobs:
         run: tools/install_obs.sh
 
       - name: Install Python dependencies
-        run: python -m pip install numpy Pillow
+        run: python -m pip install numpy Pillow scipy
 
       - name: Render the smoke clip through c64stream in OBS
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
-          python capture/crt_render.py --smoke build/crt-smoke --frames 150 --width 1152 --height 768
-          --headless --encoder x264 --require-latest-obs --realtime-tolerant
+          python capture/crt_render.py --smoke build/crt-smoke --frames 700 --width 1152 --height 768
+          --headless --encoder x264 --require-latest-obs --realtime-tolerant --intro
 
       - name: Keep the smoke results
         if: always()

@@ -474,11 +474,13 @@ class ObsSocket:
 
 # ---------------------------------------------------------------- source and signatures
 
-def write_source(frames, count, out):
-    """Write `count` RGB frames from the iterator losslessly (FFV1) at the PAL rate."""
+def write_source(frames, count, out, keep=None):
+    """Write `count` RGB frames from the iterator losslessly (FFV1) at the PAL rate. Returns the signatures,
+    and with keep=(lo, hi) also the full-resolution luma of source frames lo..hi-1."""
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
            "-r", FPS, "-i", "-", "-c:v", "ffv1", "-level", "3", "-pix_fmt", "bgr0", "-g", "1", str(out)]
     sig = np.empty((count, SIG_H, SIG_W), np.float32)
+    kept = []
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     try:
         for i, rgb in enumerate(frames):
@@ -486,11 +488,13 @@ def write_source(frames, count, out):
                 break
             p.stdin.write(np.ascontiguousarray(rgb, np.uint8).tobytes())
             sig[i] = signature(rgb)
+            if keep and keep[0] <= i < keep[1]:
+                kept.append(head_luma(rgb))
     finally:
         p.stdin.close()
     if p.wait():
         raise RuntimeError("ffmpeg failed writing the source")
-    return sig
+    return (sig, kept) if keep else sig
 
 
 def signature(rgb):
@@ -505,6 +509,53 @@ def normalise(s):
     s = s.astype(np.float32) - s.mean()
     sd = s.std()
     return s / sd if sd > 0 else s
+
+
+def head_luma(rgb):
+    """Full-resolution luma of a source frame, for the intro head check."""
+    return (rgb[..., 0] * 0.2126 + rgb[..., 1] * 0.7152 + rgb[..., 2] * 0.0722).astype(np.uint8)
+
+
+def head_alignment(rec, src, win=25, tol=1e-3):
+    """Window starts where the recorded head fits a one-frame shift of the source better than the source.
+
+    rec and src are lists of prepared frames (zero mean, unit deviation, or zero). A dropped or repeated
+    frame shifts every later frame by one, so every window after it scores higher against the shifted
+    source; ties between frames that look alike (the held title) do not."""
+    n = len(rec)
+    score = {d: np.array([float((src[k + d] * rec[k]).mean()) if 0 <= k + d < len(src) else -9.0
+                          for k in range(n)]) for d in (-1, 0, 1)}
+    cum = {d: np.concatenate([[0.0], np.cumsum(v)]) for d, v in score.items()}
+    bad = []
+    for a in range(1, n - win):
+        s = {d: cum[d][a + win] - cum[d][a] for d in score}
+        if max(s[-1], s[1]) > s[0] + tol * win:
+            bad.append(a)
+    return bad
+
+
+def head_check(path, box, rec_first, luma):
+    """The intro head (black, a slowly fading title and dim snow) is too uniform for the 48x32 signatures and
+    the per-frame match. The recorded head frames rec_first.. are reduced to the 384x256 C64 grid and, after
+    a light blur that absorbs the CRT filter's blur and scanlines, aligned window by window against the
+    source head (head_alignment). Returns dict(checked, problems=[window starts])."""
+    from scipy.ndimage import gaussian_filter
+    x, y, w, h = box
+    n = len(luma)
+    cmd = ["ffmpeg", "-loglevel", "error", "-i", str(path), "-vf",
+           f"select='between(n,{rec_first},{rec_first + n - 1})',crop={w}:{h}:{x}:{y},"
+           f"scale={W}:{H}:flags=area,format=gray", "-fps_mode", "passthrough", "-f", "rawvideo", "-"]
+    raw = subprocess.run(cmd, capture_output=True, check=True).stdout
+
+    def prep(a):
+        a = gaussian_filter(a.astype(np.float32), 1.0)
+        a -= a.mean()
+        sd = a.std()
+        return a / sd if sd > 1e-3 else a * 0
+    rec = [prep(f) for f in np.frombuffer(raw, np.uint8).reshape(-1, H, W)]
+    if len(rec) < n:
+        return dict(checked=len(rec), problems=["recording ends in the intro head"])
+    return dict(checked=n, problems=head_alignment(rec, [prep(f) for f in luma]))
 
 
 def recording_signatures(path, box):
@@ -542,7 +593,7 @@ def match(rec, src, first_src, count, window=3):
     anchor = int(np.argmax(scores))
     problems = []
     margins = []
-    if anchor + count > len(rec):
+    if anchor < 0 or anchor + count > len(rec):
         return dict(first=anchor, problems=[f"recording ends {anchor + count - len(rec)} frames early"],
                     margin=None, matched=0)
     for k in range(count):
@@ -804,6 +855,8 @@ def main(argv=None):
     ap.add_argument("--max-gap-failures", type=int, default=0,
                     help="C64 line samples allowed without one contiguous scanline gap (default 0)")
     ap.add_argument("--smoke", action="store_true", help="synthetic scene input of --frames (default 150)")
+    ap.add_argument("--intro", action="store_true",
+                    help="put the intro head (capture/intro.py over the first frames) before the cycle in the source")
     args = ap.parse_args(argv)
 
     overrides = {}
@@ -823,10 +876,17 @@ def main(argv=None):
         raise SystemExit(f"OBS {have} is not the latest ({latest}); run tools/install_obs.sh")
 
     lead = args.lead
+    head = 0
     if args.smoke:
         nframes = args.frames or 150
         frames = smoke_frames(nframes + 2 * lead)
         first_src = lead
+        if args.intro:
+            import intro
+            head = min(intro.INTRO_FRAMES, nframes)
+            sm = list(frames)
+            frames = iter(sm[:lead] + [intro.intro_frame(f, k) for k, f in enumerate(sm[lead:lead + head])]
+                          + sm[lead:])
     else:
         if args.capture is None or args.frames is None:
             ap.error("CAPTURE and --frames are required without --smoke")
@@ -837,11 +897,22 @@ def main(argv=None):
         s1 = min(cap.n, args.start_frame + nframes + lead)
         first_src = args.start_frame - s0
         frames = stream_rgb(cap, s0, s1 - s0)
+        if args.intro:
+            import itertools
+            import intro
+            head = intro.INTRO_FRAMES
+            frames = itertools.chain(
+                stream_rgb(cap, s0, first_src),
+                (intro.intro_frame(f, k) for k, f in enumerate(stream_rgb(cap, args.start_frame, head))),
+                stream_rgb(cap, args.start_frame, s1 - args.start_frame))
         lead = None
-    total = nframes + 2 * args.lead if args.smoke else s1 - s0
+    total = (nframes + 2 * args.lead if args.smoke else s1 - s0) + head
     source = out / "source.mkv"
     log(f"writing the {total}-frame lossless source")
-    src_sig = write_source(frames, total, source)
+    if head:
+        src_sig, luma = write_source(frames, total, source, keep=(first_src, first_src + head))
+    else:
+        src_sig = write_source(frames, total, source)
     seconds = total * FRAME_CYCLES / PAL_CLOCK
     rec, info = render(source, out, args.width, args.height, settings, encoder, args.headless, args.cache,
                        seconds, obs=args.obs)
@@ -849,23 +920,25 @@ def main(argv=None):
     box = picture_box(args.width, args.height, info["filter"])
     log("matching recorded frames against the source")
     rec_sig = recording_signatures(rec, box)
-    m = match(rec_sig, src_sig, first_src, nframes)
+    m = match(rec_sig, src_sig, first_src + head, nframes)
+    first = m["first"]                            # recorded index of cycle frame 0 (after the intro head)
     result = dict(recording=str(rec.resolve()), source=str(source.resolve()), frames=nframes,
-                  source_first=first_src, recording_first=m["first"], recorded_frames=len(rec_sig),
+                  source_first=first_src + head, recording_first=first, recorded_frames=len(rec_sig),
+                  intro_frames=head, intro_first=first - head,
                   picture_box=box, width=args.width, height=args.height, encoder=encoder,
                   obs_version=info["obs"], obs_latest_ppa=latest, c64stream=info["c64stream"],
                   filter=info["filter"], obs_stats=info["stats"], match=m,
                   capture=str(args.capture) if args.capture else None, start_frame=args.start_frame)
     filt = info["filter"]
     draws_scanlines = float(filt.get("scan_line_distance", 0)) > 0 and float(filt.get("scan_line_strength", 0)) > 0
-    result["scanline_peak"] = scanline_peak(rec, box, m["first"] + nframes // 2)
+    result["scanline_peak"] = scanline_peak(rec, box, first + nframes // 2)
     if draws_scanlines:
         f, bright = scanline_rows(filt["scan_line_distance"])
         per_line = box[3] // H
         k = per_line // f
         checked = failed = 0
         for frac in (0.1, 0.5, 0.9):
-            c, bad = scanline_gaps(picture_frame(rec, box, m["first"] + int(nframes * frac)), per_line, bright * k)
+            c, bad = scanline_gaps(picture_frame(rec, box, first + int(nframes * frac)), per_line, bright * k)
             checked, failed = checked + c, failed + bad
         result["scanline_gaps"] = dict(rows_per_line=per_line, bright_rows=bright * k, gap_rows=per_line - bright * k,
                                        lines_checked=checked, lines_failed=failed)
@@ -881,15 +954,19 @@ def main(argv=None):
         if g["lines_failed"] > args.max_gap_failures:
             log("the scanline gaps are not exact")
             return 1
+    if head:
+        result["intro_check"] = head_check(rec, box, first - head, luma)
+        (out / "crt.json").write_text(json.dumps(result, indent=2) + "\n")
+        log(f"intro head: {len(result['intro_check']['problems'])} problems in {head} frames")
     log(f"matched {m['matched']}/{nframes} frames (minimum margin {m['margin']}, median "
         f"{m.get('median_margin')}); {len(m['problems'])} problems")
     if args.realtime_tolerant:
-        o = order(rec_sig, src_sig, first_src, nframes, m["first"])
+        o = order(rec_sig, src_sig, first_src + head, nframes, first)
         result["order"] = o
         (out / "crt.json").write_text(json.dumps(result, indent=2) + "\n")
         log(f"order: {o}")
         return 0 if o["in_order"] and o["reached_end"] else 1
-    if len(m["problems"]) > args.max_problems:
+    if len(m["problems"]) + len(result.get("intro_check", {}).get("problems", [])) > args.max_problems:
         log(json.dumps(m["problems"][:10]))
         return 1
     return 0

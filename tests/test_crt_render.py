@@ -366,3 +366,26 @@ def test_stop_obs_ends_the_whole_process_group(tmp_path):
         import os
         os.killpg(p.pid, 0)
     cr.stop_obs(p)                                         # already gone: no error
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+def test_main_puts_the_intro_head_before_the_cycle_and_checks_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(cr, "obs_version", lambda obs="obs": "33.0.2")
+    monkeypatch.setattr(cr, "latest_obs", lambda series: "33.0.2")
+
+    def fake_render(source, out_dir, width, height, settings, encoder, headless, cache, seconds, obs="obs"):
+        x, y, w, h = cr.picture_box(width, height, settings)
+        rec = out_dir / "recording.mkv"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(source), "-vf",
+                        f"scale={w}:{h}:flags=neighbor,pad={width}:{height}:{x}:{y}", "-c:v", "ffv1", str(rec)],
+                       check=True)
+        return rec, dict(obs="33.0.2", c64stream="1.2.1", stats={}, filter=settings)
+    monkeypatch.setattr(cr, "render", fake_render)
+    out = tmp_path / "out"
+    code = cr.main(["--smoke", str(out), "--frames", "120", "--lead", "5", "--width", str(cr.W),
+                    "--height", str(cr.H), "--intro"])
+    result = json.loads((out / "crt.json").read_text())
+    assert code == 0
+    assert result["intro_frames"] == 120 and result["intro_first"] == 5 and result["recording_first"] == 125
+    assert result["intro_check"] == dict(checked=120, problems=[])
+    assert result["match"]["problems"] == [] and result["match"]["matched"] == 120
