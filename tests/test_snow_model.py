@@ -178,3 +178,18 @@ def test_engine_snow_matches_the_model_frame_by_frame(tmp_path, weather):
     cycles = cycles[10:]
     print(weather, "cycles max", max(cycles), "mean", sum(cycles) // len(cycles))
     assert max(cycles) <= 38000, max(cycles)
+
+
+def test_capture_check_accepts_every_snow_pixel_and_nothing_else():
+    sys.path.insert(0, str(ROOT / "capture"))
+    import upic_check
+    still = np.load(ROOT / "art/out/upic/scene.indices.npy")
+    win = (slice(m.WIN_Y0, m.WIN_Y0 + m.WIN_H), slice(m.WIN_X0, m.WIN_X0 + m.WIN_W))
+    s = m.Snow(MOOD)
+    s.den, s.den_t, s.gu, s.gu_t = 230 << 8, 230, 30 << 8, 30
+    for _ in range(300):
+        pic = m.draw(still, s.step())
+        assert upic_check.window_ok(pic[win], still[win]).all()
+    bad = still.copy()
+    bad[win][still[win] == 14] = 7                                          # a fire colour in the sky
+    assert not upic_check.window_ok(bad[win], still[win]).all()

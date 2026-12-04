@@ -7,7 +7,8 @@ The VIC stream carries colour indices, so the check is exact:
   - each candle patch equals one of its packaged frames;
   - lamp pixels hold a lamp, off or glint index;
   - window pixels equal the still, or the snow index where the still shows the outdoor scene (the sky,
-    or the firs, which mid and near flakes pass in front of);
+    or the firs, which mid and near flakes pass in front of), or the dim haze index (3) of distant flakes
+    and near-flake tails over the sky or the firs;
   - the fire frame sequence matches a replay of the engine's PRNG (no dropped or repeated
     work frame), which also gives each frame's work counter for the palette.
 """
@@ -105,7 +106,7 @@ def main():
             problems["lamps"] = sorted(lv - lamp_ok)
         w = pic[win_mask]
         sw = still[win_mask]
-        ok = (w == sw) | ((w == 15) & np.isin(sw, [0, 14, 15]))
+        ok = window_ok(w, sw)
         if not ok.all():
             problems["window"] = int((~ok).sum())
         snow_pixels.append(int(((pic != still) & outdoor).sum()))
@@ -184,6 +185,12 @@ def align_sequence(seq, replay, max_gap=400):
         work[i] = base + shift + i
     return dict(offset=base, mismatches=mism, compared=len(good), gaps=gaps,
                 skipped_frames=shift, work=work)
+
+
+def window_ok(w, sw):
+    """Per window pixel: the captured index w is the still's sw, snow (15) over the firs, the sky or other
+    snow, or dim haze and near-flake tails (3) over the sky or the firs (art/snow_model.py MAY)."""
+    return (w == sw) | ((w == 15) & np.isin(sw, [0, 14, 15])) | ((w == 3) & np.isin(sw, [0, 14]))
 
 
 def frame_palettes(meta, work, replay):
