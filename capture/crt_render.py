@@ -510,7 +510,7 @@ def normalise(s):
 def recording_signatures(path, box):
     """Signatures of every frame of a recording, from the picture box, decoded by ffmpeg."""
     x, y, w, h = box
-    cmd = ["ffmpeg", "-loglevel", "error", "-i", str(path), "-vf",
+    cmd = ["ffmpeg", "-loglevel", "error", "-hwaccel", "auto", "-i", str(path), "-vf",
            f"crop={w}:{h}:{x}:{y},scale={SIG_W}:{SIG_H}:flags=area,format=gray", "-fps_mode", "passthrough",
            "-f", "rawvideo", "-"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE)
