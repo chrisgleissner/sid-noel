@@ -14,6 +14,30 @@ without physical chips.
   (`./build.sh package`).
 - A YouTube video of 4 h 26 min 20 s (six repeats of the cycle) captured from the hardware.
 
+## How it works
+
+- **Music.** Ten regions of carol arrangements, written as Python scores, are rendered offline into a stream of
+  SID register writes, one list per video frame, and stored in the REU. On the C64 a small player sends one frame
+  of writes to the ten SID chips 50 times a second. Every sound comes from the C64's own sound chips.
+- **Picture.** 384 x 256 pixels in 16 freely chosen colours, drawn with Aleksi Eeben's uPic technique: the normal
+  display is off, and the CPU at 64 MHz changes the border colour once per pixel in step with the TV beam.
+  The 16 palette colours are set through the C64U's command interface every frame, which animates the firelight,
+  tree lamps and the dusk outside without redrawing pixels.
+- **Animation.** In the pause between two pictures the C64 streams the next fire frame from a pre-rendered video
+  texture (random segment order, so it never loops, plus a slow burn over minutes), moves the candle flames,
+  and runs a snow simulation: 96 flakes in four depth layers carried by wind, eddies and flutter, with weather that
+  changes over minutes and leans gently towards heavier snow in fuller passages of the music.
+- **Memory.** The picture takes 48 KB of the C64's 64 KB, so music, fire frames, palettes and tables live in the
+  16 MB REU and are copied in by DMA as needed. Code fills the gaps, including the RAM under the switched-off ROMs.
+- **Verification.** The snow code is proven equal to a Python model in a 6502 emulator, and every frame of the
+  hardware recording is checked against what the program must have drawn.
+- **Video.** The C64U's video and audio streams are recorded losslessly, checked, given a 12-second title
+  sequence, scaled to 4K at the true PAL rate of 50.1245 frames per second, and optionally passed through a CRT
+  look with the c64stream OBS plugin.
+
+The full explanation, with the memory maps, the frame schedule, the snow physics and the checks, is in
+[docs/TECHNICAL.md](docs/TECHNICAL.md).
+
 ## Build and run
 
 Requirements: Python 3.12 or newer, Node 20 or newer, and for the full render a sibling checkout of SIDWave

@@ -26,6 +26,7 @@ and this repository has no licence that would allow GPLv3 code to be merged in.
 | `upic.s` | Loader (KERNAL on): REU and UCI checks, release search and REU load (as `native/player.s`), palette save, ENV3 test, PAL check; then copies the resident block to `$ED00` |
 | `resident.s` | Renderer generator, raster IRQ (picture, then one music frame), REU music stream, UCI (blocking and per-frame), stop and palette restore |
 | `effects.s` | Scene: fire video texture, candles, snow, tree lamps, per-frame palette |
+| `snow_low.s`, `snow_draw.s`, `snow_draw_b.s` | Snow helpers and drawing code, copied to free RAM by `resident_init` |
 | `u1test.s` | U1 feasibility variant (`SIDNOEL_UPIC_TEST=1`): palette command traffic and a timed 512-byte fetch in the hook |
 | `build.sh` | `native/upic/build.sh IMAGE.reu [OUT.prg]` |
 
@@ -47,8 +48,11 @@ the image's build and graphics IDs.
 ## Memory
 
 `$0200` header copy, `$0240` variables, `$0280` effect counters, `$0340` telemetry,
-`$0400-$08FF` snow and lamp state, `$0C00` base palette and UCI buffers,
-`$1000-$CFFF` picture, `$E000` renderer, `$EA00` music ring (even page), `$EC00` nybble table,
+`$0400-$08FF` snow save list and flakes, `$0900` lamps and candles, `$0952` snow weather,
+`$0966-$09FF` and `$0A00-$0BFF` snow code, `$0C00` low block (palette, UCI buffers, snow and fire tables),
+`$1000-$CFFF` picture, `$E000` renderer, `$E990` snow code, `$EA00` music ring (even page), `$EC00` nybble table,
 `$ED00` register tables and resident code. Read telemetry with
 `capture/upic_play.py`. REST memory reads stall the CPU for DMA and displace the
 uPic picture, so captures read telemetry only before and after recording.
+
+The full memory map and the snow design are in `docs/TECHNICAL.md`.
