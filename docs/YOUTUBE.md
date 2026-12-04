@@ -102,10 +102,20 @@ Credits:
   256 GB, whichever is reached first. [YouTube upload limits](https://support.google.com/youtube/answer/71673?hl=en)
 - The chapter list starts at 00:00, is chronological, and every chapter exceeds ten seconds.
   [YouTube chapter requirements](https://support.google.com/youtube/answer/9884579?hl=en)
-- The master uses 3840x2160 H.264 video (the C64 picture scaled x8, centred with black bars) and 48 kHz AAC
-  stereo in MP4 at the captured PAL cadence. A 4K upload gets YouTube's higher-bitrate encodes; the 4K
-  versions can take hours longer to appear after the upload than the lower resolutions.
+- Video: 3840x2160 (4K UHD) H.264, CRF 16, yuv420p, at the captured PAL rate of 50.1245 frames per second, with
+  48 kHz AAC stereo at 320 kbit/s in MP4. A 4K upload gets YouTube's higher-bitrate encodes; the 4K versions can
+  take hours longer to appear after the upload than the lower resolutions.
   [YouTube encoding settings](https://support.google.com/youtube/answer/1722171?hl=en)
+- Two editions of the same capture, both opening with the 12-second title sequence:
+  - **CRT edition** (the upload): every frame passed through C64 Stream 1.2.1's C64 Stream Effects filter in
+    OBS Studio (`capture/crt_render.py`). Preset "Classic CRT" with one adjustment: wide scanlines
+    (`scan_line_distance` 1.0, against the preset's 0.5), so each C64 pixel row shows as 4 bright rows and one
+    contiguous 4-row gap at 2048 lines. The other values are the preset's: scanline strength 0.6, pixel width
+    and height 1.0, blur 0.5, bloom 0.4, no afterglow, no tint. The picture is point-scaled to 2048 lines with
+    the PAL aspect ratio and centred on the 4K frame. Every frame is matched back to its captured frame, and
+    the scanline pattern is measured on samples of the output.
+  - **Exact edition**: each C64 pixel as a sharp 8x8 block (3072x2048), centred with black bars. Use it where
+    a pixel-exact picture is wanted.
 - License: standard. The carols are public domain; the arrangements and recording are your own, so no Content ID
   match is expected.
 - Thumbnail: `capture/out/release/thumbnail.png` (1280×720).
