@@ -168,6 +168,21 @@ BAUBLES = [(57, 65), (52, 109), (49, 143)]      # round tree ornaments (centre x
 OUTDOOR_SRGB = [(14, 22, 52), (78, 92, 128)]   # blue-hour sky / moonlit silver
 
 
+def no_black_off_glass(idx, glass):
+    """Inside the window's snow area, black must mean the firs on the glass: the engine draws mid and
+    near flakes over black there so they fall in front of the firs (native/upic/effects.s plot_snow).
+    Black elsewhere in that area (the frame and the sill) takes the most common other colour of its
+    3x3 neighbourhood."""
+    x0, y0, x1, y1 = sc.WINDOW
+    idx = idx.copy()
+    for y, x in zip(*np.nonzero((idx[y0:y1, x0:x1] == sc.BLACK) & ~glass[y0:y1, x0:x1])):
+        y, x = y + y0, x + x0
+        near = idx[max(0, y - 1):y + 2, max(0, x - 1):x + 2].ravel()
+        near = near[near != sc.BLACK]
+        idx[y, x] = np.bincount(near).argmax()
+    return idx
+
+
 def warm_window_frame(lin, glass):
     """The frame is solid wood: give its cool-lit bevel (bluish pixels outside the glass)
     a warm wood tone of similar brightness, lit by the fire."""
@@ -375,6 +390,7 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     lin = warm_window_frame(lin, masks["glass"])
     thresh = sc.threshold_map()
     idx = dith.apply(lin, region, sets, thresh)
+    idx = no_black_off_glass(idx, masks["glass"])
 
     # fire
     fm = uf.HearthFire(lin, masks, n=n_frames)

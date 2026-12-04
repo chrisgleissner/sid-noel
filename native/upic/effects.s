@@ -48,6 +48,7 @@ lamp_gl  = $0920                     ; glint frames left
 cand_sway = $0940
 cand_h    = $0943
 pal_pending = $0950
+fl_front  = $0951                    ; nonzero while a mid or near flake is drawn
 pal_late  = $0280                    ; 16-bit telemetry in $0280-$029f
 jumps_taken = $0282
 fire_skipped = $0284
@@ -63,6 +64,8 @@ win_y0 = 12
 win_w  = 66
 win_h  = 148
 glass_lo = 14                        ; outdoor palette entries 14 and 15
+fir_c  = 0                           ; the fir silhouettes on the glass (black; off the glass in the
+                                     ; snow area never: art/upic_build.py keeps that true)
 snow_c = 15
 
 effects_init:
@@ -760,7 +763,9 @@ flake_spawn:                         ; X = flake: new x, top row, speed by layer
 flake_speed_lo: .byte $50,$a0,$40
 flake_speed_hi: .byte $00,$00,$01
 
-flake_draw:                          ; X = flake
+flake_draw:                          ; X = flake. Far flakes fall behind the firs (sky only);
+    lda flayer,x                     ; mid and near flakes fall in front of them.
+    sta fl_front
     lda fxh,x
     clc
     adc #<win_x0
@@ -787,7 +792,8 @@ fd_done:
     rts
 
 ; pix_x = picture x - 256 (62-127), pix_y = row. Saves the byte, then sets the
-; nybble to the snow colour when the pixel shows the outdoor scene.
+; nybble to the snow colour when the pixel shows the outdoor scene: the sky (14, 15)
+; for every flake, the firs (fir_c) too for a mid or near flake (fl_front).
 plot_snow:
     lda pix_y
     cmp #win_y0+win_h
@@ -818,7 +824,12 @@ plot_snow:
     lda tmp
     and #$0f
     cmp #glass_lo
-    bcc ps_done
+    bcs ps_draw_lo
+    cmp #fir_c
+    bne ps_done
+    lda fl_front
+    beq ps_done
+ps_draw_lo:
     lda tmp
     ora #snow_c
     sta (ptr),y
@@ -827,7 +838,14 @@ ps_done:
 ps_odd:
     lda tmp
     cmp #glass_lo*16
-    bcc ps_done
+    bcs ps_draw_hi
+    and #$f0
+    cmp #fir_c*16
+    bne ps_done
+    lda fl_front
+    beq ps_done
+ps_draw_hi:
+    lda tmp
     ora #snow_c*16
     sta (ptr),y
     rts

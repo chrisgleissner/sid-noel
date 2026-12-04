@@ -6,7 +6,8 @@ The VIC stream carries colour indices, so the check is exact:
   - the fire columns equal one of the packaged fire frames (no torn update);
   - each candle patch equals one of its packaged frames;
   - lamp pixels hold a lamp, off or glint index;
-  - window pixels equal the still, or the snow index where the still shows the outdoor scene;
+  - window pixels equal the still, or the snow index where the still shows the outdoor scene (the sky,
+    or the firs, which mid and near flakes pass in front of);
   - the fire frame sequence matches a replay of the engine's PRNG (no dropped or repeated
     work frame), which also gives each frame's work counter for the palette.
 """
@@ -75,11 +76,13 @@ def main():
     for m, _ in candle_masks:
         static &= ~m
     lamp_ok = {12, 13, meta_lamp_dim(meta), 11}
-    outdoor = np.isin(still, [14, 15])
+    outdoor = np.isin(still, [0, 14, 15]) & win_mask           # sky (14, 15) and firs (0) behind the glass
+    firs = (still == 0) & win_mask
 
     files = load_frames(args.frames, args.limit)
     seq, bad = [], []
     snow_pixels = []
+    fir_snow = []
     for i, f in enumerate(files):
         a = np.array(Image.open(f))
         pic = a[ROW0:ROW0 + 256]
@@ -102,10 +105,11 @@ def main():
             problems["lamps"] = sorted(lv - lamp_ok)
         w = pic[win_mask]
         sw = still[win_mask]
-        ok = (w == sw) | ((w == 15) & np.isin(sw, [14, 15]))
+        ok = (w == sw) | ((w == 15) & np.isin(sw, [0, 14, 15]))
         if not ok.all():
             problems["window"] = int((~ok).sum())
-        snow_pixels.append(int(((pic != still) & win_mask & outdoor).sum()))
+        snow_pixels.append(int(((pic != still) & outdoor).sum()))
+        fir_snow.append(int(((pic == 15) & firs).sum()))
         if problems:
             bad.append(dict(frame=i, **problems))
     # align with the engine's fire replay
@@ -116,6 +120,7 @@ def main():
     report = dict(frames=len(files), bad_frames=len(bad), first_bad=bad[:30],
                   fire_unmatched=sum(1 for s in seq if s < 0), alignment=align, work_counters=work,
                   snow_changed_pixels_mean=float(np.mean(snow_pixels)) if snow_pixels else 0,
+                  snow_on_firs_pixels_mean=float(np.mean(fir_snow)) if fir_snow else 0,
                   distinct_fire_frames=len(set(s for s in seq if s >= 0)))
     clean = (work is not None and not (bad or align["mismatches"] or align["gaps"])
              and align["compared"] == len(files))

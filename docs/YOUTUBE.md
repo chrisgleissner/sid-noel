@@ -90,6 +90,8 @@ Credits:
 - uPic full-screen picture technique: Aleksi Eeben
 - SIDWave music toolchain
 - Hardware: Commodore 64 Ultimate, 8 UltiSIDs plus 2 socket SIDs; the music is complete on the 8 UltiSIDs alone.
+- CRT look (scanlines, blur, bloom): C64 Stream, the OBS plugin for streaming the C64 Ultimate, with its C64 Stream
+  Effects filter (Classic CRT, wide scanlines): https://github.com/chrisgleissner/c64stream
 
 #commodore64 #c64 #sid #chiptune #christmas #fireplace #christmasmusic
 
