@@ -5,7 +5,7 @@ The VIC stream carries colour indices, so the check is exact:
   - every pixel outside the animated areas equals the packaged still;
   - the fire columns equal one of the packaged fire frames (no torn update);
   - each candle patch equals one of its packaged frames;
-  - lamp pixels hold a lamp, off or glint index;
+  - lamp pixels hold a lamp or the off index (the glint index is still accepted);
   - window pixels equal the still, or the snow index where the still shows the outdoor scene (the sky,
     or the firs, which mid and near flakes pass in front of), or the dim haze index (3) of distant flakes
     and near-flake tails over the sky or the firs;
@@ -206,7 +206,7 @@ def frame_palettes(meta, work, replay):
         w = work[i]
         level = min(63, max(0, levels[replay[w]] + burn[(w >> 9) & 127] - span))
         pals[i, 7:12] = fire_pal[level]
-        pals[i, 12:14] = lamp_pal[(2 * (w + 1)) & 255]
+        pals[i, 12:14] = lamp_pal[((3 * (w + 1)) >> 2) & 255]
         pals[i, 14:16] = out_pal[((w + 1) >> 8) & 255]
     return pals
 

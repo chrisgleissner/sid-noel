@@ -15,7 +15,9 @@ dma_n   = $1f                        ; length, 1-256 (0 = 256)
 fire_cur = $20                       ; 16-bit REU page of the current fire frame
 fire_next = $22
 fire_hdr = $3c                       ; level, next page (2), successor a page (2), b page (2), 0
-lamp_p  = $28
+lamp_p  = $28                        ; lamp phase: three steps in four frames (a 6.8 s fade cycle)
+lamp_q  = $51                        ; its fraction
+lamp_seen = $52                      ; the phase the lamp logic last acted on
 out_q   = $29                        ; 16-bit, high byte indexes the outdoor table
 wind    = $2b                        ; signed 8.8
 wind_t  = $2d                        ; signed target, high byte only
@@ -56,7 +58,6 @@ fland    = $0f00                     ; 104 landing rows (art/snow_model.py LAND_
 fire_burn = $0f80                    ; 128 entries 0-24, indexed by the frame counter >> 9 (art/upic_build.py)
 burn_span = 12
 lamp_as  = $0900                     ; 0 = L1, 1 = L2, 2 = off
-lamp_gl  = $0920                     ; glint frames left
 cand_sway = $0940
 cand_h    = $0943
 pal_pending = $0950
@@ -153,8 +154,6 @@ effects_init:
 -   txa
     and #1
     sta lamp_as,x
-    lda #0
-    sta lamp_gl,x
     dex
     bpl -
     ldx #2
@@ -175,6 +174,9 @@ effects_init:
     sta eddy_t
     sta tick
     sta parity
+    sta lamp_p
+    sta lamp_q
+    sta lamp_seen
     sta den
     sta wb
     sta gu
@@ -414,9 +416,13 @@ palette_compose:
     lda #15
     sta dma_n
     jsr dma_go
+    lda lamp_q
+    clc
+    adc #$c0
+    sta lamp_q
+    bcc +
     inc lamp_p
-    inc lamp_p
-    lda lamp_p
++   lda lamp_p
     asl a
     asl a
     asl a
@@ -1060,10 +1066,13 @@ ks_hi: .byte >ks4, >ks3, >ks2, >ks1
 ds_lo: .byte <ds2a, <ds1a, <ds1a, <ds0a
 ds_hi: .byte >ds2a, >ds1a, >ds1a, >ds0a
 
-; ---- tree lamps: two entries fade in antiphase (lamp_p), lamps swap entries at the
-; crossings and go off or come back at an entry's minimum; rare glints ----
+; ---- tree lamps: two entries fade slowly in antiphase (lamp_p), lamps swap entries at the
+; crossings and go off or come back at an entry's minimum, where the change cannot be seen ----
 lamps:
-    lda lamp_p
+    lda lamp_p                       ; act once per phase step
+    cmp lamp_seen
+    beq lm_draw
+    sta lamp_seen
     cmp #64
     beq lm_cross
     cmp #192
@@ -1072,7 +1081,7 @@ lamps:
     beq lm_min1
     cmp #0
     beq lm_min2
-    jmp lm_glint
+    jmp lm_draw
 lm_cross:
     ldx #lamp_count-1
 -   lda lamp_as,x
@@ -1084,7 +1093,7 @@ lm_cross:
     sta lamp_as,x
 +   dex
     bpl -
-    jmp lm_glint
+    jmp lm_draw
 lm_min1:
     lda #0
     beq +
@@ -1109,31 +1118,11 @@ lm_min_loop:
 lm_min_next:
     dex
     bpl lm_min_loop
-lm_glint:
-    jsr rand_fx
-    and #63
-    bne lm_draw
-    jsr rand_fx
-    and #31
-    cmp #lamp_count
-    bcs lm_draw
-    tax
-    lda lamp_as,x
-    cmp #2
-    beq lm_draw
-    lda #3
-    sta lamp_gl,x
 lm_draw:
     ldx #lamp_count-1
 lm_pix:
-    lda lamp_gl,x
-    beq +
-    dec lamp_gl,x
-    lda #glint_colour
-    bne lm_have
-+   ldy lamp_as,x
+    ldy lamp_as,x
     lda lamp_colour,y
-lm_have:
     sta pix_c
     lda lamp_page,x
     sta ptr+1

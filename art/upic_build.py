@@ -151,7 +151,9 @@ def pick_lamps(lin, masks, limit=28):
     lab = sc.oklab(lin)
     L = lab[..., 0]
     bg = ndimage.uniform_filter(L, 7)
-    peak = masks["tree"] & (L - bg > 0.14) & (lab[..., 2] > 0.04) & (ndimage.maximum_filter(L, 3) == L)
+    yy, xx = np.mgrid[0:L.shape[0], 0:L.shape[1]]
+    chair = (xx < LEFT_CHAIR[2]) & (yy >= LEFT_CHAIR[1])       # the tree rectangle overlaps the left chair
+    peak = masks["tree"] & ~chair & (L - bg > 0.14) & (lab[..., 2] > 0.04) & (ndimage.maximum_filter(L, 3) == L)
     ys, xs = np.nonzero(peak)
     order = np.argsort(-(L - bg)[ys, xs])
     chosen = []
@@ -164,6 +166,7 @@ def pick_lamps(lin, masks, limit=28):
     return sorted(chosen)
 
 
+LEFT_CHAIR = (0, 160, 60, 256)       # x0, y0, x1, y1: no tree lamps on the chair
 CORE_SRGB = (255, 236, 178)
 BAUBLES = [(57, 65), (52, 109), (49, 143)]      # round tree ornaments (centre x, y)
 SNOW_MOOD = Path(__file__).resolve().parent / "out/upic/snow-mood.bin"   # art/snow_weather.py
@@ -483,6 +486,22 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     for bx, by in BAUBLES:
         for dx, dy, entry in ((2, -1, sc.FIRE[1]), (3, 0, sc.FIRE[0]), (1, -2, sc.FIRE[0])):
             idx[by + dy, bx + dx] = entry
+
+    # entry 7 is the firelight on the room and follows the fire level; a stray pixel of it elsewhere
+    # flickers on its own, so it takes the most common other colour of its 3x3 neighbourhood
+    fx0, fy0, fx1, fy1 = sc.FIREBOX
+    for y, x in zip(*np.nonzero(idx == sc.GLOW)):
+        if not (fx0 <= x < fx1 and fy0 <= y < fy1):
+            win = idx[max(0, y - 1):y + 2, max(0, x - 1):x + 2].ravel()
+            win = win[win != sc.GLOW]
+            idx[y, x] = np.bincount(win).argmax()
+    # the fire entries flicker with the flames: on the left chair a few of them read as flashing dots
+    cx0, cy0, cx1, cy1 = LEFT_CHAIR
+    for y, x in zip(*np.nonzero(np.isin(idx[cy0:cy1, cx0:cx1], sc.FIRE))):
+        y, x = y + cy0, x + cx0
+        win = idx[max(0, y - 1):y + 2, max(0, x - 1):x + 2].ravel()
+        win = win[~np.isin(win, sc.FIRE + [sc.GLOW])]
+        idx[y, x] = np.bincount(win).argmax()
 
     # lamps
     lamps = pick_lamps(lin, masks)
