@@ -25,7 +25,7 @@ Physics, in screen units (pixels of the near layer, frames of 1/50 s):
     other frame (alternate flakes on alternate frames) by two frames' worth, which looks the same and halves
     their cost. Apparent motion scales with 1/distance, so fall speed, wind drift, eddy drift and
     flutter are scaled by the same factor per layer (haze 1/8, far 1/4, mid 1/2, near 1), and an eddy of a
-    given physical size looks smaller further away. Haze flakes are single pixels in a dim colour (palette
+    given physical size looks smaller further away. Distant flakes land on the ground behind the firs, higher in the picture (LAND_BASE). Haze flakes are single pixels in a dim colour (palette
     entry 3) and, like far flakes, fall behind the firs; mid (1x2) and near flakes fall in front of them.
     Near flakes are 2x2 with a dim one-row tail above (motion blur of the fastest flakes).
 """
@@ -47,6 +47,11 @@ STEP_SHIFT = (2, 1, 1, 0)              # DEPTH_SHIFT less one for the half-rate 
 EDDY_SHIFT = (4, 3, 2, 1)              # eddy field wavenumber in each layer
 SPEED_BASE = (0x40, 0x80, 0x80, 0x100)  # fall speed in 1/256 px per step (two frames for haze and far)
 SPEED_MASK = (0x1F, 0x3F, 0x3F, 0x7F)   # + random 0..mask
+# Landing row in the window: the ground behind the firs projects higher in the picture than the ground in
+# front of them (the tree bases are at about row 122), so distant flakes land among the trees and never
+# reappear below the trunks. Row = base + (low byte of the fall speed & mask): a per-flake spread.
+LAND_BASE = (100, 106, 122, 148)
+LAND_MASK = (15, 15, 7, 0)
 AMPLITUDE = 12                         # sine table: wind units (1/64 px per frame, near layer)
 GLASS_LO, FIR, HAZE, SNOW = 14, 0, 3, 15
 CALM_BELOW, SWIRL_FROM = 14, 18        # gustiness thresholds
@@ -87,6 +92,7 @@ class Snow:
         self.x = [0] * FLAKES          # 8.8, high byte 0..WIN_W-1
         self.y = [0] * FLAKES          # 8.8, high byte 0..WIN_H-1; WIN_H = parked below the window
         self.vy = [0] * FLAKES
+        self.land = [0] * FLAKES
         self.ph = [0] * FLAKES
         self.dph = [0] * FLAKES
         self.wind = 0                  # 16-bit two's complement, high byte in 1/64 px per frame
@@ -103,7 +109,7 @@ class Snow:
         self.parity = 0
         for i in reversed(range(FLAKES)):
             self.spawn(i)
-            self.y[i] = (self.scale(self.rand(), WIN_H) << 8) | (self.y[i] & 0xFF)
+            self.y[i] = (self.scale(self.rand(), self.land[i]) << 8) | (self.y[i] & 0xFF)
         for i in range(FLAKES):
             if RANK[i] >= self.den >> 8:
                 self.y[i] = (WIN_H << 8) | (self.y[i] & 0xFF)
@@ -129,6 +135,7 @@ class Snow:
         self.y[i] = r
         r = self.rand()
         self.vy[i] = SPEED_BASE[lay] + (r & SPEED_MASK[lay])
+        self.land[i] = LAND_BASE[lay] + (self.vy[i] & LAND_MASK[lay])
         r = self.rand()
         self.ph[i] = r
         self.dph[i] = (3 + (r >> 6)) << HALF_RATE[lay]
@@ -198,7 +205,7 @@ class Snow:
             if gu >= SWIRL_FROM:
                 v += 4 * (signed(self.sin[(k + 64) & 0xFF]) >> ds)
             y = (self.y[i] + v) & 0xFFFF
-            if y >> 8 >= WIN_H:                          # left the window (or lifted above it)
+            if y >> 8 >= self.land[i]:                   # landed (or lifted above the window)
                 if RANK[i] < den:
                     self.spawn(i)
                 else:

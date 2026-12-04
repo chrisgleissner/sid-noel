@@ -48,6 +48,7 @@ fdp = fph+flakes                     ; flutter phase step; ends $08ff
 sine     = $0d00                     ; 256 signed bytes, amplitude 12 (wind units)
 snow_mood = $0e00                    ; 131 entries 0-15, indexed by frames_left >> 10
 frank    = $0e90                     ; 96 ranks: a flake is active while its rank is below the density
+fland    = $0f00                     ; 96 landing rows (art/snow_model.py LAND_BASE), set by flake_spawn
 fire_burn = $0f80                    ; 128 entries 0-24, indexed by the frame counter >> 9 (art/upic_build.py)
 burn_span = 12
 lamp_as  = $0900                     ; 0 = L1, 1 = L2, 2 = off
@@ -195,7 +196,7 @@ effects_init:
 -   stx fl_i
     jsr flake_spawn
     jsr rand_fx
-    ldy #win_h
+    ldy fland,x
     jsr scale_y
     sta fyh,x
     dex
@@ -975,9 +976,9 @@ ds0b:
 sn_vh2:
     adc #0                           ; patched per layer
 sn_ycheck:
-    cmp #win_h
+    cmp fland,x
     bcc sn_in
-    lda frank,x                      ; left the window: a new flake, or parked
+    lda frank,x                      ; landed: a new flake, or parked
     cmp den+1
     bcs +
     jsr flake_spawn

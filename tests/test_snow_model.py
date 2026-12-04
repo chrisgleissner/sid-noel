@@ -216,3 +216,17 @@ def test_both_engine_variants_assemble(tmp_path, variant):
     subprocess.run(["64tass", "-D", f"upic_test={variant}", "-D", "expected_id=0", "-D", "graphics_length=256",
                     "-D", "graphics_id=0", "-D", "stream_sum=0", "--cbm-prg", "--long-branch", "-q",
                     "-o", str(tmp_path / "t.prg"), "upic.s"], cwd=ROOT / "native/upic", check=True)
+
+
+def test_distant_flakes_land_behind_the_firs():
+    s = m.Snow(MOOD)
+    s.den, s.den_t = 230 << 8, 230
+    lowest = {}
+    for _ in range(3000):
+        for i in range(m.FLAKES):
+            if s.y[i] >> 8 < m.WIN_H:
+                lay = m.layer_of(i)
+                lowest[lay] = max(lowest.get(lay, 0), s.y[i] >> 8)
+        s.step()
+    assert lowest[0] < 116 and lowest[1] < 122        # among the trees, never below the trunks (row 122)
+    assert 122 <= lowest[2] < 130 and lowest[3] >= 140

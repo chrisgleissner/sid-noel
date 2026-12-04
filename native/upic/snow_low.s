@@ -5,6 +5,8 @@ layer_half:  .byte $80, $80, 0, 0
 flake_speed_lo:   .byte $40,$80,$80,$00  ; 1/256 px per step: haze, far, mid, near (art/snow_model.py)
 layer_vh:         .byte $00,$00,$00,$01  ; fall speed high byte (never carries: base + mask < 256)
 flake_speed_mask: .byte $1f,$3f,$3f,$7f
+land_base: .byte 100, 106, 122, 148
+land_mask: .byte 15, 15, 7, 0
 hi4: .byte 0, 1, $fe, $ff             ; high byte of 4 A, by the top two bits of A
 even_lo: .byte <draw_haze_e, <draw_far_e, <draw_mid_e, <draw_near_e
 even_hi: .byte >draw_haze_e, >draw_far_e, >draw_mid_e, >draw_near_e
@@ -124,6 +126,10 @@ flake_spawn:                         ; X = fl_i: new x, top row, fall speed and 
     clc
     adc flake_speed_lo,y
     sta fvl,x
+    and land_mask,y                  ; landing row: distant flakes land behind the firs
+    clc
+    adc land_base,y
+    sta fland,x
     jsr rand_fx
     sta fph,x
     rol a                            ; step = 3 + (r >> 6)
