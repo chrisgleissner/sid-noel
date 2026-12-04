@@ -7,17 +7,27 @@ renders previews of the window, so the motion can be judged before a hardware ca
 Physics, in screen units (pixels of the near layer, frames of 1/50 s):
   - Snowflakes reach their terminal velocity within a fraction of a second and have a very small Stokes
     number, so they follow the air: a flake's horizontal velocity is the local wind plus its own flutter,
-    and its fall speed is constant per flake (about 1 m/s, varied by +-25 % for size and shape).
-  - The wind is a slowly varying mean (a new target every 2 to 4.5 s, approached with a 1.3 s time constant,
-    mostly a light breeze to the right with calms and brief reversals) plus eddies: a travelling sine
-    field over the window that the mean wind carries along (Taylor's frozen turbulence) and that also
-    evolves slowly on its own. Neighbouring flakes therefore move together, distant ones differently.
+    and its fall speed is constant per flake (about 1 m/s, varied by up to 50 % for size and shape).
+  - The wind is a slowly varying mean (a new target every 2 to 4.5 s, approached with a 1.3 s time constant)
+    plus eddies: a travelling sine field over the window that the mean wind carries along (Taylor's frozen
+    turbulence) and that also evolves by itself at a speed that changes at every gust, so the motion has no
+    period. In gusty weather the eddies also push the flakes up and down a little (swirls); in calm weather
+    the eddies are halved.
   - Each flake flutters (tumbling plates and aggregates swing from side to side) with its own phase and a
     period of 0.9 to 1.7 s.
-  - Three depth layers. Apparent motion scales with 1/distance, so fall speed, wind drift, eddy drift and
-    flutter are all scaled by the same factor per layer (far 1/4, mid 1/2, near 1), and an eddy of a given
-    physical size looks 2x and 4x smaller in the mid and far layers. Far flakes are single pixels behind the
-    firs; mid (1x2) and near (2x2) flakes fall in front of them.
+  - Weather changes over minutes: every 82-245 s new targets for the snow density (25-92 % of the flakes),
+    the mean breeze (-7..15) and the gustiness (gust spread 6..31), approached with an 82 s time constant.
+    Flakes join or leave only at the top and the bottom of the window, so heavier and lighter spells come and
+    go gradually. The music biases the density target a little: art/snow_weather.py derives a mood value
+    (0-15) per 1,024 frames of the cycle from the music's loudness and activity, smoothed over minutes, and
+    it adds 0-60 to the target while chance adds 0-111.
+  - Four depth layers. Haze and far flakes, which move less than half a pixel per frame, are stepped every
+    other frame (alternate flakes on alternate frames) by two frames' worth, which looks the same and halves
+    their cost. Apparent motion scales with 1/distance, so fall speed, wind drift, eddy drift and
+    flutter are scaled by the same factor per layer (haze 1/8, far 1/4, mid 1/2, near 1), and an eddy of a
+    given physical size looks smaller further away. Haze flakes are single pixels in a dim colour (palette
+    entry 3) and, like far flakes, fall behind the firs; mid (1x2) and near flakes fall in front of them.
+    Near flakes are 2x2 with a dim one-row tail above (motion blur of the fastest flakes).
 """
 
 from __future__ import annotations
@@ -29,13 +39,26 @@ from pathlib import Path
 import numpy as np
 
 WIN_X0, WIN_Y0, WIN_W, WIN_H = 318, 12, 66, 148
-FLAKES = 64
-LAYER_FIRST = (0, 32, 52)              # far 0-31, mid 32-51, near 52-63
-SPEED_BASE = (0x40, 0x80, 0x100)       # fall speed in 1/256 px per frame
-SPEED_MASK = (0x1F, 0x3F, 0x7F)        # + random 0..mask
+FLAKES = 96
+LAYER_FIRST = (0, 32, 60, 82)          # haze 0-31, far 32-59, mid 60-81, near 82-95
+DEPTH_SHIFT = (3, 2, 1, 0)             # apparent motion: haze 1/8, far 1/4, mid 1/2, near 1
+HALF_RATE = (True, True, False, False)  # haze and far flakes move every other frame, by two frames' worth
+STEP_SHIFT = (2, 1, 1, 0)              # DEPTH_SHIFT less one for the half-rate layers
+EDDY_SHIFT = (4, 3, 2, 1)              # eddy field wavenumber in each layer
+SPEED_BASE = (0x40, 0x80, 0x80, 0x100)  # fall speed in 1/256 px per step (two frames for haze and far)
+SPEED_MASK = (0x1F, 0x3F, 0x3F, 0x7F)   # + random 0..mask
 AMPLITUDE = 12                         # sine table: wind units (1/64 px per frame, near layer)
-GLASS_LO, FIR, SNOW = 14, 0, 15
-SAVE_MAX = 160
+GLASS_LO, FIR, HAZE, SNOW = 14, 0, 3, 15
+CALM_BELOW, SWIRL_FROM = 14, 18        # gustiness thresholds
+CYCLE_FRAMES = 133496
+SAVE_MAX = 200
+
+
+def layer_of(i):
+    return 3 if i >= LAYER_FIRST[3] else 2 if i >= LAYER_FIRST[2] else 1 if i >= LAYER_FIRST[1] else 0
+
+
+RANK = [((i - LAYER_FIRST[layer_of(i)]) * 157) & 0xFF for i in range(FLAKES)]   # active while rank < density
 
 
 def quarter_sine():
@@ -54,17 +77,15 @@ def signed(b):
     return b - 256 if b & 0x80 else b
 
 
-def layer_of(i):
-    return 2 if i >= LAYER_FIRST[2] else 1 if i >= LAYER_FIRST[1] else 0
-
-
 class Snow:
-    def __init__(self, seed=(0xC5, 0x37, 0x91, 0x5E)):
+    def __init__(self, weather=None, frames_left=CYCLE_FRAMES, seed=(0xC5, 0x37, 0x91, 0x5E)):
         self.lx = int.from_bytes(bytes(seed), "little")
         self.lx_out = 0
         self.sin = sine_table()
+        self.mood = list(weather) if weather is not None else [8] * 131
+        self.frames_left = frames_left
         self.x = [0] * FLAKES          # 8.8, high byte 0..WIN_W-1
-        self.y = [0] * FLAKES          # 8.8, high byte 0..WIN_H-1
+        self.y = [0] * FLAKES          # 8.8, high byte 0..WIN_H-1; WIN_H = parked below the window
         self.vy = [0] * FLAKES
         self.ph = [0] * FLAKES
         self.dph = [0] * FLAKES
@@ -74,9 +95,18 @@ class Snow:
         self.eddy = 0
         self.tick = 0
         self.eddy_t = 0
+        self.eddy_rate = 0x80
+        self.den, self.den_t = 160 << 8, 160          # weather: 8.8 values and 8-bit targets (two's complement)
+        self.wb, self.wb_t = 5 << 8, 5
+        self.gu, self.gu_t = 14 << 8, 14
+        self.weather_timer = 1500
+        self.parity = 0
         for i in reversed(range(FLAKES)):
             self.spawn(i)
             self.y[i] = (self.scale(self.rand(), WIN_H) << 8) | (self.y[i] & 0xFF)
+        for i in range(FLAKES):
+            if RANK[i] >= self.den >> 8:
+                self.y[i] = (WIN_H << 8) | (self.y[i] & 0xFF)
 
     def rand(self):
         for _ in range(8):
@@ -101,66 +131,123 @@ class Snow:
         self.vy[i] = SPEED_BASE[lay] + (r & SPEED_MASK[lay])
         r = self.rand()
         self.ph[i] = r
-        self.dph[i] = 3 + (r >> 6)
+        self.dph[i] = (3 + (r >> 6)) << HALF_RATE[lay]
+
+    @staticmethod
+    def ease(v, target):
+        """v (16-bit 8.8) += (target * 256 - v) >> 8, applied every 16th frame (time constant 82 s)."""
+        d = ((target << 8) - v) & 0xFFFF
+        d = (d - 0x10000 if d & 0x8000 else d) >> 8
+        return (v + d) & 0xFFFF
 
     def step(self):
-        """One frame: wind, eddies, every flake. Returns the flakes drawn as (x_hi, y_hi, layer)."""
+        """One frame: weather, wind, eddies, every flake. Returns the drawn pixels as (x, y, colour, mode)."""
+        self.frames_left = self.frames_left - 1 if self.frames_left > 1 else CYCLE_FRAMES
+        self.weather_timer = (self.weather_timer - 1) & 0xFFFF
+        if self.weather_timer == 0:
+            self.weather_timer = 4096 + (self.rand() << 5)
+            self.den_t = 64 + 4 * self.mood[self.frames_left >> 10] + self.scale(self.rand(), 112)
+            self.wb_t = (self.scale(self.rand(), 23) - 7) & 0xFF
+            self.gu_t = 6 + self.scale(self.rand(), 26)
+        if self.weather_timer & 15 == 0:
+            self.den = self.ease(self.den, self.den_t)
+            self.wb = self.ease(self.wb, self.wb_t)
+            self.gu = self.ease(self.gu, self.gu_t)
+        gu = self.gu >> 8
         self.gust_timer = (self.gust_timer - 1) & 0xFF
         if self.gust_timer == 0:
             self.gust_timer = (self.rand() >> 1) + 100
-            self.wind_t = ((self.rand() & 31) - 10) & 0xFF
+            self.wind_t = ((self.wb >> 8) + self.scale(self.rand(), gu) - (gu >> 1)) & 0xFF
+            self.eddy_rate = 0x40 + (self.rand() & 0x7F)
         d = ((self.wind_t << 8) - self.wind) & 0xFFFF
         d = (d - 0x10000 if d & 0x8000 else d) >> 6
         self.wind = (self.wind + d) & 0xFFFF
         w = signed(self.wind >> 8)
         self.eddy = (self.eddy + w) & 0xFFFF
-        self.tick += 0x80
+        self.tick += self.eddy_rate
         if self.tick > 0xFF:
             self.tick &= 0xFF
             self.eddy_t = (self.eddy_t + 1) & 0xFF
-        off = (self.eddy >> 8, (self.eddy >> 7) & 0xFF, (self.eddy >> 6) & 0xFF)
-        drawn = []
+        e = self.eddy
+        off = (e >> 8, e >> 8, (e >> 7) & 0xFF, (e >> 6) & 0xFF)
+        den = self.den >> 8
+        self.parity ^= 1
+        pixels = []
         for i in reversed(range(FLAKES)):
-            self.y[i] += self.vy[i]
-            if self.y[i] >> 8 >= WIN_H:
-                self.spawn(i)
-                continue
             lay = layer_of(i)
+            if HALF_RATE[lay] and (i ^ self.parity) & 1:   # not this flake's frame: drawn where it is
+                if self.y[i] >> 8 < WIN_H:
+                    pixels += flake_pixels(self.x[i] >> 8, self.y[i] >> 8, lay)
+                continue
+            if self.y[i] >> 8 >= WIN_H:                  # parked: rejoin at the top when the density allows
+                if RANK[i] < den:
+                    self.spawn(i)
+                continue
+            ds = STEP_SHIFT[lay]
             xh, yh = self.x[i] >> 8, self.y[i] >> 8
             k = (xh + (yh >> 1) - off[lay]) & 0xFF
-            k = ((k << (3 - lay)) + self.eddy_t) & 0xFF
+            k = ((k << EDDY_SHIFT[lay]) + self.eddy_t) & 0xFF
             self.ph[i] = (self.ph[i] + self.dph[i]) & 0xFF
-            h = signed((self.wind >> 8) + self.sin[k] + self.sin[self.ph[i]] & 0xFF) >> (2 - lay)
+            g = self.sin[k] if gu >= CALM_BELOW else (signed(self.sin[k]) >> 1) & 0xFF
+            h = signed((self.wind >> 8) + g + self.sin[self.ph[i]] & 0xFF) >> ds
+            v = self.vy[i]
+            if gu >= SWIRL_FROM:
+                v += 4 * (signed(self.sin[(k + 64) & 0xFF]) >> ds)
+            y = (self.y[i] + v) & 0xFFFF
+            if y >> 8 >= WIN_H:                          # left the window (or lifted above it)
+                if RANK[i] < den:
+                    self.spawn(i)
+                else:
+                    self.y[i] = (WIN_H << 8) | (y & 0xFF)
+                continue
+            self.y[i] = y
             x = (self.x[i] + 4 * h) & 0xFFFF
             if x >> 8 >= WIN_W:
                 x = (x + (WIN_W << 8 if x & 0x8000 else -(WIN_W << 8))) & 0xFFFF
             self.x[i] = x
-            drawn.append((x >> 8, self.y[i] >> 8, lay))
-        return drawn
+            pixels += flake_pixels(x >> 8, y >> 8, lay)
+        return pixels
+
+
+# Draw modes: which picture entries a pixel may replace.
+MAY = {"haze": {GLASS_LO}, "back": {GLASS_LO, SNOW}, "front": {FIR, GLASS_LO, SNOW}, "tail": {FIR, GLASS_LO}}
 
 
 def flake_pixels(xh, yh, lay):
-    px = [(xh, yh)]
-    if lay:
-        px.append((xh, yh + 1))
+    """(x, y, colour, mode) of one flake, in drawing order."""
+    if lay == 0:
+        return [(xh, yh, HAZE, "haze")]
+    if lay == 1:
+        return [(xh, yh, SNOW, "back")]
     if lay == 2:
-        px += [(xh + 1, yh + 1), (xh + 1, yh)]
-    return px
+        return [(xh, yh, SNOW, "front"), (xh, yh + 1, SNOW, "front")]
+    return [(xh, yh - 1, HAZE, "tail"), (xh + 1, yh - 1, HAZE, "tail"),
+            (xh, yh, SNOW, "front"), (xh + 1, yh, SNOW, "front"),
+            (xh + 1, yh + 1, SNOW, "front"), (xh, yh + 1, SNOW, "front")]
 
 
-def draw(still, drawn):
-    """Apply one frame's flakes to a copy of the 384x256 index picture, as plot_snow does."""
+MODES = ("haze", "back", "front", "tail")
+COLOUR = {"haze": HAZE, "back": SNOW, "front": SNOW, "tail": HAZE}
+
+
+def low_tables(mood):
+    """The snow's tables for the REU low block ($0c00-$0fff): offset -> bytes (native/upic/effects.s)."""
+    mood = bytes(mood)
+    assert len(mood) == CYCLE_FRAMES // 1024 + 1 and max(mood) <= 15
+    perm_lo = bytes(COLOUR[m] if n in MAY[m] else 0 for m in MODES for n in range(16))
+    perm_hi = bytes(c << 4 for c in perm_lo)
+    return {0x100: bytes(sine_table()), 0x200: mood, 0x290: bytes(RANK), 0x300: perm_lo, 0x340: perm_hi}
+
+
+def draw(still, pixels):
+    """Apply one frame's flake pixels to a copy of the 384x256 index picture, as plot_snow does."""
     pic = still.copy()
-    saved = 0
-    for xh, yh, lay in drawn:
-        for x, y in flake_pixels(xh, yh, lay):
-            row, col = WIN_Y0 + y, WIN_X0 + x
-            if row >= WIN_Y0 + WIN_H or col - 256 >= 128 or saved >= SAVE_MAX:
-                continue
-            saved += 1
-            v = pic[row, col]
-            if v >= GLASS_LO or (v == FIR and lay):
-                pic[row, col] = SNOW
+    for x, y, colour, mode in pixels:
+        row, col = WIN_Y0 + y, WIN_X0 + x
+        if not WIN_Y0 <= row < WIN_Y0 + WIN_H or col >= 384:
+            continue
+        if pic[row, col] in MAY[mode]:
+            pic[row, col] = colour
     return pic
 
 
@@ -179,6 +266,7 @@ def main():
     for v in np.unique(still):
         lut[int(v)] = rgb_still[still == v][0]
     lut[SNOW] = np.array([78, 92, 128])
+    lut[HAZE] = np.array([39, 45, 62])
     pal = np.zeros((16, 3), np.uint8)
     for k, c in lut.items():
         pal[k] = c

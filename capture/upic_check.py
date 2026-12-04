@@ -192,10 +192,13 @@ def frame_palettes(meta, work, replay):
     lamp_pal = np.array(meta["lamp_palette"], np.uint8)
     out_pal = np.array(meta["outdoor_palette"], np.uint8)
     levels = np.array(meta["levels"])
+    burn = np.array(meta.get("fire_burn", [0] * 128))
+    span = meta.get("fire_burn_span", 0)
     pals = np.repeat(base[None], len(work), 0)
     for i in range(len(work)):
         w = work[i]
-        pals[i, 7:12] = fire_pal[levels[replay[w]]]
+        level = min(63, max(0, levels[replay[w]] + burn[(w >> 9) & 127] - span))
+        pals[i, 7:12] = fire_pal[level]
         pals[i, 12:14] = lamp_pal[(2 * (w + 1)) & 255]
         pals[i, 14:16] = out_pal[((w + 1) >> 8) & 255]
     return pals

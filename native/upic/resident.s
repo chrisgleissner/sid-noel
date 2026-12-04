@@ -58,6 +58,19 @@ scratch      = $0e00             ; 512 bytes, U1 hook fetch target
 
 ; ---- code ----
 resident_init:
+    ldx #0                           ; snow helpers to $0a60 while the PRG image is still intact
+-   lda low_image,x
+    sta low_start,x
+    lda low_image+$100,x
+    sta low_start+$100,x
+    lda draw_image,x
+    sta draw_start,x
+    lda draw_image+$100,x
+    sta draw_start+$100,x
+    lda draw_image+$200,x
+    sta draw_start+$200,x
+    inx
+    bne -
     ldx #$bf
     lda #0
 -   sta vars,x

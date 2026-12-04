@@ -31,31 +31,60 @@ pix_c   = $37
 work_frame = $38
 cand_i  = $39
 
-; RAM
-save_lo  = $0400                     ; snow save list
-save_hi  = $04a0
-save_val = $0540
-flakes   = 64                       ; far 0-31, mid 32-51, near 52-63 (art/snow_model.py)
-fxl = $0600
+; RAM. Snow layout (art/snow_model.py): 96 flakes, haze 0-31, far 32-59, mid 60-81, near 82-95.
+save_lo  = $0400                     ; snow save list: one entry per pixel written (at most 188)
+save_hi  = $04c8
+save_val = $0590
+flakes   = 96
+fxl = $0660
 fxh = fxl+flakes
 fyl = fxh+flakes
-fyh = fyl+flakes
+fyh = fyl+flakes                     ; win_h and above: parked below the window
 fvl = fyh+flakes
 fvh = fvl+flakes
-flayer = fvh+flakes
-fph = flayer+flakes                  ; flutter phase
-fdp = fph+flakes                     ; flutter phase step; ends $083f
+fph = fvh+flakes                     ; flutter phase; ends $08ff
+fdp = $0a00                          ; flutter phase step
+; Tables in the REU low block ($0c00-$0fff, loaded at start; art/upic_build.py, art/snow_model.py).
+; $0e00 is also the U1 test variant's scratch buffer; that variant does not run the scene.
+sine     = $0d00                     ; 256 signed bytes, amplitude 12 (wind units)
+snow_mood = $0e00                    ; 131 entries 0-15, indexed by frames_left >> 10
+frank    = $0e90                     ; 96 ranks: a flake is active while its rank is below the density
+perm_lo  = $0f00                     ; draw mode * 16 + pixel: the mode's colour where it may draw, else 0
+perm_hi  = $0f40                     ; the same, colour in the high nybble
+fire_burn = $0f80                    ; 128 entries 0-24, indexed by the frame counter >> 9 (art/upic_build.py)
+burn_span = 12
 lamp_as  = $0900                     ; 0 = L1, 1 = L2, 2 = off
 lamp_gl  = $0920                     ; glint frames left
 cand_sway = $0940
 cand_h    = $0943
 pal_pending = $0950
-fl_front  = $0951                    ; nonzero while a mid or near flake is drawn
 eddy      = $0952                    ; 16-bit: mean-wind displacement, 1/64 px (near layer)
-eddy_t    = $0954                    ; slow change of the eddy field, one step per two frames
+eddy_t    = $0954                    ; slow change of the eddy field
 tick      = $0955
-eddy_off  = $0956                    ; 3: eddy displacement per layer in px (far, mid, near)
-sine      = $0a00                    ; 256 signed bytes, amplitude 12 (wind units)
+eddy_off  = $0956                    ; 4: eddy displacement per layer in px (haze, far, mid, near)
+eddy_rate = $095a
+den       = $095b                    ; weather, 8.8: density, breeze, gustiness
+wb        = $095d
+gu        = $095f
+den_t     = $0961                    ; targets
+wb_t      = $0962
+gu_t      = $0963
+wtimer    = $0964                    ; 16-bit
+; zero page for the flake loop
+kk      = $43                        ; eddy index of the current flake
+hh      = $44                        ; its horizontal step
+ds      = $45                        ; layer: depth shift
+ks      = $46                        ; layer: eddy wavenumber shift
+cur_off = $47                        ; layer: eddy displacement
+calm    = $48                        ; $80 when the eddies are halved
+swirl   = $49                        ; $80 when the eddies also move flakes up and down
+lay     = $4a
+lfirst  = $4b                        ; first flake of the layer
+half    = $4f                        ; $80 for the half-rate layers
+parity  = $50
+a4lo    = $4c
+a4hi    = $4d
+pix_save = $4e
 pal_late  = $0280                    ; 16-bit telemetry in $0280-$029f
 jumps_taken = $0282
 fire_skipped = $0284
@@ -70,10 +99,10 @@ win_x0 = 318
 win_y0 = 12
 win_w  = 66
 win_h  = 148
-glass_lo = 14                        ; outdoor palette entries 14 and 15
-fir_c  = 0                           ; the fir silhouettes on the glass (black; off the glass in the
-                                     ; snow area never: art/upic_build.py keeps that true)
 snow_c = 15
+haze_c = 3                           ; dim flakes: palette entry 3 (39, 45, 62)
+calm_below = 14                      ; gustiness thresholds
+swirl_from = 18
 
 effects_init:
     lda #0
@@ -133,56 +162,56 @@ effects_init:
     sta cand_h,x
     dex
     bpl -
-    ; flakes: random positions over the whole window, layer by index
+    ; weather and wind (art/snow_model.py Snow.__init__)
+    lda #0
+    sta save_n
+    sta wind
+    sta wind+1
+    sta wind_t
+    sta eddy
+    sta eddy+1
+    sta eddy_t
+    sta tick
+    sta parity
+    sta den
+    sta wb
+    sta gu
+    lda #100
+    sta gust_timer
+    lda #$80
+    sta eddy_rate
+    lda #160
+    sta den+1
+    sta den_t
+    lda #5
+    sta wb+1
+    sta wb_t
+    lda #14
+    sta gu+1
+    sta gu_t
+    lda #<1500
+    sta wtimer
+    lda #>1500
+    sta wtimer+1
+    ; flakes: random positions over the whole window, then the inactive ones parked
     ldx #flakes-1
 -   stx fl_i
     jsr flake_spawn
     jsr rand_fx
     ldy #win_h
     jsr scale_y
-    ldx fl_i
     sta fyh,x
     dex
     bpl -
-    lda #0
-    sta save_n
-    sta wind
-    sta wind+1
-    sta wind_t
-    lda #100
-    sta gust_timer
-    lda #0
-    sta eddy
-    sta eddy+1
-    sta eddy_t
-    sta tick
-    ; sine table from the quarter wave: s(64+i) = q(64-i), s(128+i) = -q(i), s(192+i) = -q(64-i)
-    ldx #0
--   stx tmp
-    lda #64
-    sec
-    sbc tmp
-    tay
-    lda quarter_sine,y
-    sta sine+64,x
-    eor #$ff
-    clc
-    adc #1
-    sta sine+192,x
-    lda quarter_sine,x
-    sta sine,x
-    eor #$ff
-    clc
-    adc #1
-    sta sine+128,x
-    inx
-    cpx #64
-    bne -
+    ldx #flakes-1
+-   lda frank,x
+    cmp den+1
+    bcc +
+    lda #win_h
+    sta fyh,x
++   dex
+    bpl -
     rts
-quarter_sine:                        ; round(12 sin(2 pi i / 256)), i = 0..64 (art/snow_model.py)
-    .byte 0,0,1,1,1,1,2,2,2,3,3,3,3,4,4,4,5,5,5,5,6,6,6,6,7,7,7,7,8,8,8,8
-    .byte 8,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,11,11,11,12,12,12,12,12,12,12,12,12,12,12
-    .byte 12
 
 ; ---- PRNGs: one output byte = eight Galois steps ----
 rand_fire:
@@ -347,9 +376,21 @@ fw_wait:
 
 ; ---- palette: entries 0-6 static, 7-11 fire level, 12-13 lamp phase, 14-15 outdoor ----
 palette_compose:
+    lda out_q+1                      ; fire vigour over minutes: level + burn - span, kept in 0-63
+    lsr a
+    tax
     lda fire_hdr
     and #63
-    pha
+    clc
+    adc fire_burn,x
+    sec
+    sbc #burn_span
+    bcs +
+    lda #0
++   cmp #64
+    bcc +
+    lda #63
++   pha
     asl a
     asl a
     asl a
@@ -659,39 +700,86 @@ cd_draw:
     bpl cd_loop
     rts
 
-; ---- snow: restore, move, draw. Three depths, mean wind with drifting eddies, flutter ----
+; ---- snow: restore, weather, wind, move, draw (art/snow_model.py Snow.step, bit for bit) ----
 snow:
-    ; restore in reverse order
+    ; restore in reverse order: save_hi = page, save_lo = row
+    lda #0
+    sta ptr                          ; stays 0: the draw routines index rows with Y
     ldx save_n
-    beq sn_move
+    beq sn_weather
 -   dex
-    lda save_lo,x
-    sta ptr
     lda save_hi,x
     sta ptr+1
+    ldy save_lo,x
     lda save_val,x
-    ldy #0
     sta (ptr),y
     txa
     bne -
     stx save_n
-sn_move:
-    ; Mean wind: a new target every 100-227 frames (-10..21, mostly a light breeze to the right),
-    ; approached as wind += (target - wind) / 64 (time constant 1.3 s). Wind is signed 8.8, the
-    ; high byte in 1/64 px per frame for the near layer. Model and physics: art/snow_model.py.
+sn_weather:
+    ; weather: new targets every 82-245 s; the music's mood biases the density target
+    lda wtimer
+    bne +
+    dec wtimer+1
++   dec wtimer
+    lda wtimer
+    ora wtimer+1
+    bne sn_ease_weather
+    jsr new_weather
+sn_ease_weather:
+    lda wtimer                       ; every 16th frame: v += (target * 256 - v) >> 8
+    and #15
+    bne sn_flags
+    ldx #0
+    ldy #0
+    jsr ease_v
+    ldx #2
+    ldy #1
+    jsr ease_v
+    ldx #4
+    ldy #2
+    jsr ease_v
+sn_flags:
+    lda gu+1
+    cmp #calm_below
+    lda #0
+    bcs +
+    lda #$80
++   sta calm
+    lda gu+1
+    cmp #swirl_from
+    lda #0
+    bcc +
+    lda #$80
++   sta swirl
+    ; gusts: a new wind target every 100-227 frames, spread by the gustiness; new eddy speed
     dec gust_timer
-    bne sn_ease
+    bne sn_wind
     jsr rand_fx
     lsr a
     clc
     adc #100
     sta gust_timer
     jsr rand_fx
-    and #31
+    ldy gu+1
+    jsr scale_y
+    clc
+    adc wb+1
+    sta tmp
+    lda gu+1
+    lsr a
+    sta tmp2
+    lda tmp
     sec
-    sbc #10
+    sbc tmp2
     sta wind_t
-sn_ease:
+    jsr rand_fx
+    and #$7f
+    clc
+    adc #$40
+    sta eddy_rate
+sn_wind:
+    ; wind += (target - wind) / 64
     sec
     lda #0
     sbc wind
@@ -712,7 +800,7 @@ sn_ease:
     lda wind+1
     adc tmp2
     sta wind+1
-    ; the eddies drift with the mean wind (eddy += wind high byte, signed) and change slowly
+    ; the eddies drift with the mean wind and change by themselves at eddy_rate
     ldy #0
     lda wind+1
     bpl +
@@ -725,57 +813,103 @@ sn_ease:
     sta eddy+1
     lda tick
     clc
-    adc #$80
+    adc eddy_rate
     sta tick
     bcc +
     inc eddy_t
-+   lda eddy+1                       ; far: eddy >> 8, mid: >> 7, near: >> 6 (px of each layer)
++   lda eddy+1                       ; haze and far: eddy >> 8, mid: >> 7, near: >> 6
     sta eddy_off
+    sta eddy_off+1
     lda eddy
     asl a
     sta tmp
     lda eddy+1
     rol a
-    sta eddy_off+1
+    sta eddy_off+2
     asl tmp
     rol a
-    sta eddy_off+2
+    sta eddy_off+3
+    lda parity                       ; haze and far: alternate flakes on alternate frames
+    eor #1
+    sta parity
+    ; layers from near to haze, flakes from last to first; each layer patches its shifts and draw routine
+    lda #3
+    sta lay
     ldx #flakes-1
+sn_layer:
+    ldy lay
+    lda layer_first,y
+    sta lfirst
+    lda eddy_off,y
+    sta cur_off
+    lda layer_half,y
+    sta half
+    lda ks_lo,y
+    sta sn_ks+1
+    lda ks_hi,y
+    sta sn_ks+2
+    lda ds_lo,y
+    sta sn_ds1+1
+    clc
+    adc #<(ds0b-ds0a)
+    sta sn_ds2+1
+    lda ds_hi,y
+    sta sn_ds1+2
+    adc #>(ds0b-ds0a)
+    sta sn_ds2+2
+    lda even_lo,y
+    sta sn_even+1
+    lda even_hi,y
+    sta sn_even+2
+    lda odd_lo,y
+    sta sn_odd+1
+    lda odd_hi,y
+    sta sn_odd+2
 sn_flake:
     stx fl_i
-    ; fall: y += v (terminal velocity per flake)
-    clc
-    lda fyl,x
-    adc fvl,x
-    sta fyl,x
-    lda fyh,x
-    adc fvh,x
-    sta fyh,x
+    bit half
+    bpl sn_step
+    txa
+    eor parity
+    lsr a
+    bcc sn_step
+    lda fyh,x                        ; not this flake's frame: drawn where it is
     cmp #win_h
-    bcc +
-    jsr flake_spawn
+    bcc sn_draw
     jmp sn_next
-    ; eddy at the flake: sine((x + y/2 - drift) << (3 - layer) + eddy_t)
-+   ldy flayer,x
+sn_step:
+    lda fyh,x
+    cmp #win_h
+    bcc sn_active
+    lda frank,x                      ; parked: rejoin at the top when the density allows
+    cmp den+1
+    bcs +
+    jsr flake_spawn
++   jmp sn_next
+sn_active:
+    ; eddy index k = ((x + y/2 - drift) << eddy shift) + eddy_t
     lsr a
     clc
     adc fxh,x
     sec
-    sbc eddy_off,y
-    cpy #2
-    beq +
-    asl a
-    cpy #1
-    beq +
-    asl a
-+   asl a
+    sbc cur_off
+sn_ks:
+    jmp ks1
+ks4: asl a
+ks3: asl a
+ks2: asl a
+ks1: asl a
     clc
     adc eddy_t
+    sta kk
     tay
     lda sine,y
-    sta tmp
-    ; flutter
-    lda fph,x
+    bit calm
+    bpl +
+    cmp #$80
+    ror a
++   sta tmp
+    lda fph,x                        ; flutter
     clc
     adc fdp,x
     sta fph,x
@@ -785,32 +919,88 @@ sn_flake:
     adc tmp
     clc
     adc wind+1
-    ; perspective: far /4, mid /2, near /1
-    ldy flayer,x
-    cpy #2
-    beq +
-    cmp #$80
+sn_ds1:                              ; perspective
+    jmp ds0a
+ds3a: cmp #$80
     ror a
-    cpy #1
-    beq +
-    cmp #$80
+ds2a: cmp #$80
     ror a
-+   sta tmp                          ; x += 4 h (h signed, 1/64 px per frame)
-    and #$80
-    beq +
-    lda #$ff
-+   sta tmp2
-    asl tmp
-    rol tmp2
-    asl tmp
-    rol tmp2
+ds1a: cmp #$80
+    ror a
+ds0a:
+    sta hh
+    ; fall: y += v, v = fall speed (+ 4 (sine(k + 64) >> shift) in gusty weather)
+    bit swirl
+    bmi sn_swirl
+    lda fyl,x
     clc
-    lda fxl,x
-    adc tmp
+    adc fvl,x
+    sta fyl,x
+    lda fyh,x
+    adc fvh,x
+    jmp sn_ycheck
+sn_swirl:
+    lda kk
+    clc
+    adc #64
+    tay
+    lda sine,y
+sn_ds2:
+    jmp ds0b
+ds3b: cmp #$80
+    ror a
+ds2b: cmp #$80
+    ror a
+ds1b: cmp #$80
+    ror a
+ds0b:
+    asl a                            ; 4 (s >> shift) fits in a byte: |s| <= 12
+    asl a
+    ldy #0
+    cmp #$80
+    bcc +
+    dey
++   clc
+    adc fyl,x
+    sta fyl,x
+    tya
+    adc fyh,x
+    sta tmp2
+    lda fyl,x
+    clc
+    adc fvl,x
+    sta fyl,x
+    lda tmp2
+    adc fvh,x
+sn_ycheck:
+    cmp #win_h
+    bcc sn_in
+    lda frank,x                      ; left the window: a new flake, or parked
+    cmp den+1
+    bcs +
+    jsr flake_spawn
+    jmp sn_next
++   lda #win_h
+    sta fyh,x
+    jmp sn_next
+sn_in:
+    sta fyh,x
+    ; x += 4 h, wrapped across the window width
+    lda hh
+    rol a
+    rol a
+    rol a
+    and #3
+    tay
+    lda hh
+    asl a
+    asl a
+    clc
+    adc fxl,x
     sta fxl,x
-    lda fxh,x
-    adc tmp2
-    cmp #win_w                       ; wrap across the window width
+    lda hi4,y
+    adc fxh,x
+    cmp #win_w
     bcc sn_xok
     cmp #$80
     bcs +
@@ -821,142 +1011,40 @@ sn_flake:
     adc #win_w
 sn_xok:
     sta fxh,x
-    jsr flake_draw
-sn_next:
-    ldx fl_i
-    dex
-    bpl sn_flake
-    rts
-
-flake_spawn:                         ; X = fl_i: new x, top row, fall speed and flutter
-    txa
-    ldy #0
-    cmp #32
-    bcc +
-    iny
-    cmp #52
-    bcc +
-    iny
-+   tya
-    sta flayer,x
-    jsr rand_fx
-    ldy #win_w
-    jsr scale_y
-    sta fxh,x
-    jsr rand_fx
-    sta fxl,x
-    sta fyl,x
-    lda #0
-    sta fyh,x
-    jsr rand_fx
-    ldy flayer,x
-    and flake_speed_mask,y
-    clc
-    adc flake_speed_lo,y
-    sta fvl,x
-    lda flake_speed_hi,y
-    adc #0
-    sta fvh,x
-    jsr rand_fx
-    sta fph,x
-    rol a                            ; step = 3 + (r >> 6)
-    rol a
-    rol a
-    and #3
-    clc
-    adc #3
-    sta fdp,x
-    rts
-flake_speed_lo:   .byte $40,$80,$00  ; 1/256 px per frame: far, mid, near
-flake_speed_hi:   .byte $00,$00,$01
-flake_speed_mask: .byte $1f,$3f,$7f
-
-flake_draw:                          ; X = flake. Far flakes fall behind the firs (sky only);
-    lda flayer,x                     ; mid and near flakes fall in front of them.
-    sta fl_front
-    lda fxh,x
-    clc
-    adc #<win_x0
-    sta pix_x                        ; picture x - 256 (window lies in 318-383)
+sn_draw:
+    ; Y = picture row, ptr = column page, X = save list index; the layer's routine for even or odd x
     lda fyh,x
     clc
     adc #win_y0
-    sta pix_y
-    jsr plot_snow
+    tay
+    lda fxh,x
+    ldx save_n
+    lsr a
+    bcs +
+    adc #$90+(win_x0-256)/2
+    sta ptr+1
+sn_even:
+    jmp draw_haze_e
++   adc #$90+(win_x0-256)/2-1
+    sta ptr+1
+sn_odd:
+    jmp draw_haze_o
+sn_next:
     ldx fl_i
-    lda flayer,x
-    beq fd_done
-    inc pix_y                        ; mid and near: second row
-    jsr plot_snow
-    ldx fl_i
-    lda flayer,x
-    cmp #2
-    bne fd_done
-    inc pix_x                        ; near: 2x2
-    jsr plot_snow
-    dec pix_y
-    jsr plot_snow
-fd_done:
+    dex
+    bmi sn_done
+    cpx lfirst
+    bcc +
+    jmp sn_flake
++   dec lay
+    jmp sn_layer
+sn_done:
     rts
 
-; pix_x = picture x - 256 (62-127), pix_y = row. Saves the byte, then sets the
-; nybble to the snow colour when the pixel shows the outdoor scene: the sky (14, 15)
-; for every flake, the firs (fir_c) too for a mid or near flake (fl_front).
-plot_snow:
-    lda pix_y
-    cmp #win_y0+win_h
-    bcs ps_done
-    lda pix_x
-    cmp #128
-    bcs ps_done
-    lsr a
-    clc
-    adc #$10+128
-    sta ptr+1
-    lda pix_y
-    sta ptr
-    ldx save_n
-    cpx #160
-    bcs ps_done
-    sta save_lo,x
-    lda ptr+1
-    sta save_hi,x
-    ldy #0
-    lda (ptr),y
-    sta save_val,x
-    inc save_n
-    sta tmp
-    lda pix_x
-    lsr a
-    bcs ps_odd
-    lda tmp
-    and #$0f
-    cmp #glass_lo
-    bcs ps_draw_lo
-    cmp #fir_c
-    bne ps_done
-    lda fl_front
-    beq ps_done
-ps_draw_lo:
-    lda tmp
-    ora #snow_c
-    sta (ptr),y
-ps_done:
-    rts
-ps_odd:
-    lda tmp
-    cmp #glass_lo*16
-    bcs ps_draw_hi
-    and #$f0
-    cmp #fir_c*16
-    bne ps_done
-    lda fl_front
-    beq ps_done
-ps_draw_hi:
-    lda tmp
-    ora #snow_c*16
-    sta (ptr),y
-    rts
+ks_lo: .byte <ks4, <ks3, <ks2, <ks1
+ks_hi: .byte >ks4, >ks3, >ks2, >ks1
+ds_lo: .byte <ds2a, <ds1a, <ds1a, <ds0a
+ds_hi: .byte >ds2a, >ds1a, >ds1a, >ds0a
 
 ; ---- tree lamps: two entries fade in antiphase (lamp_p), lamps swap entries at the
 ; crossings and go off or come back at an entry's minimum; rare glints ----

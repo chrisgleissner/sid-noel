@@ -25,6 +25,7 @@ from scipy import ndimage
 import upic as pk
 import upic_fire as uf
 import upic_scene as sc
+import snow_model
 
 FIRE_BASE = 0x020000
 REU_SIZE = 16 * 1024 ** 2
@@ -165,6 +166,7 @@ def pick_lamps(lin, masks, limit=28):
 
 CORE_SRGB = (255, 236, 178)
 BAUBLES = [(57, 65), (52, 109), (49, 143)]      # round tree ornaments (centre x, y)
+SNOW_MOOD = Path(__file__).resolve().parent / "out/upic/snow-mood.bin"   # art/snow_weather.py
 OUTDOOR_SRGB = [(14, 22, 52), (78, 92, 128)]   # blue-hour sky / moonlit silver
 
 
@@ -260,6 +262,21 @@ def blue_hour_window(lin, glass):
     m = glass[y0:y1, x0:x1]
     box[m] = out[m]
     return res
+
+
+BURN_STEPS = 128                    # fire vigour: one value per 512 engine frames (10.2 s), period 43.6 min
+BURN_SPAN = 12                      # the fire level moves up to 12 of 64 steps either way
+
+
+def burn_table(seed=20261204):
+    """How strongly the fire burns, over minutes: it settles and revives as the logs burn, independent of the
+    flame clips. A few slow cosines with random phases (periods of 7 to 22 minutes), periodic over the table,
+    scaled to 0..2 BURN_SPAN; the engine adds value - BURN_SPAN to each frame's fire level."""
+    rng = np.random.default_rng(seed)
+    t = np.arange(BURN_STEPS) / BURN_STEPS
+    v = sum(rng.uniform(0.5, 1.0) / k * np.cos(2 * np.pi * (k * t + rng.uniform())) for k in range(2, 7))
+    v = (v - v.min()) / (v.max() - v.min())
+    return [int(round(x * 2 * BURN_SPAN)) for x in v]
 
 
 def palette_tables(base_lin):
@@ -489,7 +506,13 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
         data += pk.padded(palette_bytes(out_t[q]), 8)
     candle_base = fire_end_page * 256
     graphics_tail = bytes(fire_blob) + bytes(candle_blob)
-    low = pk.padded(base_rgb, 0x400)
+    low = bytearray(pk.padded(base_rgb, 0x400))
+    # the snow's tables: sine, music mood, flake ranks, draw modes (art/snow_model.py, art/snow_weather.py)
+    for offset, table in snow_model.low_tables(SNOW_MOOD.read_bytes()).items():
+        low[offset:offset + len(table)] = table
+    burn = burn_table()
+    low[0x380:0x380 + BURN_STEPS] = bytes(burn)
+    low = bytes(low)
     info = pk.write_image(music, output, pk.pack_picture(idx), low, data=bytes(data), fire=graphics_tail)
 
     # generated engine tables
@@ -532,6 +555,7 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
                 fire_palette=[sc.to_rgb8(fire_t[lv]).tolist() for lv in range(LEVELS)],
                 lamp_palette=[sc.to_rgb8(lamp_t[p]).tolist() for p in range(256)],
                 outdoor_palette=[sc.to_rgb8(out_t[q]).tolist() for q in range(256)],
+                fire_burn=burn, fire_burn_span=BURN_SPAN,
                 window=sc.WINDOW, dim=sc.to_rgb8(dim).tolist())
     (out_dir / "scene.json").write_text(json.dumps(meta) + "\n")
     sc.save_preview(idx, base, out_dir / "scene-still-x4.png")

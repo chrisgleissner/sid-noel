@@ -935,4 +935,20 @@ resident_start:
 resident_size = * - resident_start
     .cerror * > $fff8, "Resident code too large: ", *
     .here
+low_image:
+    .logical $0a60
+low_start:
+    .include "snow_low.s"
+low_size = * - low_start
+    .cerror * > $0c00, "Snow helpers too large: ", *
+    .here
+draw_image:
+    .logical $e990
+draw_start:
+    .include "snow_draw.s"
+draw_size = * - draw_start
+    .cerror * > nyb, "Snow drawing too large: ", *
+    .here
+renderer_size = 144 + 5 + 24 * 2 + 168 * 3 + 192 * 9 + 8   ; build_renderer: patch list, code, line end
+    .cerror renderer + renderer_size > draw_start, "Renderer overlaps the snow drawing"
     .cerror * > header, "PRG overlaps loader buffers"
