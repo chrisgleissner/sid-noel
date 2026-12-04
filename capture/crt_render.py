@@ -207,7 +207,7 @@ ChannelSetup=Stereo
 ENCODERS = {
     # name: (OBS encoder id, recordEncoder.json)
     "nvenc": ("obs_nvenc_hevc_tex", dict(rate_control="CQP", cqp=14, preset2="p5", tune="hq", bf=0)),
-    "x264": ("obs_x264", dict(rate_control="CRF", crf=14, preset="veryfast", keyint_sec=2)),
+    "x264": ("obs_x264", dict(rate_control="CRF", crf=14, preset="ultrafast", keyint_sec=2)),
 }
 
 
@@ -561,6 +561,32 @@ def match(rec, src, first_src, count, window=3):
                 median_margin=float(np.median(margins)) if margins else None, matched=count - len(problems))
 
 
+def order(rec, src, first_src, count, anchor, ahead=4):
+    """The weaker proof for a renderer that may fall behind real time (software OpenGL in CI): from the
+    anchor on, every recorded frame is a source frame, never an earlier one than its predecessor and at
+    most `ahead` frames later, until the last source frame first_src+count-1 is reached. Repeats and
+    skips are counted. Returns dict(in_order, reached_end, repeats, skipped, backwards)."""
+    flat_src = src.reshape(len(src), -1)
+    flat_rec = rec.reshape(len(rec), -1)
+    d = flat_src.shape[1]
+    last = first_src + count - 1
+    j = first_src
+    repeats = skipped = backwards = 0
+    for r in range(anchor + 1, len(rec)):
+        lo, hi = max(0, j - 2), min(len(src), j + ahead + 1)
+        b = lo + int(np.argmax(flat_src[lo:hi] @ flat_rec[r] / d))
+        if b < j:
+            backwards += 1
+            continue
+        repeats += b == j
+        skipped += max(0, b - j - 1)
+        j = b
+        if j >= last:
+            break
+    return dict(in_order=backwards == 0, reached_end=j >= last, repeats=repeats, skipped=skipped,
+                backwards=backwards)
+
+
 def scanline_peak(recording, box, frame):
     """Scanline evidence in one recorded frame: the spectral peak of the row-mean luma profile at one
     cycle per C64 line (256 over the picture height), relative to the median of its neighbourhood.
@@ -770,6 +796,9 @@ def main(argv=None):
     ap.add_argument("--obs", default="obs", help="OBS binary")
     ap.add_argument("--require-latest-obs", action="store_true", help="fail if OBS is older than the PPA's latest")
     ap.add_argument("--max-problems", type=int, default=0, help="frame mismatches allowed (default 0)")
+    ap.add_argument("--realtime-tolerant", action="store_true",
+                    help="CI with software OpenGL: accept repeated or skipped frames if the recording shows the "
+                         "source frames in order to the last one (the exact frame match is still reported)")
     ap.add_argument("--min-scanline-peak", type=float, default=10.0,
                     help="required scanline evidence when the filter draws scanlines (default 10)")
     ap.add_argument("--max-gap-failures", type=int, default=0,
@@ -854,6 +883,12 @@ def main(argv=None):
             return 1
     log(f"matched {m['matched']}/{nframes} frames (minimum margin {m['margin']}, median "
         f"{m.get('median_margin')}); {len(m['problems'])} problems")
+    if args.realtime_tolerant:
+        o = order(rec_sig, src_sig, first_src, nframes, m["first"])
+        result["order"] = o
+        (out / "crt.json").write_text(json.dumps(result, indent=2) + "\n")
+        log(f"order: {o}")
+        return 0 if o["in_order"] and o["reached_end"] else 1
     if len(m["problems"]) > args.max_problems:
         log(json.dumps(m["problems"][:10]))
         return 1

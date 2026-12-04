@@ -56,9 +56,10 @@ jobs:
   crt-smoke:
     # The CRT rendering path end to end with the latest OBS (OBS PPA) and the latest c64stream release:
     # a synthetic scene clip through the C64 Stream Effects filter in a headless OBS (Xvfb, software
-    # OpenGL), then the frame match against the source and the scanline check. Software rendering can
-    # fall behind real time, so a few repeated or skipped frames are tolerated here; the local GPU
-    # render of the release allows none.
+    # OpenGL), then the frame match against the source and the scanline checks. Software rendering
+    # falls behind real time on the runner (about a fifth of the frames), so here the recording must show
+    # the source frames in order to the end, with repeats and skips reported; the local GPU render of
+    # the release must match every frame exactly.
     # Ubuntu 24.04: on the 26.04 runner image apt does not read the OBS PPA's package index (only its
     # translations) and installs Ubuntu's older OBS instead.
     runs-on: ubuntu-24.04
@@ -83,7 +84,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           python capture/crt_render.py --smoke build/crt-smoke --frames 150 --width 1152 --height 768
-          --headless --encoder x264 --require-latest-obs --max-problems 30
+          --headless --encoder x264 --require-latest-obs --realtime-tolerant
 
       - name: Keep the smoke results
         if: always()

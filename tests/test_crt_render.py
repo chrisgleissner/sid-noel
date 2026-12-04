@@ -47,6 +47,19 @@ def test_match_reports_a_dropped_or_repeated_frame(edit):
     assert m["problems"] and m["problems"][0]["position"] in (50, 51)
 
 
+def test_order_accepts_repeats_and_skips_but_not_going_back():
+    src = sigs(300)
+    rec = recorded(src)
+    first = 17 + 100
+    slow = np.concatenate([rec[:first + 30], rec[first + 29:first + 30], rec[first + 30:first + 60],
+                           rec[first + 62:]])                 # one repeat, then two frames skipped
+    o = cr.order(slow, src, 100, 120, first)
+    assert o == dict(in_order=True, reached_end=True, repeats=1, skipped=2, backwards=0)
+    back = np.concatenate([rec[:first + 40], rec[first + 35:first + 36], rec[first + 40:]])
+    assert cr.order(back, src, 100, 120, first)["backwards"] == 1
+    assert not cr.order(rec[:first + 50], src, 100, 120, first)["reached_end"]
+
+
 def test_match_reports_a_short_recording():
     src = sigs(200)
     m = cr.match(src[:150], src, 100, 80)
