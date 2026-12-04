@@ -154,3 +154,14 @@ The current candidate is `build/final/scene.reu` and `build/final/scene.prg`. Ve
 candidate if the bench's SID addressing or mixer differs from the project's settings. The capture command
 reads the current values, applies and verifies the requested baseline in RAM, and verifies restoration
 when it exits. Use a fresh output directory for every try.
+
+## State 2026-12-04 evening: second release round
+
+Code done and host-verified (docs/REPORT.md, "Second release round"): snow in front of the firs, new snow
+physics, opening title (`capture/intro.py`), CRT export with the intro. Remaining, all on the C64U once it is
+free and at the playback baseline:
+1. Build `build/final/scene.reu` and `scene.prg` from the current tree (`art/upic_build.py`,
+   `native/upic/build.sh`), update `build/final/candidate.sha256`.
+2. `capture/final_run.sh probe`, look at the snow (`capture/upic_check.py` reports `snow_on_firs_pixels_mean`).
+3. `capture/final_run.sh master`, repair if needed, then `export` (exact edition with the intro) and `crt`
+   (CRT edition with the intro), checksums, `capture/out/release/`, docs, a new draft rc. Never publish.
