@@ -72,6 +72,11 @@ and are labelled as such.
 
 ## Log
 
+- 2026-12-04 18:00: Second round in progress. Done in code and verified on the host: snow in front of the firs,
+  physically modelled snowfall (engine equals the model in py65), scripted opening title, CRT export through
+  OBS and C64 Stream with the intro. Waiting for the C64U (settings differ from the playback baseline) for the
+  probe, the new master recording and the exports. Details in docs/REPORT.md, "Second release round".
+
 - 2026-12-04 09:40: Done. The 4 h 26 min 20 s 4K UHD YouTube master (800,976 frames) and the single-cycle
   edition are exported and verified, in capture/out/release/ with the thumbnail, SHA256SUMS and the release
   package. Recording on the C64U 2026-12-03: 270,008 pixel-exact frames; 11 frames lost to network packet loss

@@ -300,3 +300,38 @@ Verification (`christmas-after-dark-6x.sync.json`, `verify` and `verify_single`)
 Release package: `capture/out/release/package/` (`christmas-after-dark.zip`, SHA-256
 `effcc85ef41a104c23c4b91a6229fe01131b3e200f8fcdb0c0cda06f4440d1bb`), with the PRG, REU and configuration that
 were recorded (`sidnoel.prg` `9025ed7b…`, `sidnoel.reu` `4c924059…`, `sidnoel.cfg` `d270574b…`).
+
+## Second release round (2026-12-04): snow, opening title, CRT look
+
+User feedback on the first master: the larger snowflakes vanished behind the firs outside the window, the
+snowfall looked repetitive, the video should open with an understated title, and the picture should be shown
+through C64 Stream's CRT effects. All of this needs a new hardware recording; the master above stays the
+archival pixel-exact edition until the new one is verified.
+
+- **Snow in front of the firs.** The engine drew flakes only over the sky entries (14, 15). Mid and near flakes
+  are now also drawn over black inside the window area; far flakes stay behind the firs. The scene build keeps
+  black off the glass out of that area (one sill pixel changed), so black there always means a fir.
+- **Snow physics.** `art/snow_model.py` is the reference model in the engine's integer arithmetic and documents
+  the physics: constant terminal velocity per flake, horizontal motion = mean wind + drifting eddies + per-flake
+  flutter, perspective scaling of all motion per depth layer, wrap across the window. `tests/test_snow_model.py`
+  assembles the engine and runs it in py65 for 400 frames; positions, flutter phases, wind and the window pixels
+  equal the model in every frame. The routine costs at most 36,225 cycles per frame against 36,950 before.
+- **Opening title.** `capture/intro.py` scripts the first 12 s on the C64 grid: snow in the dark, "SID Noël" /
+  "CHRISTMAS AFTER DARK" in EB Garamond with one candle-light glint, then the room's light rising from the
+  hearth outward as the music enters at 7.02 s, the moonlit window last. All colours are entries of the
+  scene palette; fades run in linear light. It is post-production on the captured frames, the same in both
+  editions; from 12 s on the picture is the unaltered capture. `release_export.py --intro` encodes the intro
+  copy (single-cycle edition and the master's first copy) and the plain copy (the other five), with a 0.5 s
+  audio fade-in on the first copy only.
+- **CRT look.** `capture/crt_render.py` plays the cycle through OBS with C64 Stream 1.2.1's C64 Stream Effects
+  filter (Classic CRT, wide scanlines: 4 bright and 4 gap rows per C64 line at 2048 lines, point scaling,
+  PAL aspect), records it with NVENC, and proves every cycle frame against the capture. The intro head is
+  checked window by window at C64 resolution, because black frames and the held title cannot be told apart
+  frame by frame. On a 30 s 4K test: 1,500/1,500 cycle frames matched, intro head 0 problems, 0 of 13,936
+  scanline samples without one contiguous gap. C64 Stream 1.2.1 crashes OBS when its filter sits directly on
+  a Media Source (async source without a video_render callback), so the filter is applied to a group that
+  holds the Media Source.
+
+Hardware verification of the new engine is pending: on 2026-12-04 the C64U's SID addressing and mixer settings
+differed from the playback baseline, so `upic_play.py` refused to start.
+
