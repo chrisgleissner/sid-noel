@@ -135,6 +135,16 @@ then `capture/final_run.sh export` with the run dir pointing at master-repaired 
 package and a new draft rc via tools/github_release.sh. The 60 s probe and export smoke test passed
 (capture/out/upic/final-20261203-1751-b/probe-export.mp4).
 
+Update 2026-12-04 00:40: the user skipped the composition review gate and chose a 4K UHD master (3840x2160,
+picture x8 nearest-neighbour, centred). The 4K export of the repaired master (lost frames repeat the previous
+frame, as c64stream does) runs in capture/out/upic/final-20261203-1751-b/export (log 6x.log): one encode of
+the cycle, repeated six times, also kept as the single-cycle edition, with --verify. When it exits,
+build/final/finish-export.sh (started detached) checks frame counts, runs the exported-cycle audio checks,
+writes spot frames, the release package and SHA256SUMS, and writes export/FINISHED (0 = ok) and
+export/finish.log. Remaining after that: read finish.log and 6x.sync.json (verify, verify_single), fill the
+last TODO(final) items in docs/REPORT.md (file sizes, checksums, 4K encoding), update docs/YOUTUBE.md if
+needed, create a new draft rc with tools/github_release.sh, commit and push.
+
 The current candidate is `build/final/scene.reu` and `build/final/scene.prg`. Verify against
 `build/final/candidate.sha256`. Its full score and stream checks passed. Use `--temporary-baseline` with the
 candidate if the bench's SID addressing or mixer differs from the project's settings. The capture command
