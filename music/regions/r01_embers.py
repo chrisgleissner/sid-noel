@@ -1,19 +1,29 @@
-"""Region 1: Embers. Music-box Jingle Bells, Jingle Bells as a slow ballad, Deck the Halls (D-flat)."""
-from kit import *  # noqa: F401,F403
-from kit import F, P, KEYS, PADS  # noqa: F401
+"""Region 1: Embers. A nocturne on a cantus firmus, D-flat, 62.7 BPM (48 frames per beat), free 4/4.
 
-# Material: public-domain Christmas melodies in D-flat, quarter note = 1 beat (68 BPM: calm, ballad feel).
+The cycle begins (and, after Region 10, begins again) with almost nothing: two glass arpeggios, one left and one
+right, each a rootless chord (third, seventh, ninth) cycling every three frames, so that a chord is one shimmer
+and not a figure. Between chords only one tone of the shape moves. Then the Jingle Bells chorus enters as a
+cantus firmus at four times its length, in a hollow square voice with a late vibrato: its long repeated F stays
+while the chords move under it, so that the same note is the third, fifth, major seventh, ninth, thirteenth and
+sharp eleventh in turn (common-tone reharmonisation). Nobody recognises the tune at that speed. The moment to
+look up: a ring-modulated bell answers with the same phrase at its own speed, and a breathy inner voice replies
+with the "fa la la" of Deck the Halls. The region decays instead of building, and stops on E-flat 9sus4, which
+Region 2's A-flat resolves. See NOTES-r01.md."""
+from kit import *  # noqa: F401,F403
+from kit import F, P, INSTRUMENTS, place, augment, octave, arp_line, with_inst, bass_line, split_at  # noqa: F401
+from instruments import inst, pwm, fenv, vib, breath, ring
+
+FPB1 = 48
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Material: public-domain melodies in D-flat, quarter note = 1 beat.
 
 # Jingle Bells (Pierpont, 1857), chorus.
 JB = ("F5:1 F5:1 F5:2 F5:1 F5:1 F5:2 F5:1 Ab5:1 Db5:1.5 Eb5:0.5 F5:4 "
       "Gb5:1 Gb5:1 Gb5:1.5 Gb5:0.5 Gb5:1 F5:1 F5:1 F5:0.5 F5:0.5 F5:1 Eb5:1 Eb5:1 F5:1 Eb5:2 Ab5:2 "
       "F5:1 F5:1 F5:2 F5:1 F5:1 F5:2 F5:1 Ab5:1 Db5:1.5 Eb5:0.5 F5:4 "
       "Gb5:1 Gb5:1 Gb5:1 Gb5:1 Gb5:1 F5:1 F5:1 F5:0.5 F5:0.5 Ab5:1 Ab5:1 Gb5:1 Eb5:1 Db5:4")
-JB_A, JB_B = split_at(JB, 32)
-JB_PROG = ("Dbmaj9:4 Bbm9:4 Gbmaj9:2 Ab13sus4:2 Dbmaj9:2 Db9:2 Gbmaj9:4 Ebm9:4 Dbmaj9/F:2 Eb9:2 Ab13sus4:2 Ab13:2 "
-           "Dbmaj9:4 Fm7:2 Bbm9:2 Gbmaj9:2 Ab13sus4:2 Dbmaj9/F:2 Bbm9:2 Gbmaj7#11:4 Ebm9:2 Fm7:2 "
-           "Gbmaj9/Ab:2 Ab13:2 Dbmaj9:4")
-
+JB_HEAD, _ = split_at(JB, 16)          # "Jingle bells, jingle bells, jingle all the way"
 
 # Deck the Halls (Welsh traditional).
 DECK = ("Ab4:1.5 Gb4:0.5 F4:1 Eb4:1 Db4:1 Eb4:1 F4:1 Db4:1 Eb4:0.5 F4:0.5 Gb4:0.5 Eb4:0.5 F4:1.5 Eb4:0.5 "
@@ -24,82 +34,89 @@ DECK = ("Ab4:1.5 Gb4:0.5 F4:1 Eb4:1 Db4:1 Eb4:1 F4:1 Db4:1 Eb4:0.5 F4:0.5 Gb4:0.
         "C5:1 Bb4:1 Ab4:2 "
         "Ab4:1.5 Gb4:0.5 F4:1 Eb4:1 Db4:1 Eb4:1 F4:1 Db4:1 Bb4:0.5 Bb4:0.5 Bb4:0.5 Bb4:0.5 Ab4:1.5 Gb4:0.5 "
         "F4:1 Eb4:1 Db4:2")
-DECK_PROG = ("Dbmaj9:2 Ab9sus4:2 Dbmaj9:2 Bbm9:2 Ebm9:2 Ab13sus4:2 Gbmaj9/Ab:2 Dbmaj9:2 "
-             "Dbmaj9:2 Fm7:2 Gbmaj9:2 Bbm9:2 Ebm9:2 Ab13:2 Dbmaj9:4 "
-             "Ab13sus4:4 Dbmaj9/F:2 Ab13sus4:2 Eb9:2 Ab13:2 Fm9:2 Ab13:2 "
-             "Dbmaj9:2 Ab9sus4:2 Bbm9:2 Gbmaj9:2 Gbmaj9:2 Ab13sus4:2 Gbmaj9/Ab:2 Dbmaj9:2")
+_, DECK_TAIL = split_at(split_at(DECK, 16)[0], 8)   # "fa la la la la, la la la la" (8 beats)
 
-# Joy to the World (Handel arr. Mason, 1839), first two phrases.
-JOY = "Db5:2 C5:1.5 Bb4:0.5 Ab4:3 Gb4:1 F4:2 Eb4:2 Db4:3 Ab4:1 Bb4:3 Bb4:1 C5:3 C5:1 Db5:8"
-JOY_PROG = "Dbmaj9:2 Gbmaj7#11/Bb:2 Fm9:2 Ab13sus4:2 Dbmaj9/F:2 Ebm9:2 Gbmaj9:2 Ab13sus4:2 Ebm9:4 Fm9:2 Ab13:2 Dbmaj9:4 Gbmaj7#11/Db:4"
+CANTUS = augment(octave(JB_HEAD, -1), 4)            # 64 beats
 
-# Silent Night (Gruber, 1818) in D-flat, 3/4.
-SN_MEL = ("Ab4:1.5 Bb4:0.5 Ab4:1 F4:3 Ab4:1.5 Bb4:0.5 Ab4:1 F4:3 Eb5:2 Eb5:1 C5:3 Db5:2 Db5:1 Ab4:3 "
-          "Bb4:2 Bb4:1 Db5:1.5 C5:0.5 Bb4:1 Ab4:1.5 Bb4:0.5 Ab4:1 F4:3 Bb4:2 Bb4:1 Db5:1.5 C5:0.5 Bb4:1 "
-          "Ab4:1.5 Bb4:0.5 Ab4:1 F4:3 Eb5:2 Eb5:1 Gb5:1.5 Eb5:0.5 C5:1 Db5:3 F5:3 Db5:1.5 Ab4:0.5 F4:1 "
-          "Ab4:1.5 Gb4:0.5 Eb4:1 Db4:3 ~:3")
-SN_PROG = ("Dbmaj9:3 Bbm9:3 Gbmaj9:3 Dbmaj9/F:3 Ab9sus4:3 Ab13:3 Gbmaj7#11:3 Fm7:3 "
-           "Gbmaj9:3 Ebm9:3 Dbmaj9/Ab:3 Bbm9:3 Gbmaj7#11:3 Ebm11:3 Fm7:3 Bbm9:3 "
-           "Ab9sus4:3 Ab13:3 Gbmaj9:3 Dbmaj9/F:3 Ebm9:3 Ab13sus4:3 Gbmaj7#11:3 Dbmaj9:3")
+# Harmony. A: a D-flat pedal under moving shapes. B: under the cantus, one chord per bar; the long F is the
+# 3rd (Db), 5th (Bbm9), maj7 (Gbmaj7), 9th (Ebm9), 13th (Ab13sus4), #11 (Cbmaj7#11, borrowed bVII), 5th, 3rd...
+A_PROG = ("Dbmaj9:4 Gbmaj7#11/Db:4 Dbmaj9:4 Bbm9/Db:4 Dbmaj9:4 Gbmaj9/Db:4 Ebm9/Db:4 Ab13sus4/Db:4")
+B_PROG = ("Dbmaj9:4 Bbm9:4 Gbmaj7:4 Ebm9:4 Ab13sus4:4 Cbmaj7#11:4 Bbm7:4 Dbmaj9/F:4 "
+          "Gbmaj9:4 Fm7:4 Bbm9:4 Gbmaj7:2 Ab9sus4:2 Dbmaj9:4 Bbm9:4 Gbmaj7#11:4 Ab13sus4:4")
+# C: the answer at real speed; the minor-major Gbm(maj7) keeps the F; Deck's tail closes each half.
+C_PROG = ("Dbmaj9:2 Bbm9:2 Gbmaj9:2 Ab13sus4:2 Dbmaj9:2 Db9:2 Gbmaj9:2 Gbmmaj7:2 Ebm9:2 Ab13:2 Dbmaj9:4 "
+          "Dbmaj9/F:2 Bbm9:2 Gbmaj7#11:2 Ab13sus4:2 Fm7:2 Bbm9:2 Ebm9:2 Ab13:2 Gbmaj9:2 Ab13sus4:2 Dbmaj9:4")
+D_PROG = "Dbmaj9:4 Gbmaj7#11/Bb:4 Dbmaj9/Ab:4 Gbmaj9:4 Ebm9:4 Ab13sus4:4 Gbmaj9/Ab:4 Eb9sus4:3 r:1"   # all released at the loop
 
-INTRO_PROG = "Dbmaj9:4 Gbmaj7#11/Bb:4 Dbmaj9:4 Gbmaj9/Ab:4 Dbmaj9:4 Gbmaj7#11/Bb:4 Ebm9:4 Gbmaj9/Ab:4"
-# "Jingle bells, jingle bells" and "jingle all the way" as a music box, far away.
-INTRO_BELLS_L = "r:8 F6:1 F6:1 F6:2 F6:1 F6:1 F6:2 r:8 F6:1 Ab6:1 Db6:1.5 Eb6:0.5 F6:4"
-INTRO_BELLS_R = "r:20 F5:1 F5:1 F5:2 r:8"
-OUTRO_PROG = INTRO_PROG  # used by Region 10
-# Outro (review finding: the region stopped on a full texture): the harmony settles onto a D-flat pedal and the
-# last chord, G-flat maj7#11 over D-flat, lets Region 2's D-flat sub bass enter as a change of colour.
-EMBERS_OUT_PROG = "Dbmaj9:4 Gbmaj7#11/Bb:4 Dbmaj9/Ab:4 Gbmaj7#11/Db:4"
-# Deck the Halls' half cadence ("C5 Bb4 Ab4"): its last note, A-flat, is the tonic of Region 2.
-OUTRO_VIB = "r:5 Db5:1 C5:1 Bb4:1 Ab4:4 r:4"
+# ---------------------------------------------------------------------------------------------------------------------
+# Instruments (this region only)
 
+INSTRUMENTS.update({
+    # Glass: a soft triangle arpeggio voice with a slow attack, left.
+    "r01_glassL": inst("triangle", [6, 8, 10, 10]),
+    # Its right-hand partner: a wide square whose width drifts across chords (it never resets).
+    "r01_glassR": inst("pulse", [6, 8, 9, 10], pulse=pwm(0.42, 0.5, 150, reset=False)),
+    # The cantus: a hollow square that swells in, with a vibrato that waits a second and a half.
+    "r01_cantus": inst("pulse", [8, 4, 12, 11], pw=0.5, vibrato=vib(0.12, 4.2, 70, 90)),
+    # The bell that answers: ring-modulated triangle, an octave strike (its modulator plays silently).
+    "r01_bell": inst("triangle", [0, 11, 0, 11], table=ring("tri", up=12)),
+    "r01_mod": inst("triangle", [0, 0, 0, 0], table=[{"wave": "none"}]),
+    # A breathy inner voice: a noise breath into a triangle.
+    "r01_air": inst("triangle", [3, 7, 10, 8], table=breath("tri"), vibrato=vib(0.10, 5.0, 20, 30)),
+    # Low warm root: triangle through a closed low-pass on the bass channel.
+    "r01_low": inst("triangle", [10, 0, 14, 11], filt=fenv("500Hz", 2, "lowpass")),
+    # Hush: the SID 1 and SID 5 filters (which also colour the cantus's echoes) set by a low, dark pulse pedal.
+    "r01_hush": inst("pulse", [12, 0, 15, 12], pw=0.5, filt=fenv("420Hz", 6, "lowpass")),
+})
 
 
 def build():
-    global b
-    b = P.block("intro", 8)
-    arp_keys(b, INTRO_PROG, speeds=(3, 4))
-    b.fcurve("sid1", (0, -300), (8, -100)).fcurve("sid5", (0, -250), (6, 100), (8, 0)).fcurve("sid8", (2, -300), (8, 50))
-    pads(b, "r:8 " + " ".join(INTRO_PROG.split()[2:]))
-    b.line("bellL", INTRO_BELLS_L, human=1)
-    b.line("bellR", INTRO_BELLS_R, human=1)
-    b.line("percR", "r:16 " + "z:0.5 r:0.5 " * 16, human=1)
-    b.dyn(KEYS, (0, 6), (8, 8)).dyn(PADS, (2, 2), (8, 6)).dyn("percR", (4, 2), (8, 4))
+    # A, 8 bars: two shimmering shapes over a D-flat pedal; only the shapes move.
+    b = P.block("e-shapes", 8, fpb=FPB1)
+    b.line("bellL", arp_line(A_PROG, n=3, lo="F4", hi="F5", speed=3, inst="r01_glassL", key="gL"))
+    b.line("bellR", place(32, (8, arp_line(A_PROG.split(" ", 2)[2], n=3, lo="Ab4", hi="Ab5", speed=4,
+                                           shape="down", inst="r01_glassR", key="gR"))))
+    b.line("bass", place(32, (16, "Db2:16")), inst="r01_low")
+    b.dyn("bellL", (0, 5), (8, 8)).dyn("bellR", (2, 5), (8, 7)).dyn("bass", (4, 6), (8, 8))
 
-    b = P.block("jingle", 16)
-    arp_keys(b, JB_PROG, against=[JB])
-    b.fcurve("sid1", (0, -100), (8, 150), (16, 0)).fcurve("sid5", (0, -50), (6, 200), (12, 0), (16, 100))
-    b.fcurve("sid8", (0, -200), (12, 200), (16, 0))
-    pads(b, JB_PROG, against=[JB])
-    b.line("lead", octave(JB, -1), human=1)
-    b.line("bass", two_feel(JB_PROG))
-    # Shaker only in bars 9-14, one stroke per two beats (review: no sleigh-bell carpet under the whole block).
-    b.line("percR", "r:32 " + "r:1 z:0.5 r:0.5 " * 12 + "r:8", human=1)
-    b.line("bellR", "r:15 Ab5:0.5 Bb5:0.5 C6:16 r:32")
-    b.dyn("lead", (0, 9), (4, 11), (8, 9), (12, 12), (16, 9)).dyn(KEYS, (0, 7), (12, 9), (16, 8))
-    b.dyn("bass", (0, 9), (16, 10)).dyn("percR", (8, 3), (12, 4), (14, 3)).dyn(PADS, (0, 4), (12, 7), (16, 6))
+    # B, 16 bars: the cantus (centre, with its echoes left and right) over moving chords.
+    b = P.block("e-cantus", 16, fpb=FPB1)
+    b.line("lead", with_inst(CANTUS, "r01_cantus"))
+    av = sounding_per_chord(B_PROG, [parse_line(CANTUS)])
+    b.line("bellL", arp_line(B_PROG, n=3, lo="Ab4", hi="Ab5", speed=3, inst="r01_glassL", key="gL", avoid=av))
+    b.line("bellR", arp_line(B_PROG, n=3, lo="Bb4", hi="Bb5", speed=4, shape="down", inst="r01_glassR", key="gR", avoid=av))
+    b.line("bass", bass_line(B_PROG, 37), inst="r01_low")
+    b.line("keysL1", "Db2:32 Gb1:4 F1:4 Bb1:8 Ab1:16", inst="r01_hush")
+    b.line("keysR1", "r:4 Ab2:28 Db2:4 C2:4 Db2:24", inst="r01_hush")
+    b.dyn(["keysL1", "keysR1"], (0, 6), (16, 8))
+    b.dyn("lead", (0, 8), (8, 11), (12, 10), (16, 11)).dyn(["bellL", "bellR"], (0, 8), (16, 9)).dyn("bass", (0, 8), (16, 10))
+    b.fcurve("sid4", (0, 0), (16, 150))
 
-    b = P.block("deck", 16)
-    DECK_HI = octave(DECK, 1)
-    arp_keys(b, DECK_PROG, against=[DECK_HI], speeds=(2, 2))
-    sparkle(b, DECK_PROG, against=[DECK_HI])
-    ostinato(b, DECK_PROG)
-    b.fcurve("sid1", (0, 0), (8, 250), (16, 50)).fcurve("sid5", (0, 50), (12, 300), (16, 0)).fcurve("sid8", (0, -100), (12, 250), (16, 0))
-    pads(b, DECK_PROG, against=[DECK_HI])
-    b.line("wind", DECK_HI, human=1)
-    b.line("lead2", guide_line(DECK_PROG, "Db4", "Bb4", against=DECK_HI), human=1)
-    b.line("vib", "r:28 F5:1 F5:1 F5:2 r:28 Db6:1 C6:1 Ab5:2", human=1)  # Jingle Bells answers between phrases
-    b.line("bass", two_feel(DECK_PROG))
-    b.line("percL", "r:1 w:1 r:1 w:1 " * 16)
-    b.dyn("wind", (0, 9), (8, 10), (12, 12), (16, 9)).dyn("lead2", (0, 5), (12, 8), (16, 6)).dyn(KEYS, (0, 7), (12, 9), (16, 7))
-    b.dyn(["pluckL1", "pluckR2"], (0, 5), (12, 8), (16, 6)).dyn(["keysL3", "keysR3"], (0, 4), (12, 6), (16, 4))
-    b.dyn("percL", (0, 3), (12, 5), (16, 3)).dyn(PADS, (0, 4), (12, 8), (16, 5))
+    # C, 12 bars: the bell answers with the tune at its own speed (right), Deck's tail replies (left); the cantus
+    # holds the F, then the G-flat, as an inner pedal.
+    b = P.block("e-answer", 12, fpb=FPB1)
+    bell = place(48, (0, JB_HEAD), (24, JB_HEAD))
+    b.line("pluckR2", bell, inst="r01_bell")
+    b.line("vib", octave(bell, 1), inst="r01_mod")
+    air = place(48, (16, DECK_TAIL), (40, DECK_TAIL))
+    b.line("pluckL1", air, inst="r01_air")
+    held = "F4:14 Gb4:2 F4:8 F4:16 Eb4:8"
+    b.line("lead", held, inst="r01_cantus")
+    av = sounding_per_chord(C_PROG, [parse_line(bell), parse_line(air), parse_line(held)])
+    b.line("bellL", arp_line(C_PROG, n=3, lo="Ab4", hi="Ab5", speed=3, inst="r01_glassL", key="gL", avoid=av))
+    b.line("bellR", arp_line(C_PROG, n=3, lo="Bb4", hi="Bb5", speed=4, shape="down", inst="r01_glassR", key="gR", avoid=av))
+    b.line("bass", bass_line(C_PROG, 37), inst="r01_low")
+    b.line("keysL1", bass_line(C_PROG, 25), inst="r01_hush")
+    b.line("keysR1", "Db2:4 r:44", inst="r01_hush")
+    b.dyn(["keysL1", "keysR1"], (0, 8), (12, 6))
+    b.dyn("pluckR2", (0, 11), (12, 11)).dyn("pluckL1", (0, 9), (12, 10)).dyn("lead", (0, 8), (12, 7))
+    b.dyn(["bellL", "bellR"], (0, 8), (12, 7)).dyn("bass", (0, 10), (12, 9))
 
-    # Outro: the arpeggio thins and darkens, the pads stop, the bass sinks to D-flat 1, and a solo vibraphone
-    # closes with Deck the Halls' half cadence on A-flat. Two bars of near silence lead into Region 2.
-    b = P.block("embers-outro", 4)
-    arp_keys(b, EMBERS_OUT_PROG, speeds=(3, 4), against=[OUTRO_VIB])
-    b.line("vib", OUTRO_VIB, human=1)
-    b.line("bass", "Db2:4 Bb1:4 Ab1:4 Db1:3.75 r:0.25")
-    b.fcurve("sid1", (0, 0), (4, -250)).fcurve("sid5", (0, 0), (4, -250))
-    b.dyn(KEYS, (0, 6), (2, 4), (4, 2)).dyn("vib", (1, 8), (3, 6)).dyn("bass", (0, 9), (4, 7))
+    # D, 8 bars: everything thins; the shapes slow down (4 and 6 frames per step) and stop on E-flat 9sus4.
+    b = P.block("e-embers", 8, fpb=FPB1)
+    b.line("bellL", arp_line(D_PROG, n=3, lo="Ab4", hi="Ab5", speed=4, inst="r01_glassL", key="gL"))
+    b.line("bellR", place(32, (0, arp_line(" ".join(D_PROG.split()[:5]), n=3, lo="Bb4", hi="Bb5", speed=6,
+                                           shape="down", inst="r01_glassR", key="gR"))))
+    b.line("lead", place(32, (0, "Ab4:8 F4:8"), (24, "Eb4:6")), inst="r01_cantus")
+    b.line("bass", bass_line(D_PROG, 37), inst="r01_low")
+    b.dyn("bellL", (0, 8), (8, 5)).dyn("bellR", (0, 7), (5, 4)).dyn("lead", (0, 8), (8, 6)).dyn("bass", (0, 9), (8, 7))

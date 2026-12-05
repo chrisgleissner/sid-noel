@@ -1,273 +1,219 @@
-"""Region 9: Faithful (A-flat). O Come, All Ye Faithful (4/4), orchestral, and Away in a Manger (Kirkpatrick, 3/4)
-as chamber music. Enters from Region 8's Eb13, ends quietly on Ab13sus4 into Region 10's Silent Night in D-flat.
+"""Region 9: Faithful. A cathedral organ hymn, then a lullaby duet, A-flat, 75 BPM (40 frames per beat): broad 4/4,
+then 3/4.
 
-Form: tolling bells and a horn call - the Adeste verse for flute, horn, cello and two string choirs (left, right),
-stopping on the dominant - Away in a Manger as a duo (vibraphone, one guitar, plucked bass) - again as a canon of
-voice and flute with celesta and strings - a four-part fugato on the Adeste head - "O come let us adore him" as a
-terrace that ends in a four-part chorale with all ten SIDs - outro and pivot. See NOTES-r09.md."""
+The organ is built from SID voices the way a real organ is built from ranks of pipes. The pedal has a 32-foot rank
+(a pure triangle two octaves below the written bass, down to A-flat 0, about 26 Hz) and a 16-foot rank (a square
+through a closed low-pass on SID 4). The manual has an 8-foot diapason (three square voices through SID 8's warm
+low-pass, doubled with a slight detune on the socket SID 9), a 4-foot octave rank on SIDs 1 and 5, and a mixture:
+the chord with its octave and twelfth played as a one-frame arpeggio, which the ear hears as one bright timbre.
+
+The congregation answers the organ: a left choir (SIDs 2 and 3, square voices) and a right choir (SIDs 6 and 7,
+sawtooth voices), each with soprano, alto and tenor. The organ gives out the first line of Adeste Fideles; the left
+choir sings the second; the right choir sings the third with the left choir entering two beats behind it, an
+octave lower (a canon). In the refrain the three "O come, let us adore Him" grow by harmony, not volume: the
+first on the tonic, the second on F minor, the third falls onto F-flat major (the flat sixth; the moment to look
+up) and climbs through G-flat back to A-flat, with both choirs together and their sopranos and altos crossing.
+The second verse adds a reed descant. Then Away in a Manger as a lullaby duet: one lead with a vibrato that
+starts late, two soft dyad voices, a 16-foot pedal; a D natural (Lydian) once. The region ends on A-flat 7, the
+dominant of Region 10's D-flat. See NOTES-r09.md."""
 from kit import *  # noqa: F401,F403
-from kit import F, P, KEYS, PADS, st, to_abs, from_abs, parse_line, octave, transpose, split_at  # noqa: F401
-from kit import bass_of  # noqa: F401
+from kit import F, P, INSTRUMENTS, place, octave, with_inst, delayed, split_at, inner_voices, held_arp  # noqa: F401
+from instruments import inst, pwm, fenv, vib, breath
 
-from r08_gloria import interlock, later, pslice, fresh, pads_i, ring, _Capture  # noqa: F401  (also defines r08_flute)
+FPB9 = 40
 
+# ---------------------------------------------------------------------------------------------------------------------
 # Material: public-domain carols in A-flat, quarter note = 1 beat.
 
-# O Come, All Ye Faithful (Adeste Fideles, J. F. Wade), from G up a semitone. Bar 0 holds the pickup.
+# O Come, All Ye Faithful (Adeste Fideles, J. F. Wade). Bar 0 holds the pickup.
 ADESTE = ("r:3 Ab4:1 "
-          "Ab4:2 Eb4:1 Ab4:1 Bb4:2 Eb4:2 C5:1 Bb4:1 C5:1 Db5:1 C5:2 Bb4:1 Ab4:1 "      # O come all ye faithful
-          "Ab4:2 G4:1 F4:1 G4:1 Ab4:1 Bb4:1 C5:1 G4:2 F4:1.5 Eb4:0.5 Eb4:4 "             # joyful and triumphant
-          "Eb5:2 Db5:1 C5:1 Db5:2 C5:2 Bb4:1 C5:1 Ab4:1 Bb4:1 G4:2 Eb4:1 Ab4:1 "         # come and behold him
-          "Ab4:1 G4:1 Ab4:1 Bb4:1 Ab4:2 Eb4:1 C5:1 C5:1 Bb4:1 C5:1 Db5:1 C5:2 Bb4:1 C5:1 "  # O come let us adore him x2
-          "Db5:1 C5:1 Bb4:1 Ab4:1 G4:2 Ab4:1 Db5:1 C5:2 Bb4:1.5 Ab4:0.5 Ab4:4")         # O come let us adore him, Christ the Lord
-A_VERSE, _rest = split_at(ADESTE, 36)       # bars 0-8: up to "triumphant"
-A_BEHOLD, A_REFRAIN = split_at(_rest, 16)   # bars 9-12: "come and behold him"; then the refrain (32 beats)
-A_REF1, A_REF2 = split_at(A_REFRAIN, 16)    # two "adore him" lines; the third with "Christ the Lord"
-A_REF3 = " ".join(A_REF2.split()[:-1])      # the third line without its final long note (12 beats)
+          "Ab4:2 Eb4:1 Ab4:1 Bb4:2 Eb4:2 C5:1 Bb4:1 C5:1 Db5:1 C5:2 Bb4:1 Ab4:1 "
+          "Ab4:2 G4:1 F4:1 G4:1 Ab4:1 Bb4:1 C5:1 G4:2 F4:1.5 Eb4:0.5 Eb4:4 "
+          "Eb5:2 Db5:1 C5:1 Db5:2 C5:2 Bb4:1 C5:1 Ab4:1 Bb4:1 G4:2 Eb4:1 Ab4:1 "
+          "Ab4:1 G4:1 Ab4:1 Bb4:1 Ab4:2 Eb4:1 C5:1 C5:1 Bb4:1 C5:1 Db5:1 C5:2 Bb4:1 C5:1 "
+          "Db5:1 C5:1 Bb4:1 Ab4:1 G4:2 Ab4:1 Db5:1 C5:2 Bb4:1.5 Ab4:0.5 Ab4:4")
+A_VERSE, _rest = split_at(ADESTE, 36)       # pickup bar and bars 1-8: up to "triumphant"
+A_BEHOLD, A_REFRAIN = split_at(_rest, 16)   # "come and behold him"; then the refrain (32 beats)
+L1, L2 = split_at(A_VERSE, 20)               # organ line (with the pickup bar) and "joyful and triumphant"
 
-# The verse as it is set here: the tune an octave up (flute), a counter-melody for the horn, a cello bass, and
-# functional harmony with secondary dominants (C7/E to F minor, B-flat 7 to E-flat, twice).
-VERSE_TUNE = octave(A_VERSE + " " + " ".join(A_BEHOLD.split()[:-2]), 1) + " r:2"      # 52 beats, ends on the dominant
-VERSE_HORN = ("r:4 C4:1 Db4:0.5 Eb4:0.5 C4:1 Eb4:1 G4:1 F4:1 Eb4:1 Db4:1 C4:1 Eb4:1 Eb4:1 F4:1 Eb4:1 C4:1 Db4:1 C4:1 "
-              "C4:1 Bb3:0.5 Ab3:0.5 Bb3:1 Ab3:1 Eb4:1 C4:1 Bb3:1 Ab3:1 Eb4:2 D4:1.5 Eb4:0.5 G4:1 F4:0.5 Eb4:0.5 Db4:2 "
-              "C4:2 Bb3:1 Ab3:1 F4:1 Eb4:0.5 Db4:0.5 Eb4:1 Ab4:1 Eb4:1 Eb4:1 F4:1 F4:1 Eb4:2 Db4:2")
-VERSE_BASS = ("Ab2:4 Ab2:4 Eb2:4 Ab2:1 Bb2:1 Ab2:1 Db3:1 Ab2:2 Eb2:1 Ab2:1 "
-              "F2:2 E2:1 F2:1 Bb2:1 Ab2:1 G2:1 F2:1 Bb2:4 Eb2:2 G2:2 "
-              "Ab2:2 G2:1 Ab2:1 Bb2:2 C3:2 Ab2:2 F2:1 D2:1 Eb2:4")
-VERSE_PROG = ("Abadd9:4 Abadd9:4 Eb9:4 Abadd9:3 Db69:1 Abadd9:2 Eb7:1 Abadd9:1 "
-              "Fm7:2 C7:1 Fm7:1 r:4 Eb69:2 Bb7:2 Ebadd9:2 Eb7:2 "
-              "Abadd9:2 Eb7:1 Abadd9:1 Bbm7:2 Abadd9:2 Abadd9:2 Fm7:1 Bb7:1 Ebadd9:2 Eb7:2")
-VERSE_SIDES = "LLRBBBBB" "LLL-RRBB" "LLLRRBBBBB"    # which string choir plays each chord: Left, Right, Both
-
-# Away in a Manger (W. J. Kirkpatrick, "Cradle Song", 1895), from F up a minor third, 3/4. Bar 0 holds the pickup;
-# the last note is held for the whole final bar.
+# Away in a Manger (W. J. Kirkpatrick, "Cradle Song", 1895), A-flat, 3/4. Bar 0 holds the pickup.
 MANGER = ("r:2 Eb4:1 "
           "Ab4:1 Ab4:1 Bb4:0.5 C5:0.5 Ab4:1 Ab4:1 C5:0.5 Db5:0.5 Eb5:1 Eb5:1 F5:1 Db5:2 Bb4:0.5 C5:0.5 "
           "Db5:1 Db5:1 Eb5:1 C5:1 C5:1 Ab4:0.5 C5:0.5 Bb4:1 F4:1 Ab4:1 G4:2 Eb4:1 "
           "Ab4:1 Ab4:1 Bb4:0.5 C5:0.5 Ab4:1 Ab4:1 C5:0.5 Db5:0.5 Eb5:1 Eb5:1 F5:1 Db5:2 Bb4:0.5 C5:0.5 "
-          "Db5:1 Db5:1 Eb5:1 C5:1 C5:1 Ab4:0.5 C5:0.5 Bb4:1 F4:1 G4:1 Ab4:3")
-M_PHRASE = "Eb4:1 Ab4:1 Ab4:1 Bb4:0.5 C5:0.5 Ab4:1 Ab4:1 C5:0.5 Db5:0.5 Eb5:1 Eb5:1 F5:1 Db5:2 Bb4:0.5 C5:0.5"  # 13 beats
-M_LAST = "Db5:1 Db5:1 Eb5:1 C5:1 C5:1 Ab4:0.5 C5:0.5 Bb4:1 F4:1 G4:1 Ab4:3"     # "the little Lord Jesus asleep on the hay"
-# First verse: plain chamber harmony, with one secondary dominant (B-flat 7) and a 4-2 chord (Eb7/Db to Ab/C).
-MANGER_DUO = ("Abadd9:3 Bbm7:3 Eb7:3 "
-              "Abadd9:3 Abadd9:3 Abadd9/C:3 Db69:3 Eb7/Db:3 Abadd9/C:3 Bb7:3 Eb7:3 "
-              "Abadd9:3 Fm7:3 Abadd9/Eb:3 Db69:3 Eb7/Db:3 Abadd9/C:3 Bbm7:2 Eb7:1 Abadd9:3")       # 2 bars of vamp + 17
-# Second verse: modal mixture (G-flat, the flat seventh degree), a deceptive ending, then a 4-bar codetta.
-MANGER_PROG2 = ("Bbm9/Eb:3 "
-                "Fm9:3 Dbmaj9:3 Bbm9:1.5 Eb9sus4:1.5 Gbmaj9#11:3 Db69/F:3 Fm9:3 Bbm9:1.5 Eb9sus4:1.5 Eb13:3 "
-                "Dbmaj9/Ab:3 Dbmaj9:3 Gbmaj9#11:3 Eb13sus4:3 Gbmaj9:3 Fm9:3 Bbm9:1.5 Eb13:1.5 Fm9:3 "
-                "Db69:3 Abadd9/C:3 Bbm7:2 Eb7:1 Abadd9:3")                                           # 17 + 4 bars
+          "Db5:1 Db5:1 Eb5:1 C5:1 C5:1 Ab4:0.5 C5:0.5 Bb4:1 F4:1 G4:1 Ab4:3")          # 51 beats
 
-# Fugato on the Adeste head (subject: "O come, all ye faithful"; tonal answer on the dominant; the countersubject
-# rises through a tetrachord like "joyful and triumphant"). Entries: cello, horn, reed, lead; then a stretto of
-# lead and cello two beats apart. 10 bars.
-FUGA_BASS = ("Ab2:2 Eb2:1 Ab2:1 Bb2:2 Eb2:2 "
-             "C3:1 Db3:0.5 Eb3:0.5 F3:1 Eb3:0.5 Db3:0.5 Db3:1 C3:0.5 Bb2:0.5 G2:1 Ab2:0.5 Bb2:0.5 "
-             "Ab2:2 C3:2 G2:2 Eb2:2 Ab2:2 F2:2 Db2:2 Eb2:2 r:2 Ab2:2 Eb2:1 Ab2:1 Bb2:2")
-FUGA_TENOR = ("r:8 Eb4:2 Ab3:1 Eb4:1 F4:2 Bb3:2 "
-              "C4:1 Db4:0.5 Eb4:0.5 C4:1 Eb4:0.5 C4:0.5 Bb3:1.5 G3:0.5 G3:1 Ab3:0.5 Bb3:0.5 "
-              "C4:2 Ab3:2 Ab3:2 Eb4:2 Eb4:2 Eb4:1 F4:1 G4:1 Ab4:1 F4:2")
-FUGA_ALTO = ("r:16 Ab4:2 Eb4:1 Ab4:1 Bb4:2 Eb4:2 "
-             "C5:1 Db5:0.5 Eb5:0.5 F5:1 Eb5:0.5 Db5:0.5 Db5:1 C5:0.5 Bb4:0.5 G4:1 Ab4:0.5 Bb4:0.5 "
-             "C5:1 Bb4:1 C5:1 Db5:1 C5:2 Bb4:2")
-FUGA_SOP = "r:24 Eb6:2 Ab5:1 Eb6:1 F6:2 Bb5:2 Ab5:2 Eb5:1 Ab5:1 Bb5:2 Eb5:2"
+PRELUDE = "Abadd9:8 Db69/Ab:8 Eb9sus4/Ab:8 Abadd9:8"
+VERSE = ("Abadd9:4 Ab:2 Db/Ab:2 Eb:4 Ab/C:2 Db:2 Ab/Eb:2 Eb7:2 Fm:2 C7/E:2 Eb/G:2 Ab:2 Eb/Bb:2 Bb7:2 Eb:4 "
+         "Ab/Eb:2 Eb7:2 Db:2 Ab/C:2 Bbm7:2 Fm7:2 Eb:2 Eb7:2")
+VERSE2 = ("Ab:4 Fm7:2 Db/Ab:2 Eb/G:4 Ab/C:2 Dbmaj7:2 Ab/Eb:2 Eb7:2 Fm:2 Db/F:2 Eb/G:2 Fm7/Ab:2 Eb/Bb:2 Bb7:2 "
+          "Eb:4 Cm7/Eb:2 Eb7:2 Bbm7/Db:2 Ab/C:2 Bbm7:2 Fm7:2 Eb:2 Eb7:2")
+# The three "adore Him": on the tonic, on F minor, and falling onto F-flat (bVI), then G-flat (bVII) to A-flat.
+REFRAIN = ("Ab:2 Db/Ab:1 Ab:1 Ab:2 Eb/G:1 Ab/C:1 "
+           "Fm:1 Bbm7:1 Fm:1 Dbmaj7:1 Fm/C:2 Eb/G:1 Fm/Ab:1 "
+           "Dbmaj7:1 Ab/C:1 Bbm7:1 Fm7/Ab:1 Eb:2 Fb:2 "
+           "Gbmaj7#11:2 Gb6:1.5 Ab:4.5")
+INTERLUDE = "Ab:4 Fb:4 Gbadd9:4 Ab:4 Db69:4 Eb7sus4:4"
+LULL = ("Abadd9:3 Abadd9:3 Bbm7:3 Eb7:3 Abadd9:3 Abadd9/C:3 Db69:3 Eb7/Db:3 Abadd9/C:3 Bb7:3 Eb7:3 "
+        "Abadd9:3 Fm7:3 Abadd9/Eb:3 Db69:3 Eb7/Db:3 Abadd9/C:3 Bbm7:2 Eb7:1 Abadd9:3")
+LULL2 = ("Bbm9/Eb:3 Fm9:3 Dbmaj9:3 Bbm9:1.5 Eb9sus4:1.5 Gbmaj9#11:3 Db69/F:3 Fm9:3 Bbm9:1.5 Eb9sus4:1.5 Eb13:3 "
+         "Dbmaj9/Ab:3 Dbmaj9:3 Gbmaj9#11:3 Eb13sus4:3 Gbmaj9:3 Fm9:3 Bbm9:1.5 Eb13:1.5 Fm9:3 Db69:3")
 
-# "O come let us adore him" as a terrace (13 bars with the pickup bar): reed and cello; reed, horn and strings; a
-# four-part chorale (lead, reed, horn, cello) that ends deceptively on F minor; the last line again with everyone,
-# through a minor subdominant (Dbm/Fb) and a 4-3 suspension over the dominant.
-CH_TUNE = "r:2 Eb4:1 Ab4:1 " + A_REF1 + " " + A_REF3 + " Ab4:2 Bb4:1 C5:1 " + A_REF3 + " Ab4:4"        # 52 beats
-CH_SOP = "r:20 " + octave(A_REF3 + " Ab4:2 Bb4:1 C5:1 " + A_REF3 + " Ab4:4", 1)
-CH_ALTO = ("Ab4:1 Ab4:1 F4:1 Eb4:1 Eb4:2 C4:1 F4:1 Eb4:2 Db4:2 C4:2 Eb4:1 Eb4:1 "
-           "F4:1 Eb4:1 Db4:1 Eb4:1 Eb4:2 Db4:1 Db4:1 Eb4:2 Db4:2 C4:4")                                  # from beat 20
-CH_TENOR = ("Ab3:1 Bb3:1 Ab3:1 F3:1 Ab3:2 Eb4:1 Eb4:1 "                                                 # from beat 12
-            "Db4:1 Eb4:1 Db4:1 Ab3:1 Bb3:2 Ab3:1 F3:1 Ab3:2 G3:1.5 Ab3:0.5 Ab3:2 G3:1 Ab3:1 "
-            "Ab3:1 Ab3:1 F3:1 C4:1 C4:2 Ab3:1 Ab3:1 Ab3:3 G3:0.5 Ab3:0.5 Ab3:4")
-CH_BASS = ("Eb2:4 Ab2:1 Eb2:1 Ab2:1 Eb2:1 Ab2:2 C3:2 Ab2:3 Db3:1 Ab2:2 G2:1 Ab2:1 "
-           "F2:1 Ab2:1 Bb2:1 C3:1 Eb3:2 F3:1 Bb2:1 Eb3:2 Eb2:2 F2:2 Eb2:1 Ab2:1 "
-           "Db3:1 Ab2:1 Bb2:1 C3:1 C3:2 F2:1 E2:1 Eb2:4 Ab2:4")
-CH_DESCANT = "r:36 Ab6:4 Eb6:2 Ab6:2 Eb6:8"     # SID 10 only: a descant that exists with the socket SIDs
+# ---------------------------------------------------------------------------------------------------------------------
+# Instruments (this region only)
 
-TOLL_PROG = "r:8 Eb9sus4:8 Eb7:8"
-OUTRO_PROG = "Ab69:4 Db69/Ab:4 Bbm9:4 Eb13:4 Abmaj9:4 Dbmaj9:4 Gbmaj9/Ab:4 Ab13sus4:4"   # Ab13sus4 = V of D-flat
+INSTRUMENTS.update({
+    # Pedal 16' (SID 4 channel 1): a square through a closed low-pass; pedal 32' (channel 2): a pure triangle.
+    "r09_ped16": inst("pulse", [5, 0, 15, 9], pw=0.5, filt=fenv("230Hz", 4, "lowpass")),
+    "r09_ped32": inst("triangle", [6, 0, 15, 9]),
+    # Diapason 8' (SID 8, three voices, warm low-pass); octave 4' (SIDs 1 and 5); a mixture (one-frame arpeggio).
+    "r09_diapason": inst("pulse", [4, 0, 15, 8], pw=0.5, filt=fenv("1100Hz", 2, "lowpass")),
+    "r09_octave": inst("triangle", [4, 0, 15, 8], filt=fenv("3200Hz", 1, "lowpass")),
+    "r09_mixture": inst("pulse", [4, 0, 15, 8], pw=0.25),
+    # Reed (SID 6 channel 3): a trumpet stop, sawtooth through a resonant low-pass.
+    "r09_reed": inst("sawtooth", [3, 6, 13, 7], filt=fenv("1500Hz", 9, "lowpass")),
+    # The congregation: left square voices, right sawtooth voices, each with a breath and a slow vibrato.
+    "r09_congL": inst("pulse", [5, 6, 12, 8], pulse=pwm(0.36, 0.5, 120, start=0.42), table=breath("pulse", "+36"),
+                      vibrato=vib(0.12, 5.0, 25, 30)),
+    "r09_congR": inst("sawtooth", [6, 6, 11, 8], table=breath("saw", "+36"), vibrato=vib(0.12, 4.6, 28, 30)),
+    # Lullaby: the lead (a soft square, vibrato after a second), the dyads (SIDs 1 and 5), a gentle pedal.
+    "r09_cradle": inst("pulse", [5, 7, 11, 9], pulse=pwm(0.4, 0.5, 200, start=0.45), vibrato=vib(0.14, 4.8, 50, 40)),
+    "r09_dyad": inst("pulse", [4, 8, 9, 8], pulse=pwm(0.3, 0.45, 160, reset=False), filt=fenv("1300Hz", 4, "lowpass")),
+    "r09_softped": inst("triangle", [5, 0, 13, 9]),
+})
 
-# Region-local instruments.
-# Cello: a sawtooth through the bass SID's low-pass, bowed (it carries the fugue subject and the chorale bass).
-INSTRUMENTS["r09_cello"] = {
-    "waveform": "sawtooth", "adsr": [3, 8, 11, 7],
-    "vibrato": {"depth": 0.08, "rate": 5, "delay": 24, "fade": 30},
-    "filtertable": [{"cutoff": "800Hz", "resonance": 3, "type": "lowpass"}],
-}
-# Pizzicato bass with a hard restart, for the duo.
-INSTRUMENTS["r09_pizz"] = {
-    "waveform": "triangle", "adsr": [0, 7, 2, 5], "pulse_width": 0.45, "hard_restart": {"frames": 2, "test": True},
-    "wavetable": [{"wave": "pulse", "frames": 1}, {"wave": "tri"}],
-    "filtertable": [{"cutoff": "1600Hz", "resonance": 2, "type": "lowpass"}],
-}
-# Church bell: a triangle ring-modulated by its neighbour voice a major tenth above (inharmonic partials).
-INSTRUMENTS["r09_toll"] = {"waveform": "triangle", "ring": True, "adsr": [0, 11, 2, 11]}
-# Celesta: the first three frames alternate between the octave and the note, then a triangle rings on.
-INSTRUMENTS["r09_celesta"] = {
-    "waveform": "triangle", "adsr": [0, 9, 2, 9],
-    "wavetable": [{"note": "+12", "frames": 1}, {"note": "+0", "frames": 1}, {"note": "+12", "frames": 1}, {"note": "+0"}],
-}
-INSTRUMENTS["r09_deep"] = {
-    "waveform": "triangle", "adsr": [5, 0, 15, 10], "hard_restart": {"frames": 2, "test": True},
-    "filtertable": [{"cutoff": "1200Hz", "resonance": 2, "type": "lowpass"}],
-}
+CHOIR = {"L": ("pluckL1", "bellL", "pluckL2", "r09_congL"), "R": ("pluckR1", "bellR", "pluckR2", "r09_congR")}
 
 
-def choirs(b, prog, sides, lo="C4", hi="Eb5", inst="strings", key="choirs"):
-    """Two string choirs: SID 1 on the left (keysL1, keysL3) and SID 5 on the right (keysR1, keysR3). Each chord
-    of prog goes to the left choir (L), the right choir (R), both (B) or neither (-); a rest in prog is silent."""
-    v = voice_progression(progression(prog), 4, midi(lo), midi(hi), start=st.get(key))
-    st[key] = [x for x in v if x[2] is not None][-1][2]
-    lines = {r: [] for r in ("keysL1", "keysR1", "keysL3", "keysR3")}
-    for (sym, beats, notes), side in zip(v, sides):
-        for k, r in enumerate(lines):
-            mine = notes is not None and side in ("B", "LR"[k % 2])
-            lines[r].append((name(notes[k]), beats) if mine else ("r", beats))
-    for r, ev in lines.items():
-        b.line(r, ev, inst=inst)
+def organ(b, prog, total, ped=True, mixture=True, against=()):
+    """The organ: pedal 16' and 32', the diapason (three voices), the octave rank and the mixture."""
+    if ped:
+        b.line("bass", bass_line(prog, 32, inst="r09_ped16"))
+        b.line("kick", bass_line(prog, 20, inst="r09_ped32"))
+    av = sounding_per_chord(prog, [parse_line(a) for a in against]) if against else None
+    v = voiced(prog, 3, "Eb3", "Eb4", key="manual", avoid=av)
+    for j, role in enumerate(("padL1", "padL2", "padL3")):
+        b.line(role, " ".join(f"r:{d}" if nts is None else f"{name(nts[j])}@r09_diapason:{d}" for s, d, nts in v))
+    b.line("keysL1", " ".join(f"r:{d}" if nts is None else f"{name(nts[0] + 12)}@r09_octave:{d}" for s, d, nts in v))
+    b.line("keysR1", " ".join(f"r:{d}" if nts is None else f"{name(nts[2] + 12)}@r09_octave:{d}" for s, d, nts in v))
+    if mixture:
+        b.line("keysL3", " ".join(f"r:{d}" if nts is None else
+                                  held_arp([name(n) for n in (nts[0] + 24, nts[2] + 24, nts[0] + 31)], d, speed=1, inst="r09_mixture")
+                                  for s, d, nts in v))
 
 
-def waltz(b, prog, role, lo, hi, order=(0, 1, 2), on=(0, 1, 2), inst=None, key="waltz"):
-    """A hand-played 3/4 accompaniment for one voice: on each beat the chord tone order[beat] of a three-note
-    voicing (low note on 1, upper tones on 2 and 3); beats not in `on` rest."""
-    items = progression(prog)
-    v = voice_progression(items, 3, midi(lo), midi(hi), start=st.get(key))
-    st[key] = [x for x in v if x[2] is not None][-1][2]
-    ev, pos, total = [], F(0), sum(d for _, d in items)
-    spans, t = [], F(0)
-    for sym, beats, notes in v:
-        spans.append((t, t + beats, notes)); t += beats
-    while pos < total:
-        notes = next(n for a, e, n in spans if a <= pos < e)
-        k = int(pos) % 3
-        ev.append((name(notes[order[k]]), F(1)) if notes is not None and k in on else ("r", F(1)))
-        pos += 1
-    b.line(role, ev, inst=inst)
+def choir(b, side, tune, prog, total, at=0, key=None, low=None):
+    """One choir (soprano, alto, tenor) singing `tune` (placed at `at`) in four-part harmony with the pedal."""
+    s_role, a_role, t_role, ins = CHOIR[side]
+    alto, tenor = inner_voices(prog, 2, "Eb3", "Db5", against=[tune] + ([low] if low else []), key=key or side)
+    b.line(s_role, with_inst(place(total, (at, tune)), ins))
+    b.line(a_role, with_inst(place(total, (at, alto)), ins))
+    b.line(t_role, with_inst(place(total, (at, tenor)), ins))
 
 
-def downbeats(prog, lo=32):
-    """A plucked bass: the chord's bass note on the first beat of every 3/4 bar."""
-    spans, t = [], F(0)
-    for sym, beats in progression(prog):
-        spans.append((t, t + beats, sym)); t += beats
-    out = []
-    for bar in range(int(t // 3)):
-        sym = next(s for a, e, s in spans if a <= bar * 3 < e)
-        out += [(name(bass_of(sym, lo)), F(1)), ("r", F(2))]
-    return out
-
-
-def windows(line, spans):
-    """Only the parts of a line inside the given (start, end) beat spans; the rest is silent."""
-    notes, total = to_abs(parse_line(line))
-    out = []
-    for a, e in spans:
-        out += [(max(s, F(a)), min(s + d, F(e)) - max(s, F(a)), t) for s, d, t in notes if s < e and s + d > a]
-    return from_abs(out, total)
+def _range(prog, a, e):
+    out, pos = [], F(0)
+    for t in prog.split():
+        d = F(t.rsplit(":", 1)[1])
+        if a <= pos < e:
+            out.append(t)
+        pos += d
+    return " ".join(out)
 
 
 def build():
-    global b
-    fresh()
-    CE, FL = "r09_cello", "r08_flute"
+    # Prelude, 8 bars: the pedal enters alone at 32 feet, then 16; the manual and the mixture build the chord.
+    b = P.block("f-prelude", 8, seg=2, fpb=FPB9)
+    b.line("kick", "Ab0:32", inst="r09_ped32")
+    b.line("bass", "r:8 Ab1:24", inst="r09_ped16")
+    organ(b, PRELUDE, 32, ped=False)
+    b.dyn("kick", (0, 8), (4, 12), (8, 12)).dyn("bass", (2, 9), (8, 12)).dyn(["padL1", "padL2", "padL3"], (0, 5), (8, 9))
+    b.dyn(["keysL1", "keysR1"], (2, 6), (8, 10)).dyn("keysL3", (4, 4), (8, 8))
+    b.fcurve("sid4", (0, -100), (8, 0)).fcurve("sid8", (0, -200), (8, 0))
 
-    # Tolling bells (ring modulation, left and right) over the dominant that Region 8 left; a distant horn calls
-    # the fugue answer; the two string choirs swell in one after the other.
-    b = P.block("r09-toll", 6)
-    tl, tr = "Eb4:6 r:6 Eb4:6 r:6", "r:6 Bb3:6 r:6 Bb3:6"
-    ring(b, "bellL", tl, "r09_toll", semis=16)
-    ring(b, "bellR", tr, "r09_toll", semis=16)
-    b.line("bass", "r:2 Eb2:22", inst="r09_deep")
-    b.line("brass", "r:12 Eb4:2 Bb3:1 Eb4:1 F4:2 Bb3:2 r:4", human=1)
-    choirs(b, TOLL_PROG, "-LR")
-    b.fcurve("sid1", (2, -100), (6, 100)).fcurve("sid5", (2, -150), (6, 100))
-    b.dyn(["bellL", "bellR"], (0, 12), (6, 9)).dyn("bass", (0, 6), (6, 8)).dyn("brass", (3, 6), (5, 8), (6, 6))
-    b.dyn(KEYS, (2, 3), (6, 7))
+    for k, (prog, name_) in enumerate(((VERSE, "f-verse1"), (VERSE2, "f-verse2"))):
+        # Verse, 13 bars: organ line 1; the left choir answers with line 2; the right choir sings line 3, the
+        # left choir in canon two beats later an octave down. Verse 2 adds the reed descant.
+        b = P.block(name_, 13, seg=2, fpb=FPB9)
+        right = place(52, (36, A_BEHOLD))
+        canon = cut(delayed(octave(right, -1), 2, 0, 52), 46) + " r:6"     # "come and behold him" only
+        organ(b, prog, 52, against=[A_VERSE + " " + A_BEHOLD, canon])
+        b.line("lead", with_inst(L1 + " r:32", "r09_diapason"))
+        low = bass_line(prog, 32)
+        choir(b, "L", L2, _range(prog, 20, 36), 52, at=20, key=f"vL{k}", low=_range(low, 20, 36))
+        right = place(52, (36, A_BEHOLD))
+        b.line("pluckR1", with_inst(right, "r09_congR"))
+        alto, tenor = inner_voices(_range(prog, 36, 52), 2, "Eb3", "Db5", against=[A_BEHOLD], key=f"vR{k}")
+        b.line("bellR", with_inst(place(52, (36, alto)), "r09_congR"))
+        b.line("pluckR2", with_inst(place(52, (36, tenor)), "r09_congR"))
+        b.line("wind", with_inst(canon, "r09_congL"))    # the left choir's canon
+        if k == 1:
+            desc = counter_line(prog, "Eb5", "Eb6", against=[L1, L2, A_BEHOLD], inst="r09_reed",
+                                rhythm=[[4], [2], [2], [4], [2], [2], [2], [2], [2], [2], [2], [2], [2], [2], [4]])
+            b.line("brass", desc)
+            b.dyn("brass", (0, 9), (13, 11))
+        b.dyn(["padL1", "padL2", "padL3"], (0, 9), (13, 9)).dyn(["keysL1", "keysR1"], (0, 9), (13, 9))
+        b.dyn("keysL3", (0, 7), (13, 8)).dyn("lead", (0, 11), (5, 10))
+        b.dyn(["pluckL1", "bellL", "pluckL2"], (0, 10), (13, 11)).dyn(["pluckR1", "bellR", "pluckR2"], (8, 10), (13, 11))
+        b.dyn("bass", (0, 12), (13, 12)).dyn("kick", (0, 11), (13, 12))
 
-    # O come, all ye faithful: the tune on the flute in octave 5-6, a horn counter-melody, a cello bass, and two
-    # string choirs that answer each other left and right. It stops on the dominant ("come and behold him").
-    b = P.block("r09-adeste", 13)
-    b.line("wind", VERSE_TUNE, inst=FL, human=1)
-    b.line("brass", VERSE_HORN, human=1)
-    b.line("bass", VERSE_BASS, inst=CE)
-    choirs(b, VERSE_PROG, VERSE_SIDES)
-    pads_i(b, "r:28 " + pslice(VERSE_PROG, 28), inst="strings", lo="Ab3", hi="Ab4", against=[VERSE_TUNE, VERSE_HORN])
-    b.fcurve("sid1", (0, 0), (4, 150), (8, 100), (13, 0)).fcurve("sid5", (0, 0), (4, 100), (8, 200), (13, 0))
-    b.fcurve("sid8", (7, -100), (9, 100), (13, -100))
-    b.dyn("wind", (0, 8), (2, 10), (4, 9), (6, 10), (8, 9), (10, 11), (13, 8)).dyn("brass", (1, 6), (5, 8), (8, 7), (11, 8), (13, 6))
-    b.dyn("bass", (0, 7), (5, 8), (8, 9), (13, 7)).dyn(KEYS, (0, 7))
-    b.dyn(PADS, (0, 5), (12, 5), (13, 4))   # legato strings: never louder inside a phrase (see NOTES)
+        # Refrain, 8 bars: adore I (left), adore II (right, entering over the left's last note), adore III (both,
+        # crossing), Christ the Lord (everyone).
+        b = P.block(f"f-adore{k + 1}", 8, seg=2, fpb=FPB9)
+        organ(b, REFRAIN, 32, against=[A_REFRAIN])
+        r1, rest = split_at(A_REFRAIN, 8)
+        r2, rest = split_at(rest, 8)
+        r3 = rest
+        lowr = bass_line(REFRAIN, 32)
+        alto, tenor = inner_voices(REFRAIN, 2, "Eb3", "Db5", against=[A_REFRAIN, lowr], key=f"adore{k}")
+        A, T_ = (lambda a, e: _range_line(alto, a, e)), (lambda a, e: _range_line(tenor, a, e))
+        # adore I: the left choir; adore II: the right choir; adore III and Christ the Lord: both, the left
+        # soprano and alto crossing (the left alto takes the tune, the left soprano the alto line)
+        b.line("pluckL1", with_inst(place(32, (0, r1), (16, A(16, 32))), "r09_congL"))
+        b.line("bellL", with_inst(place(32, (0, A(0, 8)), (16, r3)), "r09_congL"))
+        b.line("pluckL2", with_inst(place(32, (0, T_(0, 8)), (16, T_(16, 32))), "r09_congL"))
+        b.line("pluckR1", with_inst(place(32, (8, r2 + " " + r3)), "r09_congR"))
+        b.line("bellR", with_inst(place(32, (8, A(8, 32))), "r09_congR"))
+        b.line("pluckR2", with_inst(place(32, (8, T_(8, 32))), "r09_congR"))
+        b.dyn(["padL1", "padL2", "padL3"], (0, 9), (8, 10)).dyn(["keysL1", "keysR1"], (0, 9), (8, 11))
+        b.dyn("keysL3", (0, 8), (4, 10), (8, 9)).dyn("bass", (0, 12), (8, 13)).dyn("kick", (0, 12), (8, 13))
+        b.dyn(["pluckL1", "bellL", "pluckL2", "pluckR1", "bellR", "pluckR2"], (0, 11), (8, 12))
+        b.fcurve("sid8", (0, 0), (6, 200), (8, 100)).fcurve("sid4", (0, 0), (6, 100), (8, 0))
 
-    # Away in a Manger, a true duo: vibraphone and one nylon guitar (low note on 1, chord tones on 2 and 3), with
-    # a plucked bass note on each downbeat. Two bars of guitar alone come first.
-    b = P.block("r09-manger", 19, meter="3/4", seg=4)
-    b.line("vib", "r:6 " + MANGER, human=1)
-    waltz(b, MANGER_DUO, "pluckL2", "C3", "C4")
-    b.line("bass", downbeats(MANGER_DUO), inst="r09_pizz")
-    b.dyn("bass", (0, 6), (19, 6))
+    # Interlude, 6 bars: the organ alone, the F-flat once more; the stops close one by one.
+    b = P.block("f-interlude", 6, seg=2, fpb=FPB9)
+    organ(b, INTERLUDE, 24)
+    b.dyn(["padL1", "padL2", "padL3"], (0, 9), (6, 6)).dyn(["keysL1", "keysR1"], (0, 9), (3, 3)).dyn("keysL3", (0, 8), (2, 2))
+    b.dyn("bass", (0, 11), (6, 9)).dyn("kick", (0, 12), (6, 8))
+    b.fcurve("sid8", (0, 100), (6, -200))
 
-    # Away in a Manger again: the voice sings it, the flute follows one bar later an octave higher in the first
-    # and third phrases (a canon), a celesta (left, right) and soft strings join the guitar. The verse ends
-    # deceptively on F minor; the flute alone repeats the last line as a codetta.
-    b = P.block("r09-manger2", 21, meter="3/4", seg=4)
-    b.line("lead2", MANGER + " r:12", human=1)
-    b.line("wind", "r:5 " + octave(M_PHRASE, 1) + " r:11 " + octave(M_PHRASE, 1) + " r:9 " + octave(M_LAST, 1), inst=FL, human=1)
-    waltz(b, MANGER_PROG2, "pluckL2", "C3", "C4", key="waltz")
-    waltz(b, "r:15 " + pslice(MANGER_PROG2, 15), "bellL", "Ab5", "Ab6", on=(1,), inst="r09_celesta", key="cel")
-    waltz(b, "r:15 " + pslice(MANGER_PROG2, 15), "bellR", "Ab5", "Ab6", on=(2,), inst="r09_celesta", key="cel2")
-    pads_i(b, "r:27 " + pslice(MANGER_PROG2, 27), inst="strings", lo="Ab3", hi="Ab4", against=[MANGER + " r:12"])
-    b.fcurve("sid8", (9, -150), (15, 50), (21, -100))
-    b.line("bass", downbeats(MANGER_PROG2), inst="r09_pizz")
-    b.dyn("lead2", (0, 8), (4, 10), (8, 9), (12, 10), (17, 7)).dyn("wind", (1, 6), (5, 7), (9, 7), (13, 8), (17, 9), (21, 7))
-    b.dyn(["bellL", "bellR"], (5, 8), (13, 12), (21, 8)).dyn(PADS, (0, 4), (19, 4), (21, 3)).dyn("bass", (0, 6), (21, 6))
+    # Lullaby, 3/4, 2 + 17 + 17 + 4 bars: the cradle lead with dyads left and right and a soft pedal.
+    lul = [("f-cradle1", 19, "r:6 " + MANGER, LULL, 57),
+           ("f-cradle2", 21, MANGER + " F5:3 D5:3 Eb5:6", LULL2 + " Bb/Ab:3 Ab7sus4:3 Ab7:3", 63)]
+    for nm, bars, tune, prog, total in lul:
+        b = P.block(nm, bars, meter="3/4", seg=2, fpb=FPB9)
+        b.line("lead", with_inst(tune, "r09_cradle"))
+        v = voiced(prog, 2, "Ab3", "Ab4", key="dyad", avoid=sounding_per_chord(prog, [parse_line(tune)]))
+        b.line("keysL1", " ".join(f"r:{d}" if nts is None else f"{name(nts[0])}@r09_dyad:{d}" for s, d, nts in v))
+        b.line("keysR1", " ".join(f"r:{d}" if nts is None else f"{name(nts[1])}@r09_dyad:{d}" for s, d, nts in v))
+        b.line("bass", bass_line(prog, 32, inst="r09_softped"))
+        b.dyn("lead", (0, 11), (bars, 10)).dyn(["keysL1", "keysR1"], (0, 9), (bars, 9)).dyn("bass", (0, 9), (bars, 8))
+        b.fcurve("sid1", (0, 0), (bars, 50)).fcurve("sid5", (0, 0), (bars, 50))
 
-    # Fugato on "O come, all ye faithful". Four real parts and nothing else: cello, horn, reed, lead.
-    b = P.block("r09-fugato", 10)
-    b.line("bass", FUGA_BASS, inst=CE)
-    b.line("brass", FUGA_TENOR)
-    b.line("wind", FUGA_ALTO)
-    b.line("lead", FUGA_SOP)
-    b.dyn("bass", (0, 10), (2, 8), (8, 8), (10, 10)).dyn("brass", (2, 9), (4, 7), (10, 8))
-    b.dyn("wind", (4, 9), (6, 7), (10, 8)).dyn("lead", (6, 8), (8, 9), (10, 8))
 
-    # O come let us adore him: a terrace. Reed over the cello; then the horn and the strings join; then the
-    # chorale in four parts with the lead on top; then the last line once more with all ten SIDs: the strings of
-    # SID 8 (widened by SID 9) double the choir, the two string choirs answer each other in half bars an octave
-    # above the inner parts, harp figures left and right, and a descant on SID 10.
-    b = P.block("r09-adore", 13)
-    tune12, _ = split_at(CH_TUNE, 20)
-    b.line("wind", tune12 + " " + CH_ALTO, human=1)
-    b.line("brass", "r:12 " + CH_TENOR, human=1)
-    b.line("lead", CH_SOP, human=1)
-    b.line("bass", CH_BASS, inst=CE)
-    cap = _Capture()
-    pads_i(cap, "r:12 Abadd9:3 Db69:1 Abadd9:2 Ebadd9:1 Abadd9:1 r:16", inst="strings", lo="Ab3", hi="Ab4",
-           against=[tune12 + " r:16"])
-    ten, alt = split_at("r:12 " + CH_TENOR, 36)[1], split_at("r:20 " + CH_ALTO, 36)[1]
-    last = [ten, alt, A_REF3 + " Ab4:4"]
-    for role, tail in zip(PADS, last):
-        b.line(role, cap.lines[role] + parse_line(tail), inst="strings")
-    left, right = [(36, 38), (40, 42), (44, 46), (48, 52)], [(38, 40), (42, 44), (46, 48), (48, 52)]
-    for role, part, spans in (("keysL1", ten, left), ("keysL3", alt, left), ("keysR1", ten, right), ("keysR3", alt, right)):
-        b.line(role, windows("r:36 " + octave(part, 1), spans), inst="strings")
-    later(b, 36, arp_pair, "Db69:1 Abadd9:1 Bbm7:1 Abadd9/C:1 Cm7:2 Db69:1 Dbm6:1 Abadd9/Eb:2 Eb9sus4:2 Abadd9:4",
-          roles=("pluckL2", "pluckR2"), lo="Ab2", hi="Eb4")
-    b.line("spare", CH_DESCANT, inst="r08_air")
-    b.fcurve("sid1", (9, 100), (13, 200)).fcurve("sid5", (9, 150), (13, 200)).fcurve("sid8", (3, -100), (9, 100), (12, 250), (13, 100))
-    b.dyn("wind", (0, 8), (3, 9), (5, 8), (9, 9), (13, 8)).dyn("brass", (3, 7), (5, 8), (9, 9), (13, 8))
-    b.dyn("lead", (5, 9), (8, 9), (9, 10), (12, 11), (13, 9)).dyn("bass", (0, 7), (5, 9), (9, 10), (13, 9))
-    b.dyn(PADS, (0, 4), (5, 4), (6, 7), (12, 7), (13, 6)).dyn(KEYS, (9, 6), (12, 8), (13, 6))
-    b.dyn(["pluckL2", "pluckR2"], (9, 8)).dyn("spare", (9, 5), (12, 6), (13, 4))
+def _range_line(line, a, e):
+    """The notes of a line between beats a and e (whole notes only); empty for a == e."""
+    out, pos = [], F(0)
+    for t in line.split():
+        d = F(t.rsplit(":", 1)[1])
+        if a <= pos and pos + d <= e:
+            out.append(t)
+        pos += d
+    return " ".join(out)
 
-    # Outro: quiet. The horn says the fugue subject once more at half speed over the returning shimmer; then
-    # Gbmaj9/Ab and Ab13sus4, the dominant of D-flat, so Silent Night follows. No music box here.
-    b = P.block("r09-outro", 8)
-    arp_keys(b, OUTRO_PROG[:-1] + "3.75 r:0.25", speeds=(3, 4))   # released just before Region 10 starts
-    b.fcurve("sid1", (0, -100), (8, -300)).fcurve("sid5", (0, -50), (8, -250)).fcurve("sid8", (0, -50), (8, -300))
-    pads(b, "r:1 Ab69:3 " + " ".join(OUTRO_PROG.split()[1:]))   # a gap, so the legato pad does not inherit the strings
-    b.line("brass", "Ab3:4 Eb3:2 Ab3:2 Bb3:4 Eb3:4 r:16", human=1)
-    b.line("bass", "r:1 Ab1:7 Bb1:4 Eb2:4 Ab1:4 Db2:4 Ab1:8", inst="r09_deep")
-    b.dyn(KEYS, (0, 6), (8, 4)).dyn(PADS, (0, 5), (8, 2)).dyn("bass", (0, 7), (8, 5)).dyn("brass", (0, 7), (4, 5))
+
+def _merge(total, *lines):
+    notes = []
+    for ln in lines:
+        notes += to_abs(parse_line(ln))[0]
+    return " ".join(f"{t}:{d}" for t, d in from_abs(notes, F(total)))

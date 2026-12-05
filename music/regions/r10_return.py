@@ -1,92 +1,149 @@
-"""Region 10: Return. Silent Night in 3/4, Jingle Bells passed between instruments, Joy to the World, and an
-outro over the Joy scale in the deep bass that leads back into Region 1 (D-flat). Approved v4 material; the
-changes after the composition review are listed in NOTES-r10.md."""
+"""Region 10: Return. A pedal-point lullaby and a music box, D-flat, 68.2 BPM (44 frames per beat), 3/4 lilt.
+
+The cycle's last region is one long D-flat. A sub pedal (a triangle on D-flat 1 through a closed low-pass) holds
+while Silent Night is sung by a soft voice with its two echoes, left and right, over chords that keep the D-flat
+in the bass and colour it with added tones (sixth, ninth, major seventh). A music box answers each phrase: a
+ring-modulated triangle whose modulator sits an octave and a fifth above, so the tone is metallic but nearly in
+tune, like a comb of steel teeth.
+
+The second verse moves the bass at last: the descending scale that opens Joy to the World, at a quarter of its
+speed, walks down an octave from D-flat 2 under Silent Night (the moment to look up), and the soft pulse choir
+on SID 8 takes the inner voices. Then the music box plays the Jingle Bells head alone, slowing, and stops in the
+middle of the thought on A-flat sus4, which the first chord of Region 1 resolves. See NOTES-r10.md."""
 from kit import *  # noqa: F401,F403
-from kit import F, P, KEYS, PADS, st  # noqa: F401
+from kit import F, P, INSTRUMENTS, place, octave, with_inst, augment, counter_line, inner_voices  # noqa: F401
+from instruments import inst, pwm, fenv, vib, ring
 
-from r01_embers import JB, JB_A, JB_B, JB_PROG, JOY, JOY_PROG, SN_MEL, SN_PROG
+FPB10 = 44
+M = "3/4"
 
-# Outro: not Region 1's intro progression (the loop would play it twice in a row). The bass walks down the Joy to
-# the World scale, four beats per note, and stops on the dominant; the last four bars are Gb - Fm - Ebm - Gb/Ab.
-OUTRO_PROG = "Dbmaj9:4 Abadd9/C:4 Bbm9:4 Dbmaj9/Ab:4 Gbmaj9:4 Fm9:4 Ebm9:4 Gbmaj9/Ab:0.5 r:3.5"
-OUTRO_BASS = "Db2:4 C2:4 Bb1:4 Ab1:4 Gb1:4 F1:4 Eb1:4 Ab1:0.5 r:3.5"
+# ---------------------------------------------------------------------------------------------------------------------
+# Material: public-domain melodies in D-flat, quarter note = 1 beat.
 
-# Region-local instruments for the two socket SIDs (optional layers) and the outro bass.
-INSTRUMENTS["r10_halo"] = {
-    "waveform": "pulse", "pulse_width": 0.5, "adsr": [11, 8, 10, 11], "legato": True, "hard_restart": {"frames": 0},
-    "pulsetable": {"loop": 1, "steps": [{"set": 0.08}, {"add": 2, "frames": 120}, {"add": -2, "frames": 120}]},
-    "vibrato": {"depth": 0.06, "rate": 3.5, "delay": 50, "fade": 80},
-}
-INSTRUMENTS["r10_air"] = {
-    "waveform": "triangle", "adsr": [4, 6, 12, 9], "vibrato": {"depth": 0.12, "rate": 5, "delay": 20, "fade": 30},
-}
-INSTRUMENTS["r10_deep"] = {
-    "waveform": "triangle", "adsr": [5, 0, 15, 10], "hard_restart": {"frames": 2, "test": True},
-    "filtertable": [{"cutoff": "1200Hz", "resonance": 2, "type": "lowpass"}],
-}
-# SID 10, Silent Night: a slow line of held notes far above the voice, from the second half on.
-SN_HALO = "r:24 Bb5:6 Ab5:6 Bb5:6 Ab5:6 Bb5:3 C6:3 Ab5:12 F5:6"
+# Silent Night (Gruber, 1818) in D-flat, 3/4 (72 beats with the final held bar).
+SN_MEL = ("Ab4:1.5 Bb4:0.5 Ab4:1 F4:3 Ab4:1.5 Bb4:0.5 Ab4:1 F4:3 Eb5:2 Eb5:1 C5:3 Db5:2 Db5:1 Ab4:3 "
+          "Bb4:2 Bb4:1 Db5:1.5 C5:0.5 Bb4:1 Ab4:1.5 Bb4:0.5 Ab4:1 F4:3 Bb4:2 Bb4:1 Db5:1.5 C5:0.5 Bb4:1 "
+          "Ab4:1.5 Bb4:0.5 Ab4:1 F4:3 Eb5:2 Eb5:1 Gb5:1.5 Eb5:0.5 C5:1 Db5:3 F5:3 Db5:1.5 Ab4:0.5 F4:1 "
+          "Ab4:1.5 Gb4:0.5 Eb4:1 Db4:3 ~:3")
+SN = SN_MEL.replace(" ~:3", "")[:-len("Db4:3")] + "Db4:6"       # the last note held through the final bar
+# Joy to the World (Handel arr. Mason, 1839), first two phrases.
+JOY = "Db5:2 C5:1.5 Bb4:0.5 Ab4:3 Gb4:1 F4:2 Eb4:2 Db4:3 Ab4:1 Bb4:3 Bb4:1 C5:3 C5:1 Db5:8"
+SCALE = "Db5:2 C5:1.5 Bb4:0.5 Ab4:3 Gb4:1 F4:2 Eb4:2 Db4:3"      # its first phrase: the falling scale (15 beats)
+# Jingle Bells (Pierpont, 1857), the head, in D-flat.
+JB_HEAD = "F5:1 F5:1 F5:2 F5:1 F5:1 F5:2 F5:1 Ab5:1 Db5:1.5 Eb5:0.5 F5:4"
+
+SN_PROG = ("Dbmaj9:3 Bbm9:3 Gbmaj9:3 Dbmaj9/F:3 Ab9sus4:3 Ab13:3 Gbmaj7#11:3 Fm7:3 "
+           "Gbmaj9:3 Ebm9:3 Dbmaj9/Ab:3 Bbm9:3 Gbmaj7#11:3 Ebm11:3 Fm7:3 Bbm9:3 "
+           "Ab9sus4:3 Ab13:3 Gbmaj9:3 Dbmaj9/F:3 Ebm9:3 Ab13sus4:3 Gbmaj7#11:3 Dbmaj9:3")
+# Verse 1 over the D-flat pedal: the same chords with D-flat underneath (added-tone colours on the tonic).
+PEDAL_PROG = " ".join(f"{t.rsplit(':', 1)[0].split('/')[0]}/Db:{t.rsplit(':', 1)[1]}" for t in SN_PROG.split())
+PEDAL_PROG = PEDAL_PROG.replace("Dbmaj9/Db", "Dbmaj9")
+INTRO = "Db69:6 Dbmaj9:6"
+BOX = "Dbmaj9:6 Gbmaj9/Db:6 Dbmaj9:6 Ab9sus4:6"
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Instruments (this region only)
+
+INSTRUMENTS.update({
+    # Sub pedal (SID 4 channel 1): a triangle through a closed low-pass.
+    "r10_sub": inst("triangle", [8, 0, 15, 12], filt=fenv("200Hz", 2, "lowpass")),
+    # The singer: a soft square with a slow vibrato (the echoes left and right follow it).
+    "r10_voice": inst("pulse", [5, 6, 12, 9], pulse=pwm(0.42, 0.5, 220, start=0.46), vibrato=vib(0.1, 4.6, 40, 40)),
+    # Added tones (SIDs 1 and 5, which also filter the echoes): quiet triangles through a soft low-pass.
+    "r10_glow": inst("triangle", [9, 0, 13, 11], filt=fenv("900Hz", 3, "lowpass")),
+    # The music box: ring-modulated triangle, sharp attack, long ring; its modulator is silent on pluckL1/pluckR1.
+    "r10_box": inst("triangle", [0, 9, 0, 9], table=ring("tri")),
+    "r10_mod": inst("triangle", [0, 0, 0, 0], table=[{"wave": "none"}]),
+    # The soft pulse choir (SID 8, low-pass).
+    "r10_choir": inst("pulse", [8, 5, 11, 10], pulse=pwm(0.3, 0.48, 180, start=0.38, reset=False), filt=fenv("800Hz", 2, "lowpass")),
+})
+
+
+def box(b, role, mod_role, line):
+    """Music box on `role`, ring-modulated by a silent voice an octave and a fifth above."""
+    b.line(role, with_inst(line, "r10_box"))
+    mod = " ".join(t if t.startswith("r:") else
+                   f"{name(midi(t.rsplit(':', 1)[0]) + (19 if midi(t.rsplit(':', 1)[0]) + 19 <= 107 else 7))}:{t.rsplit(':', 1)[1]}"
+                   for t in line.split())          # an octave and a fifth up (a fifth for the highest notes)
+    b.line(mod_role, with_inst(mod, "r10_mod"))
 
 
 def build():
-    global b
-    for k in ("keys", "keys_lines", "arp_keys", "sparkle", "pads", "arp"):   # same voicings alone and in the cycle
-        st.pop(k, None)
-    b = P.block("silent-night", 24, meter="3/4", seg=4)
-    arp_pair(b, SN_PROG)
-    arp_keys(b, SN_PROG, lo="Db4", hi="Bb5", n=3, speeds=(4, 3), against=[SN_MEL])
-    b.fcurve("sid1", (0, -200), (20, 200), (24, -100)).fcurve("sid5", (0, -150), (16, 250), (24, -50)).fcurve("sid8", (0, -100), (20, 250), (24, 0))
-    pads(b, SN_PROG, lo="Ab3", hi="Ab4", against=[SN_MEL])
-    b.line("lead2", SN_MEL, human=1)
-    b.line("bass", two_feel(SN_PROG, meter=3))
-    b.line("bellL", "r:9 Eb6:0.5 Bb5:0.5 C6:2 r:60", human=1)   # the snow motif once (the seam from Region 9)
-    b.line("atmos", SN_HALO, inst="r10_halo")
-    b.line("vib", "r:48 Eb6:2 Eb6:1 Gb6:1.5 Eb6:0.5 C6:1 Db6:3 F6:3 r:12", human=1)
-    b.dyn("lead2", (0, 8), (8, 10), (16, 9), (20, 12), (24, 7)).dyn(PADS, (0, 4), (12, 8), (20, 10), (24, 5))
-    b.dyn(["pluckL2", "pluckR1"], (0, 9), (12, 8), (20, 10), (24, 6)).dyn("vib", (16, 6), (20, 9), (24, 6))
-    b.dyn(["keysL1", "keysR1"], (0, 5), (20, 8), (24, 5)).dyn("atmos", (0, 6))   # legato: one level (a rise under a held gate would silence it)
+    # Intro, 4 bars: the pedal and the music box alone (the box plays the first two notes of the tune, Ab Bb Ab).
+    b = P.block("r-intro", 4, meter=M, seg=2, fpb=FPB10)
+    b.line("bass", "Db1:12", inst="r10_sub")
+    box(b, "bellL", "pluckL1", "r:3 Ab5:1.5 Bb5:0.5 Ab5:1 F5:6")
+    b.line("keysL1", "r:3 Ab3:9", inst="r10_glow")
+    b.line("keysR1", "r:6 Eb4:6", inst="r10_glow")
+    b.dyn("bass", (0, 8), (4, 11)).dyn("bellL", (1, 9), (4, 8)).dyn(["keysL1", "keysR1"], (1, 5), (4, 7))
 
-    # Jingle Bells again, the melody passed between instruments: first half on the brass (right), second half on
-    # the lead (centre), with a guide-tone counter-melody on the voice and the sparkle and ostinato layers.
+    # Verse 1, 24 bars, over the pedal: the singer and her echoes; the added tones; the box answers each phrase.
+    b = P.block("r-silent1", 24, meter=M, seg=3, fpb=FPB10)
+    b.line("lead", with_inst(SN, "r10_voice"))
+    b.line("bass", "Db1:72", inst="r10_sub")
+    glow_l, glow_r = inner_voices(PEDAL_PROG, 2, "F3", "Eb4", against=[SN], key="glow")
+    b.line("keysL1", with_inst(glow_l, "r10_glow"))
+    b.line("keysR1", with_inst(glow_r, "r10_glow"))
+    answer = counter_line(PEDAL_PROG, "Ab5", "F6", against=[SN, glow_l, glow_r], inst=None,
+                          rhythm=[[3], [1.5, 1.5]] * 12)
+    # the box answers only where the singer holds or rests (bars 2, 4, 6, ...)
+    box(b, "bellR", "pluckR1", _gaps(answer, SN))
+    b.dyn("lead", (0, 11), (24, 11)).dyn("bass", (0, 11), (24, 11)).dyn(["keysL1", "keysR1"], (0, 7), (24, 8))
+    b.dyn("bellR", (0, 8), (24, 9))
+    b.fcurve("sid1", (0, 0), (24, 60)).fcurve("sid5", (0, 0), (24, 60))
 
-    b = P.block("jingle2", 16)
-    arp_keys(b, JB_PROG, against=[JB])
-    sparkle(b, JB_PROG, against=[JB])
-    ostinato(b, JB_PROG)
-    b.fcurve("sid1", (0, 50), (12, 300), (16, 0)).fcurve("sid5", (0, 100), (12, 350), (16, 50)).fcurve("sid8", (0, 0), (12, 300), (16, 0))
-    pads(b, JB_PROG, against=[JB])
-    b.line("brass", octave(JB_A, -1) + " r:32", human=1)
-    b.line("lead", "r:32 " + octave(JB_B, -1), human=1)
-    b.line("lead2", guide_line(JB_PROG, "Bb3", "Gb4", against=octave(JB, -1)), human=1)
-    b.line("bass", two_feel(JB_PROG))
-    b.line("percR", "z:0.5 r:0.5 r:0.5 z:0.5 " * 32, human=1)       # review fix 3: half the shaker ...
-    b.line("percL", "r:32 " + "r:1 w:1 r:1 w:1 " * 8)               # ... and no brushes in bars 1-8
-    b.dyn("brass", (0, 9), (6, 11), (8, 9)).dyn("lead", (8, 10), (12, 12), (16, 9)).dyn("lead2", (0, 5), (12, 8), (16, 5))
-    b.dyn(KEYS, (0, 8), (12, 10), (16, 8)).dyn(["pluckL1", "pluckR2"], (0, 5), (12, 8), (16, 6))
-    b.dyn(["keysL3", "keysR3"], (0, 4), (12, 6), (16, 4)).dyn("percR", (0, 2), (12, 3), (16, 2)).dyn("percL", (8, 3), (12, 5), (16, 3))
-    b.dyn(PADS, (0, 5), (12, 9), (16, 6))
+    # Verse 2, 24 bars: the falling scale of Joy to the World, at a quarter of its speed, walks the bass down
+    # an octave (D-flat 2 to D-flat 1) under Silent Night; the soft choir takes the inner voices.
+    b = P.block("r-silent2", 24, meter=M, seg=3, fpb=FPB10)
+    walk = "Db2:12 " + octave(augment(SCALE, 4), -3)                       # 12 + 60 beats
+    b.line("bass", with_inst(walk, "r10_sub"))
+    b.line("lead", with_inst(SN, "r10_voice"))
+    prog = _over(SN_PROG, walk)
+    alto, tenor = inner_voices(prog, 2, "Db4", "Bb4", against=[SN, walk], key="choir")
+    b.line("padL1", with_inst(tenor, "r10_choir"))
+    b.line("padL2", with_inst(alto, "r10_choir"))
+    b.line("keysL1", with_inst(counter_line(prog, "F3", "Db4", against=[SN, walk, alto, tenor]), "r10_glow"))
+    b.line("keysR1", "Ab3:72", inst="r10_glow")
+    answer = counter_line(prog, "Ab5", "F6", against=[SN, walk, alto, tenor], rhythm=[[3], [1.5, 1.5]] * 12)
+    box(b, "bellL", "pluckL1", _gaps(answer, SN))
+    b.dyn("lead", (0, 11), (24, 10)).dyn("bass", (0, 11), (24, 12)).dyn(["padL1", "padL2"], (0, 7), (12, 9), (24, 8))
+    b.dyn(["keysL1", "keysR1"], (0, 6), (24, 6)).dyn("bellL", (0, 8), (24, 9))
+    b.fcurve("sid8", (0, -50), (12, 100), (24, 0)).fcurve("sid4", (0, 0), (24, 80))
 
-    b = P.block("joy", 8)
-    arp_keys(b, JOY_PROG, speeds=(2, 3), against=[JOY])
-    sparkle(b, JOY_PROG, against=[JOY])
-    b.fcurve("sid1", (0, 200), (8, -100)).fcurve("sid5", (0, 250), (8, -50)).fcurve("sid8", (0, 250), (8, -100))
-    pads(b, JOY_PROG, against=[JOY])
-    b.line("lead", JOY, human=1)
-    b.line("lead2", octave(JOY, -1), human=2)
-    b.line("bellR", "r:24 Db5:0.5 C5:0.5 Bb4:0.5 Ab4:0.5 Gb4:0.5 F4:0.5 Eb4:0.5 Db4:0.5 r:4", human=1)   # a reflection (K10)
-    b.line("bass", two_feel(JOY_PROG, approach=0.2))
-    b.dyn("lead", (0, 11), (4, 10), (6, 12), (8, 8)).dyn("lead2", (0, 7), (8, 6)).dyn(KEYS, (0, 9), (8, 7)).dyn(PADS, (0, 8), (8, 5))
+    # The music box alone, 8 bars: the Jingle Bells head, slowing (its last notes stretched), stopping on A-flat
+    # sus4 with the pedal gone.
+    b = P.block("r-box", 8, meter=M, seg=2, fpb=FPB10)
+    head = "F5:1 F5:1 F5:2 F5:1 F5:1 F5:2 F5:1.5 Ab5:1.5 Db5:2 Eb5:1 Eb5:9 r:1"     # 24 beats; everything stops a beat before the loop
+    box(b, "bellL", "pluckL1", head)
+    b.line("bass", "Db1:12 Ab1:11 r:1", inst="r10_sub")
+    b.line("keysL1", "Ab3:12 Ab3:11 r:1", inst="r10_glow")
+    b.line("keysR1", "F4:12 Db4:11 r:1", inst="r10_glow")
+    b.dyn("bellL", (0, 10), (8, 8)).dyn("bass", (0, 10), (8, 6)).dyn(["keysL1", "keysR1"], (0, 7), (8, 4))
 
-    # Outro. No music box: Region 1's intro has it, and the loop must not play it twice. The Joy scale that the
-    # bell has just played returns in the deep bass at an eighth of the speed; SID 10 remembers "Joy to the world".
-    # The closing space lets bass and pad releases decay behind the bell before the wrap.
-    b = P.block("outro", 8)
-    arp_keys(b, OUTRO_PROG, speeds=(3, 4))
-    b.fcurve("sid1", (0, -100), (8, -300)).fcurve("sid5", (0, 0), (8, -250)).fcurve("sid8", (0, 0), (8, -300))
-    pads(b, OUTRO_PROG)
-    b.line("bellR", "r:22 Ab5:0.5 Bb5:0.5 C6:9", human=1)
-    b.line("bass", OUTRO_BASS, inst="r10_deep")
-    b.line("spare", "r:16 Db6:2 C6:1.5 Bb5:0.5 Ab5:4 r:8", inst="r10_air")
-    b.line("atmos", "r:4 Ab6:24 r:4", inst="r10_halo")
-    b.dyn(KEYS, (0, 8), (8, 6)).dyn(PADS, (0, 6), (8, 2)).dyn("bass", (0, 8), (6, 7), (8, 5))
-    b.dyn("spare", (4, 5)).dyn("atmos", (0, 5))
+
+def _gaps(answer, tune):
+    """The answer's notes only where `tune` holds a note for 3 beats or more (after its first beat) or rests."""
+    busy = []
+    for s, d, t in to_abs(parse_line(tune))[0]:
+        if t == "r":
+            continue
+        busy.append((s, s + (d if d < 3 else F(1))))
+    out = []
+    for s, d, t in to_abs(parse_line(answer))[0]:
+        if t == "r" or any(a < s + d and s < e for a, e in busy):
+            continue
+        out.append((s, d, t))
+    return " ".join(f"{t}:{d}" for t, d in from_abs(out, beats_of(answer)))
+
+
+def _over(prog, bass):
+    """The chords of `prog` with the note of `bass` sounding at each chord's start as their bass."""
+    notes = to_abs(parse_line(bass))[0]
+    out, pos = [], F(0)
+    for tok in prog.split():
+        sym, d = tok.rsplit(":", 1)
+        b = [t for s, dd, t in notes if s <= pos < s + dd]
+        root = sym.split("/")[0]
+        out.append(f"{root}/{b[0][:-1]}:{d}" if b else f"{root}:{d}")
+        pos += F(d)
+    return " ".join(out)

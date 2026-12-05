@@ -1,77 +1,34 @@
-"""Region 5: Bells. Spherical and sublime. Shchedryk / Carol of the Bells (Leontovych, complete, with his own four
-voices) from G minor into a bright B-flat reharmonisation, and Ding Dong Merrily on High (Charles Wood's
-four-part setting, then a round, a cantus firmus and a mirror canon).
+"""Region 5: Bells. Phasing bell minimalism, G minor to B-flat, 83.3 BPM (36 frames per beat), 3/4 against 4 and 5.
 
-Enters from Region 4's D7(b9) over a dissolving piano (the far ring bell already sounds there) and ends high and
-floating on Fm9 -> Bb13sus4 -> Bb13, the dominant of E-flat where Region 6 begins. See NOTES-r05.md."""
+Leontovych's four-note bell cell from Shchedryk (B-flat, A, B-flat, G) is the whole first half. Three copies
+of it run at once with different periods: every 3 beats (in time with the 3/4), every 4 and every 5 beats, so
+they drift against each other and only meet again after 60 beats. Two of them are ring-modulated triangles
+(each with an inaudible modulator a little more than an octave above, so the partials are inharmonic, like a
+real bell); the 4-beat copy rings a fifth lower; the 5-beat copy is Leontovych's repeated-note bar on G. A sub
+drone descends G, F, E-flat, D below them.
+
+The moment to look up: the cell accelerates, from quarter notes to eighths to sixteenths to a two-frame and
+finally a one-frame arpeggio, where rhythm becomes timbre: a single buzzing bell chord. Then Ding Dong Merrily
+on High falls in cascades (its Gloria melisma in four-voice canon, each voice a bar later and a sixth or a third lower),
+the Jingle Bells head rings once, the key turns to B-flat, and the arpeggio slows back down into Charles Wood's
+four-part Ding Dong verse. The region ends on G7, the dominant of Region 6's C minor. See NOTES-r05.md."""
 from kit import *  # noqa: F401,F403
-from kit import F, P, PADS, INSTRUMENTS, beats_of, octave, parse_chord  # noqa: F401
-from arrange import arp_token
+from kit import F, P, INSTRUMENTS, place, octave, with_inst, delayed, held_arp, arp_line  # noqa: F401
+from instruments import inst, pwm, fenv, vib, ring
 
-# ---------------------------------------------------------------------------------------------------------------------
-# Instruments (region-local)
-
-# Ring-modulated bells. A bell is two voices of one SID: the bell voice (bellL / bellR) is a triangle with the ring
-# bit set, and the voice before it on the chip (pluckL1 / pluckR1) is its ring source. The source is scored as a
-# real note (see bell()): a short triangle "strike" an octave above the bell note. Its oscillator keeps running at
-# that pitch after its envelope has died, so the bell rings on with sidebands f, 3f, 5f, 7f. (SIDWave's hidden
-# `source_note` would do the same, but the renderer's oracle rejects the hidden gate on the source voice.)
-INSTRUMENTS["r05_ringbell"] = {
-    "waveform": "triangle", "adsr": [0, 10, 0, 11],
-    "wavetable": [{"wave": "tri", "ring": True, "note": "+12", "frames": 1}, {"wave": "tri", "ring": True}],
-}
-# Tolling bell: its source strikes a fifth above, so the lowest sideband is the octave below the written note
-# (the hum note of a church bell) under inharmonic partials (2.5f, 3.5f, 5.5f), with the quint audible at the strike.
-INSTRUMENTS["r05_toll"] = {"waveform": "triangle", "adsr": [0, 11, 0, 12], "wavetable": [{"wave": "tri", "ring": True}]}
-# The ring source's audible part: a short, soft triangle ping.
-INSTRUMENTS["r05_strike"] = {"waveform": "triangle", "adsr": [0, 7, 0, 7]}
-# Glass: soft triangle for the octave-6 ostinato; the kit's ping-pong echoes (SID 1 left, SID 5 right) turn every
-# note into a three-point halo.
-INSTRUMENTS["r05_glass"] = {
-    "waveform": "triangle", "adsr": [1, 9, 4, 11], "pulse_width": 0.4,       # a soft strike: no narrow-pulse chirp
-    "wavetable": [{"wave": "pulse", "frames": 1}, {"wave": "tri"}],
-}
-# Far voice: a slow attack that the short gate (a quarter beat, see far()) cuts off at about a quarter of the
-# peak, then a long release. The only way to play a decaying SID voice truly quietly.
-INSTRUMENTS["r05_far"] = {"waveform": "triangle", "adsr": [11, 0, 15, 10]}
-# Resonant swell pad: PWM pulse through a low-pass with resonance 12; the section cutoff curves on SID 8 sweep it.
-INSTRUMENTS["r05_swell"] = {
-    "waveform": "pulse", "pulse_width": 0.5, "adsr": [11, 8, 12, 12], "hard_restart": {"frames": 0},
-    "pulsetable": {"loop": 1, "steps": [{"set": 0.15}, {"add": 3, "frames": 160}, {"add": -3, "frames": 160}]},
-    "vibrato": {"depth": 0.04, "rate": 4, "delay": 50, "fade": 80},
-    "filtertable": [{"cutoff": "800Hz", "resonance": 12, "type": "lowpass"}],
-}
-# Sub bass: sustained triangle for octave-1/2 pedals and the cantus firmus.
-INSTRUMENTS["r05_sub"] = {"waveform": "triangle", "adsr": [5, 0, 15, 10], "hard_restart": {"frames": 0}}
-# Snowfall: soft high noise whose pitch (the noise clock) drifts from note to note (soft re-gate).
-# Socket SID 10, optional. The renderer forces the filter registers of SIDs without a filter owner to zero, so
-# there is no band-pass; pitch and level shape it.
-INSTRUMENTS["r05_snow"] = {"waveform": "noise", "adsr": [11, 0, 5, 11], "hard_restart": {"frames": 0}}
-# Choir flute for inner voices: triangle with a breath chiff, gentle delayed vibrato.
-INSTRUMENTS["r05_flute"] = {
-    "waveform": "triangle", "adsr": [4, 6, 13, 9],
-    "wavetable": [{"wave": "noise", "note": "+12", "frames": 1}, {"wave": "tri", "note": "+0"}],
-    "vibrato": {"depth": 0.12, "rate": 5, "delay": 22, "fade": 40},
-}
+FPB5 = 36
+M = "3/4"
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Material: public-domain scores, quarter note = 1 beat.
 
-# Shchedryk (Mykola Leontovych, 1916), G minor, 3/4. All four voices, checked against the LilyPond score on the
-# English Wikipedia article "Shchedryk (song)" (bars 1-32 of the piece; one bar = 3 beats).
-OST = "Bb4:1 A4:0.5 Bb4:0.5 G4:1"                       # soprano bars 1-16 and 29-32, alto 17-20, tenor 25-28
-UPPER = "D5:1 C5:0.5 D5:0.5 Bb4:1"                      # soprano bars 17-20
+# Shchedryk (Mykola Leontovych, 1916), G minor: the soprano ostinato and its repeated-note bar.
+CELL = "Bb4:1 A4:0.5 Bb4:0.5 G4:1"
+UPPER = "D5:1 C5:0.5 D5:0.5 Bb4:1"
 CLIMAX = ("G5:1 G5:0.5 G5:0.5 F5:0.5 Eb5:0.5 D5:1 D5:0.5 D5:0.5 C5:0.5 Bb4:0.5 "
-          "C5:1 C5:0.5 C5:0.5 D5:0.5 C5:0.5 G4:1 G4:0.5 G4:0.5 G4:1")   # soprano bars 21-24
-RUN = "D4:0.5 E4:0.5 F#4:0.5 G4:0.5 A4:0.5 Bb4:0.5 C5:0.5 D5:0.5 C5:1 Bb4:1"  # soprano bars 25-26 and 27-28
-ALTO_DESC = "G4:3 F4:3 Eb4:3 D4:3"                      # alto bars 5-8 and 9-12
-TENOR_1 = "Eb4:3 Bb3:3 C4:3 G3:3"                       # tenor bars 9-12
-TENOR_2 = "D4:3 E4:3 F4:1 Eb4:1 D4:1 G4:0.5 F4:0.5 Eb4:1 D4:1"  # tenor bars 17-20
-TENOR_3 = ("D4:1 Eb4:0.5 Eb4:0.5 D4:0.5 C4:0.5 D4:1 D4:0.5 D4:0.5 D4:1 "
-           "Eb4:1 Eb4:0.5 Eb4:0.5 F4:0.5 Eb4:0.5 D4:1 D4:0.5 D4:0.5 D4:1")   # tenor bars 21-24
-ALTO_RISE = "D4:3 E4:1 F#4:1 G4:1"                      # alto bars 25-26 and 27-28
-ALTO_END = "D4:3 C4:3 F4:3 Eb4:3"                       # alto bars 29-32
-BASS_END = "F3:3 Eb3:3 D3:3 C3:3"                       # bass bars 29-32
+          "C5:1 C5:0.5 C5:0.5 D5:0.5 C5:0.5 G4:1 G4:0.5 G4:0.5 G4:1")
+TENOR_1 = "Eb4:3 Bb3:3 C4:3 G3:3"
+TENOR_2 = "D4:3 E4:3 F4:1 Eb4:1 D4:1 G4:0.5 F4:0.5 Eb4:1 D4:1"
 
 
 def pul(n):
@@ -79,321 +36,185 @@ def pul(n):
     return f"{n}:1 {n}:0.5 {n}:0.5 {n}:1"
 
 
-# Ding Dong Merrily on High (tune: Branle de l'Official, Arbeau 1589; harmonised by Charles Wood, 1924), B-flat,
-# 4/4. All four voices, checked against the LilyPond score on the English Wikipedia article.
-DDV = "Bb4:1 Bb4:1 C5:0.5 Bb4:0.5 A4:0.5 G4:0.5 F4:3 F4:1 G4:1 Bb4:1 Bb4:1 A4:1 Bb4:2 Bb4:2"      # verse, sung twice
+# Ding Dong Merrily on High (Arbeau 1589; harmonised by Charles Wood, 1924), B-flat. Verse in four parts.
+DDV = "Bb4:1 Bb4:1 C5:0.5 Bb4:0.5 A4:0.5 G4:0.5 F4:3 F4:1 G4:1 Bb4:1 Bb4:1 A4:1 Bb4:2 Bb4:2"
 DDV_A = "F4:1 F4:1 G4:0.5 G4:0.5 Eb4:0.5 Eb4:0.5 C4:3 F4:1 F4:1 Eb4:1 C4:1 F4:1 F4:2 F4:2"
 DDV_T = "D4:1 Bb3:1 G3:0.5 G3:0.5 C4:0.5 Bb3:0.5 A3:3 Bb3:1 Bb3:1 Bb3:1 C4:1 C4:1 D4:2 D4:2"
 DDV_B = "Bb2:1 D3:1 Eb3:0.5 Eb3:0.5 C3:0.5 C3:0.5 F3:3 D3:1 Eb3:1 G3:1 F3:1 F3:1 Bb2:2 Bb2:2"
-# Refrain: "Glo-(five-bar melisma)-ri-a, Ho-san-na in ex-cel-sis!"
 GLORIA = ("F5:1.5 Eb5:0.5 D5:0.5 Eb5:0.5 F5:0.5 D5:0.5 Eb5:1.5 D5:0.5 C5:0.5 D5:0.5 Eb5:0.5 C5:0.5 "
           "D5:1.5 C5:0.5 Bb4:0.5 C5:0.5 D5:0.5 Bb4:0.5 C5:1.5 Bb4:0.5 A4:0.5 Bb4:0.5 C5:0.5 A4:0.5 "
           "Bb4:1.5 A4:0.5 G4:0.5 A4:0.5 Bb4:0.5 G4:0.5 A4:1.5 G4:0.5 F4:1")            # 23 beats
-HOSANNA = "F4:1 G4:1 Bb4:1 Bb4:1 A4:1 Bb4:2 Bb4:2"                                         # 9 beats
-DDR = GLORIA + " " + HOSANNA
-DDR_A = ("r:1 F4:2 Bb4:1.5 A4:0.5 G4:0.5 F4:0.5 G4:0.5 F4:0.5 Eb4:1 r:1 F4:0.5 Eb4:0.5 D4:1 F4:1 "
-         "G4:0.5 F4:0.5 Eb4:0.5 D4:0.5 Eb4:0.5 D4:0.5 C4:1 r:1 D4:0.5 C4:0.5 Bb3:1 D4:1 C4:1 Bb3:1 C4:1 D4:1 "
-         "F4:1 Eb4:1 C4:1 F4:1 F4:2 F4:2")
-DDR_T = ("r:1 C4:1 D4:1 Bb3:1 C4:1 Bb3:2 C4:1 r:1 A3:1 Bb3:1 G3:1 A3:1 G3:2 A3:1 r:1 F3:1 G3:2 "
-         "F3:1 Bb3:1 C4:1 D4:1 Bb3:1 Bb3:1 C4:1 C4:1 D4:2 D4:2")
-DDR_B = ("r:1 A3:1 Bb3:1 D3:1 C3:1 D3:1 Eb3:0.5 D3:0.5 C3:1 r:1 F3:1 G3:1 Bb2:1 A2:1 Bb2:1 C3:0.5 Bb2:0.5 A2:1 "
-         "r:1 D3:1 Eb3:1 C3:1 F3:1 G3:1 A3:1 Bb3:1 Eb3:1 G3:1 F3:1 F3:1 Bb2:2 Bb2:2")
-# The verse in augmentation (every value doubled): the cantus firmus under the second Gloria.
-CANTUS = "Bb2:2 Bb2:2 C3:1 Bb2:1 A2:1 G2:1 F2:6 F2:2 G2:2 Bb2:2 Bb2:2 A2:2 Bb2:4 Bb2:4"
-# The Gloria melisma in inversion (mirrored around its first note, an octave lower, one bar late): the answer to
-# the leader in the second Gloria. The leader falls a step per bar, the mirror rises a step per bar, and the two
-# cross in bar 5. Chosen by an exhaustive search over delay, interval and direction, see NOTES-r05.md.
-MIRROR = ("F4:1.5 G4:0.5 A4:0.5 G4:0.5 F4:0.5 A4:0.5 G4:1.5 A4:0.5 Bb4:0.5 A4:0.5 G4:0.5 Bb4:0.5 "
-          "A4:1.5 Bb4:0.5 C5:0.5 Bb4:0.5 A4:0.5 C5:0.5 Bb4:1.5 C5:0.5 D5:0.5 C5:0.5 Bb4:0.5 D5:0.5 "
-          "C5:1.5 D5:0.5 Eb5:1")
-DD_HEAD = "Bb4:1 Bb4:1 C5:0.5 Bb4:0.5 A4:0.5 G4:0.5 F4:2"     # "Ding dong, merrily on high" in two 3/4 bars
+# Jingle Bells (Pierpont, 1857), the head, in B-flat.
+JB_HEAD = "D5:1 D5:1 D5:2 D5:1 D5:1 D5:2 D5:1 F5:1 Bb4:1.5 C5:0.5 D5:4"
 
-# Snow motif (Eb6 Bb5 C6 in D-flat) in G minor: the region's first sound.
-SNOW_GM = "Bb5:0.5 F5:0.5 G5:5"
+BB_MAJOR = [58, 60, 62, 63, 65, 67, 69]
+
+
+def steps(line, k, scale=BB_MAJOR):
+    """Move a line by k diatonic steps of B-flat major."""
+    def f(m):
+        oc, pc = divmod(m - scale[0], 12)
+        deg = min(range(7), key=lambda i: abs((scale[i] - scale[0]) - pc))
+        o2, d2 = divmod(deg + k, 7)
+        return scale[d2] + 12 * (oc + o2)
+    out = []
+    for tok in line.split():
+        n, d = tok.rsplit(":", 1)
+        out.append(tok if n == "r" else f"{name(f(midi(n)))}:{d}")
+    return " ".join(out)
+
+
+def phase(cell, period, total, offset=0):
+    """The cell repeated every `period` beats (rests fill the gap), from beat `offset`, cut to `total` beats."""
+    one = cell + (f" r:{period - beats_of(cell)}" if period > beats_of(cell) else "")
+    n = int((total - offset) // period) + 1
+    return cut(place(offset + n * period, (offset, " ".join([one] * n))), total)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Local helpers
+# Instruments (this region only)
 
-def rep(cell, n):
-    return " ".join([cell] * n)
-
-
-def tag(line, inst):
-    """Give every note of a line an instrument."""
-    out = []
-    for tok in line.split():
-        n, d = tok.rsplit(":", 1)
-        out.append(tok if n in ("r", "~") or "@" in n else f"{n}@{inst}:{d}")
-    return " ".join(out)
-
-
-def place(total, *items):
-    """A line of `total` beats with phrases at given beat positions: place(48, (12, "G4:3 F4:3"), (36, ...))."""
-    out, pos = [], F(0)
-    for start, line in sorted(items, key=lambda it: F(it[0])):
-        start = F(start)
-        if start < pos:
-            raise ValueError(f"phrase at beat {start} overlaps the previous one (ends {pos})")
-        if start > pos:
-            out.append(f"r:{start - pos}")
-        out.append(line)
-        pos = start + beats_of(line)
-    if pos > total:
-        raise ValueError(f"line ends at beat {pos}, block has {total}")
-    if pos < total:
-        out.append(f"r:{total - pos}")
-    return " ".join(out)
+INSTRUMENTS.update({
+    # Bells: ring-modulated triangles struck an octave up for two frames; each with an inaudible modulator.
+    "r05_bellA": inst("triangle", [0, 10, 0, 10], table=ring("tri", up=12)),
+    "r05_bellB": inst("triangle", [0, 9, 0, 11], table=ring("tri", up=19)),
+    "r05_mod": inst("triangle", [0, 0, 0, 0], table=[{"wave": "none"}]),
+    # The repeated-note bar: a soft triangle with a short noise strike.
+    "r05_cell": inst("triangle", [1, 8, 3, 8], table=[{"wave": "noise", "note": "+36", "frames": 1}, {"wave": "tri"}]),
+    # Sub drone (SID 4): a triangle through a closed low-pass, slow in and out.
+    "r05_sub": inst("triangle", [11, 0, 15, 12], filt=fenv("260Hz", 3, "lowpass")),
+    # Shimmer arps through band-pass filters (SIDs 1, 5 and 8): a pulse whose width keeps moving.
+    "r05_shimmerL": inst("pulse", [2, 8, 9, 8], pulse=pwm(0.25, 0.5, 60, reset=False), filt=fenv("2200Hz", 8, "bandpass")),
+    "r05_shimmerR": inst("pulse", [2, 8, 9, 8], pulse=pwm(0.3, 0.5, 75, reset=False), filt=fenv("2600Hz", 8, "bandpass")),
+    "r05_glow": inst("pulse", [3, 8, 10, 9], pulse=pwm(0.2, 0.5, 90, reset=False), filt=fenv("1200Hz", 10, "bandpass", (3, 120), loop=1)),
+    # The Jingle Bells head and the Ding Dong tune: a glockenspiel (triangle, a twelfth strike, quick decay).
+    "r05_glock": inst("triangle", [0, 9, 4, 9], table=[{"wave": "tri", "note": "+19", "frames": 2}, {"wave": "tri"}]),
+    # Wood's inner parts: soft pulse voices in SID 8 (band-passed) and the tenor on SID 6's channel 3.
+    "r05_choir": inst("pulse", [5, 6, 11, 9], pulse=pwm(0.35, 0.5, 140, start=0.42), vibrato=vib(0.08, 4.8, 30, 30)),
+    "r05_tenor": inst("sawtooth", [5, 7, 11, 9], filt=fenv("900Hz", 5, "lowpass")),
+})
 
 
-def far(line, gate=F(1, 4)):
-    """Every note sounds for `gate` beats only (the rest of its value is silence): with r05_far a distant swell."""
-    out = []
-    for tok in line.split():
-        n, d = tok.rsplit(":", 1)
-        d = F(d)
-        out += [tok] if n == "r" or d <= gate else [f"{n}:{gate}", f"r:{d - gate}"]
-    return " ".join(out)
-
-
-def ping(start, cells, step=None):
-    """Alternate cells between the left and the right bell: returns (left items, right items) for place().
-    A cell of None is a silent slot."""
-    left, right, pos = [], [], F(start)
-    for k, cell in enumerate(cells):
-        if cell:
-            (left if k % 2 == 0 else right).append((pos, cell))
-        pos += F(step) if step else beats_of(cell)
-    return left, right
-
-
-def head(line, beats):
-    """The first `beats` beats of a line (the cut must fall on a note boundary)."""
-    return split_at(line, beats)[0]
-
-
-def shimmer(b, role, prog, tones, speed, up=1):
-    """A chord arpeggio on one voice: chosen chord degrees (indices into the chord's intervals), `up` octaves
-    above octave 3. Left and right get different degrees and speeds, so the two SIDs are not mirrors."""
-    ev = []
-    for sym, d in progression(prog):
-        if sym == "r":
-            ev.append(("r", d))
-            continue
-        root, ivs, _ = parse_chord(sym)
-        offs = sorted(ivs[t % len(ivs)] % 12 + 12 * (up + (1 if ivs[t % len(ivs)] % 12 < 3 else 0)) for t in tones)
-        ev.append((arp_token(root, offs, speed), d))
-    b.line(role, ev)
-
-
-RING = "r05_ringbell"
-RING_SOURCE = {"bellL": "pluckL1", "bellR": "pluckR1"}
-
-
-def bell(b, role, line, inst=RING):
-    """A bell line plus its ring source: the same rhythm on the source voice, an octave above (a fifth above for
-    the tolling bell), as short strikes."""
-    src = []
-    for tok in line.split():
-        n, d = tok.rsplit(":", 1)
-        if n in ("r", "~"):
-            src.append(tok)
-            continue
-        note, _, own = n.partition("@")
-        up = 7 if (own or inst) == "r05_toll" else 12
-        src.append(f"{name(midi(note) + up)}@r05_strike:{d}")
-    b.line(role, line, inst=inst)
-    b.line(RING_SOURCE[role], " ".join(src))
+def bells(b, total, a_line, b_line, mods=None):
+    """The two ring bells with their silent modulators (a ninth and a sharp eleventh above: inharmonic)."""
+    b.line("bellL", with_inst(a_line, "r05_bellA"))
+    b.line("pluckL1", with_inst(mods[0] if mods else transpose(a_line, 14), "r05_mod"))
+    b.line("bellR", with_inst(b_line, "r05_bellB"))
+    b.line("pluckR1", with_inst(mods[1] if mods else transpose(b_line, 18), "r05_mod"))
 
 
 def build():
-    global b
-    # -----------------------------------------------------------------------------------------------------------------
-    # b-intro, 8 x 3/4: out of Region 4's dissolve. The snow motif in G minor on a ring bell (right), answered an
-    # octave higher from the left; snowfall noise; the resonant pad swells from silence; two tolling bells; the
-    # octave-1 pedal arrives as a floor. No arpeggio, no melody instrument.
-    b = P.block("b-intro", 8, meter="3/4", seg=4)
-    bell(b, "bellR", place(24, (1, SNOW_GM), (14, tag("G4:3 r:3 G4:3", "r05_toll"))))
-    bell(b, "bellL", place(24, (F(15, 2), octave(SNOW_GM, 1)), (17, tag("D4:3 r:3 D4:1", "r05_toll"))))
-    b.line("padL1", "r:6 G3:18", inst="r05_swell")
-    b.line("padL2", "r:6 D4:18", inst="r05_swell")
-    b.line("padL3", "r:12 D5:12", inst="r05_swell")
-    b.line("bass", "r:12 G1:12", inst="r05_sub")
-    b.line("atmos", "C6:10 E6:6 D6:8", inst="r05_snow")
-    b.fcurve("sid8", (0, -120), (6, 60), (8, 160)).fcurve("sid1", (0, 150), (8, 150)).fcurve("sid5", (0, 150), (8, 150))
-    b.dyn(PADS, (0, 4), (8, 4)).dyn("bass", (0, 4), (8, 4)).dyn("atmos", (0, 5), (8, 4))
+    # Snow, 6 bars: one bell, the cell every 3 beats, entering in the second bar; the drone under it.
+    b = P.block("b-snow", 6, meter=M, seg=3, fpb=FPB5)
+    bells(b, 18, phase(CELL, 3, 18, 3), "r:18")
+    b.line("bass", "r:6 G1:12", inst="r05_sub")
+    b.dyn("bellL", (0, 9), (6, 11)).dyn("bass", (2, 7), (6, 10))
 
-    # -----------------------------------------------------------------------------------------------------------------
-    # bells1, 16 x 3/4: Leontovych bars 1-16 as he wrote them, set in space. The ostinato alone in octave 6 on the
-    # glass voice (centre) with its left and right echoes; the alto's descending G F Eb D on the voice (bars 5-8);
-    # two bars without the ostinato where a real D7 turns the harmony (bar 8); then ring bells take the ostinato,
-    # left and right in turn, while alto and tenor sing (bars 9-12) and the three lower voices pulse (bars 13-16).
-    b = P.block("bells1", 16, meter="3/4", seg=4)
-    b.line("lead", place(48, (0, rep(octave(OST, 2), 6))), inst="r05_glass")
-    bl, br = ping(24, [octave(OST, 1)] * 6)
-    bell(b, "bellL", place(48, *bl))
-    bell(b, "bellR", place(48, *br))
-    b.line("lead2", place(48, (12, ALTO_DESC + " " + ALTO_DESC)))
-    b.line("brass", place(48, (24, TENOR_1)))
-    b.line("vib", place(48, (36, rep(pul("G4"), 4))))
-    b.line("wind", place(48, (21, "C4:3"), (36, " ".join(pul(n) for n in ("C4", "D4", "Eb4", "D4")))), inst="r05_flute")
-    b.line("pluckL2", place(48, (36, pul("Eb3")), (42, pul("C4"))))
-    b.line("pluckR2", place(48, (39, pul("G3")), (45, pul("G3"))))
-    b.line("bass", "G1:21 D2:3 Eb2:3 Bb1:3 C2:3 G1:3 Eb2:3 G1:3 C2:3 G1:3", inst="r05_sub")
-    b.line("padL1", "r:6 G3:6 Bb3:6 G3:3 F#3:3 r:12 G3:12", inst="r05_swell")
-    b.line("padL2", "r:6 D4:6 D4:6 Bb3:3 A3:3 r:12 C4:3 Bb3:3 C4:3 Bb3:3", inst="r05_swell")
-    b.line("padL3", "r:36 Eb4:3 D4:3 Eb4:3 D4:3", inst="r05_swell")
-    b.line("atmos", "D6:6 C6:6 r:36", inst="r05_snow")
-    b.fcurve("sid8", (0, 100), (6, 250), (8, 400), (9, 0), (12, -50), (16, 250))
-    b.fcurve("sid1", (0, 150), (16, 150)).fcurve("sid5", (0, 150), (16, 150))
-    b.dyn("lead", (0, 9), (6, 8)).dyn("lead2", (4, 7), (8, 9), (12, 7)).dyn("brass", (8, 6), (12, 8))
-    b.dyn(PADS, (0, 5), (16, 5)).dyn("bass", (0, 5), (16, 5))
-    b.dyn("wind", (7, 6), (12, 6), (16, 9)).dyn("atmos", (0, 4), (4, 2))
+    # Phase I, 24 bars: three copies, every 3, 4 and 5 beats; the drone moves G, F, C, G (18 beats each): the only
+    # notes a semitone away from none of the bells.
+    T = 72
+    b = P.block("b-phase1", 24, meter=M, seg=3, fpb=FPB5)
+    a_line = phase(CELL, 3, T)
+    b_line = phase(transpose(CELL, -7), 4, T, 1)
+    bells(b, T, a_line, b_line)
+    b.line("pluckL2", phase(pul("G3"), 5, T, 2), inst="r05_cell")
+    b.line("bass", "G1:18 F1:18 C2:18 G1:18", inst="r05_sub")
+    b.dyn("bellL", (0, 11), (24, 11)).dyn("bellR", (0, 9), (8, 11)).dyn("pluckL2", (0, 8), (24, 10))
+    b.dyn("bass", (0, 10), (24, 12))
+    b.fcurve("sid4", (0, -40), (24, 60))
 
-    # -----------------------------------------------------------------------------------------------------------------
-    # bells2, 16 x 3/4: Leontovych bars 17-32, every voice his, on a new floor: the sub bass turns G minor into
-    # E-flat Lydian, C9, F13sus4 and B-flat (bars 1-4), the climax phrase sings two octaves up with its halo (bars
-    # 5-8), the famous rising run becomes C Lydian-dominant and climbs through three octaves in canon (bars 9-12,
-    # the flight), and lands on the ostinato's own B-flat over B-flat major (bars 13-16).
-    b = P.block("bells2", 16, meter="3/4", seg=4)
-    bl, br = ping(0, [UPPER] * 4 + [None] * 10 + [octave(OST, 1)] * 2, step=3)
-    bell(b, "bellL", place(48, *bl))
-    bell(b, "bellR", place(48, *br))
-    b.line("vib", place(48, (0, rep(OST, 4) + " " + rep(pul("G4"), 4)), (27, octave(RUN, 1))))
-    b.line("lead2", place(48, (0, TENOR_2), (24, ALTO_RISE + " " + ALTO_RISE + " " + ALTO_END)))
-    b.line("brass", place(48, (12, TENOR_3)))
-    b.line("pluckL2", place(48, (0, pul("G3")), (6, pul("G3")), (12, octave(OST, -1)), (18, octave(OST, -1)),
-                            (24, rep(octave(OST, -1), 4))))
-    b.line("pluckR2", place(48, (3, pul("G3")), (9, pul("G3")), (15, octave(OST, -1)), (21, octave(OST, -1)),
-                            (33, tag(octave("D4:0.5 E4:0.5 F#4:0.5 G4:0.5 A4:0.5 Bb4:0.5", 2), "r05_glass"))))
-    b.line("lead", place(48, (12, tag(octave(CLIMAX, 1), "chiplead")), (30, octave(RUN, 1)),
-                         (36, rep(octave(OST, 2), 2))), inst="r05_glass")
-    b.line("wind", place(48, (24, RUN)), inst="r05_flute")
-    b.line("bass", "Eb2:3 C2:3 F2:3 Bb1:3 Eb2:3 D2:3 C2:3 Eb2:3 C2:6 D2:6 F2:3 Eb2:3 D2:3 C2:3", inst="r05_sub")
-    b.line("padL1", "G3:6 F3:6 G3:3 F3:3 G3:6 D3:11 Eb3:1 F3:3 Eb3:3 D3:3 C3:3", inst="r05_swell")
-    b.line("padL2", "Bb3:24 G3:6 C4:6 G3:12", inst="r05_swell")
-    b.line("padL3", "r:21 D4:3 E4:6 r:6 Bb3:12", inst="r05_swell")
-    shimmer(b, "keysL1", "r:24 C9#11:6 D7:6 r:12", (1, 2, 3), 4)
-    shimmer(b, "keysR1", "r:27 C9#11:3 D7:6 r:12", (4, 1, 3), 3, up=2)
-    b.fcurve("sid8", (0, 150), (4, 250), (8, 420), (10, 300), (12, 450), (13, 200), (16, 100))
-    b.fcurve("sid1", (0, 150), (8, 250), (12, 300), (16, 150)).fcurve("sid5", (0, 150), (8, 250), (12, 300), (16, 150))
-    b.dyn("lead", (4, 8), (8, 10), (10, 9), (12, 10), (16, 8)).dyn("lead2", (0, 8), (4, 7), (8, 8), (12, 9), (16, 7))
-    b.dyn("brass", (4, 7), (8, 9)).dyn("wind", (8, 8), (10, 9)).dyn(PADS, (0, 8), (12, 8), (16, 5))
-    b.dyn("bass", (0, 7), (12, 7), (16, 5)).dyn(["keysL1", "keysR1"], (8, 5), (12, 8))
+    # Phase II, 26 bars: the copies continue; Leontovych's upper cell and his climax join on the glockenspiel
+    # (centre); his tenor lines on SID 6; shimmer arps on the drone's chords left and right.
+    T = 78
+    b = P.block("b-phase2", 26, meter=M, seg=3, fpb=FPB5)
+    a_line = phase(CELL, 3, T)
+    b_line = cut(phase(transpose(CELL, -7), 4, T, 1), 12) + " r:66"      # the low bell gives way to the tune
+    bells(b, T, a_line, b_line)
+    b.line("pluckL2", phase(pul("G3"), 5, T, 2), inst="r05_cell")
+    b.line("pluckR2", phase(pul("C4"), 4, T, 0), inst="r05_cell")
+    top = place(T, (12, " ".join([UPPER] * 4)), (36, CLIMAX), (60, " ".join([UPPER] * 2)))
+    b.line("lead", with_inst(top, "r05_glock"))
+    b.line("brass", with_inst(place(T, (12, TENOR_1), (36, TENOR_2), (60, TENOR_1)), "r05_tenor"))
+    prog = "Gm9:12 Ebmaj7:12 Cm9:12 Gm/D:12 Ebmaj7#11:12 Cm6:9 D7sus4:9"
+    b.line("bass", bass_line(prog, 26, inst="r05_sub"))
+    b.line("keysL1", arp_line(prog, n=3, lo="G4", hi="G5", speed=4, inst="r05_shimmerL", key="shL"))
+    b.line("keysR1", arp_line(prog, n=3, lo="D5", hi="D6", speed=3, shape="down", inst="r05_shimmerR", key="shR"))
+    b.dyn(["bellL", "bellR"], (0, 11), (26, 11)).dyn(["pluckL2", "pluckR2"], (0, 9), (26, 10)).dyn("lead", (4, 11), (26, 12))
+    b.dyn("brass", (4, 8), (26, 10)).dyn("bass", (0, 12), (26, 12)).dyn(["keysL1", "keysR1"], (0, 7), (26, 11))
+    b.fcurve("sid1", (0, -100), (26, 150)).fcurve("sid5", (0, -100), (26, 150))
 
-    # -----------------------------------------------------------------------------------------------------------------
-    # b-interlude, 8 x 4/4: stillness. The three-beat ostinato alone on the vibraphone over four-beat bars (3
-    # against 4), nothing else for four bars; then one voice sings "Ding dong, merrily on high" and two tolling
-    # bells answer over the dominant.
-    b = P.block("b-interlude", 8, seg=2)
-    b.line("vib", place(32, (0, far(rep(OST, 5))), (18, far(rep(OST, 2)))), inst="r05_far")
-    b.line("lead2", place(32, (16, "Bb4:1 Bb4:1 C5:0.5 Bb4:0.5 A4:0.5 G4:0.5 F4:3")))
-    bell(b, "bellL", place(32, (24, "Bb4:4"), (28, "Bb4:4")), inst="r05_toll")
-    bell(b, "bellR", place(32, (26, "F4:4"), (30, "F4:2")), inst="r05_toll")
-    b.line("padL1", "r:16 F3:16", inst="r05_swell")
-    b.line("padL2", "r:16 Bb3:16", inst="r05_swell")
-    b.line("padL3", "r:20 C4:4 D4:4 Eb4:4", inst="r05_swell")
-    b.line("bass", "r:16 Bb1:8 F2:8", inst="r05_sub")
-    b.line("atmos", "C6:8 E6:8 r:16", inst="r05_snow")
-    b.fcurve("sid8", (0, -100), (4, -50), (8, 150))
-    b.dyn("lead2", (4, 8), (6, 9)).dyn(PADS, (0, 4), (8, 4)).dyn("bass", (0, 4), (8, 4)).dyn("atmos", (0, 3), (4, 2))
+    # Acceleration, 16 bars over a D pedal: the cell in eighths, sixteenths, a two-frame, then a one-frame
+    # arpeggio (one timbre). Both bells and the centre glow (SID 8) speed up together.
+    T = 48
+    b = P.block("b-accel", 16, meter=M, seg=2, fpb=FPB5)
+    cell_n = ["Bb4", "A4", "Bb4", "G4"]
+    eighth = augment(CELL, F(1, 2))
+    six = "Bb4:0.25 A4:0.25 Bb4:0.25 G4:0.25"          # the cell evened out into sixteenths (1 beat)
+    fast = " ".join([eighth] * 8) + " " + " ".join([six] * 12)                                 # 12 + 12 beats
+    arps = " " + held_arp(cell_n, 12, speed=2) + " " + held_arp(cell_n, 12, speed=1)
+    low = ["F4", "E4", "F4", "D4"]                    # a fourth below: no semitone against the upper bell or D
+    arps_low = " " + held_arp(low, 12, speed=2) + " " + held_arp(low, 12, speed=1)
+    bells(b, T, fast + arps, transpose(fast, -5) + arps_low,
+          mods=(transpose(fast, 14) + " C6:24", transpose(transpose(fast, -5), 18) + " A5:24"))
+    b.line("padL1", with_inst("r:24 " + held_arp(["G4", "Bb4", "D5", "A5"], 12, speed=2) + " "
+                              + held_arp(["G4", "Bb4", "D5", "A5", "C6"], 12, speed=1), "r05_glow"))
+    b.line("bass", "D1:48", inst="r05_sub")
+    b.dyn(["bellL", "bellR"], (0, 10), (8, 12), (16, 13)).dyn("padL1", (8, 7), (16, 12)).dyn("bass", (0, 10), (16, 13))
+    b.fcurve("sid8", (8, -100), (16, 300)).fcurve("sid4", (0, 0), (16, 150))
 
-    # -----------------------------------------------------------------------------------------------------------------
-    # dingdong1, 16 x 4/4: a chorale. Verse 1: the voice, the vibraphone following two beats later an octave up
-    # (canon on the first half-phrase). Verse 2: Wood's four parts, soprano on the flute an octave up, alto, tenor
-    # and bass as three real string voices, the bass doubled in octave 1-2. Gloria: Wood's four parts again, the
-    # melisma circling left - right - left bar by bar (flute, flugelhorn), the syncopated alto on the voice, each
-    # bar announced by a ring bell on the opposite side; "Hosanna in excelsis" from both sides together.
-    b = P.block("dingdong1", 16, seg=2)
-    sop_l = [(32 + 8 * k, " ".join(DDR.split()[12 * k:12 * k + 6])) for k in range(3)]
-    sop_r = [(36 + 8 * k, " ".join(DDR.split()[12 * k + 6:12 * k + 12])) for k in range(2)]
-    tail = " ".join(DDR.split()[30:])                     # "A G F | F G Bb Bb A | Bb Bb"
-    b.line("lead2", place(64, (0, DDV), (32, DDR_A)))
-    b.line("vib", place(64, (2, octave("Bb4:1 Bb4:1 C5:0.5 Bb4:0.5 A4:0.5 G4:0.5 F4:3 F4:1 G4:1", 1)), (12, "D6:2")))
-    b.line("wind", place(64, (16, octave(DDV, 1)), *sop_l, (55, HOSANNA)), inst="r05_flute")
-    b.line("brass", place(64, *sop_r, (52, tail)))
-    br, bl = ping(32, ["F6:1", "Eb6:1", "D6:1", "C6:1", "Bb5:1"], step=4)   # opposite the soprano's side
-    bell(b, "bellL", place(64, *bl))
-    bell(b, "bellR", place(64, *br))
-    b.line("padL3", "F4:4 F4:4 G4:2 F4:2 F4:4 " + DDV_A + " r:32", inst="r05_swell")
-    b.line("padL2", "D4:4 C4:4 Bb3:2 C4:2 D4:4 " + DDV_T + " " + DDR_T, inst="r05_swell")
-    b.line("padL1", "r:16 " + DDV_B + " " + DDR_B, inst="r05_swell")
-    b.line("bass", "Bb1:4 F2:4 Eb2:2 F2:2 Bb1:4 " + octave(DDV_B + " " + DDR_B, -1), inst="r05_sub")
-    b.fcurve("sid8", (0, 0), (4, 100), (8, 200), (14, 380), (16, 200))
-    b.fcurve("sid2", (8, 100), (16, 300)).fcurve("sid6", (8, 0), (16, 250))
-    b.dyn("lead2", (0, 9), (2, 10), (4, 8), (8, 8), (14, 10), (16, 8)).dyn("wind", (4, 8), (8, 9), (14, 11), (16, 9))
-    b.dyn("brass", (8, 8), (14, 10), (16, 9)).dyn(PADS, (0, 7), (16, 7))
-    b.dyn("bass", (0, 6), (16, 6))
+    # Cascades, 26 bars: the Gloria melisma falling in four-voice canon (entries 4 beats apart: a sixth below, an
+    # octave and a third below, an octave and a sixth below) in B-flat; the Jingle Bells head once on the glockenspiel; the glow keeps buzzing, slower.
+    T = 78
+    b = P.block("b-cascade", 26, meter=M, seg=3, fpb=FPB5)
+    g0 = place(T, (0, GLORIA))
+    lines = [g0, steps(delayed(g0, 4, 0, T), -5), steps(delayed(g0, 8, 0, T), -9), steps(delayed(g0, 12, 0, T), -12)]
+    second = place(T, (36, GLORIA))
+    lines2 = [second, steps(delayed(second, 4, 0, T), -5), steps(delayed(second, 8, 0, T), -9), steps(delayed(second, 12, 0, T), -12)]
+    a_line = _merge(T, lines[0], lines2[0])
+    b_line = _merge(T, lines[1], lines2[1])
+    bells(b, T, a_line, b_line)
+    b.line("pluckL2", with_inst(_merge(T, lines[2], lines2[2]), "r05_cell"))
+    b.line("pluckR2", with_inst(_merge(T, lines[3], lines2[3]), "r05_cell"))
+    b.line("lead", with_inst(place(T, (60, JB_HEAD)), "r05_glock"))
+    prog = "Gm9:12 Ebmaj9:12 Bb69:12 Gm9:12 Ebmaj9:12 Fsus4:6 F:6 Bb69:6"
+    b.line("padL1", arp_line(prog, n=4, lo="F4", hi="F5", speed=2, inst="r05_glow", key="glow"))
+    b.line("bass", bass_line(prog, 26, inst="r05_sub"))
+    b.dyn(["bellL", "bellR"], (0, 12), (26, 11)).dyn(["pluckL2", "pluckR2"], (0, 10), (26, 10)).dyn("lead", (18, 12), (26, 12))
+    b.dyn("padL1", (0, 10), (26, 7)).dyn("bass", (0, 12), (26, 11))
+    b.fcurve("sid8", (0, 200), (26, -50))
 
-    # -----------------------------------------------------------------------------------------------------------------
-    # dingdong2, 16 x 4/4: the peal and the flight. Bars 1-8: the verse as a four-part round at one bar's distance
-    # in four octaves (reed, voice, vibraphone, glass), a slow bass recolouring it (E-flat Lydian, C9sus, F13sus).
-    # Bars 9-14: all ten SIDs. The verse in augmentation is the cantus firmus in the bass; above it the Gloria on
-    # the voice (left) answered one bar later by its own inversion on the flugelhorn (right), the Shchedryk ostinato on
-    # ring bells in three against four, the melisma's outline in whole notes on the glass descant, string swell
-    # and two different arpeggio layers, with one 50 Hz sparkle burst at the peak. Bars 15-16: everything stops;
-    # "Hosanna in excelsis" on two ring bells alone over E-flat/B-flat resolving to B-flat.
-    b = P.block("dingdong2", 16, seg=2)
-    verse2 = DDV + " " + DDV
-    b.line("lead2", place(64, (0, verse2), (32, GLORIA)))
-    b.line("vib", place(64, (4, head(octave(verse2, 1), 28))))
-    b.line("wind", place(64, (8, head(octave(verse2, -1), 24)), (32, octave(CANTUS, 1))), inst="reed")
-    b.line("lead", place(64, (12, head(octave(verse2, 2), 20)), (32, "F6:4 Eb6:4 D6:4 C6:5 D6:6")),
-           inst="r05_glass")
-    b.line("brass", place(64, (36, MIRROR)))
-    ol = [(32, octave(OST, 1)), (51, octave(OST, 1))]
-    orr = [(48, octave(OST, 1))]
-    hl, hr = ping(55, ["F5:1", "G5:1", "Bb5:1", "Bb5:1", "A5:1", "Bb5:2", "Bb5:2"])
-    bell(b, "bellL", place(64, *ol, *hl))
-    bell(b, "bellR", place(64, *orr, *hr))
-    b.line("bass", "r:8 Eb2:8 C2:8 F2:8 " + CANTUS, inst="r05_sub")
-    b.line("padL1", "r:8 G3:24 r:24 Bb3:8", inst="r05_swell")
-    b.line("padL2", "r:8 D4:16 Eb4:8 D4:4 Eb4:4 D4:4 C4:4 D4:4 D4:2 C4:2 Eb4:4 D4:4", inst="r05_swell")
-    b.line("padL3", "r:32 F4:4 G4:4 F4:4 F4:4 G4:2 F4:2 F4:4 G4:4 F4:4", inst="r05_swell")
-    shimmer(b, "keysL1", "r:32 Bb69:4 Cm7:4 Bb69:4 F9sus4:4 Gm7:4 Bbmaj7:3 r:9", (1, 2, 3), 4)
-    shimmer(b, "keysR1", "r:36 Cm9:4 Bb69:4 F13sus4:4 Gm9:4 r:12", (4, 1, 3), 3, up=2)
-    shimmer(b, "keysR3", "r:48 Gm9:4 r:12", (1, 4, 2), 1, up=2)
-    b.fcurve("sid8", (0, 0), (4, 150), (8, 250), (12, 400), (14, 480), (14.01, 100), (16, 150))
-    b.fcurve("sid1", (0, 200), (8, 250), (13, 350), (16, 150)).fcurve("sid5", (0, 200), (8, 250), (13, 350), (16, 150))
-    b.fcurve("sid6", (8, 0), (13, 300), (16, 0))
-    b.dyn("lead2", (0, 8), (4, 9), (8, 10), (13, 12), (14, 10)).dyn("wind", (2, 7), (8, 9), (14, 10), (16, 8))
-    b.dyn("lead", (3, 7), (8, 8), (12, 10), (14, 9)).dyn("brass", (8, 8), (13, 11), (14, 9))
-    b.dyn(PADS, (0, 9), (14, 9), (16, 5)).dyn("bass", (0, 8), (14, 8), (16, 6))
-    b.dyn(["keysL1", "keysR1", "keysR3"], (8, 5), (12, 9), (14, 6))
+    # Slowing, 22 bars: Wood's Ding Dong verse twice in four parts (glockenspiel, two choir pulses, tenor, sub),
+    # while the shimmer slows from 2 to 4 to 9 (sixteenths) to 18 frames per step (eighths).
+    T = 66
+    b = P.block("b-slow", 22, meter=M, seg=2, fpb=FPB5)
+    two = lambda x: x + " " + x   # noqa: E731
+    b.line("lead", with_inst(place(T, (2, two(DDV)), (34, "Bb4:32")), "r05_glock"))
+    b.line("padL2", with_inst(place(T, (2, two(DDV_A))), "r05_choir"))
+    b.line("padL3", with_inst(place(T, (2, two(DDV_T))), "r05_choir"))
+    b.line("brass", with_inst(place(T, (2, two(DDV_T))), "r05_tenor"))
+    b.line("bass", with_inst(place(T, (2, two(octave(DDV_B, -1))), (34, "Bb1:32")), "r05_sub"))
+    prog = "Bbmaj9:16 Ebmaj9/Bb:16 Bb69:17 Ebmaj9/Bb:17"
+    speeds = [2, 4, 9, 18]
+    shim = " ".join(arp_line(p, n=4, lo="F4", hi="F5", speed=s, inst="r05_glow", key="glow")
+                    for p, s in zip(prog.split(), speeds))
+    b.line("padL1", shim)
+    b.dyn("lead", (0, 11), (22, 10)).dyn(["padL2", "padL3"], (0, 8), (22, 7)).dyn("brass", (0, 8), (22, 7))
+    b.dyn("bass", (0, 11), (22, 9)).dyn("padL1", (0, 8), (22, 7))
+    b.fcurve("sid8", (0, 0), (22, -100))
 
-    # -----------------------------------------------------------------------------------------------------------------
-    # bells3, 12 x 3/4: afterglow. The ostinato's four notes over E-flat Lydian, B-flat and C Dorian: the same
-    # notes that opened the region in G minor, now bright. Ring bells left and right, then silence of the ostinato
-    # while "Ding dong, merrily on high" passes from the voice to the vibraphone, then the glass in octave 6 with
-    # the alto's G F Eb D from bells1 under it, each note now a major colour.
-    b = P.block("bells3", 12, meter="3/4", seg=4)
-    bl, br = ping(0, [octave(OST, 1)] * 4)
-    bell(b, "bellL", place(36, *bl))
-    bell(b, "bellR", place(36, *br))
-    b.line("lead2", place(36, (12, DD_HEAD), (24, ALTO_DESC)))
-    b.line("vib", place(36, (18, octave(DD_HEAD, 1))))
-    b.line("lead", place(36, (24, rep(octave(OST, 2), 3))), inst="r05_glass")
-    b.line("bass", "Eb2:3 D2:3 C2:3 F2:3 Eb2:3 D2:3 G1:3 F2:3 Eb2:3 D2:3 C2:3 F2:3", inst="r05_sub")
-    b.line("padL1", "G3:3 F3:3 G3:3 G3:3 G3:3 F3:3 G3:3 G3:3 G3:3 F3:3 G3:3 G3:3", inst="r05_swell")
-    b.line("padL2", "Bb3:36", inst="r05_swell")
-    b.line("padL3", "D4:9 Eb4:3 D4:9 Eb4:3 r:12", inst="r05_swell")
-    shimmer(b, "keysL1", "Ebmaj9:3 Bb69/D:3 Cm9:3 F13sus4:3 Ebmaj9:3 Bb69/D:3 Gm7:3 F13sus4:3 r:12", (1, 3, 4), 4)
-    b.fcurve("sid8", (0, 150), (4, 300), (8, 100), (12, -100)).fcurve("sid1", (0, 200), (12, 100))
-    b.fcurve("sid5", (0, 200), (12, 100))
-    b.dyn("lead2", (4, 9), (6, 8), (8, 8), (12, 6)).dyn("lead", (8, 8), (12, 6)).dyn(PADS, (0, 6), (12, 4))
-    b.dyn("bass", (0, 5), (12, 4)).dyn("keysL1", (0, 6), (8, 4))
+    # Exit, 10 bars: B-flat to G7 through the circle; one bell keeps the cell on G and B.
+    b = P.block("b-exit", 10, meter=M, seg=2, fpb=FPB5)
+    prog = "Bbmaj7:3 Gm7:3 Ebmaj7:3 Cm7:3 Abmaj7:3 Fm7:3 Dm7b5:3 G7sus4:3 G7:6"
+    b.line("bellL", with_inst(place(30, (0, " ".join([CELL] * 6))), "r05_bellA"))
+    b.line("pluckL1", with_inst(transpose(place(30, (0, " ".join([CELL] * 6))), 14), "r05_mod"))
+    b.line("keysL1", arp_line(prog, n=3, lo="F4", hi="F5", speed=9, inst="r05_shimmerL", key="shL"))
+    b.line("keysR1", arp_line(prog, n=3, lo="Bb4", hi="Bb5", speed=9, shape="down", inst="r05_shimmerR", key="shR"))
+    b.line("bass", bass_line(prog, 31, inst="r05_sub"))
+    b.dyn("bellL", (0, 10), (6, 7)).dyn(["keysL1", "keysR1"], (0, 10), (10, 8)).dyn("bass", (0, 11), (10, 10))
 
-    # -----------------------------------------------------------------------------------------------------------------
-    # b-outro, 4 x 4/4: high and floating, no bass until the pivot: the upper voice once more on the glass, one
-    # last ring-bell third from the two sides, Fm9 -> Bb13sus4 -> Bb13 (dominant of E-flat) in high strings.
-    b = P.block("b-outro", 4, seg=2)
-    b.line("lead", place(16, (0, "D6:1 C6:0.5 D6:0.5 Bb5:2"), (8, "G6:2 Eb6:2 F6:2 D6:0.75")), inst="r05_glass")   # ends early: its echoes finish inside the region
-    bell(b, "bellL", place(16, (4, "D6:4")))
-    bell(b, "bellR", place(16, (5, "Bb5:3")))
-    b.line("padL1", "D4:4 D4:4 C4:4 C4:4", inst="r05_swell")
-    b.line("padL2", "F4:4 F4:4 Eb4:4 Eb4:2 D4:2", inst="r05_swell")
-    b.line("padL3", "C5:4 Bb4:4 Ab4:8", inst="r05_swell")
-    b.line("bass", "r:8 F2:4 Bb1:4", inst="r05_sub")
-    b.line("atmos", "r:4 D6:6 C6:6", inst="r05_snow")
-    b.fcurve("sid8", (0, 100), (2, 250), (4, -50)).fcurve("sid1", (0, 150), (4, 100)).fcurve("sid5", (0, 150), (4, 100))
-    b.dyn("lead", (0, 8), (4, 6)).dyn(PADS, (0, 6), (4, 5)).dyn("bass", (0, 4), (4, 4)).dyn("atmos", (0, 3), (4, 3))
+
+def _merge(total, *lines):
+    notes = []
+    for ln in lines:
+        notes += to_abs(parse_line(ln))[0]
+    return " ".join(f"{t}:{d}" for t, d in from_abs(notes, F(total)))
