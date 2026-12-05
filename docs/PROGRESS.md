@@ -72,6 +72,10 @@ and are labelled as such.
 
 ## Log
 
+- 2026-12-05 11:55: Final run (docs/HANDOVER-FINAL-RUN.md) started. On the final render: check_attacks 0 findings,
+  ./build.sh ci pass (258 tests, coverage 90.35%). Audio references rendering; weather, scene, probe, master and
+  exports follow. Cycle length 135,476 frames; the constants are committed together with the new weather table.
+
 - 2026-12-05 06:30: Recomposition done (brief docs/briefs/recompose.md). All ten regions rewritten, each with its
   own style, instruments, tempo and SID technique (music/ROADMAP.md revision 4); reviews in
   docs/reviews/recompose-1.md and recompose-2.md (the per-region NOTES metrics are not refreshed yet). Final
