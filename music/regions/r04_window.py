@@ -12,11 +12,13 @@ from kit import F, P, PADS, INSTRUMENTS, beats_of, octave, parse_chord, parse_li
 # ---------------------------------------------------------------------------------------------------------------------
 # Instruments (region-local)
 
-# The electric piano's singing right hand, for the unfiltered SIDs 2, 3, 6 and 7: a one-frame narrow-pulse tine
-# an octave up, then a triangle body with a soft sustain.
+# The electric piano's singing right hand, for the unfiltered SIDs 2, 3, 6 and 7: a one-frame triangle tine an
+# octave up, then a triangle body with a soft sustain. The tine was a narrow pulse at attack 0, which on these
+# unfiltered SIDs sounded like a loud, distorted chirp on every note; a triangle tine and an 8 ms attack keep the
+# strike without the edge.
 INSTRUMENTS["r04_tine"] = {
-    "waveform": "triangle", "adsr": [0, 10, 4, 9], "pulse_width": 0.18,
-    "wavetable": [{"wave": "pulse", "note": "+12", "frames": 1}, {"wave": "tri"}],
+    "waveform": "triangle", "adsr": [1, 10, 4, 9],
+    "wavetable": [{"wave": "tri", "note": "+12", "frames": 1}, {"wave": "tri"}],
 }
 # The far bell of Region 5, heard through the window in the last two bars: a triangle with the ring bit set, and
 # its ring source on the voice before it (pluckR1), scored as short strikes an octave above (as in r05_bells).

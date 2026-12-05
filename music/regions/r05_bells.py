@@ -28,7 +28,7 @@ INSTRUMENTS["r05_strike"] = {"waveform": "triangle", "adsr": [0, 7, 0, 7]}
 # Glass: soft triangle for the octave-6 ostinato; the kit's ping-pong echoes (SID 1 left, SID 5 right) turn every
 # note into a three-point halo.
 INSTRUMENTS["r05_glass"] = {
-    "waveform": "triangle", "adsr": [0, 9, 4, 11], "pulse_width": 0.12,
+    "waveform": "triangle", "adsr": [1, 9, 4, 11], "pulse_width": 0.4,       # a soft strike: no narrow-pulse chirp
     "wavetable": [{"wave": "pulse", "frames": 1}, {"wave": "tri"}],
 }
 # Far voice: a slow attack that the short gate (a quarter beat, see far()) cuts off at about a quarter of the

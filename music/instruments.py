@@ -78,9 +78,9 @@ INSTRUMENTS = {
         "wavetable": [{"wave": "saw", "frames": 1}, {"wave": "pulse"}],
         "pulsetable": [{"set": 0.32}, {"add": 3, "frames": 30}],
     },
-    # Nylon guitar: softer, rounder pluck.
+    # Nylon guitar: softer, rounder pluck (an 8 ms attack: at attack 0 the pulse strike clicked).
     "nylon": {
-        "waveform": "triangle", "adsr": [0, 9, 0, 9],
+        "waveform": "triangle", "adsr": [1, 9, 0, 9],
         "wavetable": [{"wave": "pulse", "frames": 1}, {"wave": "tri"}], "pulse_width": 0.4,
     },
     # Flute: triangle with a breath chiff and delayed, fading vibrato.
