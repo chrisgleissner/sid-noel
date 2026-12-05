@@ -108,6 +108,7 @@ def expected_notes(d):
         out = []
         for (i, name, s0, s1, beats) in sec:
             e = d["timeline"][i]
+            fpb = 60 / e.get("tempo", d["tempo"]) * PAL_FPS     # each section may carry its own tempo
             ref = e["layers"].get(f"v{vid}")
             pat = pats.get(ref) if ref else None
             if pat is None or ref == "rest":

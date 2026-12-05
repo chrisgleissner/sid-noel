@@ -60,6 +60,14 @@ def test_clash_counts_detect_an_injected_minor_second():
     assert sc.clash_counts(mini_doc("C4 ~ ~ ~", "D4 ~ ~ ~"), [(0, 4)]) == [0]  # a major second is accepted
 
 
+def test_silent_ring_modulators_are_not_counted_as_clashes():
+    doc = mini_doc("C4 ~ ~ ~", "Db4@mod ~ ~ ~")
+    doc["instruments"] = {"mod": {"waveform": "triangle", "wavetable": [{"wave": "none"}]}}
+    assert sc.clash_counts(doc, [(0, 4)]) == [0]
+    doc["instruments"]["mod"]["wavetable"] = [{"wave": "tri"}]      # an audible voice is counted again
+    assert sc.clash_counts(doc, [(0, 4)]) == [1]
+
+
 def _note(start, end, midi, voice=1):
     return [start, end, midi, voice, "s"]
 

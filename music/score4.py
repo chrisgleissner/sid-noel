@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import yaml  # noqa: E402
 from arrange import Score, grid_tempo, progression, voice_progression, midi, name, bass_of, parse_chord, arp_token  # noqa: E402
-from instruments import ROLES, SIDS, INSTRUMENTS, KIT, LEVELS  # noqa: E402
+from legacy_instruments import ROLES, SIDS, INSTRUMENTS, KIT, LEVELS  # noqa: E402
 from expr import Piece, rolled_keys, to_abs, from_abs, sounding_per_chord
 from arrange import parse_line  # noqa: E402
 

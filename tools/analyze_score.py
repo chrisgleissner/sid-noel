@@ -25,8 +25,20 @@ def bar_beats(meter):
     return int(n) * 4 / int(d)
 
 
+def silent_instruments(doc):
+    """Instruments that never sound: ring or sync modulators whose every wavetable step has no waveform."""
+    out = set()
+    for key, ins in (doc.get("instruments") or {}).items():
+        wt = ins.get("wavetable")
+        steps = wt.get("steps", []) if isinstance(wt, dict) else (wt or [])
+        if steps and all(st.get("wave") == "none" for st in steps):
+            out.add(key)
+    return out
+
+
 def events(doc):
     voices = {v["id"]: v for v in doc["voices"]}
+    mute = silent_instruments(doc)
     out = []  # (start, end, midi, voice, section)
     t0 = 0.0
     for sec in doc["timeline"]:
@@ -51,7 +63,10 @@ def events(doc):
                         cur = None
                     else:
                         m = NOTE.match(tok)
-                        if m:
+                        ins = tok.split("@", 1)[1] if "@" in tok else voices[vid].get("instrument")
+                        if m and ins in mute:
+                            cur = None          # a silent modulator: not heard, not counted
+                        elif m:
                             cur = [t0 + pos, t0 + min(pos + step, length), midi(m.group(1)), vid, sec.get("section", "?")]
                             out.append(cur)
                         else:

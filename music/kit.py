@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
-"""Shared toolkit for the full cycle: score setup, instrument assignment and the composition helpers.
+"""Shared toolkit for the full cycle: score setup and the SID idiom helpers.
 
-Every region module in music/regions/ imports this, adds its blocks to P in order with P.block(...), and the
-master (music/cycle.py) emits them into one Score. Melodies are note strings "Note:beats ..." (quarter = 1 beat);
-chords are "Symbol:beats ..." progressions voiced by tools/arrange.py. Tempo is fixed at 44 frames per beat
-(68.35 BPM) for the whole cycle; faster feels come from subdivision, not tempo.
+Every region module in music/regions/ imports this, defines its own instruments (music/instruments.py builders,
+names `rNN_*`), adds its blocks to P in order with P.block(...) and fills them with lines. The master
+(music/cycle.py) emits them into one Score. Melodies are note strings "Note:beats ..." (quarter = 1 beat); chords
+are "Symbol:beats ..." progressions. Each block may have its own grid tempo (`fpb`, frames per beat).
+
+Idiom helpers (all return note strings or event lists that Block.line accepts):
+- arp_line(): voice-led chord arpeggios on one gate per chord (`speed` frames per step): 1 frame is a timbre,
+  2-4 a shimmer, fpb/4 a sixteenth figure, fpb/2 an eighth-note accompaniment;
+- held_arp(): one arpeggio table for a whole span (a pedal chord, a drone, an organ mixture);
+- delayed(), canon(): a line shifted in time (and pitch) for stereo doubles and real canons;
+- hocket(): one line distributed over several voices, note by note;
+- augment(), sequence(), transpose(), octave(), place(), pedal(), split_at().
 """
 import os
 import sys
@@ -14,171 +22,53 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import yaml  # noqa: E402
-from arrange import Score, grid_tempo, progression, voice_progression, midi, name, bass_of, parse_chord, arp_token  # noqa: E402
-from instruments import ROLES, SIDS, INSTRUMENTS, KIT, LEVELS  # noqa: E402
-from expr import Piece, rolled_keys, to_abs, from_abs, sounding_per_chord
+from arrange import Score, grid_tempo, progression, voice_progression, midi, name, bass_of, parse_chord, arp_token  # noqa: E402,F401
+from instruments import ROLES, SIDS, INSTRUMENTS, LEVELS, FILTERED_VOICES, QUIET_SIDS, harsh  # noqa: E402
+from expr import Piece, to_abs, from_abs, sounding_per_chord  # noqa: E402,F401
 from arrange import parse_line  # noqa: E402
 
 FPB = 44
 S = Score("Christmas After Dark", "sid-noel", grid_tempo(FPB), ROLES, INSTRUMENTS, SIDS)
-S.kit = KIT
-DEFAULT_INST = {
-    "keysL1": "shimmer", "keysR1": "shimmer", "keysL3": "shimmer", "keysR3": "shimmer",
-    **{f"padL{i}": "pwmpad" for i in (1, 2, 3)},
-    "pluckL1": "nylon", "pluckL2": "nylon", "pluckR1": "nylon", "pluckR2": "nylon",
-    "wind": "reed", "brass": "brass", "bellL": "bell", "bellR": "bell", "vib": "vibes",
-    "bass": "upright", "lead": "chiplead", "lead2": "vox", "atmos": "pwmpad",
-}
-for role, inst in DEFAULT_INST.items():
-    S.voice_opts(role, instrument=inst, level=LEVELS.get(role, 10))
-for role in ("percL", "percR", "kick"):
-    S.voice_opts(role, level=LEVELS[role], role="drums")
-for i in (1, 2, 3):  # optional socket SID 9: detuned doubling of the strings
+for role in ROLES:
+    if role in ("percL", "percR", "kick"):
+        S.voice_opts(role, instrument="plain", level=LEVELS[role], role="drums")
+    else:
+        S.voice_opts(role, instrument="plain", level=LEVELS.get(role, 10))
+for i in (1, 2, 3):  # optional socket SID 9: detuned doubling of SID 8
     S.voice_opts(f"padR{i}", unison={"voice": ROLES[f"padL{i}"], "detune": 7 if i != 2 else -6})
 S.voice_opts("echo", echo={"voice": ROLES["lead2"], "delay": 33, "volume": 0.3, "detune": 5})
-# Ping-pong echoes of the melody on the keyboard SIDs (filtered there, so they sit behind the melody).
+# Ping-pong echoes of the centre lead on SID 1 (left) and SID 5 (right), filtered there, behind the lead.
 S.voice_opts("keysL2", echo={"voice": ROLES["lead"], "delay": 22, "volume": 0.4, "detune": -4})
 S.voice_opts("keysR2", echo={"voice": ROLES["lead"], "delay": 44, "volume": 0.3, "detune": 4})
 
 P = Piece(FPB, seed=1225)
-KEYS = ["keysL1", "keysR1", "keysL2", "keysR2", "keysL3", "keysR3"]  # low -> high, alternating sides
-PADS = ["padL1", "padL2", "padL3"]
 st = {}
 
 
-def keys(b, prog, rhythms, n=4, lo="E3", hi="Bb4", roll=1, spread=1, against=()):
-    avoid = sounding_per_chord(prog, [parse_line(a) for a in against]) if against else None
-    lines, st["keys"] = rolled_keys(P, prog, rhythms, n, lo, hi, start=st.get("keys"), roll=roll, spread=spread,
-                                    unit=F(1), avoid=avoid)
-    st["keys_lines"] = (prog, lines)
-    for k, ln in enumerate(lines):
-        b.line(KEYS[k], ln)
-    for k in range(n, 6):
-        b.line(KEYS[k], [("r", b.beats)])
+# ---------------------------------------------------------------------------------------------------------------------
+# Lines
+
+def beats_of(line):
+    return sum(F(t.rsplit(":", 1)[1]) for t in line.split())
 
 
-def arp_keys(b, prog, n=4, lo="Ab3", hi="Eb5", speeds=(2, 3), roles=("keysL1", "keysR1"), octave=0, against=(),
-             key="arp_keys", min_beats=0):
-    """C64 chord arpeggios: the same voicing on a left and a right voice, opposite tone order, different speeds."""
-    avoid = sounding_per_chord(prog, [parse_line(a) for a in against]) if against else None
-    v = voice_progression(progression(prog), n, midi(lo), midi(hi), start=st.get(key), avoid=avoid)
-    st[key] = [x for x in v if x[2] is not None][-1][2]
-    left, right = [], []
-    for sym, beats, notes in v:
-        if notes is None:
-            left.append(("r", beats)); right.append(("r", beats)); continue
-        if beats < min_beats and left and left[-1][0] != "r":
-            # short passing chords: the previous arpeggio keeps sounding (fewer SIDWave instrument variants)
-            left[-1] = (left[-1][0], left[-1][1] + beats); right[-1] = (right[-1][0], right[-1][1] + beats)
-            continue
-        pc = notes[0] % 12
-        root3 = 48 + pc
-        offs = [x - root3 + 12 * octave for x in notes]
-        left.append((arp_token(pc, offs, speeds[0]), beats))
-        right.append((arp_token(pc, offs[::-1], speeds[1]), beats))
-    b.line(roles[0], left)
-    b.line(roles[1], right)
-
-
-def sparkle(b, prog, against=()):
-    """High, soft arpeggio layer an octave above the main one (sockets-free: keysL3/keysR3 on SIDs 1 and 5)."""
-    arp_keys(b, prog, n=3, lo="Db4", hi="Ab5", speeds=(1, 1), roles=("keysL3", "keysR3"), against=against,
-             key="sparkle", min_beats=2)
-
-
-def ostinato(b, prog, unit=F(3, 4), roles=("pluckL1", "pluckR2"), lo="Ab3", hi="Ab4"):
-    """Dotted-eighth broken chords alternating left/right: a 3-against-4 cross rhythm under the melody."""
-    arp_pair(b, prog, roles=roles, pattern=(0, 2, 1, 3, 1, 2), lo=lo, hi=hi, unit=unit)
-
-
-def pads(b, prog, lo="F3", hi="F4", against=()):
-    items = progression(prog)
-    lines_against = [parse_line(a) for a in against]
-    kl = st.get("keys_lines")
-    if kl and sum(d for _, d in progression(kl[0])) == sum(d for _, d in items):
-        lines_against += kl[1]
-    avoid = sounding_per_chord(prog, lines_against) if lines_against else None
-    lines, st["pads"] = rolled_keys(P, prog, [f"x:{d}" for _, d in items if _ != "r"], 3, lo, hi,
-                                    start=st.get("pads"), roll=0, spread=0, unit=F(1), avoid=avoid)
-    for k, ln in enumerate(lines):
-        b.line(PADS[k], ln)
-
-
-def two_feel(prog, approach=0.5, meter=4):
-    """Upright bass: root, then fifth or a chromatic approach to the next root; long notes in 3/4."""
-    items = progression(prog)
-    out = []
-    for i, (sym, beats) in enumerate(items):
-        if sym == "r":
-            out.append(("r", beats))
-            continue
-        r = bass_of(sym, 31)  # G1..F#2
-        fifth = r + 7 if r + 7 <= 45 else r - 5
-        nxt = bass_of(items[(i + 1) % len(items)][0], 31) if items[(i + 1) % len(items)][0] != "r" else r
-        if beats >= 4:
-            if P.rng.random() < approach:
-                root_pc, ivs, _ = parse_chord(sym)
-                pcs = {(root_pc + i) % 12 for i in ivs}
-                cands = [nxt + 1, nxt - 1, nxt + 2, nxt - 2, nxt + 7 - 12]
-                ok = [c for c in cands if not any((c - q) % 12 in (1, 11) for q in pcs)]
-                appr = (ok or [fifth])[0] if P.rng.random() < 0.6 else (ok or [fifth])[-1]
-                out += [(name(r), F(2)), (name(fifth), F(1)), (name(appr), beats - 3)]
-            else:
-                out += [(name(r), F(2)), (name(fifth), beats - 2)]
-        elif beats == 3:
-            out += [(name(r), F(2)), (name(fifth), F(1))] if P.rng.random() < 0.4 else [(name(r), F(3))]
-        else:
-            out.append((name(r), beats))
-    return out
-
-
-def arp_pair(b, prog, roles=("pluckL2", "pluckR1"), pattern=(0, 2, 1, 3, 2, 1), lo="Db3", hi="Ab4", unit=F(1, 2)):
-    """Broken chords in eighths shared by two guitars: even eighths left, odd eighths right; notes ring."""
-    v = voice_progression(progression(prog), 4, midi(lo), midi(hi), start=st.get("arp"))
-    st["arp"] = v[-1][2]
-    left, right = [], []
-    k = 0
-    for sym, beats, notes in v:
-        pos = F(0)
-        while pos < beats:
-            d = min(unit, beats - pos)
-            note = name(notes[pattern[k % len(pattern)]])
-            (left if k % 2 == 0 else right).append((note, d))
-            (right if k % 2 == 0 else left).append(("r", d))
-            pos += d
-            k += 1
-    b.line(roles[0], P.humanize(left, 1))
-    b.line(roles[1], P.humanize(right, 1))
-
-
-def rest(b, *roles):
-    for r in roles:
-        b.line(r, [("r", b.beats)])
-
-
-
-
-def guide_line(prog, lo="Db4", hi="Bb4", against=None):
-    """Counter-melody from guide tones: per chord the third or seventh nearest the previous note, avoiding a
-    unison or semitone with the melody note sounding at the chord's start."""
-    items = progression(prog)
-    mel = to_abs(parse_line(against))[0] if against else []
-    prev, t, out = midi(lo) + 5, F(0), []
-    for sym, beats in items:
-        if sym == "r":
-            out.append(("r", beats)); t += beats; continue
-        root, ivs, _ = parse_chord(sym)
-        pcs = [(root + i) % 12 for i in ivs if i % 12 in (3, 4, 10, 11, 2, 9)] or [(root + ivs[1]) % 12]
-        m = next((n for s, d, n in mel if s <= t < s + d), None)
-        cands = [n for n in range(midi(lo), midi(hi) + 1) if n % 12 in pcs
-                 and (m is None or (abs(n - midi(m)) % 12) not in (0, 1, 11))]
-        n = min(cands or [prev], key=lambda c: (abs(c - prev), c))
-        out.append((name(n), beats)); prev = n; t += beats
-    return out
-
-
-def music_box(*phrases):
-    return " ".join(phrases)
+def place(total, *items):
+    """A line of `total` beats with phrases at given beat positions: place(48, (12, "G4:3 F4:3"), (36, ...))."""
+    out, pos = [], F(0)
+    for start, line in sorted(items, key=lambda it: F(it[0])):
+        start = F(start)
+        if start < pos:
+            raise ValueError(f"phrase at beat {start} overlaps the previous one (ends {pos})")
+        if start > pos:
+            out.append(f"r:{start - pos}")
+        if line:
+            out.append(line)
+        pos = start + (beats_of(line) if line else 0)
+    if pos > total:
+        raise ValueError(f"line ends at beat {pos}, block has {total}")
+    if pos < total:
+        out.append(f"r:{total - pos}")
+    return " ".join(out)
 
 
 def split_at(line, beats):
@@ -187,39 +77,288 @@ def split_at(line, beats):
     for i, tok in enumerate(toks):
         if pos == beats:
             return " ".join(toks[:i]), " ".join(toks[i:])
-        pos += F(tok.split(":")[1])
+        pos += F(tok.rsplit(":", 1)[1])
+    if pos == beats:
+        return line, ""
     raise ValueError("no note boundary at that beat")
 
 
-
-
-def octave(line, k):
+def _map_notes(line, fn):
     out = []
     for tok in line.split():
-        n, d = tok.split(":")
-        if n in ("r", "~"):
-            out.append(tok); continue
-        out.append(f"{name(midi(n) + 12 * k)}:{d}")
+        n, d = tok.rsplit(":", 1)
+        if n in ("r", "~", "-"):
+            out.append(tok)
+            continue
+        base, _, inst = n.partition("@")
+        out.append(f"{fn(base)}{'@' + inst if inst else ''}:{d}")
     return " ".join(out)
-
-
 
 
 def transpose(line, k):
     """Transpose a note string by k semitones (rests and ties unchanged)."""
+    return _map_notes(line, lambda n: name(midi(n) + k))
+
+
+def octave(line, k):
+    return transpose(line, 12 * k)
+
+
+def with_inst(line, inst):
+    return _map_notes(line, lambda n: f"{n}@{inst}")
+
+
+def augment(line, k):
+    """All durations multiplied by k (k = 2: augmentation, k = 1/2: diminution)."""
     out = []
     for tok in line.split():
-        n, d = tok.split(":")
-        out.append(tok if n in ("r", "~", "-") else f"{name(midi(n) + k)}:{d}")
+        n, d = tok.rsplit(":", 1)
+        out.append(f"{n}:{F(d) * F(k)}")
     return " ".join(out)
 
 
-def beats_of(line):
-    return sum(F(t.split(":")[1]) for t in line.split())
+def sequence(line, steps):
+    """The line repeated at each transposition in `steps` (semitones), one after the other."""
+    return " ".join(transpose(line, s) for s in steps)
 
 
-VOICE_DELAY = {"keysR1": 1, "keysL2": 1, "keysR2": 2, "keysL3": 2, "keysR3": 3,
-               "lead": 1, "lead2": 2, "vib": 1, "brass": 1, "wind": 1, "pluckR1": 1, "bellR": 1}
+def delayed(line, beats, k=0, total=None):
+    """The line `beats` later (and k semitones away), cut to the original length (or `total`)."""
+    total = F(total) if total is not None else beats_of(line)
+    body = transpose(line, k) if k else line
+    return cut(place(F(beats) + beats_of(body), (beats, body)), total) if F(beats) + beats_of(body) >= total \
+        else place(total, (beats, body))
+
+
+def _cut(line, beats):
+    """Cut a line at `beats` (shortening a note that crosses it)."""
+    out, pos = [], F(0)
+    for tok in line.split():
+        n, d = tok.rsplit(":", 1)
+        d = F(d)
+        if pos >= beats:
+            break
+        if pos + d > beats:
+            d = beats - pos
+        out.append(f"{n}:{d}")
+        pos += d
+    return " ".join(out), pos
+
+
+def cut(line, beats):
+    return _cut(line, F(beats))[0]
+
+
+def canon(line, delays, intervals, total=None):
+    """Canon voices: the line entering after each delay (beats) at each interval (semitones)."""
+    return [delayed(line, d, k, total) for d, k in zip(delays, intervals)]
+
+
+def hocket(line, n, order=None):
+    """Distribute the notes of a line over n voices: note i goes to voice order[i % len(order)]; each voice holds
+    its note for its written length and rests otherwise."""
+    order = order or list(range(n))
+    outs = [[] for _ in range(n)]
+    k = 0
+    for tok in line.split():
+        nm, d = tok.rsplit(":", 1)
+        if nm in ("r", "~"):
+            for o in outs:
+                o.append(f"r:{d}")
+            continue
+        v = order[k % len(order)]
+        for j, o in enumerate(outs):
+            o.append(tok if j == v else f"r:{d}")
+        k += 1
+    return [" ".join(o) for o in outs]
+
+
+def pedal(note, beats, every=None, inst=None):
+    """A held pedal note, re-struck every `every` beats if given."""
+    tag = f"@{inst}" if inst else ""
+    if not every:
+        return f"{note}{tag}:{beats}"
+    beats, every = F(beats), F(every)
+    out, pos = [], F(0)
+    while pos < beats:
+        d = min(every, beats - pos)
+        out.append(f"{note}{tag}:{d}")
+        pos += d
+    return " ".join(out)
+
+
+def rest(beats):
+    return f"r:{beats}"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Arpeggios: the SID's way to sound a chord on one oscillator
+
+SHAPES = {
+    "up": lambda n: list(range(n)),
+    "down": lambda n: list(range(n))[::-1],
+    "updown": lambda n: list(range(n)) + list(range(n - 2, 0, -1)),
+    "outside": lambda n: [0, n - 1] + list(range(1, n - 1)),          # low, high, then the inner tones
+    "inner": lambda n: list(range(1, n)) + [0],
+}
+
+
+def voiced(prog, n, lo, hi, key=None, drop_root=True, avoid=None):
+    """Voice-led voicings (low to high) of a progression; consecutive chords keep common tones and move the rest
+    by the smallest steps, so the same slot carries the same voice. `key` keeps the voicing state across calls."""
+    items = progression(prog)
+    prev = st.get(key) if key else None
+    v = []
+    for k, (sym, d) in enumerate(items):
+        if sym == "r":
+            v.append((sym, d, None))
+            continue
+        for widen in (0, 3, 6, 12):     # a chord with few tones may need a wider range for n distinct notes
+            try:
+                notes = voice_progression([(sym, d)], n, midi(lo) - widen // 2, midi(hi) + widen, start=prev,
+                                          drop_root=drop_root, avoid=[avoid[k]] if avoid else None)[0][2]
+                break
+            except ValueError:
+                if widen == 12:
+                    raise
+        v.append((sym, d, notes))
+        prev = notes
+    last = [x[2] for x in v if x[2] is not None]
+    if key and last:
+        st[key] = last[-1]
+    return v
+
+
+def arp_line(prog, n=3, lo="C4", hi="C6", speed=3, inst=None, shape="up", key=None, drop_root=True,
+             pattern=None, extra=(), avoid=None):
+    """A chord arpeggio per chord of `prog`: the voiced tones in `shape` order (or `pattern`, indices into the
+    voicing; -1 = the bass note an octave below the lowest tone), `speed` frames per step. `extra` adds fixed
+    offsets in semitones above the top tone (e.g. (12,) for a sparkle). Rests in prog give rests."""
+    out = []
+    for sym, beats, notes in voiced(prog, n, lo, hi, key=key, drop_root=drop_root, avoid=avoid):
+        if notes is None:
+            out.append(f"r:{beats}")
+            continue
+        tones = list(notes) + [notes[-1] + e for e in extra]
+        idx = pattern or SHAPES[shape](len(tones))
+        seq = []
+        for i in idx:
+            if i < 0:                       # -1: the bass note (C2-B2), -2: an octave lower
+                seq.append(bass_of(sym, 36) + 12 * (i + 1))
+            else:
+                seq.append(tones[i % len(tones)])
+        seq = [m - 12 if m > 96 else m for m in seq]      # arpeggio tables reach C7 at most (offset 48 from C3)
+        tok = arp_token(0, [m - 48 for m in seq], speed)
+        out.append(f"{tok}{'@' + inst if inst else ''}:{beats}")
+    return " ".join(out)
+
+
+def held_arp(notes, beats, speed=1, inst=None):
+    """One arpeggio over explicit notes for `beats`: a drone chord, an organ mixture, a frozen cluster."""
+    tok = arp_token(0, [midi(x) - 48 for x in notes], speed)
+    return f"{tok}{'@' + inst if inst else ''}:{beats}"
+
+
+def counter_line(prog, lo, hi, against=(), rhythm=None, prefer=(3, 4, 10, 11, 2), start=None, inst=None,
+                 leap=7):
+    """A counter-melody from the chord tones: per chord, notes on `rhythm` (list of durations per chord, or one
+    note per chord), each the chord tone nearest the previous note (guide tones and ninths first), never a
+    unison or semitone against a note of the `against` lines sounding at its start, at most `leap` semitones
+    from the previous note when possible."""
+    items = progression(prog)
+    mel = []
+    for a in against:
+        mel += to_abs(parse_line(a))[0]
+    prev = midi(start) if start else (midi(lo) + midi(hi)) // 2
+    t, out = F(0), []
+    tag = f"@{inst}" if inst else ""
+    for k, (sym, beats) in enumerate(items):
+        if sym == "r":
+            out.append(f"r:{beats}")
+            t += beats
+            continue
+        root, ivs, _ = parse_chord(sym)
+        durs = rhythm[k % len(rhythm)] if rhythm else [beats]
+        if sum(F(x) for x in durs) != beats:
+            durs = [beats]
+        for d in durs:
+            d = F(d)
+            sounding = {midi(tok.split("@")[0].lstrip("/").rstrip("!")) for s0, dd, tok in mel
+                        if s0 < t + d and t < s0 + dd and not tok.startswith("ARP")}
+            good = [(root + i) % 12 for i in ivs if i % 12 in prefer] or [(root + i) % 12 for i in ivs]
+            alln = [(root + i) % 12 for i in ivs]
+
+            def ok(n):
+                return all(abs(n - m) % 12 not in (1, 11) and n != m for m in sounding)
+            cands = [n for n in range(midi(lo), midi(hi) + 1) if n % 12 in good and ok(n) and n != prev]
+            cands = cands or [n for n in range(midi(lo), midi(hi) + 1) if n % 12 in alln and ok(n)]
+            if not cands:
+                out.append(f"r:{d}")        # nothing fits against the other lines: breathe
+                t += d
+                continue
+            near = [n for n in cands if abs(n - prev) <= leap] or cands
+            n = min(near, key=lambda c: (abs(c - prev), c))
+            out.append(f"{name(n)}{tag}:{d}")
+            prev = n
+            t += d
+    return " ".join(out)
+
+
+def inner_voices(prog, n, lo, hi, against=(), key=None, inst=None, rhythm=None):
+    """n held inner voices (low to high) for a progression, voice-led, avoiding semitones against the given lines.
+    Returns n note strings. `rhythm` (durations per chord) re-strikes the chord within it."""
+    avoid = sounding_per_chord(prog, [parse_line(a) for a in against]) if against else None
+    v = voiced(prog, n, lo, hi, key=key, avoid=avoid)
+    tag = f"@{inst}" if inst else ""
+    lines = [[] for _ in range(n)]
+    for k, (sym, beats, notes) in enumerate(v):
+        durs = [F(x) for x in rhythm[k % len(rhythm)]] if rhythm else [beats]
+        if sum(durs) != beats:
+            durs = [beats]
+        for j in range(n):
+            for d in durs:
+                lines[j].append(f"r:{d}" if notes is None else f"{name(notes[j])}{tag}:{d}")
+    return [" ".join(x) for x in lines]
+
+
+def chord_tones(sym):
+    root, ivs, bass = parse_chord(sym)
+    return root, [(root + i) % 12 for i in ivs], bass
+
+
+def bass_line(prog, octave_lo=31, inst=None):
+    """The bass note of each chord (slash bass if given), held for the chord."""
+    tag = f"@{inst}" if inst else ""
+    out = []
+    for sym, d in progression(prog):
+        out.append(f"r:{d}" if sym == "r" else f"{name(bass_of(sym, octave_lo))}{tag}:{d}")
+    return " ".join(out)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Emit, with the instrument lint
+
+VOICE_DELAY = {"lead2": 1}   # the second lead sits a frame behind the beat
+
+
+def lint_instruments(doc):
+    """Refuse instruments that would start harshly on an unfiltered voice of a loud SID (see instruments.harsh)."""
+    insts = doc["instruments"]
+    bad = set()
+    for v in doc["voices"]:
+        vid = v["id"]
+        if vid in FILTERED_VOICES or (vid - 1) // 3 in QUIET_SIDS or "patterns" not in v:
+            continue
+        for p in v["patterns"].values():
+            g = p["groove"]
+            toks = g if isinstance(g, list) else g.split()
+            for t in toks:
+                name_ = t.get("inst") if isinstance(t, dict) else (t.split("@", 1)[1] if "@" in str(t) else None)
+                name_ = name_ or v.get("instrument")
+                if name_ and harsh(insts.get(name_, {})):
+                    bad.add((v["name"], name_))
+    if bad:
+        raise ValueError(f"harsh attack on an unfiltered voice: {sorted(bad)}")
 
 
 def emit(out_name="master.yaml"):
@@ -227,8 +366,10 @@ def emit(out_name="master.yaml"):
     build_dir = os.environ.get("SIDNOEL_BUILD_DIR") or Path(__file__).resolve().parent.parent / "build"
     out = Path(build_dir) / out_name
     out.parent.mkdir(exist_ok=True)
-    out.write_text(yaml.safe_dump(S.document(), sort_keys=False, width=200, allow_unicode=True))
-    beats = sum(float(s.bar_beats) * s.bars for s in S.timeline)
+    doc = S.document()
+    lint_instruments(doc)
+    out.write_text(yaml.safe_dump(doc, sort_keys=False, width=200, allow_unicode=True))
+    seconds = sum(float(b.beats) * b.fpb for b in P.blocks) / (985248 / 19656)
     delays = {ROLES[r]: d for r, d in VOICE_DELAY.items()}
     (out.parent / "voice-delay.txt").write_text(",".join(f"{v}:{d}" for v, d in sorted(delays.items())) + "\n")
-    print(f"{out}: {len(S.timeline)} sections, {beats:.0f} beats, ~{beats * FPB / (985248 / 19656):.0f} s")
+    print(f"{out}: {len(S.timeline)} sections, ~{seconds:.0f} s")

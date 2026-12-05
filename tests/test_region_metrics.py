@@ -65,6 +65,7 @@ def test_effect_shares():
 
 def test_cli_writes_json(tmp_path, capsys):
     import json
+
     import yaml
     p = tmp_path / "r.yaml"
     p.write_text(yaml.safe_dump(doc([{1: {"groove": "C4 E4 G4 C5"}}])))

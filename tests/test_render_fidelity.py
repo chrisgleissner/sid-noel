@@ -356,3 +356,14 @@ def test_wavetable_pitches_and_waves_are_accepted(tmp_path):
     doc["instruments"] = {"x": dict(flip, wavetable=[{"note": "+0"}])}   # without the table: both reported
     kinds = {x["kind"] for x in R.verify_window(None, path, 0, (0, 176), oracle_of(doc))}
     assert {"wrong-pitch", "wrong-waveform"} <= kinds
+
+
+def test_notes_follow_each_sections_own_tempo():
+    base = 60 * R.PAL_FPS / 44
+    d = {"tempo": base, "meter": 4, "voices": [{"id": 1, "instrument": "x", "patterns": {
+        "a": {"length": 1.0, "groove": "C4 D4 E4 F4"}}}],
+        "timeline": [{"section": "s", "bars": 1, "layers": {"v1": "a"}},
+                     {"section": "t", "bars": 1, "tempo": 60 * R.PAL_FPS / 32, "layers": {"v1": "a"}}]}
+    notes, *_ = R.expected_notes(d)
+    starts = [round(n.start) for n in notes[1]]
+    assert starts == [0, 44, 88, 132, 176, 208, 240, 272]

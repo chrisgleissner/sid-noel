@@ -1,18 +1,30 @@
-"""Instrument library and ensemble layout for Christmas After Dark (SIDWave 1.5 instrument definitions)."""
+"""SID instrument vocabulary for Christmas After Dark: the ensemble layout and instrument *builders*.
+
+Each region defines its own instruments (named `rNN_<name>`) with these builders, so no two regions share a sound
+(user, 2026-12-05: every composition its own character and instruments). The builders encode the SID idiom:
+pulse tables as breath (PWM), filter tables as per-note envelopes, delayed and faded vibrato, attack programs
+(noise breath, octave strike, grace note), looping wavetables (trills, octave flips, organ mixtures), ring and
+sync programs, drum programs on melodic voices, hard restart with the test bit. Units: pulse widths as fractions
+of the period (0-1), filter cutoffs in Hz on the 8580 curve or register units, table times in frames (50 Hz).
+
+Harsh starts (2026-12-05): an attack of 0 with a sawtooth, noise or a pulse narrower than 0.31 on an unfiltered
+voice of a loud SID chirps. `harsh()` finds such instruments; `music/kit.py` refuses them at emit time.
+"""
 
 # Essential parts live on the eight UltiSIDs (SIDs 1-8), so the music is complete without socket SIDs.
 # SIDs 4 and 8 are centre-panned UltiSIDs; the socket SIDs 9-10 only add optional width and echo.
+# The role names are historical labels for the 30 voices; every region assigns its own instruments to them.
 ROLES = {
-    "keysL1": 1, "keysL2": 2, "keysL3": 3,          # sid1 L  electric piano
-    "pluckL1": 4, "bellL": 5, "wind": 6,            # sid2 L  (filter: wind)
-    "pluckL2": 7, "percL": 8, "lead2": 9,           # sid3 L
-    "bass": 10, "kick": 11, "lead": 12,             # sid4 C  (filter: bass)
-    "keysR1": 13, "keysR2": 14, "keysR3": 15,       # sid5 R  electric piano
-    "pluckR1": 16, "bellR": 17, "brass": 18,        # sid6 R  (filter: brass)
-    "pluckR2": 19, "percR": 20, "vib": 21,          # sid7 R
-    "padL1": 22, "padL2": 23, "padL3": 24,          # sid8 C  strings
-    "padR1": 25, "padR2": 26, "padR3": 27,          # sid9 socket, optional: detuned string doubling
-    "echo": 28, "atmos": 29, "spare": 30,           # sid10 socket, optional: lead echo
+    "keysL1": 1, "keysL2": 2, "keysL3": 3,          # sid1 L  filter (owner keysL1, all channels), volume 5
+    "pluckL1": 4, "bellL": 5, "wind": 6,            # sid2 L  filter on channel 3 (wind)
+    "pluckL2": 7, "percL": 8, "lead2": 9,           # sid3 L  no filter
+    "bass": 10, "kick": 11, "lead": 12,             # sid4 C  filter on channel 1 (bass)
+    "keysR1": 13, "keysR2": 14, "keysR3": 15,       # sid5 R  filter (owner keysR1, all channels), volume 5
+    "pluckR1": 16, "bellR": 17, "brass": 18,        # sid6 R  filter on channel 3 (brass)
+    "pluckR2": 19, "percR": 20, "vib": 21,          # sid7 R  no filter
+    "padL1": 22, "padL2": 23, "padL3": 24,          # sid8 C  filter (owner padL1, all channels), volume 10
+    "padR1": 25, "padR2": 26, "padR3": 27,          # sid9 socket, optional: detuned unison of SID 8
+    "echo": 28, "atmos": 29, "spare": 30,           # sid10 socket, optional: echo of lead2, free voices
 }
 ESSENTIAL_SIDS = 8
 
@@ -40,116 +52,169 @@ SIDS = {
     },
 }
 
-INSTRUMENTS = {
-    # C64 chord arpeggio: soft pulse with slow PWM; the chord tones cycle every few frames (shimmering chord).
-    "shimmer": {
-        "waveform": "pulse", "pulse_width": 0.3, "adsr": [3, 8, 10, 11],
-        "pulsetable": {"loop": 1, "steps": [{"set": 0.25}, {"add": 3, "frames": 90}, {"add": -3, "frames": 90}]},
-        "filtertable": [{"cutoff": "1500Hz", "resonance": 6, "type": "lowpass"}, {"add": 2, "frames": 60}, {"add": -2, "frames": 60}],
-    },
-    # Classic SID pad: pulse with wide, slow pulse-width modulation, slow attack and long release.
-    "pwmpad": {
-        "waveform": "pulse", "pulse_width": 0.5, "adsr": [9, 8, 12, 11], "legato": True, "hard_restart": {"frames": 0},
-        "pulsetable": {"loop": 1, "steps": [{"set": 0.12}, {"add": 4, "frames": 120}, {"add": -4, "frames": 120}]},
-        "vibrato": {"depth": 0.05, "rate": 4, "delay": 40, "fade": 60},
-        "filtertable": [{"cutoff": "1800Hz", "resonance": 4, "type": "lowpass"}],
-    },
-    # SID lead: pulse with moving width, delayed vibrato that fades in, short glides.
-    "chiplead": {
-        "waveform": "pulse", "pulse_width": 0.4, "adsr": [2, 7, 11, 9], "portamento": 4,
-        "pulsetable": {"loop": 1, "steps": [{"set": 0.3}, {"add": 6, "frames": 60}, {"add": -6, "frames": 60}]},
-        "vibrato": {"depth": 0.2, "rate": 5.2, "delay": 18, "fade": 30},
-    },
-    # Electric piano: pulse tine with a one-frame octave triangle strike, slow pulse-width chorus, low-pass.
-    "ep": {
-        "waveform": "pulse", "pulse_width": 0.22, "adsr": [0, 10, 5, 9],
-        "pulsetable": {"loop": 1, "steps": [{"set": 0.22}, {"add": 5, "frames": 70}, {"add": -5, "frames": 70}]},
-        "filtertable": [{"cutoff": "2200Hz", "resonance": 3, "type": "lowpass"}, {"add": -3, "frames": 40}],
-    },
-    # Strings: sawtooth through a soft low-pass, slow attack, delayed vibrato; legato inside phrases.
-    "strings": {
-        "waveform": "sawtooth", "adsr": [10, 8, 11, 10], "legato": True, "hard_restart": {"frames": 0},
-        "vibrato": {"depth": 0.08, "rate": 4.5, "delay": 30, "fade": 60},
-        "filtertable": [{"cutoff": "1300Hz", "resonance": 5, "type": "lowpass"}],
-    },
-    # Plucked voice (kora / guitar): a one-frame sawtooth bite, then a narrow pulse that decays to silence.
-    "pluck": {
-        "waveform": "pulse", "pulse_width": 0.32, "adsr": [0, 8, 0, 8],
-        "wavetable": [{"wave": "saw", "frames": 1}, {"wave": "pulse"}],
-        "pulsetable": [{"set": 0.32}, {"add": 3, "frames": 30}],
-    },
-    # Nylon guitar: softer, rounder pluck (an 8 ms attack: at attack 0 the pulse strike clicked).
-    "nylon": {
-        "waveform": "triangle", "adsr": [1, 9, 0, 9],
-        "wavetable": [{"wave": "pulse", "frames": 1}, {"wave": "tri"}], "pulse_width": 0.4,
-    },
-    # Flute: triangle with a breath chiff and delayed, fading vibrato.
-    "flute": {
-        "waveform": "triangle", "adsr": [3, 6, 14, 7],
-        "wavetable": [{"wave": "noise", "note": "+24", "frames": 1}, {"wave": "tri", "note": "+0"}],
-        "vibrato": {"depth": 0.16, "rate": 5.2, "delay": 16, "fade": 30},
-        "filtertable": [{"cutoff": "6000Hz", "resonance": 0, "type": "lowpass"}],
-    },
-    # Woodwind (clarinet colour): square wave through the SID's own low-pass.
-    "reed": {
-        "waveform": "pulse", "pulse_width": 0.5, "adsr": [3, 6, 10, 6],
-        "vibrato": {"depth": 0.1, "rate": 5, "delay": 20, "fade": 30},
-        "filtertable": [{"cutoff": "1100Hz", "resonance": 4, "type": "lowpass"}],
-    },
-    # Soft brass (flugelhorn): sawtooth whose filter swells open on each note.
-    "brass": {
-        "waveform": "sawtooth", "adsr": [4, 7, 10, 6],
-        "vibrato": {"depth": 0.12, "rate": 5, "delay": 22, "fade": 30},
-        "filtertable": [{"cutoff": "400Hz", "resonance": 4, "type": "lowpass"}, {"add": 22, "frames": 10}, {"add": -3, "frames": 40}],
-    },
-    # Celeste / bell: triangle with an octave strike, long free decay.
-    "bell": {
-        "waveform": "triangle", "adsr": [0, 10, 0, 10],
-        "wavetable": [{"note": "+12", "frames": 1}, {"note": "+0"}],
-    },
-    # Vibraphone: triangle, long decay, slight motor shimmer.
-    "vibes": {
-        "waveform": "triangle", "adsr": [0, 11, 0, 10], "vibrato": {"depth": 0.05, "rate": 6},
-    },
-    # Soul lead: pulse with a slowly moving width, singing vibrato and glides.
-    "vox": {
-        "waveform": "pulse", "pulse_width": 0.42, "adsr": [2, 6, 11, 7], "portamento": 3,
-        "pulsetable": {"loop": 1, "steps": [{"set": 0.42}, {"add": -4, "frames": 40}, {"add": 4, "frames": 40}]},
-        "vibrato": {"depth": 0.2, "rate": 5.4, "delay": 14, "fade": 35},
-    },
-    # Upright bass: pulse attack, triangle body.
-    "upright": {
-        "waveform": "triangle", "adsr": [1, 9, 6, 3], "pulse_width": 0.45,
-        "hard_restart": {"frames": 2, "test": True},
-        "filtertable": [{"cutoff": "1600Hz", "resonance": 2, "type": "lowpass"}],
-    },
-    # Electric bass: pulse through a resonant low-pass that closes after the attack.
-    "ebass": {
-        "waveform": "pulse", "pulse_width": 0.5, "adsr": [0, 8, 9, 3],
-        "filtertable": [{"cutoff": "900Hz", "resonance": 6, "type": "lowpass"}, {"add": -6, "frames": 20}],
-        "hard_restart": {"frames": 2, "test": True},
-    },
-    # Percussion (kit instruments play at C3; pitches come from absolute wavetable notes).
-    "brush": {"waveform": "noise", "adsr": [2, 6, 0, 6], "wavetable": [{"wave": "noise", "note": "A6"}]},
-    "hat": {"waveform": "noise", "adsr": [0, 3, 0, 3], "wavetable": [{"wave": "noise", "note": "C7"}]},
-    "shaker": {"waveform": "noise", "adsr": [1, 4, 0, 4], "wavetable": [{"wave": "noise", "note": "G6"}]},
-    "rim": {"waveform": "pulse", "adsr": [0, 4, 0, 4], "pulse_width": 0.5,
-            "wavetable": [{"wave": "noise", "note": "C6", "frames": 1}, {"wave": "pulse", "note": "D5"}]},
-    "kick": {"waveform": "triangle", "adsr": [0, 7, 0, 0],
-             "wavetable": [{"wave": "tri", "note": "E3", "slide_to": "G#1", "frames": 5}, {"wave": "tri", "note": "G#1"}],
-             "hard_restart": {"frames": 2, "test": True}},
-    "conga": {"waveform": "triangle", "adsr": [0, 6, 0, 6],
-              "wavetable": [{"wave": "noise", "note": "C6", "frames": 1}, {"wave": "tri", "note": "D4", "slide_to": "A3", "frames": 4}, {"wave": "tri", "note": "A3"}]},
-    "congalo": {"waveform": "triangle", "adsr": [0, 7, 0, 7],
-                "wavetable": [{"wave": "noise", "note": "C6", "frames": 1}, {"wave": "tri", "note": "G3", "slide_to": "D3", "frames": 5}, {"wave": "tri", "note": "D3"}]},
-}
+# Voices whose SID filter routes them, and the loud SIDs (volume >= 8) where an unfiltered bright attack chirps.
+FILTERED_VOICES = {1, 2, 3, 6, 10, 13, 14, 15, 18, 22, 23, 24}
+QUIET_SIDS = {0, 4}          # SID 1 and SID 5 run at volume 5
 
-KIT = {"k": "kick", "h": "hat", "z": "shaker", "w": "brush", "t": "rim", "q": "conga", "o": "congalo"}
+# A neutral default for every role. Regions name an instrument on every note; this one only fills gaps.
+INSTRUMENTS = {"plain": {"waveform": "triangle", "adsr": [2, 8, 8, 8]}}
 
 LEVELS = {
     "keysL1": 9, "keysL2": 9, "keysL3": 9, "keysR1": 9, "keysR2": 9, "keysR3": 9,
     "padL1": 7, "padL2": 7, "padL3": 7,
     "pluckL1": 10, "pluckL2": 10, "pluckR1": 10, "pluckR2": 10,
     "wind": 12, "brass": 11, "percL": 7, "percR": 7, "bellL": 9, "bellR": 9, "vib": 10,
-    "bass": 14, "kick": 10, "lead2": 10, "lead": 15, "atmos": 6,
+    "bass": 14, "kick": 10, "lead2": 10, "lead": 15, "atmos": 6, "spare": 8,
 }
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Builders
+
+def pwm(lo, hi, frames, start=None, reset=True):
+    """Pulse width breathing between `lo` and `hi` (fractions) over `frames` each way, looping.
+    `start` (fraction) is where a note begins; `reset=False` lets the breath run on across notes."""
+    lo12, hi12 = round(lo * 4095), round(hi * 4095)
+    step = max(1, round((hi12 - lo12) / frames))
+    steps = [{"set": start if start is not None else lo}]
+    left = frames
+    while left > 0:                     # one direction may need several steps (at most 255 frames each)
+        n = min(255, left)
+        steps.append({"add": step, "frames": n})
+        left -= n
+    up = len(steps) - 1
+    for k in range(up):
+        steps.append({"add": -step, "frames": steps[1 + k]["frames"]})
+    t = {"loop": 1, "steps": steps}
+    if not reset:
+        t["reset"] = False
+    return t
+
+
+def pw_sweep(start, end, frames):
+    """One-way pulse-width move (a note that opens or narrows), then hold."""
+    a, b = round(start * 4095), round(end * 4095)
+    step = round((b - a) / frames) or (1 if b > a else -1)
+    out, left = [{"set": start}], frames
+    while left > 0:                     # a table step lasts at most 255 frames
+        out.append({"add": step, "frames": min(255, left)})
+        left -= 255
+    return out
+
+
+def fenv(cutoff, res=4, ftype="lowpass", *moves, loop=None, reset=True):
+    """Filter envelope: start at `cutoff` ("900Hz" or register units), then each (add, frames) move in turn."""
+    steps = [{"cutoff": cutoff, "resonance": res, "type": ftype}]
+    steps += [{"add": a, "frames": f} for a, f in moves]
+    if loop is None and reset:
+        return steps
+    t = {"steps": steps}
+    if loop is not None:
+        t["loop"] = loop
+    if not reset:
+        t["reset"] = False
+    return t
+
+
+def vib(depth, rate, delay=0, fade=None):
+    v = {"depth": depth, "rate": rate}
+    if delay:
+        v["delay"] = delay
+    if fade:
+        v["fade"] = fade
+    return v
+
+
+def breath(wave, noise_note="+24"):
+    """One frame of noise (the breath or the bow), then the wave at the played pitch."""
+    return [{"wave": "noise", "note": noise_note, "frames": 1}, {"wave": wave, "note": "+0"}]
+
+
+def strike(wave, up=12, frames=1, first="tri"):
+    """An octave (or other interval) strike on the first frame(s), then the wave at pitch."""
+    return [{"wave": first, "note": f"+{up}", "frames": frames}, {"wave": wave, "note": "+0"}]
+
+
+def grace(wave, step, frames=3):
+    """A grace note `step` semitones away (negative: from below) before the note: a SID scoop without a slide."""
+    return [{"wave": wave, "note": f"{step:+d}", "frames": frames}, {"wave": wave, "note": "+0"}]
+
+
+def flip(wave, offsets, frames):
+    """A looping wavetable over note offsets: a trill (0, 2), an octave flip (0, 12), an organ mixture (0, 12, 19)
+    at one frame, which sounds as one timbre. Returns (wavetable, loop index)."""
+    return [{"wave": wave, "note": f"+{o}" if o >= 0 else f"{o}", "frames": frames} for o in offsets], 0
+
+
+def ring(wave="tri", up=None):
+    """Ring modulation on every step: the voice before this one on the same SID is the modulator (score it)."""
+    first = {"wave": wave, "ring": True}
+    if up is not None:
+        first["note"] = f"+{up}"
+        return [first, {"wave": wave, "ring": True, "note": "+0"}]
+    return [first]
+
+
+def sync(wave="saw", attack_wave=None):
+    """Hard sync on every step (the voice before is the master oscillator: score it)."""
+    st = [{"wave": wave, "sync": True}]
+    if attack_wave:
+        st.insert(0, {"wave": attack_wave, "sync": True, "frames": 1})
+    return st
+
+
+def inst(wave, adsr, *, pw=None, pulse=None, filt=None, vibrato=None, table=None, loop=None, legato=False,
+         hr=None, porta=None):
+    """One instrument dict. `pulse` a pulse table (pwm()/pw_sweep()), `filt` a filter table (fenv()), `table` a
+    wavetable (list of steps, or (steps, loop) from flip()), `hr` hard restart frames (with the test bit when
+    given as ("test", n)), `porta` portamento calls."""
+    d = {"waveform": wave, "adsr": list(adsr)}
+    if pw is not None:
+        d["pulse_width"] = pw
+    if pulse is not None:
+        d["pulsetable"] = pulse
+    if filt is not None:
+        d["filtertable"] = filt
+    if vibrato is not None:
+        d["vibrato"] = vibrato
+    if table is not None:
+        if isinstance(table, tuple):
+            table, loop = table
+        d["wavetable"] = table
+    if loop is not None:
+        d["loop"] = loop
+    if legato:
+        d["legato"] = True
+        d["hard_restart"] = {"frames": 0}
+    if hr is not None:
+        d["hard_restart"] = {"frames": hr[1], "test": True} if isinstance(hr, tuple) else {"frames": hr}
+    if porta:
+        d["portamento"] = porta
+    return d
+
+
+def first_wave(d):
+    wt = d.get("wavetable") or []
+    if isinstance(wt, dict):
+        wt = wt.get("steps", [])
+    return str((wt[0].get("wave") if wt else None) or d.get("waveform", "pulse"))
+
+
+def first_width(d):
+    pt = d.get("pulsetable")
+    steps = pt.get("steps", []) if isinstance(pt, dict) else (pt or [])
+    w = steps[0]["set"] if steps and "set" in steps[0] else d.get("pulse_width", 0.5)
+    return w / 4095 if w > 1 else w
+
+
+def harsh(d) -> bool:
+    """True when the instrument's note start chirps on an unfiltered, loud voice: attack 0 and a bright wave."""
+    if d.get("adsr", [2])[0] != 0:
+        return False
+    w = first_wave(d)
+    if "saw" in w or "noise" in w:
+        return True
+    if "pulse" in w:
+        x = first_width(d)
+        return min(x, 1 - x) < 0.31
+    return False

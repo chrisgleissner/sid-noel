@@ -20,7 +20,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from fractions import Fraction as F
 from pathlib import Path
 
 import numpy as np
@@ -99,7 +98,7 @@ def sid_filters(doc):
 def metrics(doc: dict) -> dict:
     notes, sec, total, voices = R.expected_notes(doc)
     insts = doc.get("instruments", {})
-    fpb = 60 / doc["tempo"] * R.PAL_FPS
+    fpb = 60 / doc["tempo"] * R.PAL_FPS     # harmony is sampled in bins of one beat at the piece's base tempo
     n = int(round(total)) + 1
     followers = {v["id"] for v in doc["voices"] if "echo" in v or "unison" in v}
     drums = {v["id"] for v in doc["voices"] if v.get("role") == "drums"}
@@ -125,8 +124,8 @@ def metrics(doc: dict) -> dict:
             continue
         for nt in nl:
             inst = insts.get(nt.inst) or {}
-            if nt.inst in kit or vid in drums:
-                continue
+            if nt.inst in kit or (vid in drums and not (inst.get("adsr") or [0, 0, 0])[2]):
+                continue                    # percussion (a sustained pedal on a drum voice still counts)
             a, b = int(round(nt.start)), min(int(round(nt.end)), n)
             if b <= a:
                 continue
@@ -194,7 +193,8 @@ def repeated_bar_share(doc, notes, sec, fpb, followers):
         bb = float(R.beats_per_bar(doc["timeline"][i].get("meter", doc.get("meter"))))
         k = int(round(float(beats) / bb))
         for j in range(k):
-            bars.append((s0 + j * bb * fpb, s0 + (j + 1) * bb * fpb))
+            w = (s1 - s0) / k                       # the section's own bar length (sections may carry their own tempo)
+            bars.append((s0 + j * w, s0 + (j + 1) * w))
     starts = np.array([b[0] for b in bars])
     sig = [[] for _ in bars]
     for vid, nl in notes.items():

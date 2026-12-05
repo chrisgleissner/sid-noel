@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import yaml  # noqa: E402
 from arrange import (Score, grid_tempo, progression, voice_progression, apply_rhythm, parse_line, line_beats,  # noqa: E402
                      midi, name, parse_chord)
-from instruments import ROLES, SIDS, INSTRUMENTS, KIT, LEVELS  # noqa: E402
+from legacy_instruments import ROLES, SIDS, INSTRUMENTS, KIT, LEVELS  # noqa: E402
 
 T40 = grid_tempo(40)  # 75.19 BPM
 S = Score("Christmas After Dark", "sid-noel", T40, ROLES, INSTRUMENTS, SIDS)
