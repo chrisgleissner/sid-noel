@@ -285,6 +285,8 @@ def test_filter_mode_not_asked_for_is_reported(tmp_path):
 def test_mode_helpers():
     assert R.mode_of("lowpass") == 0x10 and R.mode_of("bandpass+highpass") == 0x60 and R.mode_of("all") == 0x70
     assert R.table_modes({}) == set() and R.table_modes({"filtertable": [{"add": 1}]}) == {0x10}
+    looping = {"filtertable": {"steps": [{"cutoff": 40, "type": "bandpass"}, {"add": 2, "frames": 9}], "loop": 1}}
+    assert R.table_modes(looping) == {0x10, 0x20}         # a looping table keeps its steps under "steps"
     doc = filter_doc("highpass")
     assert R.sid_uses_filter(doc, 1) and not R.sid_uses_filter(doc, 2)
     doc["voices"][0]["patterns"]["a"]["filter_mod"] = {"sweep": 10}

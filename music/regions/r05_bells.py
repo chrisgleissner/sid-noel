@@ -188,7 +188,7 @@ def build():
     T = 66
     b = P.block("b-slow", 22, meter=M, seg=2, fpb=FPB5)
     two = lambda x: x + " " + x   # noqa: E731
-    b.line("lead", with_inst(place(T, (2, two(DDV)), (34, "Bb4:32")), "r05_glock"))
+    b.line("lead", with_inst(place(T, (2, two(DDV)), (34, "Bb4:29 r:3")), "r05_glock"))   # echoes end before b-exit
     b.line("padL2", with_inst(place(T, (2, two(DDV_A))), "r05_choir"))
     b.line("padL3", with_inst(place(T, (2, two(DDV_T))), "r05_choir"))
     b.line("brass", with_inst(place(T, (2, two(DDV_T))), "r05_tenor"))

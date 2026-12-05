@@ -416,6 +416,8 @@ def mode_of(name):
 def table_modes(inst):
     """Filter modes an instrument's filtertable asks for (a table starts as lowpass until a step sets `type`)."""
     steps = (inst or {}).get("filtertable") or []
+    if isinstance(steps, dict):                 # a looping table: {"steps": [...], "loop": n}
+        steps = steps.get("steps") or []
     if not steps:
         return set()
     out = {0x10}

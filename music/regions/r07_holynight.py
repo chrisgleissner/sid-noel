@@ -245,7 +245,8 @@ def build():
     _put(b, "pluckR1", spans((0, 24, alt), (24, 48, sop), (48, 72, alt)), "r07_choirR")
     _put(b, "bellL", spans((0, 36, ten)), "r07_choirL")
     _put(b, "pluckR2", spans((36, 72, ten)), "r07_choirR")
-    _put(b, "lead2", spans((0, 24, dbl), (48, 72, dbl)), "r07_choirL")
+    dbl2 = _tie_repeats(dbl)              # lead2 is followed by the SID 10 echo (33 frames), which drops quick repeats
+    _put(b, "lead2", spans((0, 24, dbl2), (48, 72, dbl2)), "r07_choirL")
     _put(b, "vib", spans((24, 48, dbl), (48, 72, dbl)), "r07_choirR")
     _put(b, "pluckL2", spans((12, 72, octave(bass16, 1))), "r07_choirL")
     _put(b, "wind", spans((0, 12, horn), (24, 36, horn), (48, 72, horn)), "r07_horn")
@@ -281,14 +282,26 @@ def build():
 # ---------------------------------------------------------------------------------------------------------------------
 # Local helpers
 
-def _even_repeats(line):
-    """A repeated pitch whose second note lasts half a beat (22 frames, the first echo's delay: the echo drops it)
-    becomes two equal notes."""
+def _tie_repeats(line):
+    """Repeated pitches joined into one held note."""
+    out = []
+    for t in line.split():
+        n, d = t.rsplit(":", 1)
+        if out and n != "r" and out[-1][0] == n:
+            out[-1][1] += F(d)
+        else:
+            out.append([n, F(d)])
+    return " ".join(f"{n}:{d}" for n, d in out)
+
+
+def _even_repeats(line, short=F(1, 2)):
+    """A repeated pitch whose second note lasts `short` beats (half a beat = 22 frames, the first echo's delay:
+    the echo drops it) becomes two equal notes."""
     toks = line.split()
     for i in range(1, len(toks)):
         a, da = toks[i - 1].rsplit(":", 1)
         b, db = toks[i].rsplit(":", 1)
-        if a == b and a != "r" and F(db) == F(1, 2) and F(da) >= 1:
+        if a == b and a != "r" and F(db) == short and F(da) >= 1:
             half = (F(da) + F(db)) / 2
             toks[i - 1], toks[i] = f"{a}:{half}", f"{b}:{half}"
     return " ".join(toks)
