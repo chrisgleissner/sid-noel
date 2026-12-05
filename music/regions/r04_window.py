@@ -157,8 +157,8 @@ def build():
     b = P.block("w-clock", 10, meter=M, seg=2, fpb=FPB4)
     b.line("percL", ticks("....x.x...x...x.x..." + "x...x.x...x...x.x..." * 9), inst="r04_tickA")
     b.line("percR", place(T, (35, ticks(".x..x...x.x..x...x.." * 3))), inst="r04_tickB")
-    b.line("keysL1", place(T, (5, arp_line(_cut(CLOCK, 5), n=3, lo="F4", hi="F5", extra=(12,), speed=8, inst="r04_arp", key="arpL"))))
-    b.line("keysR1", place(T, (25, arp_line(_cut(CLOCK, 25), n=3, lo="Bb4", hi="Bb5", speed=8, shape="down", inst="r04_arp", key="arpR"))))
+    _arp(b, "keysL1", place(T, (5, arp_line(_cut(CLOCK, 5), n=3, lo="F4", hi="F5", extra=(12,), speed=8, inst="r04_arp", key="arpL"))))
+    _arp(b, "keysR1", place(T, (25, arp_line(_cut(CLOCK, 25), n=3, lo="Bb4", hi="Bb5", speed=8, shape="down", inst="r04_arp", key="arpR"))))
     b.line("kick", place(T, (12, " ".join(["G4:0.5 G4:0.5 G4:0.5 G4:0.5 F4:0.5 F4:0.5 F4:1 r:2"] * 6) + " r:2")), inst="r04_wood")
     b.line("bass", place(T, (20, bass_blips(_cut(CLOCK, 20)))), inst="r04_bass")
     for v, ln in merge(T, put_hocket(b, JOLLY_CELL, [0, 1], T, at=41), put_hocket(b, JOLLY_CELL, [1, 0], T, at=46)).items():
@@ -179,11 +179,11 @@ def build():
                   put_hocket(b, TIDINGS, [0, 2, 4, 1, 3, 5], T, 50), put_hocket(b, VERSE, [0, 1, 2, 3, 4, 5], T, 75))
     for v, ln in lines.items():
         b.line(v, ln)
-    b.line("keysL1", arp_line(prog, n=3, lo="F4", hi="F5", extra=(12,), speed=8, inst="r04_arp", key="arpL",
+    _arp(b, "keysL1", arp_line(prog, n=3, lo="F4", hi="F5", extra=(12,), speed=8, inst="r04_arp", key="arpL",
                               avoid=_avoid(prog, [tune])))
-    b.line("keysR1", place(T, (25, arp_line(_cut(prog, 25), n=3, lo="Bb4", hi="Bb5", speed=8, shape="down",
+    _arp(b, "keysR1", place(T, (25, arp_line(_cut(prog, 25), n=3, lo="Bb4", hi="Bb5", speed=8, shape="down",
                                             inst="r04_arp", key="arpR", avoid=_avoid(_cut(prog, 25), [_cut(tune, 25)])))))
-    b.line("padL1", place(T, (50, arp_line(_cut(prog, 50), n=3, lo="D4", hi="D5", speed=16, shape="updown",
+    _arp(b, "padL1", place(T, (50, arp_line(_cut(prog, 50), n=3, lo="D4", hi="D5", speed=16, shape="updown",
                                            inst="r04_arpC", key="arpC", avoid=_avoid(_cut(prog, 50), [_cut(tune, 50)])))))
     b.line("bass", bass_blips(prog), inst="r04_bass")
     b.line("percL", ticks("x...x.x...x...x.x..." * 20), inst="r04_tickA")
@@ -205,7 +205,7 @@ def build():
     for v, ln in lines.items():
         b.line(v, ln)
     b.line("kick", " ".join(["G4:0.5 G4:0.5 r:1 G4:0.5 r:2.5"] * 12), inst="r04_wood")
-    b.line("keysL1", arp_line(DORIAN, n=3, lo="D4", hi="D5", extra=(12,), speed=8, inst="r04_arp", key="arpL",
+    _arp(b, "keysL1", arp_line(DORIAN, n=3, lo="D4", hi="D5", extra=(12,), speed=8, inst="r04_arp", key="arpL",
                               avoid=_avoid(DORIAN, [place(T, (22, JOLLY_L1 + " " + JOLLY_L2))])))
     b.line("bass", bass_blips(DORIAN), inst="r04_bass")
     b.line("percR", place(T, (40, ticks("x.x.x.x.x.x.x.x.x.x." * 4))), inst="r04_tickB")
@@ -226,9 +226,9 @@ def build():
     tune = slow + " " + TIDINGS
     for v, ln in merge(T, long, put_hocket(b, TIDINGS, [5, 4, 3, 2, 1, 0], T, 50)).items():
         b.line(v, ln)
-    b.line("keysL1", arp_line(prog, n=3, lo="F4", hi="F5", extra=(12,), speed=8, inst="r04_arp", key="arpL", avoid=_avoid(prog, [tune])))
-    b.line("keysR1", arp_line(prog, n=3, lo="Bb4", hi="Bb5", speed=8, shape="down", inst="r04_arp", key="arpR", avoid=_avoid(prog, [tune])))
-    b.line("padL1", arp_line(prog, n=3, lo="D4", hi="D5", speed=16, shape="updown", inst="r04_arpC", key="arpC", avoid=_avoid(prog, [tune])))
+    _arp(b, "keysL1", arp_line(prog, n=3, lo="F4", hi="F5", extra=(12,), speed=8, inst="r04_arp", key="arpL", avoid=_avoid(prog, [tune])))
+    _arp(b, "keysR1", arp_line(prog, n=3, lo="Bb4", hi="Bb5", speed=8, shape="down", inst="r04_arp", key="arpR", avoid=_avoid(prog, [tune])))
+    _arp(b, "padL1", arp_line(prog, n=3, lo="D4", hi="D5", speed=16, shape="updown", inst="r04_arpC", key="arpC", avoid=_avoid(prog, [tune])))
     b.line("bass", bass_blips(prog), inst="r04_bass")
     b.line("percL", ticks("x.........x...x....." * 10 + "x...x.x...x...x.x..." * 5), inst="r04_tickA")
     b.dyn(["bellL", "bellR"], (0, 12), (10, 12)).dyn(["keysL1", "keysR1"], (0, 10), (10, 12), (15, 10))
@@ -251,9 +251,9 @@ def build():
     # the ladder doubled an octave above in the centre, one long note per motif: the line that does not stop
     b.line("lead2", place(T, (4, " ".join(f"{name(midi('D6') + 2 * k)}:3 {name(midi('B5') + 2 * k)}:3" for k in range(6)))),
            inst="r04_long")
-    b.line("keysL1", arp_line(prog, n=3, lo="F4", hi="F5", extra=(12,), speed=8, inst="r04_arp", key="arpL", avoid=_avoid(prog, [tune])))
-    b.line("keysR1", arp_line(prog, n=3, lo="Bb4", hi="Bb5", speed=8, shape="down", inst="r04_arp", key="arpR", avoid=_avoid(prog, [tune])))
-    b.line("padL1", arp_line(prog, n=3, lo="D4", hi="D5", speed=16, shape="updown", inst="r04_arpC", key="arpC", avoid=_avoid(prog, [tune])))
+    _arp(b, "keysL1", arp_line(prog, n=3, lo="F4", hi="F5", extra=(12,), speed=8, inst="r04_arp", key="arpL", avoid=_avoid(prog, [tune])))
+    _arp(b, "keysR1", arp_line(prog, n=3, lo="Bb4", hi="Bb5", speed=8, shape="down", inst="r04_arp", key="arpR", avoid=_avoid(prog, [tune])))
+    _arp(b, "padL1", arp_line(prog, n=3, lo="D4", hi="D5", speed=16, shape="updown", inst="r04_arpC", key="arpC", avoid=_avoid(prog, [tune])))
     b.line("bass", "r:4 " + bass_blips(LADDER_H + " " + H2 + " " + TID), inst="r04_bass")
     b.line("kick", "G4:0.5 G4:0.5 G4:0.5 G4:0.5 F4:0.5 F4:0.5 F4:1 " + " ".join(["G4:0.5 r:2.5 G4:0.5 r:2.5"] * 7)
            + " r:44", inst="r04_wood")
@@ -277,11 +277,11 @@ def build():
                   put_hocket(b, "D5:1 Bb4:1 A4:2", [0, 1, 0], T, 46), put_hocket(b, "A4:2 F#4:2", [1, 0], T, 61))
     for v, ln in lines.items():
         b.line(v, ln)
-    b.line("keysL1", place(T, (0, arp_line(_cut(OUTRO, 0, 70), n=3, lo="D4", hi="D5", extra=(12,), speed=8,
+    _arp(b, "keysL1", place(T, (0, arp_line(_cut(OUTRO, 0, 70), n=3, lo="D4", hi="D5", extra=(12,), speed=8,
                                            inst="r04_arp", key="arpL"))))
-    b.line("keysR1", place(T, (0, arp_line(_cut(OUTRO, 0, 20), n=3, lo="Bb4", hi="Bb5", speed=8, shape="down",
+    _arp(b, "keysR1", place(T, (0, arp_line(_cut(OUTRO, 0, 20), n=3, lo="Bb4", hi="Bb5", speed=8, shape="down",
                                            inst="r04_arp", key="arpR"))))
-    b.line("padL1", arp_line(OUTRO, n=3, lo="D4", hi="D5", speed=16, shape="updown", inst="r04_arpC", key="arpC"))
+    _arp(b, "padL1", arp_line(OUTRO, n=3, lo="D4", hi="D5", speed=16, shape="updown", inst="r04_arpC", key="arpC"))
     b.line("bass", place(T, (0, bass_blips(_cut(OUTRO, 0, 65))), (65, "D2:20")), inst="r04_bass")
     b.line("percL", place(T, (0, ticks("x...x.x...x...x.x..." * 8))), inst="r04_tickA")
     b.line("kick", place(T, (0, " ".join(["G4:0.5 r:2.5 G4:0.5 r:1.5"] * 10))), inst="r04_wood")
@@ -295,6 +295,24 @@ def build():
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Local helpers
+
+def _arp(b, role, line):
+    """An arpeggio line, re-struck at every section boundary (each `seg` bars): the window renderer cannot verify
+    an arpeggio that starts on the last beat of a section and is tied into the next one (2026-12-05)."""
+    every = F(b.seg * BAR)
+    out, pos = [], F(0)
+    for tok in line.split():
+        n, d = tok.rsplit(":", 1)
+        end = pos + F(d)
+        cut_at = (pos // every + 1) * every
+        while n != "r" and cut_at < end:
+            out.append(f"{n}:{cut_at - pos}")
+            pos = cut_at
+            cut_at += every
+        out.append(f"{n}:{end - pos}")
+        pos = end
+    b.line(role, " ".join(out))
+
 
 def _avoid(prog, lines):
     return sounding_per_chord(prog, [parse_line(a) for a in lines])
