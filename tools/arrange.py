@@ -120,8 +120,12 @@ def to_groove_list(events, g: F, transpose: int = 0) -> tuple[float, list]:
         elif tok == "~":
             out += ["~"] * n
         elif tok.startswith("ARP:"):
+            tok, _, inst = tok.partition("@")
             _, pc, offs, speed = tok.split(":")
-            out.append({"chord": ROOT_NAMES[(int(pc) + transpose) % 12], "arp": offs.replace(".", ","), "speed": int(speed)})
+            entry = {"chord": ROOT_NAMES[(int(pc) + transpose) % 12], "arp": offs.replace(".", ","), "speed": int(speed)}
+            if inst:
+                entry["inst"] = inst
+            out.append(entry)
             out += ["~"] * (n - 1)
         else:
             out.append(transpose_token(tok, transpose))

@@ -15,7 +15,7 @@ import re
 
 from arrange import parse_line, voice_progression, progression, apply_rhythm, midi, name
 
-NOTE = re.compile(r"^(/?[A-G][#b]?-?\d!?(@\w+)?|ARP:[\d.:]+)$")
+NOTE = re.compile(r"^(/?[A-G][#b]?-?\d!?(@\w+)?|ARP:[\d.:-]+(@\w+)?)$")
 
 
 def is_note(tok):

@@ -59,7 +59,7 @@ def parse_entries(p: dict):
             if "chord" in t:
                 offs = [int(x) for x in str(t["arp"]).split(",")]
                 root = ROOT[t["chord"]]
-                out.append(("arp", (tuple(48 + root + o for o in offs), int(t.get("speed", 1))), length))
+                out.append(("arp", (tuple(48 + root + o for o in offs), int(t.get("speed", 1)), t.get("inst")), length))
             else:
                 ln = F(str(t["len"])) if "len" in t else length
                 out.append(("note", (midi(t["note"]), t.get("inst")), ln))
@@ -137,7 +137,7 @@ def expected_notes(d):
                         if cur:
                             cur.end = t
                         if kind == "arp":
-                            cur = Note(vid, t, s1, name, i, pl[0], True, v.get("instrument"), pl[1])
+                            cur = Note(vid, t, s1, name, i, pl[0], True, pl[2] or v.get("instrument"), pl[1])
                         else:
                             cur = Note(vid, t, s1, name, i, (pl[0],), False, pl[1] or v.get("instrument"))
                         out.append(cur)
@@ -189,6 +189,45 @@ def allowlist_reason(kind, inst):
         if adsr and adsr[2] == 0:
             return "gate held with sustain 0 (inaudible)"
     return None
+
+
+def _wavetable_steps(inst):
+    wt = (inst or {}).get("wavetable") or []
+    return wt.get("steps", []) if isinstance(wt, dict) else wt
+
+
+def table_pitches(inst, pitches):
+    """Pitches a note may take while its instrument's wavetable runs: the written pitches, each relative step
+    offset (`note: "+12"`) added to them, and absolute step notes (`note: C5`). A looping wavetable (an
+    instrument arpeggio, trill or octave flip) holds such pitches for the whole note."""
+    out = set(pitches)
+    for st in _wavetable_steps(inst):
+        note = st.get("note")
+        if note is None or note == "hold":
+            continue
+        note = str(note)
+        if note.lstrip("+-").isdigit():
+            out |= {p + int(note) for p in pitches}
+        else:
+            try:
+                out.add(midi(note))
+            except ValueError:
+                pass
+    return tuple(sorted(out))
+
+
+def table_waves(inst):
+    """Waveform codes ($D4x4 bits 4-7) that the instrument's wavetable steps select."""
+    out = []
+    for st in _wavetable_steps(inst):
+        w = st.get("wave")
+        if w is None:
+            continue
+        code = 0
+        for name in str(w).split("+"):
+            code |= WAVECODE.get(name.strip(), 0)
+        out.append(code)
+    return out
 
 
 def runs(mask):
@@ -342,7 +381,7 @@ def compare_stream(s, d, notes, sec, total, voices, delays, splices, f0=0, keep=
             if b > a:
                 seg = midi_[a:b]
                 gs = g[a:b]
-                alw = np.array(n.pitches, float)
+                alw = np.array(table_pitches(inst, n.pitches) if not n.arp else n.pitches, float)
                 dev = np.min(np.abs(seg[:, None] - alw[None, :]), axis=1)
                 tol = 0.6 if vid not in fol or fol[vid][2] != "echo" else 0.6
                 bad = gs & ~(dev <= tol)
@@ -355,7 +394,8 @@ def compare_stream(s, d, notes, sec, total, voices, delays, splices, f0=0, keep=
                     wc = 0
                     for name in wave.split("+"):
                         wc |= WAVECODE[name.strip()]
-                    bw = gs & ~(ser["wave"][a:b] == wc)
+                    codes = [wc] + ([] if n.arp else table_waves(inst))
+                    bw = gs & ~np.isin(ser["wave"][a:b], codes)
                     st, en = runs(bw)
                     for x, y in zip(st, en):
                         if y - x >= 3:

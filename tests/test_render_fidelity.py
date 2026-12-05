@@ -328,3 +328,31 @@ def test_retrigger_gap_is_allowlisted_only_with_a_sustain_raise(tmp_path):
     st2.tofile(p)
     gaps = [x for x in R.verify_window(None, p, 0, (0, 176), oracle_of(fixture_doc())) if x["kind"] == "dropout"]
     assert gaps and gaps[0]["allowed"] is None
+
+
+def test_chord_arp_carries_its_instrument():
+    d = {"tempo": 60 * R.PAL_FPS / 44, "meter": 4, "voices": [{"id": 1, "instrument": "x", "patterns": {
+        "a": {"length": 4.0, "groove": [{"chord": "C", "arp": "4,-5,10", "speed": 11, "inst": "glass"}]}}}],
+        "timeline": [{"section": "s", "bars": 1, "layers": {"v1": "a"}}]}
+    notes, *_ = R.expected_notes(d)
+    assert notes[1][0].inst == "glass" and notes[1][0].pitches == (52, 43, 58)
+
+
+def test_wavetable_pitches_and_waves_are_accepted(tmp_path):
+    flip = {"waveform": "pulse", "adsr": [0, 5, 4, 3], "loop": 0,
+            "wavetable": [{"note": "+0", "frames": 6}, {"note": "+12", "wave": "tri", "frames": 6}]}
+    assert R.table_pitches(flip, (60,)) == (60, 72)
+    assert R.table_pitches({"wavetable": [{"note": "C6", "wave": "noise"}, {"note": "hold"}]}, (60,)) == (60, 84)
+    assert R.table_waves(flip) == [1]
+    doc = fixture_doc(groove="C4 ~ ~ ~")
+    doc["instruments"] = {"x": flip}
+    state = voice1_state([(0, 176, 60)], 176)
+    up = np.arange(176) % 12 >= 6           # the octave step, on triangle
+    f = round(D.midi_to_freq(72))
+    state[up, 0], state[up, 1], state[up, 4] = f & 255, f >> 8, 0x11
+    path = tmp_path / "s.bin"
+    state.tofile(path)
+    assert [x for x in R.verify_window(None, path, 0, (0, 176), oracle_of(doc)) if not x["allowed"]] == []
+    doc["instruments"] = {"x": dict(flip, wavetable=[{"note": "+0"}])}   # without the table: both reported
+    kinds = {x["kind"] for x in R.verify_window(None, path, 0, (0, 176), oracle_of(doc))}
+    assert {"wrong-pitch", "wrong-waveform"} <= kinds
