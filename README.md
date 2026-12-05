@@ -5,88 +5,122 @@
 [![CI](https://github.com/chrisgleissner/sid-noel/actions/workflows/ci.yml/badge.svg)](https://github.com/chrisgleissner/sid-noel/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/chrisgleissner/sid-noel/graph/badge.svg)](https://codecov.io/gh/chrisgleissner/sid-noel)
 
-A 45-minute circular Christmas composition for ten SIDs, built around public-domain carols, with a full-frame
-fireplace animation.
+**Pull up a chair. The fire is lit, the snow is falling, and your C64 Ultimate is about to play for you.**
 
-## Run it yourself
+*Christmas After Dark* is 45 minutes of carols for ten SID chips, with a fireside scene that fills the whole
+screen: dancing flames, flickering candles, a decorated tree and a snowy window. When the last carol fades, the
+first one begins again, so your Christmas evening lasts as long as you like. No other computer is involved.
 
-You need a **Commodore 64 Ultimate** (the only machine tested; an Ultimate 64 may work), a PAL display with sound,
-and a USB stick or SD card. No physical SIDs and no build tools are needed.
+## Getting Started
 
-1. Download [christmas-after-dark.zip](https://github.com/chrisgleissner/sid-noel/releases/latest/download/christmas-after-dark.zip)
-   and unzip it.
-2. Copy the folder `sid-noel` (`sidnoel.prg`, `sidnoel.reu`, `sidnoel.cfg`) to the root of the stick or card,
-   keeping the names.
-3. Set:
+### What you will need
 
-   | Menu | Setting | Value |
-   | --- | --- | --- |
-   | C64 and Cartridge Settings | REU | Enabled, 16 MB |
-   | C64 and Cartridge Settings | Command Interface | Enabled |
-   | U64 Specific Settings | System Mode | PAL |
-   | U64 Specific Settings | CPU Speed | 64 |
-   | U64 Specific Settings | Turbo Control | C64U Turbo Registers |
+- A **Commodore 64 Ultimate**. This is the machine the program was made and tested on. An Ultimate 64 may work,
+  but has not been tried.
+- A **PAL** display with sound. Good speakers or headphones are well worth it.
+- A **USB stick** or SD card.
 
-4. In the file browser, select `sid-noel/sidnoel.prg` and choose **Run**. The program loads the REU image and the
-   SID and mixer settings from `sidnoel.cfg`, tests all ten SIDs and starts.
+You do not need any physical SID chips, and there is nothing to compile.
 
-It repeats every 45 minutes until you reset. If a check fails, the program stops with a message; check the settings
-above and that all three files are in the folder. The `README.md` inside the zip lists every SID setting.
+### Step 1: Fetch the program
 
-## About
+Download [christmas-after-dark.zip](https://github.com/chrisgleissner/sid-noel/releases/latest/download/christmas-after-dark.zip)
+and unzip it. Copy the folder `sid-noel` to the top level of your stick or card. Inside are three files:
+`sidnoel.prg`, `sidnoel.reu` and `sidnoel.cfg`. Please keep their names, as the program looks for them.
 
-It runs natively on the C64 Ultimate (C64U) from the REU with no host attached, and loops
-seamlessly. Eight SIDs are the UltiSIDs; the two socket SIDs add optional width and echo, so the piece is complete
-without physical chips.
+### Step 2: Prepare your machine
 
-## How it works
+Check these settings:
 
-- **Music.** Ten regions of carol arrangements, written as Python scores, are rendered offline into a stream of
-  SID register writes, one list per video frame, and stored in the REU. On the C64 a small player sends one frame
-  of writes to the ten SID chips 50 times a second. Every sound comes from the C64's own sound chips.
-- **Picture.** 384 x 256 pixels in 16 freely chosen colours, drawn with Aleksi Eeben's uPic technique: the normal
-  display is off, and the CPU at 64 MHz changes the border colour once per pixel in step with the TV beam.
-  The 16 palette colours are set through the C64U's command interface every frame, which animates the firelight,
-  tree lamps and the dusk outside without redrawing pixels.
-- **Animation.** In the pause between two pictures the C64 streams the next fire frame from a pre-rendered video
-  texture (random segment order, so it never loops, plus a slow burn over minutes), moves the candle flames,
-  and runs a snow simulation: 104 flakes in four depth layers carried by wind, eddies and flutter, with weather that
-  changes over minutes and leans gently towards heavier snow in fuller passages of the music.
-- **Memory.** The picture takes 48 KB of the C64's 64 KB, so music, fire frames, palettes and tables live in the
-  16 MB REU and are copied in by DMA as needed. Code fills the gaps, including the RAM under the switched-off ROMs.
-- **Verification.** The snow code is proven equal to a Python model in a 6502 emulator, and every frame of the
-  hardware recording is checked against what the program must have drawn.
-- **Video.** The C64U's video and audio streams are recorded losslessly, checked, given a 12-second title
-  sequence, scaled to 4K at the true PAL rate of 50.1245 frames per second, and optionally passed through a CRT
-  look with the c64stream OBS plugin.
+| Menu | Setting | Value |
+| --- | --- | --- |
+| C64 and Cartridge Settings | REU | Enabled, 16 MB |
+| C64 and Cartridge Settings | Command Interface | Enabled |
+| U64 Specific Settings | System Mode | PAL |
+| U64 Specific Settings | CPU Speed | 64 |
+| U64 Specific Settings | Turbo Control | C64U Turbo Registers |
 
-The full explanation, with the memory maps, the frame schedule, the snow physics and the checks, is in
-[docs/TECHNICAL.md](docs/TECHNICAL.md).
+The sound settings take care of themselves: the program reads them from `sidnoel.cfg`.
 
-## Build and run
+### Step 3: Light the fire
 
-Requirements: Python 3.12 or newer, Node 20 or newer, and for the full render a sibling checkout of SIDWave
-(`../sidwave`, or set `SIDWAVE_DIR`). The uPic image and native player also need 64tass
-(see `native/upic/build.sh`).
+In the file browser, open `sid-noel`, select `sidnoel.prg` and choose **Run**. The program loads its REU image,
+sets up the sound, and checks that all ten SIDs answer. Then the room appears and the music begins.
+
+Now sit back. To stop, simply reset the machine.
+
+### If the fire will not light
+
+The program tells you on screen when a check fails. Look at the settings in Step 2 again, and make sure that all
+three files are in the `sid-noel` folder. The `README.md` inside the zip lists every sound setting in detail.
+
+## What You Are Hearing
+
+The journey passes through ten rooms of music, each with its own character:
+
+| Part | Carols |
+| --- | --- |
+| Embers | Jingle Bells, Deck the Halls |
+| Hearth | Good King Wenceslas, O Tannenbaum |
+| Noel | The First Noel, Hark! The Herald Angels Sing |
+| Window | We Wish You a Merry Christmas, Jolly Old Saint Nicholas |
+| Bells | Carol of the Bells, Ding Dong Merrily on High |
+| Wassail | God Rest Ye Merry Gentlemen, I Saw Three Ships |
+| Holy Night | O Holy Night |
+| Gloria | Angels We Have Heard on High |
+| Faithful | O Come, All Ye Faithful, Away in a Manger |
+| Return | Silent Night, Jingle Bells, Joy to the World |
+
+Eight of the ten SIDs are the Ultimate's built-in UltiSIDs, and they carry the whole performance. If you have real
+SIDs in the two sockets, they add extra width and echo.
+
+## How the Magic Works
+
+- **The music** was written as Python scores and turned into a list of SID register writes, one for every video
+  frame. The list lives in the RAM Expansion Unit (REU). Fifty times a second, a small player passes the next
+  entry to the SID chips. Every sound you hear is made by the C64.
+- **The picture** is 384 x 256 pixels in 16 colours, drawn with Aleksi Eeben's *uPic* technique. The normal
+  display is switched off, and the processor, running at 64 MHz, changes the border colour once for every pixel,
+  in step with the TV beam. Changing the palette makes the firelight and tree lamps glow without redrawing
+  anything.
+- **The fire** is streamed from the REU in short pieces, chosen at random, so it never falls into a fixed loop.
+- **The snow** is a little weather system: 104 flakes at four distances, carried by wind and eddies. Showers
+  come and go, and grow a touch heavier when the music is full.
+- **The memory** is tight. The picture alone takes 48 KB of the C64's 64 KB, so nearly everything else waits in
+  the 16 MB REU until it is needed.
+
+Curious to know more? [How Christmas After Dark works](docs/TECHNICAL.md) explains it all, with memory maps, the
+timing of a single frame, the physics of the snow, and how the recording was checked frame by frame.
+
+## For Programmers
+
+Want to look under the lid or build it yourself? You need Python 3.12 or newer and Node 20 or newer. A full
+render of the music also needs [SIDWave](https://github.com/chrisgleissner/sidwave) checked out next to this
+repository (or set `SIDWAVE_DIR`), and building the C64 program needs the [64tass](https://tass64.sourceforge.net)
+assembler.
 
 ```bash
-./build.sh install     # virtual environment and dev dependencies
-./build.sh ci          # lint and tests: the local gate
-./build.sh render      # compose the cycle and render the ten-SID register stream to build/cycle.reu
-./build.sh preview     # host emulation to build/cycle.wav
-./build.sh package     # release package
+./build.sh install     # set up a virtual environment and the development tools
+./build.sh ci          # run lint and tests
+./build.sh render      # compose the music and render build/cycle.reu
+./build.sh preview     # listen on your computer: writes build/cycle.wav
+./build.sh package     # build the release package (needs the scene image, see docs/HANDOVER.md)
 ```
 
-This section is for developers; to just play it, see [Run it yourself](#run-it-yourself). CI (`.github/workflows/ci.yml`) runs the host gate on every push and pull request.
+| Folder | Contents |
+| --- | --- |
+| `music/` | The scores, one module per part |
+| `tools/` | Renderer, previews, checks and packaging |
+| `art/` | The fireside scene, the fire and the snow model |
+| `native/` | The 6502 programs |
+| `capture/` | Recording, checking and video export |
+| `tests/` | The test suite |
+| `docs/` | Documentation; contributors start with [AGENTS.md](AGENTS.md) |
 
-## Layout
+## With Thanks
 
-- `music/`: score generation and regions. `tools/`: renderer, preview, checks, packaging.
-- `art/`: uPic scene. `native/`: 6502 player and uPic engine. `capture/`: hardware capture scripts.
-- `tests/`: pytest suite. `docs/`: direction, progress, state and testing notes. Start with `AGENTS.md`.
+- **Aleksi Eeben**, for the [uPic](https://csdb.dk/release/?id=263889) picture technique.
+- **Commodore** and **Gideon's Logic**, for the C64 Ultimate and the Ultimate family.
+- The composers of the carols. All melodies are traditional or in the public domain; the arrangements are new.
 
-## Credits
-
-- uPic technique (full-frame animation by REU-streamed bitmap and colour data): Aleksi Eeben.
-- Carols are traditional and in the public domain; the arrangements are original.
-- Playback target: Ultimate 64 / C64 Ultimate by Gideon's Logic.
+*Merry Christmas, and READY.*
