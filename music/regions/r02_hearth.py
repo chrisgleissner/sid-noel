@@ -8,14 +8,16 @@ filtered viol add counterpoint in variations of unequal length (8, 8, 6, 10, 8 b
 modally: G-flat (the flat seventh), D-flat, B-flat minor, E-flat minor; no dominant seventh anywhere.
 
 The moment to look up: in the six-bar variation the bass falls silent and the ground jumps to the top as a
-glassy one-frame arpeggio, a chord heard as one timbre. Then O Tannenbaum in 3/4 over the ground's rising
+glassy one-frame arpeggio, a chord heard as one timbre. Then O Tannenbaum in 3/4 (slower, 62.7 BPM) over the ground's rising
 tetrachord (E-flat, F, G, A-flat), the consort's two reeds answering each other, a drone of fifths in SIDs 1
-and 5. The region ends on D-flat, then C7: the dominant of Region 3's F. See NOTES-r02.md."""
+and 5; the second time the viol takes the tune an octave down and the recorder a descant above it. The
+region ends on D-flat, then C7: the dominant of Region 3's F. See NOTES-r02.md."""
 from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, place, augment, octave, with_inst, counter_line, held_arp  # noqa: F401
 from instruments import inst, pwm, fenv, vib, strike, breath
 
 FPB2 = 44
+FPB2_TB = 48       # the 3/4 Tannenbaum and coda at 62.7 BPM (no other region pairs 3/4 with 48)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Material: public-domain melodies in A-flat, quarter note = 1 beat.
@@ -158,27 +160,35 @@ def build():
 
     # O Tannenbaum, 3/4, 17 bars twice: the recorder over the ground's rising tetrachord (Eb F G Ab, one per
     # bar); a drone of fifths left and right; the reeds answer each phrase's last bar.
+    # The second time the tune moves down to the viol (an octave lower) and the recorder plays a descant above it.
     for k, prog in enumerate((TB_PROG, TB_PROG2)):
-        b = P.block(f"h-tanne{k + 1}", 17, meter="3/4", seg=2, fpb=FPB2)
-        b.line("lead", with_inst(TB, "r02_recorder"))
-        b.line("bass", bass_line(prog, 34, inst="r02_bourdon"))
+        b = P.block(f"h-tanne{k + 1}", 17, meter="3/4", seg=2, fpb=FPB2_TB)
+        low = bass_line(prog, 34)
+        b.line("bass", with_inst(low, "r02_bourdon"))
         b.line("keysL1", with_inst("Ab2:51", "r02_drone"))
         b.line("keysR1", with_inst("Eb3:51", "r02_drone"))
-        answer = counter_line(prog, "C4", "Ab4", against=[TB, bass_line(prog, 34)], inst="r02_reedL" if k == 0 else "r02_reedR",
-                              rhythm=[[3]] + [[1, 1, 1]] * 16)
+        if k == 0:
+            b.line("lead", with_inst(TB, "r02_recorder"))
+            tune = TB
+        else:
+            tune = octave(TB, -1)
+            b.line("brass", with_inst(tune, "r02_viol"))
+            desc = counter_line(prog, "Ab4", "F5", against=[tune, low], inst="r02_recorder",
+                                rhythm=[[3]] + [[2, 1], [3], [1.5, 1.5], [3]] * 4)
+            b.line("lead", desc)
+            b.line("kick", with_inst(octave(low, -1), "r02_sub"))
+        answer = counter_line(prog, "C4", "Ab4", against=[tune, low] + ([desc] if k else []),
+                              inst="r02_reedL" if k == 0 else "r02_reedR", rhythm=[[3]] + [[1, 1, 1]] * 16)
         role = "pluckL1" if k == 0 else "pluckR1"
         b.line(role, answer)
+        b.dyn("lead", (0, 12), (17, 12) if k == 0 else (17, 11)).dyn("bass", (0, 11), (17, 11))
+        b.dyn(["keysL1", "keysR1"], (0, 6), (17, 7)).dyn(role, (0, 8), (17, 9))
         if k == 1:
-            b.line("brass", counter_line(prog, "Eb3", "C4", against=[TB, answer, bass_line(prog, 34)], inst="r02_viol"))
-            b.line("kick", with_inst(octave(bass_line(prog, 34), -1), "r02_sub"))
-        b.dyn("lead", (0, 12), (17, 12)).dyn("bass", (0, 11), (17, 11)).dyn(["keysL1", "keysR1"], (0, 6), (17, 7))
-        b.dyn(role, (0, 8), (17, 9))
-        if k == 1:
-            b.dyn("brass", (0, 8), (17, 10)).dyn("kick", (0, 7), (17, 9))
+            b.dyn("brass", (0, 11), (17, 12)).dyn("kick", (0, 7), (17, 9))
         b.fcurve("sid1", (0, 0), (17, 80)).fcurve("sid5", (0, 0), (17, 80))
 
     # Coda, 8 bars of 3/4: the plagal turn to D-flat, then C7, the dominant of F.
-    b = P.block("h-coda", 8, meter="3/4", seg=2, fpb=FPB2)
+    b = P.block("h-coda", 8, meter="3/4", seg=2, fpb=FPB2_TB)
     b.line("lead", "Ab4:6 F4:3 Ab4:3 G4:6 E4:6", inst="r02_recorder")
     b.line("bass", bass_line(CODA, 34, inst="r02_bourdon"))
     b.line("keysL1", "Ab2:12 G2:12", inst="r02_drone")

@@ -4,7 +4,7 @@ Renaissance polyphony on the SID: no arpeggios, no chords, no drums, only indepe
 sung by one viol alone, then in canon at the octave two bars later (a bare two-part bicinium, left and right),
 then in three voices entering downwards (a narrow treble, a viol, a filtered-sawtooth sackbut) two bars apart,
 then in D Dorian (the tune moved down two steps of the scale, so that its major sixths become Dorian ones)
-again in three voices. The viols are wide square waves whose width drifts over seconds; nothing has vibrato
+again in three voices, the middle one at half speed. The viols are wide square waves whose width drifts over seconds; nothing has vibrato
 except the two voices of the landing.
 
 Then a stretto over a long dominant pedal: the opening of the tune ("The first Noel the angel did say") enters
@@ -115,11 +115,13 @@ def build():
     b.dyn("bass", (0, 10), (29, 11)).dyn("pluckR1", (0, 10), (29, 11)).dyn("bellR", (0, 9), (29, 10))
     b.fcurve("sid4", (0, -60), (29, 40))
 
-    # Canon III, 29 bars: D Dorian. The tune re-read on the Dorian scale; left viol, right viol an octave down,
-    # sackbut two octaves down, each two bars later; a fourth viol (centre-left) holds a slow counter-line.
+    # Canon III, 29 bars: D Dorian. The tune re-read on the Dorian scale on the left viol; the right viol an
+    # octave down at half speed; the sackbut two octaves down, four bars later.
     b = P.block("n-dorian", 29, meter="3/4", seg=3, fpb=FPB3)
     dor = place(T, (2, modal(LINE, dst=D_DORIAN)))
-    v2, v3 = delayed(dor, 6, -12, T), delayed(dor, 12, -24, T)
+    # the right viol sings it at half speed (a canon by augmentation): it reaches only the second phrase
+    v2 = cut(place(T + 200, (5, augment(octave(modal(LINE, dst=D_DORIAN), -1), 2))), T)
+    v3 = delayed(dor, 12, -24, T)
     put(b, "A", dor)
     put(b, "B", v2)
     put(b, "S", v3)

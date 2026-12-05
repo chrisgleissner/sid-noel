@@ -13,7 +13,7 @@ choir sings the second; the right choir sings the third with the left choir ente
 octave lower (a canon). In the refrain the three "O come, let us adore Him" grow by harmony, not volume: the
 first on the tonic, the second on F minor, the third falls onto F-flat major (the flat sixth; the moment to look
 up) and climbs through G-flat back to A-flat, with both choirs together and their sopranos and altos crossing.
-The second verse adds a reed descant. Then Away in a Manger as a lullaby duet: one lead with a vibrato that
+The second verse adds a reed descant. Then Away in a Manger, slower (53.7 BPM), as a lullaby duet: one lead with a vibrato that
 starts late, two soft dyad voices, a 16-foot pedal; a D natural (Lydian) once. The region ends on A-flat 7, the
 dominant of Region 10's D-flat. See NOTES-r09.md."""
 from kit import *  # noqa: F401,F403
@@ -21,6 +21,7 @@ from kit import F, P, INSTRUMENTS, place, octave, with_inst, delayed, split_at, 
 from instruments import inst, pwm, fenv, vib, breath
 
 FPB9 = 40
+FPB9_LULL = 56     # the lullaby at 53.7 BPM (no other region pairs 3/4 with 56)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Material: public-domain carols in A-flat, quarter note = 1 beat.
@@ -191,7 +192,7 @@ def build():
     lul = [("f-cradle1", 19, "r:6 " + MANGER, LULL, 57),
            ("f-cradle2", 21, MANGER + " F5:3 D5:3 Eb5:6", LULL2 + " Bb/Ab:3 Ab7sus4:3 Ab7:3", 63)]
     for nm, bars, tune, prog, total in lul:
-        b = P.block(nm, bars, meter="3/4", seg=2, fpb=FPB9)
+        b = P.block(nm, bars, meter="3/4", seg=2, fpb=FPB9_LULL)
         b.line("lead", with_inst(tune, "r09_cradle"))
         v = voiced(prog, 2, "Ab3", "Ab4", key="dyad", avoid=sounding_per_chord(prog, [parse_line(tune)]))
         b.line("keysL1", " ".join(f"r:{d}" if nts is None else f"{name(nts[0])}@r09_dyad:{d}" for s, d, nts in v))

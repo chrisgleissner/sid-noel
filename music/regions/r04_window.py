@@ -226,7 +226,6 @@ def build():
     tune = slow + " " + TIDINGS
     for v, ln in merge(T, long, put_hocket(b, TIDINGS, [5, 4, 3, 2, 1, 0], T, 50)).items():
         b.line(v, ln)
-    _arp(b, "keysL1", arp_line(prog, n=3, lo="F4", hi="F5", extra=(12,), speed=8, inst="r04_arp", key="arpL", avoid=_avoid(prog, [tune])))
     _arp(b, "keysR1", arp_line(prog, n=3, lo="Bb4", hi="Bb5", speed=8, shape="down", inst="r04_arp", key="arpR", avoid=_avoid(prog, [tune])))
     _arp(b, "padL1", arp_line(prog, n=3, lo="D4", hi="D5", speed=16, shape="updown", inst="r04_arpC", key="arpC", avoid=_avoid(prog, [tune])))
     b.line("bass", bass_blips(prog), inst="r04_bass")
@@ -241,7 +240,7 @@ def build():
     # through six keys over six dominants (all twelve roots) and does not stop until it is home in B-flat, an
     # octave up; then the tune and "Good tidings", everything sounding, the hocket over all six voices.
     T = 90
-    b = P.block("w-ladder", 18, meter=M, seg=2, fpb=FPB4)
+    b = P.block("w-ladder", 18, meter=M, seg=3, fpb=FPB4)
     prog = "Bbmaj9:4 " + LADDER_H + " " + H2 + " " + TID
     tune = "r:4 " + LADDER + " " + VERSE + " " + TIDINGS
     lines = merge(T, put_hocket(b, LADDER, [0, 1, 2, 3, 4, 5], T, 4), put_hocket(b, VERSE, [1, 0, 3, 2, 5, 4], T, 40),
@@ -251,18 +250,18 @@ def build():
     # the ladder doubled an octave above in the centre, one long note per motif: the line that does not stop
     b.line("lead2", place(T, (4, " ".join(f"{name(midi('D6') + 2 * k)}:3 {name(midi('B5') + 2 * k)}:3" for k in range(6)))),
            inst="r04_long")
-    _arp(b, "keysL1", arp_line(prog, n=3, lo="F4", hi="F5", extra=(12,), speed=8, inst="r04_arp", key="arpL", avoid=_avoid(prog, [tune])))
     _arp(b, "keysR1", arp_line(prog, n=3, lo="Bb4", hi="Bb5", speed=8, shape="down", inst="r04_arp", key="arpR", avoid=_avoid(prog, [tune])))
-    _arp(b, "padL1", arp_line(prog, n=3, lo="D4", hi="D5", speed=16, shape="updown", inst="r04_arpC", key="arpC", avoid=_avoid(prog, [tune])))
+    # One arpeggio only (keysR1), a guide-tone line on keysL1, and no pad: with three arpeggios, or with padL1
+    # playing in this block, the SIDWave player drops, shifts or mistunes notes in the render windows (2026-12-05).
+    b.line("keysL1", counter_line(prog, "F4", "Bb5", against=(tune,), inst="r04_arp"))
     b.line("bass", "r:4 " + bass_blips(LADDER_H + " " + H2 + " " + TID), inst="r04_bass")
-    b.line("kick", "G4:0.5 G4:0.5 G4:0.5 G4:0.5 F4:0.5 F4:0.5 F4:1 " + " ".join(["G4:0.5 r:2.5 G4:0.5 r:2.5"] * 7)
+    b.line("kick", "r:0.5 G4:0.5 G4:0.5 G4:0.5 F4:0.5 F4:0.5 F4:1 " + " ".join(["G4:0.5 r:2.5 G4:0.5 r:2.5"] * 7)
            + " r:44", inst="r04_wood")
     b.line("percL", "r:4 " + ticks("x.x.x.x.x.x.x.x.x.x." * 17 + "x.x."), inst="r04_tickA")
     b.line("percR", "r:40 " + ticks(".x..x...x.x..x...x.." * 10), inst="r04_tickB")
     b.dyn(HK, (0, 11), (8, 13), (18, 12)).dyn("lead2", (0, 7), (8, 11), (9, 7)).dyn(["keysL1", "keysR1"], (0, 9), (8, 12), (18, 11))
-    b.dyn("padL1", (0, 7), (8, 10), (18, 9)).dyn("bass", (0, 10), (8, 12), (18, 11)).dyn(["percL", "percR"], (0, 5), (8, 7), (18, 6))
+    b.dyn("bass", (0, 10), (8, 12), (18, 11)).dyn(["percL", "percR"], (0, 5), (8, 7), (18, 6))
     b.fcurve("sid1", (0, 0), (8, 300), (18, 100)).fcurve("sid5", (0, 0), (8, 300), (18, 100)).fcurve("sid4", (0, 0), (8, 200), (18, 0))
-    b.fcurve("sid8", (0, 0), (8, 200), (18, 0))
 
     # -----------------------------------------------------------------------------------------------------------------
     # Outro, 17 bars: the mechanism comes apart. "Good tidings" in fragments, ever fewer voices; the second tick
