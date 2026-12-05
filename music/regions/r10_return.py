@@ -8,7 +8,7 @@ tune, like a comb of steel teeth.
 
 The second verse moves the bass at last: the descending scale that opens Joy to the World, at a quarter of its
 speed, walks down an octave from D-flat 2 under Silent Night (the moment to look up), and the soft pulse choir
-on SID 8 takes the inner voices. Then the music box plays the Jingle Bells head alone, slowing, and stops in the
+on SIDs 5 and 6 takes the inner voices. Then the music box plays the Jingle Bells head alone, slowing, and stops in the
 middle of the thought on A-flat sus4, which the first chord of Region 1 resolves. See NOTES-r10.md."""
 from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, place, octave, with_inst, augment, counter_line, inner_voices  # noqa: F401
@@ -62,7 +62,7 @@ INSTRUMENTS.update({
     "r10_comb": inst("pulse", [1, 9, 0, 9], pulse=pw_sweep(0.12, 0.5, 90),
                      table=[{"wave": "noise", "note": "+0", "frames": 1}, {"wave": "pulse", "note": "+0", "sync": True}]),
     "r10_mod": inst("triangle", [0, 0, 0, 0], table=[{"wave": "none"}]),
-    # The soft pulse choir (SID 8, low-pass).
+    # The soft pulse choir (SIDs 5 and 6, low-pass).
     "r10_choir": inst("pulse", [8, 5, 11, 10], pulse=pwm(0.3, 0.48, 180, start=0.38, reset=False), filt=fenv("800Hz", 2, "lowpass")),
 })
 
@@ -112,14 +112,17 @@ def build():
     tune = octave(SN, 1)
     box(b, "bellL", "pluckL1", _broken_thirds(tune))
     desc = counter_line(prog, "F5", "Db6", against=[tune, walk], rhythm=WALK_RHYTHM)
-    b.line("lead", with_inst(desc, "r10_voice"))
+    # the descant is on wind (SID 2), not on lead: with the lead's echoes following it, the SIDWave player
+    # mistuned the left echo in the full-cycle render windows (2026-12-05)
+    b.line("wind", with_inst(desc, "r10_voice"))
     alto, tenor = inner_voices(prog, 2, "Db4", "Bb4", against=[tune, walk, desc], key="choir")
-    b.line("padL1", with_inst(tenor, "r10_choir"))
-    b.line("padL2", with_inst(alto, "r10_choir"))
+    b.line("keysR1", with_inst(tenor, "r10_choir"))       # the choir on SIDs 5 and 6 (filter owners), not padL1-2
+    b.line("brass", with_inst(alto, "r10_choir"))
     b.line("keysL1", with_inst(counter_line(prog, "F3", "Db4", against=[tune, walk, alto, tenor]), "r10_glow"))
-    b.dyn("lead", (0, 9), (12, 11), (24, 10)).dyn("bass", (0, 10), (24, 12)).dyn(["padL1", "padL2"], (0, 7), (12, 9), (24, 8))
+    b.dyn("wind", (0, 9), (12, 11), (24, 10)).dyn("bass", (0, 10), (24, 12)).dyn(["keysR1", "brass"], (0, 7), (12, 9), (24, 8))
     b.dyn("keysL1", (0, 6), (24, 6)).dyn("bellL", (0, 10), (24, 10))
-    b.fcurve("sid8", (0, -50), (12, 100), (24, 0)).fcurve("sid4", (0, 0), (20, 600), (24, 150))
+    b.fcurve("sid5", (0, -50), (12, 100), (24, 0)).fcurve("sid6", (0, -50), (12, 100), (24, 0))
+    b.fcurve("sid4", (0, 0), (20, 600), (24, 150))
 
     # The music box alone, 8 bars: the Jingle Bells head, slowing (its last notes stretched), stopping on A-flat
     # sus4 with the pedal gone.

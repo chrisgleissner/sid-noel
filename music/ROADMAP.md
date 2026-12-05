@@ -1,4 +1,33 @@
-# Composition roadmap (45-minute cycle), revision 3
+# Composition roadmap (45-minute cycle), revision 4
+
+## Revision 4: recomposition (2026-12-05)
+
+The user rejected revision 3 as boring, predictable, harmonically thin and lacking SID character, and asked that
+every region sound entirely different (style, instruments, technique) and that some regions use very deep organ
+bass and a large choir of interacting voices. All ten regions were recomposed (brief: docs/briefs/recompose.md;
+plan: docs/briefs/recompose-plan.md; reviews: docs/reviews/recompose-1.md and recompose-2.md). The fixed tempo of
+revision 3 is gone: each region, and some sections, set their own frames per beat (a multiple of 4).
+
+| Region | Style | Featured SID technique | Tempo / metre | Key |
+| --- | --- | --- | --- | --- |
+| 1 Embers | nocturne on a cantus firmus | morphing glass arpeggios (3-6 frames per step), ring bell | 62.5 BPM (48), 4/4 | Db |
+| 2 Hearth | passacaglia over Good King Wenceslas | resonant gliding bourdon, recorder and viol consort | 68.2 (44) 4/4; 62.5 (48) 3/4 | Ab Mixolydian |
+| 3 Noel | consort of canons, Renaissance polyphony | PWM viols without arpeggios, crossing pulse-width unison | 75 (40), 3/4; Hark in 4/4 | F, D Dorian |
+| 4 Window | clockwork hocket | single-gate sixteenth arpeggios, drum programs on melodic voices | 93.75 (32), 5/4 | Bb, all twelve roots |
+| 5 Bells | phasing bell minimalism | ring bells, arpeggio acceleration to a 1-frame timbre | 83.3 (36), 3/4 against 4 and 5 | G minor to Bb |
+| 6 Wassail | dark procession over a drone | hard-sync fiddle with a pitch-sweep wavetable | 57.7 (52), 4/4 then 6/8 | C Aeolian to Eb |
+| 7 Holy Night | aria to massed choir | 12/8 harp arpeggio, 8-SID choir over a 32-foot pedal | 6/8 | C, Ab, Db |
+| 8 Gloria | still airborne chorale, prolation canon | breath, PWM and band-pass swells only | 53.6 (56), 4/4 | F |
+| 9 Faithful | cathedral organ hymn, then an organ trio | organ ranks (32- and 16-foot pedal, diapason, octave, one-frame mixture), two choirs | 75 (40) 4/4; 62.5 (48) 3/4 | Ab with Fb |
+| 10 Return | pedal-point Silent Night with a comb | hard-synced pulse comb, resonant opening low-pass | 68.2 (44), 3/4 | Db |
+
+Deep bass and massed voices: Regions 7 and 9 (32-foot pedal on A-flat 0 / D-flat 1, choirs across the UltiSIDs);
+Region 6 has the deepest moving bass line. Player constraints found during the recomposition are listed in
+VOCABULARY.md ("SIDWave player constraints").
+
+Revision 3 is kept below for reference.
+
+## Revision 3 (2026-11-29)
 
 Revision 3 follows the user's approval of reference v4 (2026-11-29): "that song is much better. let's use that."
 Every region is now carol-driven like v4. Recognisable public-domain Christmas melodies are quoted clearly,

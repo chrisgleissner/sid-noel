@@ -59,3 +59,29 @@ Midwinter was dropped: the melody could not be reproduced with certainty.
 | 8 | right | percussion (1), bells (1), vibraphone (1) |
 | 9 | centre | bass (filter), kick, second lead |
 | 10 | centre | lead, lead echo, atmosphere |
+
+## Recomposition vocabulary (2026-12-05)
+
+Instruments are built with the helpers in `music/instruments.py` (`pwm`, `pw_sweep`, `fenv`, `vib`, `breath`,
+`strike`, `grace`, `flip`, `ring`, `sync`, `inst`) and are owned by one region (`rNN_*`); no instrument definition
+is shared between regions. The old shared library is `music/legacy_instruments.py` (reference scores only).
+`music/kit.py` holds the composition helpers (arpeggio lines, counter-lines, inner voices, canons by delay and
+augmentation, modal mapping, hocket). A silent modulator or sync master is an instrument whose wavetable is
+`[{"wave": "none"}]`; the clash count ignores it.
+
+## SIDWave player constraints
+
+Found while rendering the recomposed cycle with the window renderer (tools/render_stream.mjs); each one makes a
+render window fail verification, so the score avoids it.
+
+- An arpeggio that starts on the last beat of a section and is tied into the next section: re-strike arpeggios at
+  section boundaries (Region 4 `_arp`).
+- A repeated pitch whose second note is exactly as long as an echo's delay (22 or 44 frames for the lead's echoes,
+  33 frames for the SID 10 echo behind lead2): the echo drops it. Make the notes equal (`_even_repeats`) or tie them.
+- Arpeggios or held organ voices on padL1-3 (which carry the unison partners padR1-3) in dense blocks: the player
+  mistimes, mistunes or drops notes of other voices (Regions 4, 5 and 9). Use other voices there.
+- Too many distinct arpeggio tables in a window: the instrument table grows and the player fails in some window
+  contexts (Region 4 ladder). Keep one or two arpeggio voices per dense block.
+- A lead note held to a section's end: its echoes run into the next section and are cut. End it a few beats early.
+- Wavetable, slide or detune pitches above B7: compile error in some windows (breaths at +24, not +36).
+
