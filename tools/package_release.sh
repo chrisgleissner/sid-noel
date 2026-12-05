@@ -93,7 +93,7 @@ Set these in the Ultimate menu (F2), or let the program apply them:
    | Audio Mixer | Pan UltiSID 1 | Left 3 |
    | Audio Mixer | Pan UltiSID 2 | Right 3 |
    | Audio Mixer | Pan Socket 1 / Socket 2 | Center |
-   | Audio Mixer | Vol UltiSid 1 / 2, Vol Socket 1 / 2 | 0 dB |
+   | Audio Mixer | Vol UltiSid 1 / 2, Vol Socket 1 / 2 | -2 dB |
 
    The two UltiSIDs provide eight SIDs by range split (\$D400 to \$D5A0). The two socket SIDs are the
    ninth and tenth.
