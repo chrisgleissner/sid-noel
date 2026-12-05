@@ -112,7 +112,7 @@ frame. Our implementation (`native/upic/resident.s`) was written from the publis
 code was copied from other uPic projects.
 
 Because the colour numbers are only references into the palette, a whole area can change colour by changing one
-palette entry. The fire light on the walls, the twinkling tree lamps and the dusk outside the window all work
+palette entry. The fire light on the walls, the fading tree lamps and the dusk outside the window all work
 this way, without touching a single pixel.
 
 | Palette entry | Used for | Changes per frame? |

@@ -43,8 +43,7 @@ fi
 out=dist/$version
 tools/package_release.sh "$reu" "$prg" "$out"
 stage=$out/sid-noel
-zip=$out/christmas-after-dark-$version.zip
-mv -- "$out/christmas-after-dark.zip" "$zip"
+zip=$out/christmas-after-dark.zip    # unversioned name: the README links to releases/latest/download
 
 notes=$out/NOTES.md
 {

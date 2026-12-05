@@ -57,7 +57,7 @@ cat > "$stage/README.md" <<README
 
 A calm Christmas evening for a Commodore 64 Ultimate. It is a circular carol cycle of about 45 minutes
 for ten SID sound chips, played live by the C64 while a full-screen fireplace picture is animated on the
-same machine: flames, flickering candles, falling snow and twinkling tree lights. The picture uses the
+same machine: flames, flickering candles, falling snow and gently glowing tree lights. The picture uses the
 uPic technique (384x256 pixels, 16 colours, no border), PAL 50 Hz only. The music loops without a seam and
 runs until you stop it. No host computer is needed.
 
@@ -132,7 +132,7 @@ Playback repeats indefinitely. To stop, reset the machine or select another prog
   O Tannenbaum, The First Noel, Hark! The Herald Angels Sing (Mendelssohn), We Wish You a Merry Christmas,
   Jolly Old St Nicholas, Carol of the Bells / Shchedryk (Leontovych), Ding Dong Merrily on High,
   God Rest Ye Merry Gentlemen, I Saw Three Ships, O Holy Night (Adam), Angels We Have Heard on High,
-  It Came Upon the Midnight Clear (Willis), O Come All Ye Faithful, Away in a Manger (Kirkpatrick),
+  O Come All Ye Faithful, Away in a Manger (Kirkpatrick),
   Silent Night (Gruber), Joy to the World. The arrangements are original.
 README
 
