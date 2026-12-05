@@ -52,7 +52,7 @@ fdp = fph+flakes                     ; flutter phase step; ends $08f3
 ; Tables in the REU low block ($0c00-$0fff, loaded at start; art/upic_build.py, art/snow_model.py).
 ; $0e00 is also the U1 test variant's scratch buffer; that variant does not run the scene.
 sine     = $0d00                     ; 256 signed bytes, amplitude 12 (wind units)
-snow_mood = $0e00                    ; 131 entries 0-15, indexed by frames_left >> 10
+snow_mood = $0e00                    ; 133 entries 0-15, indexed by frames_left >> 10
 frank    = $0e90                     ; 104 ranks: a flake is active while its rank is below the density
 fland    = $0f00                     ; 104 landing rows (art/snow_model.py LAND_BASE), set by flake_spawn
 fire_burn = $0f80                    ; 128 entries 0-24, indexed by the frame counter >> 9 (art/upic_build.py)

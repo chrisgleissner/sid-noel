@@ -1,6 +1,6 @@
 # How Christmas After Dark works
 
-This document explains the whole production: how a real Commodore 64 plays 44 minutes of ten-voice music while
+This document explains the whole production: how a real Commodore 64 plays 45 minutes of ten-SID music while
 drawing a full-screen animated fireplace, how every byte fits into memory, and how the video was made and checked.
 It assumes some curiosity about computers, but no knowledge of C64 programming. Terms are explained where they first
 appear, and there is a glossary at the end.
@@ -57,8 +57,9 @@ without physical SID chips.
 ## 2. The music
 
 1. **Scores.** Each of the ten regions of the cycle is a Python module in `music/regions/`; `music/cycle.py` joins
-   them. Carols are traditional and in the public domain; the arrangements are original. The tempo is fixed at
-   44 video frames per beat.
+   them. Carols are traditional and in the public domain; the arrangements are original. Each region has its own
+   style, instruments, SID technique and tempo (table below). Tempos are whole numbers of video frames per beat, so
+   every note falls on a frame.
 2. **Compile and trace.** `tools/render_stream.mjs` compiles windows of the score with the [SIDWave](https://github.com/chrisgleissner/sidwave) compiler ([npm package](https://www.npmjs.com/package/sidwave)) and runs
    each in a 6502 emulation of the real player. The output is, for every frame, the list of SID registers that
    changed.
@@ -71,6 +72,23 @@ without physical SID chips.
 5. **Playback.** Once per frame, after the picture is drawn, the player reads the next frame of writes from a
    512-byte ring buffer in RAM and writes them to the ten SIDs. The ring is refilled from the REU one page
    (256 bytes) at a time.
+
+| Region | Style | Featured SID technique | Tempo and metre |
+| --- | --- | --- | --- |
+| 1 Embers | nocturne on a cantus firmus | morphing glass arpeggios, ring-modulated bell | 62.5 BPM, 4/4 |
+| 2 Hearth | passacaglia over Good King Wenceslas | resonant gliding bass drone, recorder and viol consort | 68.2 BPM 4/4, 57.7 BPM 3/4 |
+| 3 Noel | consort of canons | pulse-width-modulated viols, crossing unison | 75 BPM, 3/4 and 4/4 |
+| 4 Window | clockwork hocket | single-gate sixteenth arpeggios, drum programs on melodic voices | 93.75 BPM, 5/4 |
+| 5 Bells | phasing bell minimalism | ring bells, arpeggios that accelerate into a timbre | 83.3 BPM, 3/4 against 4 and 5 |
+| 6 Wassail | dark procession over a drone | hard-sync fiddle with a pitch sweep | 57.7 BPM, 4/4 then 6/8 |
+| 7 Holy Night | aria to massed choir | harp arpeggio, 8-SID choir over a very deep (32-foot) organ pedal | 6/8 |
+| 8 Gloria | still, airy chorale | breath, pulse-width and band-pass swells only | 53.6 BPM, 4/4 |
+| 9 Faithful | cathedral organ hymn, then organ trio | organ ranks (32- and 16-foot pedal and above), two choirs | 75 BPM 4/4, 62.5 BPM 3/4 |
+| 10 Return | Silent Night over a pedal point | hard-synced pulse comb, opening resonant low-pass | 68.2 BPM, 3/4 |
+
+`music/ROADMAP.md` has keys and details; `music/VOCABULARY.md` lists the shared instrument techniques and the
+limits of the SIDWave player. The scores use SIDWave 0.11.1 or later, which fixes a player timing bug found in
+this project (`docs/reviews/sidwave-player-bug.md`).
 
 The SID chips sit at `$D400 $D480 $D500 $D580 $D420 $D4A0 $D520 $D5A0` (UltiSIDs) and `$D440 $D460` (sockets).
 
@@ -156,7 +174,8 @@ and stored in the REU as a "video texture". Only the 83 picture columns that cha
 ### Candles, tree lamps, outside light
 
 - Three candle flames are small images in the REU. Two random walks (sway and height) choose the image each frame.
-- The 28 tree lamps use two palette entries that fade in turn. Now and then a lamp swaps group or glints.
+- The 28 tree lamps use two palette entries that fade slowly in turn (a 6.8 s cycle). Lamps change group, go dark
+  or come back only at moments when the change cannot be seen, so nothing blinks or flashes.
 - The light outside the window drifts very slowly towards deep night and back.
 
 ### Snow
@@ -169,9 +188,12 @@ The snow outside the window is a small physics simulation. Its design goal is th
 - **Wind.** A slowly changing mean wind, with a new target every 2 to 4.5 s ("gusts"), plus eddies: a wavy field
   that the wind carries across the window and that also changes on its own, at a speed that changes with every
   gust. The motion therefore has no period: it never repeats.
-- **Depth.** 96 flakes in four layers. Apparent motion shrinks with distance, so speed, drift and flutter are
+- **Depth.** 104 flakes in four layers (44 haze, 32 far, 16 middle, 12 near), so most of the snow is in the distance. Apparent motion shrinks with distance, so speed, drift and flutter are
   scaled by 1/8, 1/4, 1/2 and 1. Far flakes and the dim haze fall behind the fir trees; nearer flakes pass in front
   of them. The nearest flakes are 2 x 2 pixels with a faint trail above them, like motion blur in a film camera.
+- **Landing.** Each flake gets its own landing height when it appears. The ground behind the firs lies higher in
+  the picture than the ground in front of them, so distant flakes land among the trees and never show up below the
+  trunks, while middle and near flakes land anywhere on the visible ground in front.
 - **Weather.** Every 1.5 to 4 minutes the weather picks new targets for how heavy the snowfall is (25-92 % of the
   flakes), the steady breeze, and how gusty it is. The values drift towards their targets over about 80 s, and
   flakes only join or leave at the top and bottom of the window, so heavier and lighter spells come and go without
@@ -186,7 +208,8 @@ The reference model is `art/snow_model.py`. The 6502 code in `native/upic/effect
 does exactly the same integer arithmetic, and a test proves that both produce identical flakes and pixels frame
 by frame (section 7).
 
-**Making it fast enough.** Up to 96 flakes must be moved and drawn in about 38,000 CPU cycles. The main tricks:
+**Making it fast enough.** Up to 104 flakes must be moved and drawn in the time left in the vertical blank. In the emulator the snow takes
+about 24,000 CPU cycles per frame in typical weather and 39,000 at most in dense, gusty weather. The main tricks:
 
 - Haze and far flakes move less than half a pixel per frame, so they are moved every other frame by two
   frames' worth (alternating flakes on alternating frames). They are still drawn every frame.
@@ -195,6 +218,8 @@ by frame (section 7).
 - Every pixel test is written out in full for each layer and each half of the picture byte, so no time is spent
   in loops or table lookups.
 - Only pixels that were actually drawn are remembered, and only those are restored in the next frame.
+- **A deadline.** Before each layer the program checks the time left. If the next picture is too close, the
+  remaining layers wait one frame and the event is counted, so snow can never disturb the picture or the music.
 
 ## 6. Memory map
 
@@ -202,19 +227,19 @@ by frame (section 7).
 
 | Address | Size | Content |
 | --- | --- | --- |
-| `$0002-$00FF` | 254 | Zero page: fast variables (wind, pointers, snow loop state at `$43-$50`) |
+| `$0002-$00FF` | 254 | Zero page: fast variables (wind, pointers, snow loop state at `$43-$50`, lamp phase) |
 | `$0100-$01FF` | 256 | CPU stack |
 | `$0200-$023F` | 64 | Copy of the REU image header |
 | `$0240-$02FF` | 192 | Engine variables (frames left in the cycle, music pointers) |
 | `$0280-$029F` | 32 | Effect counters (late palette, skipped fire/snow, peak work time) |
 | `$0340-$03FF` | 192 | Telemetry, read by the host before and after a recording |
-| `$0400-$0657` | 600 | Snow save list: row, column page and old byte of every pixel drawn (up to 200) |
-| `$0660-$08FF` | 672 | Snow flakes: x, y, fall speed, flutter phase and step (96 each) |
+| `$0400-$061B` | 540 | Snow save list: row, column page and old byte of every pixel drawn (up to 180) |
+| `$061C-$08F3` | 728 | Snow flakes: x, y, fall speed, flutter phase and step (104 each) |
 | `$0900-$0951` | 82 | Tree lamps, candle state, palette request flag |
 | `$0952-$0965` | 20 | Snow wind, eddies and weather |
-| `$0966-$09FF` | 154 | Snow drawing code, part B (far and mid flakes) |
+| `$0966-$09FF` | 154 | Snow drawing code, part B (far and mid flakes) and per-layer tables |
 | `$0A00-$0BFF` | 512 | Snow helper code: new flakes, weather, near-flake drawing |
-| `$0C00-$0FFF` | 1 KB | "Low block" loaded from the REU: base palette, UCI command buffers, sine table (`$0D00`), music mood (`$0E00`), flake ranks (`$0E90`), fire burn table (`$0F80`) |
+| `$0C00-$0FFF` | 1 KB | "Low block" loaded from the REU: base palette, UCI command buffers, sine table (`$0D00`), music mood (`$0E00`), flake ranks (`$0E90`), landing rows (`$0F00`, set at run time), fire burn table (`$0F80`) |
 | `$1000-$CFFF` | 48 KB | The picture: byte column c (two pixels) at `$1000 + 256 c`, one byte per row |
 | `$D000-$DFFF` | 4 KB | I/O: VIC, SIDs, REU and UCI registers |
 | `$E000-$E985` | 2,437 | Generated line renderer |
@@ -247,11 +272,13 @@ these areas would overlap.
 ## 7. How we know it is right
 
 - **Snow engine equals its model.** `tests/test_snow_model.py` assembles the real program, runs the snow code in a
-  6502 emulator ([py65](https://github.com/mnaberez/py65)) for 400 frames in normal, heavy-and-gusty and calm weather, and compares every flake and
-  every pixel with `art/snow_model.py`. It also measures the cost of every frame.
+  6502 emulator ([py65](https://github.com/mnaberez/py65)) in normal, heavy-and-gusty, calm and suddenly changing weather, and compares every
+  flake and every pixel with `art/snow_model.py`. It also measures the cost of every frame.
 - **Every captured frame is checked.** `capture/upic_check.py` rebuilds what the picture must be from the recorded
   frame counter: it replays the fire's random choices, the palette for that frame, the lamps and the light outside,
   and compares the captured pixels. The snow area is checked for valid snow colours only.
+- **Music.** The register stream is compared with the score (`tools/render_fidelity.py`), and
+  `tools/check_attacks.py` searches it for harsh note starts.
 - **Audio.** The captured sound is compared with an emulation of the same music, which also places it exactly
   against the picture.
 - **Telemetry.** The engine counts late interrupts, overruns, skipped snow and missed palette replies. The host
@@ -261,7 +288,8 @@ these areas would overlap.
 ## 8. Making the video
 
 1. **Record.** The C64U sends its picture and sound as network streams. `capture/upic_play.py` starts the program and
-   records every frame as a lossless PNG plus the audio, for a full cycle (2,663 s).
+   records every frame as a lossless PNG plus the audio, long enough to contain one full cycle (2,703 s) after the
+   first wrap.
 2. **Check.** The checks in section 7 run on the whole recording. Rare network losses are repaired from a second
    recording of the same frames.
 3. **Intro.** `capture/intro.py` adds a 12-second opening on the 384 x 256 C64 pixel grid: the title "SID Noël"
@@ -271,7 +299,7 @@ these areas would overlap.
    true PAL rate of 50.1245 frames per second.
 5. **CRT edition.** The frames also run through the C64 Stream Effects of the [c64stream](https://github.com/chrisgleissner/c64stream) plugin for [OBS Studio](https://obsproject.com) for a tube-TV
    look with scanlines. Every output frame is matched back to its source frame.
-6. **Repeat.** The cycle is joined to itself six times (4 h 26 min 20 s). The music and the snow repeat only
+6. **Repeat.** The cycle is joined to itself six times (4 h 30 min 17 s). The music and the snow repeat only
    with the cycle.
 
 ## 9. Related projects and references

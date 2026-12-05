@@ -7,7 +7,7 @@ over the cycle, averaged, and smoothed with a Gaussian of 75 s, so it follows se
 engine indexes the table by frames_left >> 10 (frames left in the cycle), so entry b covers cycle frames
 N - 1024 (b + 1) .. N - 1024 b. The snow uses it only as a small bias on the density target
 (art/snow_model.py), so quiet, slow passages lean towards light snow and full ones towards heavier snow.
-Writes art/out/upic/snow-mood.bin (131 bytes) and a JSON summary.
+Writes art/out/upic/snow-mood.bin (one byte per 1,024 frames, 133 bytes) and a JSON summary.
 """
 
 import argparse
@@ -20,7 +20,7 @@ from scipy.ndimage import gaussian_filter1d
 
 ROOT = Path(__file__).resolve().parents[1]
 FPS = 985248 / 19656
-CYCLE_FRAMES = 134972                  # frames of build/cycle.reu (recomposed cycle, 2026-12-05)
+CYCLE_FRAMES = 135476                  # frames of build/cycle.reu (recomposed cycle, 2026-12-05)
 BLOCK = 1024
 OUT = ROOT / "art/out/upic/snow-mood.bin"
 
