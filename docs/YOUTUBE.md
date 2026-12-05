@@ -1,89 +1,89 @@
 # YouTube upload kit
 
-The video file, thumbnail and this text are produced by the release pipeline (`capture/out/release/`).
-Upload `capture/out/release/christmas-after-dark-6x.mp4` (4:26:20, 3840x2160 4K UHD, 5.0 GB, checksums in
-`capture/out/release/SHA256SUMS`).
+The video file and thumbnail are produced by the release pipeline (`capture/final_run.sh crt`).
+Upload `capture/out/upic/final-20261205-rc8/export-crt/christmas-after-dark-6x.mp4` (CRT edition, 4:30:17,
+3840x2160 4K UHD, checksums in `export-crt/SHA256SUMS`).
 The user uploads; nothing here is published automatically.
 
 ## Title
 
-Christmas After Dark: 4 Hours of Cozy Commodore 64 Christmas Music by the Fireplace (10 SIDs, C64 Ultimate)
+Christmas After Dark: 4.5 Hours of Cozy Commodore 64 Christmas Music by the Fireplace (10 SIDs, C64 Ultimate)
 
 ## Description
 
-A calm, warm Christmas evening by the fire, played live on a real Commodore 64 Ultimate: a 44-minute cycle of
-carols arranged for ten SID sound chips, repeated six times for 4 hours, 26 minutes and 20 seconds. The fireplace,
-candles, falling snow and twinkling tree lights are a full-screen uPic picture, animated at 50 Hz on the same
-machine while it plays the music. The C64 streams the flame frames from REU and renders the complete picture.
+A calm, warm Christmas evening by the fire, played live on a real Commodore 64 Ultimate: a 45-minute cycle of
+carols arranged for ten SID sound chips, each part in its own style, from glass arpeggios and canons to cathedral
+organ, repeated six times for 4 hours, 30 minutes and 17 seconds. The fireplace, candles, falling snow and gently
+fading tree lights are a full-screen uPic picture, animated at 50 Hz on the same machine while it plays the music.
 Picture and sound are captured from the C64 Ultimate.
 
 Chapters (six complete cycles):
 00:00 Embers: Jingle Bells, Deck the Halls (cycle 1)
-0:02:34 Hearth: Good King Wenceslas, O Tannenbaum
-0:07:27 Noel: The First Noel, Hark! The Herald Angels Sing
-0:12:20 Window: We Wish You a Merry Christmas, Jolly Old St Nicholas
-0:17:12 Bells: Carol of the Bells, Ding Dong Merrily on High
-0:22:03 Wassail: God Rest Ye Merry Gentlemen, I Saw Three Ships
-0:27:02 Holy Night: O Holy Night
-0:31:57 Gloria: Angels We Have Heard on High, It Came Upon the Midnight Clear
-0:36:46 Faithful: O Come All Ye Faithful, Away in a Manger
-0:41:27 Return: Silent Night, Jingle Bells, Joy to the World
-0:44:23 Embers: Jingle Bells, Deck the Halls (cycle 2)
-0:46:57 Hearth: Good King Wenceslas, O Tannenbaum
-0:51:50 Noel: The First Noel, Hark! The Herald Angels Sing
-0:56:44 Window: We Wish You a Merry Christmas, Jolly Old St Nicholas
-1:01:35 Bells: Carol of the Bells, Ding Dong Merrily on High
-1:06:27 Wassail: God Rest Ye Merry Gentlemen, I Saw Three Ships
-1:11:25 Holy Night: O Holy Night
-1:16:20 Gloria: Angels We Have Heard on High, It Came Upon the Midnight Clear
-1:21:10 Faithful: O Come All Ye Faithful, Away in a Manger
-1:25:51 Return: Silent Night, Jingle Bells, Joy to the World
-1:28:46 Embers: Jingle Bells, Deck the Halls (cycle 3)
-1:31:21 Hearth: Good King Wenceslas, O Tannenbaum
-1:36:14 Noel: The First Noel, Hark! The Herald Angels Sing
-1:41:07 Window: We Wish You a Merry Christmas, Jolly Old St Nicholas
-1:45:58 Bells: Carol of the Bells, Ding Dong Merrily on High
-1:50:50 Wassail: God Rest Ye Merry Gentlemen, I Saw Three Ships
-1:55:48 Holy Night: O Holy Night
-2:00:43 Gloria: Angels We Have Heard on High, It Came Upon the Midnight Clear
-2:05:33 Faithful: O Come All Ye Faithful, Away in a Manger
-2:10:14 Return: Silent Night, Jingle Bells, Joy to the World
-2:13:09 Embers: Jingle Bells, Deck the Halls (cycle 4)
-2:15:44 Hearth: Good King Wenceslas, O Tannenbaum
-2:20:37 Noel: The First Noel, Hark! The Herald Angels Sing
-2:25:30 Window: We Wish You a Merry Christmas, Jolly Old St Nicholas
-2:30:22 Bells: Carol of the Bells, Ding Dong Merrily on High
-2:35:13 Wassail: God Rest Ye Merry Gentlemen, I Saw Three Ships
-2:40:12 Holy Night: O Holy Night
-2:45:07 Gloria: Angels We Have Heard on High, It Came Upon the Midnight Clear
-2:49:56 Faithful: O Come All Ye Faithful, Away in a Manger
-2:54:37 Return: Silent Night, Jingle Bells, Joy to the World
-2:57:33 Embers: Jingle Bells, Deck the Halls (cycle 5)
-3:00:07 Hearth: Good King Wenceslas, O Tannenbaum
-3:05:00 Noel: The First Noel, Hark! The Herald Angels Sing
-3:09:54 Window: We Wish You a Merry Christmas, Jolly Old St Nicholas
-3:14:45 Bells: Carol of the Bells, Ding Dong Merrily on High
-3:19:36 Wassail: God Rest Ye Merry Gentlemen, I Saw Three Ships
-3:24:35 Holy Night: O Holy Night
-3:29:30 Gloria: Angels We Have Heard on High, It Came Upon the Midnight Clear
-3:34:19 Faithful: O Come All Ye Faithful, Away in a Manger
-3:39:00 Return: Silent Night, Jingle Bells, Joy to the World
-3:41:56 Embers: Jingle Bells, Deck the Halls (cycle 6)
-3:44:30 Hearth: Good King Wenceslas, O Tannenbaum
-3:49:24 Noel: The First Noel, Hark! The Herald Angels Sing
-3:54:17 Window: We Wish You a Merry Christmas, Jolly Old St Nicholas
-3:59:08 Bells: Carol of the Bells, Ding Dong Merrily on High
-4:04:00 Wassail: God Rest Ye Merry Gentlemen, I Saw Three Ships
-4:08:58 Holy Night: O Holy Night
-4:13:53 Gloria: Angels We Have Heard on High, It Came Upon the Midnight Clear
-4:18:43 Faithful: O Come All Ye Faithful, Away in a Manger
-4:23:24 Return: Silent Night, Jingle Bells, Joy to the World
+0:02:48 Hearth: Good King Wenceslas, O Tannenbaum
+0:07:47 Noel: The First Noel, Hark! The Herald Angels Sing
+0:12:59 Window: We Wish You a Merry Christmas, Jolly Old St Nicholas
+0:17:52 Bells: Carol of the Bells, Ding Dong Merrily on High
+0:22:32 Wassail: God Rest Ye Merry Gentlemen, I Saw Three Ships
+0:27:18 Holy Night: O Holy Night
+0:32:18 Gloria: Angels We Have Heard on High
+0:37:31 Faithful: O Come All Ye Faithful, Away in a Manger
+0:42:24 Return: Silent Night, Jingle Bells, Joy to the World
+0:45:02 Embers (cycle 2)
+0:47:51 Hearth
+0:52:50 Noel
+0:58:01 Window
+1:02:55 Bells
+1:07:35 Wassail
+1:12:20 Holy Night
+1:17:21 Gloria
+1:22:33 Faithful
+1:27:27 Return
+1:30:05 Embers (cycle 3)
+1:32:54 Hearth
+1:37:53 Noel
+1:43:04 Window
+1:47:58 Bells
+1:52:38 Wassail
+1:57:23 Holy Night
+2:02:23 Gloria
+2:07:36 Faithful
+2:12:30 Return
+2:15:08 Embers (cycle 4)
+2:17:56 Hearth
+2:22:56 Noel
+2:28:07 Window
+2:33:01 Bells
+2:37:41 Wassail
+2:42:26 Holy Night
+2:47:26 Gloria
+2:52:39 Faithful
+2:57:33 Return
+3:00:11 Embers (cycle 5)
+3:02:59 Hearth
+3:07:58 Noel
+3:13:10 Window
+3:18:03 Bells
+3:22:43 Wassail
+3:27:29 Holy Night
+3:32:29 Gloria
+3:37:42 Faithful
+3:42:35 Return
+3:45:13 Embers (cycle 6)
+3:48:02 Hearth
+3:53:01 Noel
+3:58:12 Window
+4:03:06 Bells
+4:07:46 Wassail
+4:12:32 Holy Night
+4:17:32 Gloria
+4:22:45 Faithful
+4:27:38 Return
 
 Carols (all traditional or public domain): Jingle Bells (J. Pierpont), Deck the Halls, Good King Wenceslas,
 O Tannenbaum, The First Noel, Hark! The Herald Angels Sing (Mendelssohn), We Wish You a Merry Christmas, Jolly
 Old St Nicholas, Carol of the Bells / Shchedryk (Leontovych), Ding Dong Merrily on High, God Rest Ye Merry
-Gentlemen, I Saw Three Ships, O Holy Night (Adam), Angels We Have Heard on High, It Came Upon the Midnight Clear
-(Willis), O Come All Ye Faithful, Away in a Manger (Kirkpatrick), Silent Night (Gruber), Joy to the World.
+Gentlemen, I Saw Three Ships, O Holy Night (Adam), Angels We Have Heard on High,
+O Come All Ye Faithful, Away in a Manger (Kirkpatrick), Silent Night (Gruber), Joy to the World.
 
 Credits:
 - Arrangements, composition and C64 programming: <your name>
@@ -118,4 +118,4 @@ Credits:
     a pixel-exact picture is wanted.
 - License: standard. The carols are public domain; the arrangements and recording are your own, so no Content ID
   match is expected.
-- Thumbnail: `capture/out/release/thumbnail.png` (1280×720).
+- Thumbnail: `capture/out/upic/final-20261205-rc8/export-crt/thumbnail.png`.
