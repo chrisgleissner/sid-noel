@@ -13,15 +13,15 @@ choir sings the second; the right choir sings the third with the left choir ente
 octave lower (a canon). In the refrain the three "O come, let us adore Him" grow by harmony, not volume: the
 first on the tonic, the second on F minor, the third falls onto F-flat major (the flat sixth; the moment to look
 up) and climbs through G-flat back to A-flat, with both choirs together and their sopranos and altos crossing.
-The second verse adds a reed descant. Then Away in a Manger, slower (53.7 BPM), as a lullaby duet: one lead with a vibrato that
-starts late, two soft dyad voices, a 16-foot pedal; a D natural (Lydian) once. The region ends on A-flat 7, the
-dominant of Region 10's D-flat. See NOTES-r09.md."""
+The second verse adds a reed descant. Then Away in a Manger, in 3/4 at 62.5 BPM, as a quiet organ trio: an
+8-foot flute has the tune, a 4-foot flute moves against it, and the 16-foot pedal walks; a D natural (Lydian)
+once. The region ends on A-flat 7, the dominant of Region 10's D-flat. See NOTES-r09.md."""
 from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, place, octave, with_inst, delayed, split_at, inner_voices, held_arp  # noqa: F401
 from instruments import inst, pwm, fenv, vib, breath
 
 FPB9 = 40
-FPB9_LULL = 56     # the lullaby at 53.7 BPM (no other region pairs 3/4 with 56)
+FPB9_TRIO = 48     # the organ trio at 62.5 BPM (no other region pairs 3/4 with 48)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Material: public-domain carols in A-flat, quarter note = 1 beat.
@@ -73,14 +73,14 @@ INSTRUMENTS.update({
     "r09_mixture": inst("pulse", [4, 0, 15, 8], pw=0.25),
     # Reed (SID 6 channel 3): a trumpet stop, sawtooth through a resonant low-pass.
     "r09_reed": inst("sawtooth", [3, 6, 13, 7], filt=fenv("1500Hz", 9, "lowpass")),
-    # The congregation: left square voices, right sawtooth voices, each with a breath and a slow vibrato.
-    "r09_congL": inst("pulse", [5, 6, 12, 8], pulse=pwm(0.36, 0.5, 120, start=0.42), table=breath("pulse", "+24"),
-                      vibrato=vib(0.12, 5.0, 25, 30)),
-    "r09_congR": inst("sawtooth", [6, 6, 11, 8], table=breath("saw", "+24"), vibrato=vib(0.12, 4.6, 28, 30)),
-    # Lullaby: the lead (a soft square, vibrato after a second), the dyads (SIDs 1 and 5), a gentle pedal.
-    "r09_cradle": inst("pulse", [5, 7, 11, 9], pulse=pwm(0.4, 0.5, 200, start=0.45), vibrato=vib(0.14, 4.8, 50, 40)),
-    "r09_dyad": inst("pulse", [4, 8, 9, 8], pulse=pwm(0.3, 0.45, 160, reset=False), filt=fenv("1300Hz", 4, "lowpass")),
-    "r09_softped": inst("triangle", [5, 0, 13, 9]),
+    # The congregation: left square voices, right sawtooth voices, each with a breath and no vibrato (plain
+    # voices, unlike Region 7's singers).
+    "r09_congL": inst("pulse", [5, 6, 12, 8], pulse=pwm(0.36, 0.5, 120, start=0.42), table=breath("pulse", "+24")),
+    "r09_congR": inst("sawtooth", [6, 6, 11, 8], table=breath("saw", "+24")),
+    # The trio stops: an 8-foot flute (a soft triangle, no vibrato: an organ pipe does not waver) and a 4-foot
+    # flute (a narrow pulse through SID 1's low-pass, an octave above the alto range).
+    "r09_flute8": inst("triangle", [3, 0, 15, 7]),
+    "r09_flute4": inst("pulse", [3, 0, 14, 7], pw=0.3, filt=fenv("1800Hz", 2, "lowpass")),
 })
 
 CHOIR = {"L": ("pluckL1", "bellL", "pluckL2", "r09_congL"), "R": ("pluckR1", "bellR", "pluckR2", "r09_congR")}
@@ -188,18 +188,25 @@ def build():
     b.dyn("bass", (0, 11), (6, 9)).dyn("kick", (0, 12), (6, 8))
     b.fcurve("sid8", (0, 100), (6, -200))
 
-    # Lullaby, 3/4, 2 + 17 + 17 + 4 bars: the cradle lead with dyads left and right and a soft pedal.
+    # Organ trio, 3/4, 19 + 21 bars: Away in a Manger on a quiet 8-foot flute stop, a 4-foot flute line moving
+    # against it (SID 1), and a 16-foot pedal that walks (two notes to the bar) instead of holding. The organ
+    # stays present to the end of the region.
     lul = [("f-cradle1", 19, "r:6 " + MANGER, LULL, 57),
            ("f-cradle2", 21, MANGER + " F5:3 D5:3 Eb5:6", LULL2 + " Bb/Ab:3 Ab7sus4:3 Ab7:3", 63)]
     for nm, bars, tune, prog, total in lul:
-        b = P.block(nm, bars, meter="3/4", seg=2, fpb=FPB9_LULL)
-        b.line("lead", with_inst(tune, "r09_cradle"))
-        v = voiced(prog, 2, "Ab3", "Ab4", key="dyad", avoid=sounding_per_chord(prog, [parse_line(tune)]))
-        b.line("keysL1", " ".join(f"r:{d}" if nts is None else f"{name(nts[0])}@r09_dyad:{d}" for s, d, nts in v))
-        b.line("keysR1", " ".join(f"r:{d}" if nts is None else f"{name(nts[1])}@r09_dyad:{d}" for s, d, nts in v))
-        b.line("bass", bass_line(prog, 32, inst="r09_softped"))
-        b.dyn("lead", (0, 11), (bars, 10)).dyn(["keysL1", "keysR1"], (0, 9), (bars, 9)).dyn("bass", (0, 9), (bars, 8))
-        b.fcurve("sid1", (0, 0), (bars, 50)).fcurve("sid5", (0, 0), (bars, 50))
+        b = P.block(nm, bars, meter="3/4", seg=2, fpb=FPB9_TRIO)
+        b.line("lead", with_inst(tune, "r09_flute8"))
+        items = progression(prog)
+        walk = []
+        for sym, d in items:
+            walk.append([d] if d < 3 else [F(d) - 1, 1])
+        ped = counter_line(prog, "Ab1", "Eb3", against=[tune], rhythm=walk, prefer=(0, 7, 3, 4))
+        b.line("bass", with_inst(ped, "r09_ped16"))
+        flute4 = counter_line(prog, "Eb4", "Eb5", against=[tune, ped], rhythm=[[F(d) / 2, F(d) / 2] if d >= 3 else [d]
+                                                                                 for _, d in items])
+        b.line("keysL1", with_inst(flute4, "r09_flute4"))
+        b.dyn("lead", (0, 10), (bars, 10)).dyn("keysL1", (0, 8), (bars, 8)).dyn("bass", (0, 11), (bars, 10))
+        b.fcurve("sid1", (0, 0), (bars, 50)).fcurve("sid4", (0, 0), (bars, 30))
 
 
 def _range_line(line, a, e):

@@ -12,7 +12,7 @@ on SID 8 takes the inner voices. Then the music box plays the Jingle Bells head 
 middle of the thought on A-flat sus4, which the first chord of Region 1 resolves. See NOTES-r10.md."""
 from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, place, octave, with_inst, augment, counter_line, inner_voices  # noqa: F401
-from instruments import inst, pwm, fenv, vib, ring
+from instruments import inst, pwm, pw_sweep, fenv, vib
 
 FPB10 = 44
 M = "3/4"
@@ -38,6 +38,9 @@ SN_PROG = ("Dbmaj9:3 Bbm9:3 Gbmaj9:3 Dbmaj9/F:3 Ab9sus4:3 Ab13:3 Gbmaj7#11:3 Fm7
 # Verse 1 over the D-flat pedal: the same chords with D-flat underneath (added-tone colours on the tonic).
 PEDAL_PROG = " ".join(f"{t.rsplit(':', 1)[0].split('/')[0]}/Db:{t.rsplit(':', 1)[1]}" for t in SN_PROG.split())
 PEDAL_PROG = PEDAL_PROG.replace("Dbmaj9/Db", "Dbmaj9")
+# Verse 2: one chord per note of the walking bass (Db2, then Db C Bb Ab Gb F Eb Db, 12 8 6 2 12 4 8 8 12 beats).
+WALK_PROG = "Dbmaj9:12 Dbmaj9:8 Dbmaj9/C:6 Bbm9:2 Ab9sus4:6 Ab13:6 Gbmaj7#11:4 Dbmaj9/F:8 Ebm9:8 Dbmaj9:12"
+WALK_RHYTHM = [[6, 6], [4, 4], [3, 3], [2], [3, 3], [3, 3], [4], [4, 4], [4, 4], [6, 6]]
 INTRO = "Db69:6 Dbmaj9:6"
 BOX = "Dbmaj9:6 Gbmaj9/Db:6 Dbmaj9:6 Ab9sus4:6"
 
@@ -47,12 +50,17 @@ BOX = "Dbmaj9:6 Gbmaj9/Db:6 Dbmaj9:6 Ab9sus4:6"
 INSTRUMENTS.update({
     # Sub pedal (SID 4 channel 1): a triangle through a closed low-pass.
     "r10_sub": inst("triangle", [8, 0, 15, 12], filt=fenv("200Hz", 2, "lowpass")),
+    # The walking bass of verse 2: a pulse through a resonant low-pass that SID 4's curve opens note by note.
+    "r10_walk": inst("pulse", [6, 0, 15, 10], pw=0.3, filt=fenv("160Hz", 12, "lowpass")),
     # The singer: a soft square with a slow vibrato (the echoes left and right follow it).
     "r10_voice": inst("pulse", [5, 6, 12, 9], pulse=pwm(0.42, 0.5, 220, start=0.46), vibrato=vib(0.1, 4.6, 40, 40)),
     # Added tones (SIDs 1 and 5, which also filter the echoes): quiet triangles through a soft low-pass.
     "r10_glow": inst("triangle", [9, 0, 13, 11], filt=fenv("900Hz", 3, "lowpass")),
-    # The music box: ring-modulated triangle, sharp attack, long ring; its modulator is silent on pluckL1/pluckR1.
-    "r10_box": inst("triangle", [0, 9, 0, 9], table=ring("tri")),
+    # The comb: a hard-synced pulse pluck. One noise frame (the tooth is struck), then a pulse
+    # synced to a silent master at the played pitch, its own oscillator a twelfth (or an octave) above, so the
+    # tooth sounds at the master's pitch with a metallic formant; the width opens from narrow to square.
+    "r10_comb": inst("pulse", [1, 9, 0, 9], pulse=pw_sweep(0.12, 0.5, 90),
+                     table=[{"wave": "noise", "note": "+0", "frames": 1}, {"wave": "pulse", "note": "+0", "sync": True}]),
     "r10_mod": inst("triangle", [0, 0, 0, 0], table=[{"wave": "none"}]),
     # The soft pulse choir (SID 8, low-pass).
     "r10_choir": inst("pulse", [8, 5, 11, 10], pulse=pwm(0.3, 0.48, 180, start=0.38, reset=False), filt=fenv("800Hz", 2, "lowpass")),
@@ -60,12 +68,13 @@ INSTRUMENTS.update({
 
 
 def box(b, role, mod_role, line):
-    """Music box on `role`, ring-modulated by a silent voice an octave and a fifth above."""
-    b.line(role, with_inst(line, "r10_box"))
-    mod = " ".join(t if t.startswith("r:") else
-                   f"{name(midi(t.rsplit(':', 1)[0]) + (19 if midi(t.rsplit(':', 1)[0]) + 19 <= 107 else 7))}:{t.rsplit(':', 1)[1]}"
-                   for t in line.split())          # an octave and a fifth up (a fifth for the highest notes)
-    b.line(mod_role, with_inst(mod, "r10_mod"))
+    """The comb on `role`: the silent master on `mod_role` plays the line, the synced pulse a twelfth above
+    (an octave for the highest notes)."""
+    b.line(mod_role, with_inst(line, "r10_mod"))
+    up = " ".join(t if t.startswith("r:") else
+                  f"{name(midi(t.rsplit(':', 1)[0]) + (19 if midi(t.rsplit(':', 1)[0]) + 19 <= 95 else 12))}:{t.rsplit(':', 1)[1]}"
+                  for t in line.split())
+    b.line(role, with_inst(up, "r10_comb"))
 
 
 def build():
@@ -93,22 +102,24 @@ def build():
     b.fcurve("sid1", (0, 0), (24, 60)).fcurve("sid5", (0, 0), (24, 60))
 
     # Verse 2, 24 bars: the falling scale of Joy to the World, at a quarter of its speed, walks the bass down
-    # an octave (D-flat 2 to D-flat 1) under Silent Night; the soft choir takes the inner voices.
+    # an octave (D-flat 2 to D-flat 1) on a resonant pulse whose low-pass SID 4 opens step by step; the chords
+    # are new (Db, Db/C, Bbm, Ab, Gbmaj7, Db/F, Ebm7, Db). The comb takes Silent Night in broken thirds an octave
+    # up; the singer leaves the tune and sings a descant above it; the soft choir takes the inner voices.
     b = P.block("r-silent2", 24, meter=M, seg=3, fpb=FPB10)
     walk = "Db2:12 " + octave(augment(SCALE, 4), -3)                       # 12 + 60 beats
-    b.line("bass", with_inst(walk, "r10_sub"))
-    b.line("lead", with_inst(SN, "r10_voice"))
-    prog = _over(SN_PROG, walk)
-    alto, tenor = inner_voices(prog, 2, "Db4", "Bb4", against=[SN, walk], key="choir")
+    b.line("bass", with_inst(walk, "r10_walk"))
+    prog = WALK_PROG
+    tune = octave(SN, 1)
+    box(b, "bellL", "pluckL1", _broken_thirds(tune))
+    desc = counter_line(prog, "F5", "Db6", against=[tune, walk], rhythm=WALK_RHYTHM)
+    b.line("lead", with_inst(desc, "r10_voice"))
+    alto, tenor = inner_voices(prog, 2, "Db4", "Bb4", against=[tune, walk, desc], key="choir")
     b.line("padL1", with_inst(tenor, "r10_choir"))
     b.line("padL2", with_inst(alto, "r10_choir"))
-    b.line("keysL1", with_inst(counter_line(prog, "F3", "Db4", against=[SN, walk, alto, tenor]), "r10_glow"))
-    b.line("keysR1", "Ab3:72", inst="r10_glow")
-    answer = counter_line(prog, "Ab5", "F6", against=[SN, walk, alto, tenor], rhythm=[[3], [1.5, 1.5]] * 12)
-    box(b, "bellL", "pluckL1", _gaps(answer, SN))
-    b.dyn("lead", (0, 11), (24, 10)).dyn("bass", (0, 11), (24, 12)).dyn(["padL1", "padL2"], (0, 7), (12, 9), (24, 8))
-    b.dyn(["keysL1", "keysR1"], (0, 6), (24, 6)).dyn("bellL", (0, 8), (24, 9))
-    b.fcurve("sid8", (0, -50), (12, 100), (24, 0)).fcurve("sid4", (0, 0), (24, 80))
+    b.line("keysL1", with_inst(counter_line(prog, "F3", "Db4", against=[tune, walk, alto, tenor]), "r10_glow"))
+    b.dyn("lead", (0, 9), (12, 11), (24, 10)).dyn("bass", (0, 10), (24, 12)).dyn(["padL1", "padL2"], (0, 7), (12, 9), (24, 8))
+    b.dyn("keysL1", (0, 6), (24, 6)).dyn("bellL", (0, 10), (24, 10))
+    b.fcurve("sid8", (0, -50), (12, 100), (24, 0)).fcurve("sid4", (0, 0), (20, 600), (24, 150))
 
     # The music box alone, 8 bars: the Jingle Bells head, slowing (its last notes stretched), stopping on A-flat
     # sus4 with the pedal gone.
@@ -134,6 +145,34 @@ def _gaps(answer, tune):
             continue
         out.append((s, d, t))
     return " ".join(f"{t}:{d}" for t, d in from_abs(out, beats_of(answer)))
+
+
+DB_SCALE = (1, 3, 5, 6, 8, 10, 0)
+
+
+def _third_below(m):
+    """The diatonic third below MIDI note m in D-flat major."""
+    i = DB_SCALE.index(m % 12)
+    t = DB_SCALE[(i - 2) % 7]
+    return m - ((m % 12 - t) % 12)
+
+
+def _broken_thirds(line):
+    """Each note of `line` broken into eighths: the note, the diatonic third below, the note, ..."""
+    out = []
+    for t in line.split():
+        n, d = t.rsplit(":", 1)
+        d = F(d)
+        if n == "r" or d <= F(1, 2):
+            out.append(t)
+            continue
+        m = midi(n)
+        k = int(d / F(1, 2))
+        for i in range(k):
+            out.append(f"{name(m if i % 2 == 0 else _third_below(m))}:0.5")
+        if d - F(k, 2):
+            out.append(f"{name(m)}:{d - F(k, 2)}")
+    return " ".join(out)
 
 
 def _over(prog, bass):

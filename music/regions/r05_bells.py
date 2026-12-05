@@ -197,10 +197,12 @@ def build():
     speeds = [2, 4, 9, 18]
     shim = " ".join(arp_line(p, n=4, lo="F4", hi="F5", speed=s, inst="r05_glow", key="glow")
                     for p, s in zip(prog.split(), speeds))
-    b.line("padL1", shim)
+    # the shimmer is on keysL1 (SID 1's band-pass, which also colours the glockenspiel's left echo): on padL1
+    # the SIDWave player mistuned and dropped notes of keysL2 in the render windows (2026-12-05)
+    b.line("keysL1", shim)
     b.dyn("lead", (0, 11), (22, 10)).dyn(["padL2", "padL3"], (0, 8), (22, 7)).dyn("brass", (0, 8), (22, 7))
-    b.dyn("bass", (0, 11), (22, 9)).dyn("padL1", (0, 8), (22, 7))
-    b.fcurve("sid8", (0, 0), (22, -100))
+    b.dyn("bass", (0, 11), (22, 9)).dyn("keysL1", (0, 8), (22, 7))
+    b.fcurve("sid1", (0, 0), (22, -100))
 
     # Exit, 10 bars: B-flat to G7 through the circle; one bell keeps the cell on G and B.
     b = P.block("b-exit", 10, meter=M, seg=2, fpb=FPB5)

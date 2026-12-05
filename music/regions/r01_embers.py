@@ -11,7 +11,7 @@ with the "fa la la" of Deck the Halls. The region decays instead of building, an
 Region 2's A-flat resolves. See NOTES-r01.md."""
 from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, place, augment, octave, arp_line, with_inst, bass_line, split_at  # noqa: F401
-from instruments import inst, pwm, fenv, vib, breath, ring
+from instruments import inst, pwm, pw_sweep, fenv, vib, breath, ring
 
 FPB1 = 48
 
@@ -45,7 +45,8 @@ B_PROG = ("Dbmaj9:4 Bbm9:4 Gbmaj7:4 Ebm9:4 Ab13sus4:4 Cbmaj7#11:4 Bbm7:4 Dbmaj9/
           "Gbmaj9:4 Fm7:4 Bbm9:4 Gbmaj7:2 Ab9sus4:2 Dbmaj9:4 Bbm9:4 Gbmaj7#11:4 Ab13sus4:4")
 # C: the answer at real speed; the minor-major Gbm(maj7) keeps the F; Deck's tail closes each half.
 C_PROG = ("Dbmaj9:2 Bbm9:2 Gbmaj9:2 Ab13sus4:2 Dbmaj9:2 Db9:2 Gbmaj9:2 Gbmmaj7:2 Ebm9:2 Ab13:2 Dbmaj9:4 "
-          "Dbmaj9/F:2 Bbm9:2 Gbmaj7#11:2 Ab13sus4:2 Fm7:2 Bbm9:2 Ebm9:2 Ab13:2 Gbmaj9:2 Ab13sus4:2 Dbmaj9:4")
+          "Gbmmaj7:2 Bbm9:2 Gbmaj7#11:2 Ab13sus4:2 Fm7:2 Bbm9:2 Ebm9:2 Ab13:2 Gbmaj9:2 Ab13sus4:2 Dbmaj9:4")
+B_SPEEDS = [4, 4, 5, 5, 6, 6, 6, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4]
 D_PROG = "Dbmaj9:4 Gbmaj7#11/Bb:4 Dbmaj9/Ab:4 Gbmaj9:4 Ebm9:4 Ab13sus4:4 Gbmaj9/Ab:4 Eb9sus4:3 r:1"   # all released at the loop
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -56,8 +57,9 @@ INSTRUMENTS.update({
     "r01_glassL": inst("triangle", [6, 8, 10, 10]),
     # Its right-hand partner: a wide square whose width drifts across chords (it never resets).
     "r01_glassR": inst("pulse", [6, 8, 9, 10], pulse=pwm(0.42, 0.5, 150, reset=False)),
-    # The cantus: a hollow square that swells in, with a vibrato that waits a second and a half.
-    "r01_cantus": inst("pulse", [8, 4, 12, 11], pw=0.5, vibrato=vib(0.12, 4.2, 70, 90)),
+    # The cantus: a hollow square that swells in, with a vibrato that waits a second and a half; each held note
+    # narrows from square to a quarter width over eight seconds, so the long F changes colour while it holds.
+    "r01_cantus": inst("pulse", [8, 4, 12, 11], pulse=pw_sweep(0.5, 0.25, 400), vibrato=vib(0.12, 4.2, 70, 90)),
     # The bell that answers: ring-modulated triangle, an octave strike (its modulator plays silently).
     "r01_bell": inst("triangle", [0, 11, 0, 11], table=ring("tri", up=12)),
     "r01_mod": inst("triangle", [0, 0, 0, 0], table=[{"wave": "none"}]),
@@ -84,7 +86,12 @@ def build():
     b.line("lead", with_inst(CANTUS, "r01_cantus"))
     av = sounding_per_chord(B_PROG, [parse_line(CANTUS)])
     b.line("bellL", arp_line(B_PROG, n=3, lo="Ab4", hi="Ab5", speed=3, inst="r01_glassL", key="gL", avoid=av))
-    b.line("bellR", arp_line(B_PROG, n=3, lo="Bb4", hi="Bb5", speed=4, shape="down", inst="r01_glassR", key="gR", avoid=av))
+    # the right shape slows over the long F (4, 5, 6 frames per step) and widens to four tones at Cbmaj7#11
+    right = []
+    for k, (tok, a) in enumerate(zip(B_PROG.split(), av)):
+        right.append(arp_line(tok, n=3, lo="Bb4", hi="Bb5", speed=B_SPEEDS[k], shape="down", inst="r01_glassR",
+                              key="gR", avoid=[a], extra=(12,) if tok.startswith("Cbmaj7#11") else ()))
+    b.line("bellR", " ".join(right))
     b.line("bass", bass_line(B_PROG, 37), inst="r01_low")
     b.line("keysL1", "Db2:32 Gb1:4 F1:4 Bb1:8 Ab1:16", inst="r01_hush")
     b.line("keysR1", "r:4 Ab2:28 Db2:4 C2:4 Db2:24", inst="r01_hush")
@@ -95,10 +102,12 @@ def build():
     # C, 12 bars: the bell answers with the tune at its own speed (right), Deck's tail replies (left); the cantus
     # holds the F, then the G-flat, as an inner pedal.
     b = P.block("e-answer", 12, fpb=FPB1)
-    bell = place(48, (0, JB_HEAD), (24, JB_HEAD))
+    # the bell first tries two notes, then three; the whole head comes only at bar 7, answered in canon a fifth
+    # below by the breathy voice two beats later
+    bell = place(48, (0, "F5:1 F5:1"), (8, "F5:1 F5:1 F5:2"), (24, JB_HEAD))
     b.line("pluckR2", bell, inst="r01_bell")
     b.line("vib", octave(bell, 1), inst="r01_mod")
-    air = place(48, (16, DECK_TAIL), (40, DECK_TAIL))
+    air = place(48, (12, DECK_TAIL), (26, transpose(JB_HEAD, -5)))
     b.line("pluckL1", air, inst="r01_air")
     held = "F4:14 Gb4:2 F4:8 F4:16 Eb4:8"
     b.line("lead", held, inst="r01_cantus")

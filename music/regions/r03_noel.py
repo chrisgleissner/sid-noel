@@ -14,7 +14,7 @@ the last line of Hark! the Herald Angels Sing ("Glory to the newborn King") in 4
 G minor and A minor, ending on F7, the dominant of Region 4's B-flat. See NOTES-r03.md."""
 from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, place, octave, with_inst, delayed, counter_line, inner_voices  # noqa: F401
-from instruments import inst, pwm, fenv, vib, breath
+from instruments import inst, pwm, pw_sweep, fenv, vib, breath
 
 FPB3 = 40
 
@@ -73,9 +73,10 @@ INSTRUMENTS.update({
     "r03_treble": inst("pulse", [3, 7, 10, 7], pulse=pwm(0.3, 0.38, 120, start=0.33), table=breath("pulse")),
     # Sackbut: a sawtooth through a low-pass that opens a little on each note (SID 4's filter).
     "r03_sackbut": inst("sawtooth", [4, 7, 11, 8], filt=fenv("450Hz", 6, "lowpass", (6, 20), (-3, 30))),
-    # The landing: two triangles on one note, vibratos at different slow rates, so the unison beats.
-    "r03_uniA": inst("triangle", [8, 4, 13, 12], vibrato=vib(0.07, 0.45, 0, 0)),
-    "r03_uniB": inst("pulse", [9, 4, 12, 12], pw=0.5, vibrato=vib(0.07, 0.75, 0, 0)),
+    # The landing: two pulses on one note, vibratos at different slow rates, so the unison beats; their widths
+    # sweep across each other (one opens, one narrows) over the held note.
+    "r03_uniA": inst("pulse", [8, 4, 13, 12], pulse=pw_sweep(0.14, 0.5, 600), vibrato=vib(0.07, 0.45, 0, 0)),
+    "r03_uniB": inst("pulse", [9, 4, 12, 12], pulse=pw_sweep(0.5, 0.14, 600), vibrato=vib(0.07, 0.75, 0, 0)),
     # Hark coda: the tune on a brighter viol, the chorale in the viols, the sackbut as bass.
     "r03_herald": inst("pulse", [3, 6, 12, 8], pulse=pwm(0.34, 0.46, 90, start=0.4)),
 })
