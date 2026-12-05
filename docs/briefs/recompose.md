@@ -96,3 +96,11 @@ Plan, then a shared SID instrument and effect vocabulary in `music/instruments.p
 regions. Do Region 7 (climax) and Region 4 first as exemplars, then the rest. After all regions, review the whole
 cycle against this brief (write `docs/reviews/recompose-1.md`: findings per region, severity), rework, and review
 again. Report when the cycle renders, verifies and passes CI.
+
+## Addition (user, 2026-12-05)
+
+> Additionally I want each composition to sound entirely different - i.e. make it truly standout. Give it
+> character distinctive from all others - both in terms of musical style, instruments, etc.
+
+Every region has its own style, instrument set, featured SID techniques, tempo feel and metre, texture and form.
+The plan carries a distinctness matrix (one row per region), checked in both reviews.
