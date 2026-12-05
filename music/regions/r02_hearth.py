@@ -65,7 +65,7 @@ INSTRUMENTS.update({
     # Glass: the ground as a one-frame chord arpeggio, a single timbre (triangle, octave strike).
     "r02_glass": inst("triangle", [2, 9, 9, 10], table=strike("tri", 12)),
     # Recorder (Tannenbaum): triangle with a noise chiff and a gentle vibrato.
-    "r02_recorder": inst("triangle", [2, 7, 11, 8], table=breath("tri", "+36"), vibrato=vib(0.1, 5.2, 25, 25)),
+    "r02_recorder": inst("triangle", [2, 7, 11, 8], table=breath("tri", "+24"), vibrato=vib(0.1, 5.2, 25, 25)),
     # Drone fifths in SIDs 1 and 5 (they also colour the recorder's echoes): a closed, square bagpipe drone.
     "r02_drone": inst("pulse", [9, 0, 15, 10], pulse=pwm(0.4, 0.5, 200, start=0.45), filt=fenv("700Hz", 3, "lowpass")),
     # Sub ground for the climax (kick voice, SID 4): plain triangle an octave under the bourdon.

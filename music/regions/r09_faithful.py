@@ -73,9 +73,9 @@ INSTRUMENTS.update({
     # Reed (SID 6 channel 3): a trumpet stop, sawtooth through a resonant low-pass.
     "r09_reed": inst("sawtooth", [3, 6, 13, 7], filt=fenv("1500Hz", 9, "lowpass")),
     # The congregation: left square voices, right sawtooth voices, each with a breath and a slow vibrato.
-    "r09_congL": inst("pulse", [5, 6, 12, 8], pulse=pwm(0.36, 0.5, 120, start=0.42), table=breath("pulse", "+36"),
+    "r09_congL": inst("pulse", [5, 6, 12, 8], pulse=pwm(0.36, 0.5, 120, start=0.42), table=breath("pulse", "+24"),
                       vibrato=vib(0.12, 5.0, 25, 30)),
-    "r09_congR": inst("sawtooth", [6, 6, 11, 8], table=breath("saw", "+36"), vibrato=vib(0.12, 4.6, 28, 30)),
+    "r09_congR": inst("sawtooth", [6, 6, 11, 8], table=breath("saw", "+24"), vibrato=vib(0.12, 4.6, 28, 30)),
     # Lullaby: the lead (a soft square, vibrato after a second), the dyads (SIDs 1 and 5), a gentle pedal.
     "r09_cradle": inst("pulse", [5, 7, 11, 9], pulse=pwm(0.4, 0.5, 200, start=0.45), vibrato=vib(0.14, 4.8, 50, 40)),
     "r09_dyad": inst("pulse", [4, 8, 9, 8], pulse=pwm(0.3, 0.45, 160, reset=False), filt=fenv("1300Hz", 4, "lowpass")),
