@@ -19,7 +19,7 @@ Priority order:
 - `music/`: score generation (`cycle.py` builds the whole cycle to `build/master.yaml`), `regions/` (one module
   per region, score data), `kit.py`, `instruments.py`, `ROADMAP.md` (region table).
 - `tools/`: `render_stream.mjs` (SIDWave master score to ten-SID register stream), `preview.py` (host emulation),
-  `analyze_score.py`, `package_release.sh`, and the check modules (`audio_checks.py`, `stream_checks.py`,
+  `analyze_score.py`, `beating_check.py` (near-unison beating between voice pairs in a stream), `package_release.sh`, and the check modules (`audio_checks.py`, `stream_checks.py`,
   `video_checks.py`, `score_checks.py`, `check_capture.py`).
 - `art/`: uPic scene source and build (`upic_build.py`). `art/out/` holds committed scene products.
 - `native/`: 6502 sources (player, uPic engine), `native/upic/build.sh`, `sidnoel.cfg`.
