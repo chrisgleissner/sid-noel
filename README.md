@@ -8,48 +8,30 @@
 A 45-minute circular Christmas composition for ten SIDs, built around public-domain carols, with a full-frame
 fireplace animation.
 
-## Run it yourself, step by step
+## Run it yourself
 
-You do not need to build anything or know how to program.
+You need a **Commodore 64 Ultimate** (the only machine tested; an Ultimate 64 may work), a PAL display with sound,
+and a USB stick or SD card. No physical SIDs and no build tools are needed.
 
-**What you need**
-
-- A **Commodore 64 Ultimate**. It is the only machine this was tested on. (An Ultimate 64 may work; untested.)
-- A TV or monitor in **PAL** (50 Hz) mode, with sound.
-- A **USB stick** (or SD card) and a computer to copy files onto it.
-- Physical SID chips are **not** needed.
-
-**Steps**
-
-1. On your computer, download
-   [christmas-after-dark.zip](https://github.com/chrisgleissner/sid-noel/releases/latest/download/christmas-after-dark.zip).
-2. Unzip it (on most systems: right-click the file and choose "Extract"). You get a folder called `sid-noel`
-   with `sidnoel.prg`, `sidnoel.reu`, `sidnoel.cfg` and a `README.md`.
-3. Copy the whole `sid-noel` folder to the top level of your USB stick. Do not rename the folder or the files.
-4. Safely eject the stick, plug it into the C64 Ultimate and switch the machine on.
-5. Open the Ultimate menu and its settings (F2), and set:
+1. Download [christmas-after-dark.zip](https://github.com/chrisgleissner/sid-noel/releases/latest/download/christmas-after-dark.zip)
+   and unzip it.
+2. Copy the folder `sid-noel` (`sidnoel.prg`, `sidnoel.reu`, `sidnoel.cfg`) to the root of the stick or card,
+   keeping the names.
+3. Set:
 
    | Menu | Setting | Value |
    | --- | --- | --- |
-   | C64 and Cartridge Settings | RAM Expansion Unit (REU) | Enabled, 16 MB |
+   | C64 and Cartridge Settings | REU | Enabled, 16 MB |
    | C64 and Cartridge Settings | Command Interface | Enabled |
    | U64 Specific Settings | System Mode | PAL |
    | U64 Specific Settings | CPU Speed | 64 |
    | U64 Specific Settings | Turbo Control | C64U Turbo Registers |
 
-   The sound chip settings are in `sidnoel.cfg`; the program loads them itself.
-6. In the Ultimate file browser, open your USB stick, then the `sid-noel` folder.
-7. Select `sidnoel.prg` and choose **Run**. Loading takes a moment, then the fireplace appears and the music starts.
-8. Sit back. It repeats every 45 minutes until you reset the machine.
+4. In the file browser, select `sid-noel/sidnoel.prg` and choose **Run**. The program loads the REU image and the
+   SID and mixer settings from `sidnoel.cfg`, tests all ten SIDs and starts.
 
-**If something does not work**
-
-- The program shows a message and stops: check the settings in step 5, and that the folder is called `sid-noel`
-  and contains all three files.
-- No picture or a garbled picture: make sure the machine is in PAL mode and the CPU speed and turbo settings are set.
-- No sound: check the volume of your TV and of the C64 Ultimate audio mixer.
-
-More detail, including the full sound chip settings, is in the `README.md` inside the zip.
+It repeats every 45 minutes until you reset. If a check fails, the program stops with a message; check the settings
+above and that all three files are in the folder. The `README.md` inside the zip lists every SID setting.
 
 ## About
 
@@ -95,7 +77,7 @@ Requirements: Python 3.12 or newer, Node 20 or newer, and for the full render a 
 ./build.sh package     # release package
 ```
 
-This section is for developers; to just play it, see [Run it yourself](#run-it-yourself-step-by-step). CI (`.github/workflows/ci.yml`) runs the host gate on every push and pull request.
+This section is for developers; to just play it, see [Run it yourself](#run-it-yourself). CI (`.github/workflows/ci.yml`) runs the host gate on every push and pull request.
 
 ## Deliverables
 
