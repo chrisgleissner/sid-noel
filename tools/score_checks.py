@@ -40,6 +40,7 @@ class Region:
     module: str
     beats: float
     start: float  # beat offset of the region within the cycle
+    seconds: float = 0.0  # duration, from each block's own frames per beat
 
     @property
     def end(self):
@@ -65,8 +66,10 @@ def build_cycle(out_dir) -> list:
         for module in cycle.REGIONS:
             before = len(kit.P.blocks)
             importlib.import_module(module).build()
-            beats = float(sum(b.beats for b in kit.P.blocks[before:]))
-            regions.append(Region(module, beats, start))
+            blocks = kit.P.blocks[before:]
+            beats = float(sum(b.beats for b in blocks))
+            seconds = float(sum(b.beats * b.fpb for b in blocks)) / FPS
+            regions.append(Region(module, beats, start, seconds))
             start += beats
         kit.emit("master.yaml")
     finally:
@@ -114,8 +117,21 @@ def check_score(doc: dict, *, whole_cycle: bool = False) -> list:
     if not ev:
         problems.append("score has no note events")
     if whole_cycle:
-        problems += check_length(total)
+        m = score_minutes(doc)
+        lo, hi = CYCLE_MINUTES
+        if not lo <= m <= hi:
+            problems.append(f"cycle is {m:.2f} min, expected {lo}-{hi}")
     return problems
+
+
+def score_minutes(doc: dict) -> float:
+    """Duration of the timeline in minutes, with each section's own tempo (or the document's)."""
+    from analyze_score import bar_beats
+
+    sec = 0.0
+    for e in doc["timeline"]:
+        sec += e["bars"] * bar_beats(e.get("meter", doc.get("meter", 4))) * 60 / e.get("tempo", doc["tempo"])
+    return sec / 60
 
 
 def melody_signature(text: str):

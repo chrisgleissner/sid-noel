@@ -13,7 +13,7 @@ import os
 import random
 import re
 
-from arrange import parse_line, voice_progression, progression, apply_rhythm, midi, name
+from arrange import parse_line, voice_progression, progression, apply_rhythm, midi, name, grid_tempo
 
 NOTE = re.compile(r"^(/?[A-G][#b]?-?\d!?(@\w+)?|ARP:[\d.:-]+(@\w+)?)$")
 
@@ -84,8 +84,10 @@ class Piece:
         # survive in long windows; rolls and laid-back timing are applied by tools/render_stream.mjs --voice-delay.
         self.fine = False
 
-    def block(self, name, bars, meter=4, seg=2):
-        b = Block(self, name, bars, meter, seg)
+    def block(self, name, bars, meter=4, seg=2, fpb=None):
+        """A block of bars in one meter. `fpb` (frames per beat, a multiple of 4) gives the block its own grid
+        tempo; by default the piece's."""
+        b = Block(self, name, bars, meter, seg, fpb)
         self.blocks.append(b)
         return b
 
@@ -103,8 +105,11 @@ class Piece:
 
 
 class Block:
-    def __init__(self, piece, name, bars, meter, seg):
+    def __init__(self, piece, name, bars, meter, seg, fpb=None):
         self.piece, self.name, self.bars, self.meter, self.seg = piece, name, bars, meter, seg
+        self.fpb = fpb or piece.fpb
+        if self.fpb % 4:
+            raise ValueError(f"block {name}: {self.fpb} frames per beat is not a whole number of frames per sixteenth")
         self.lines = {}      # role -> events
         self.fx = {}         # role -> pattern fx
         self.curves = {}     # role -> [(bar, level)] breakpoints, level 1-15
@@ -142,7 +147,7 @@ class Block:
         """Keep every note, rest and section-crossing tie fragment at least 3 frames long, so the SIDWave hard
         restart (2 frames before an attack) always fits: onsets just after a section boundary move onto it, notes
         that would spill 1-2 frames into the next section end at the boundary, short rests are absorbed."""
-        fr = self.piece.frame
+        fr = F(1, self.fpb)
         m = 3 * fr
         segb = self.bar_beats * self.seg
         notes, total = to_abs(ev)
@@ -235,8 +240,9 @@ class Block:
                 if sid == "sid1" and not os.environ.get("SIDNOEL_SID1_RAMPS"):
                     a = b = round((a + b) / 2)
                 filt[sid] = {"cutoff": a if a == b else {"from": a, "to": b}}
-            sec = score.section(f"{self.name}-{k}", n, meter=self.meter, levels=levels or None, filt=filt or None,
-                                **self.section_opts)
+            tempo = None if self.fpb == self.piece.fpb else grid_tempo(self.fpb)
+            sec = score.section(f"{self.name}-{k}", n, meter=self.meter, tempo=tempo, levels=levels or None,
+                                filt=filt or None, **self.section_opts)
             lo, hi = bb * start, bb * (start + n)
             for role, ev in self.lines.items():
                 cut = slice_events(ev, lo, hi)

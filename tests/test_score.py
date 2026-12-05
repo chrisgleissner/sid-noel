@@ -8,28 +8,26 @@ import sys
 import pytest
 import score_checks as sc
 
-# Length window per region in beats, from docs/briefs/refine.md: the inner regions are 320-360 beats, the
-# approved opening and closing regions (1 and 10) are shorter. Exact lengths change while regions are refined,
-# so the test checks the window; the cycle total is checked separately against 44-46 minutes.
-REGION_WINDOWS = {name: (320, 360) for name in (
+# Length window per region in seconds. Regions have their own tempos (frames per beat per block), so the
+# window is in time, not beats: the inner regions last 4.5-5.5 minutes, the opening and closing regions 2-4.
+REGION_WINDOWS = {name: (270, 330) for name in (
     "r02_hearth", "r03_noel", "r04_window", "r05_bells", "r06_wassail", "r07_holynight", "r08_gloria",
     "r09_faithful")}
-REGION_WINDOWS.update({"r01_embers": (150, 220), "r10_return": (150, 240)})
+REGION_WINDOWS.update({"r01_embers": (120, 240), "r10_return": (120, 240)})
 
 
 def test_every_region_builds_within_its_length_window(cycle):
     regions, _, _ = cycle
     assert [r.module for r in regions] == list(sorted(REGION_WINDOWS))
-    outside = {r.module: r.beats for r in regions
-               if not REGION_WINDOWS[r.module][0] <= r.beats <= REGION_WINDOWS[r.module][1]}
+    outside = {r.module: round(r.seconds) for r in regions
+               if not REGION_WINDOWS[r.module][0] <= r.seconds <= REGION_WINDOWS[r.module][1]}
     assert not outside
 
 
 def test_cycle_length_is_44_to_46_minutes(cycle):
     regions, doc, _ = cycle
-    total = sum(r.beats for r in regions)
-    assert sc.check_length(total) == []
-    assert 44 < sc.beats_to_minutes(total) < 46
+    minutes = sum(r.seconds for r in regions) / 60
+    assert 44 < minutes < 46
 
 
 def test_cycle_length_check_fails_outside_the_window():
@@ -97,3 +95,11 @@ def test_cycle_build_is_deterministic(cycle, tmp_path):
     subprocess.run([sys.executable, str(sc.ROOT / "music" / "cycle.py")], check=True, cwd=sc.ROOT,
                    env={"SIDNOEL_BUILD_DIR": str(tmp_path), "PATH": ""}, stdout=subprocess.DEVNULL)
     assert (tmp_path / "master.yaml").read_bytes() == master.read_bytes()
+
+
+def test_score_minutes_follow_section_tempos():
+    doc = mini_doc("C4 ~ ~ ~")
+    doc["tempo"] = 60
+    doc["timeline"].append({"section": "t", "bars": 1, "tempo": 120, "layers": {}})
+    assert abs(sc.score_minutes(doc) - 6 / 60) < 1e-9
+    assert any("cycle is" in p for p in sc.check_score(doc, whole_cycle=True))

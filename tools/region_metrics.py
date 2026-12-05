@@ -11,6 +11,7 @@ Per score:
 - share of time in which at least one voice plays a chord arpeggio (ARP entry or a looping wavetable with note
   offsets), pulse-width modulation (pulse wave with a moving pulse table), filter motion (a voice routed through
   a filter whose owner's table moves or whose section cutoff ramps), hard sync or ring modulation, vibrato,
+- `share_sub_c2`: share of time with a note at or below C2 (65 Hz); `lowest_note`,
 - `repeated_bar_share`: share of non-empty bars whose notes (voice, onset, pitch, length, instrument) equal an
   earlier bar of the same score.
 """
@@ -104,6 +105,8 @@ def metrics(doc: dict) -> dict:
     drums = {v["id"] for v in doc["voices"] if v.get("role") == "drums"}
     kit = set((doc.get("kit") or {}).values())
     sounding = np.zeros(n, int)
+    sub = np.zeros(n, bool)
+    lowest = 999
     eff = {k: np.zeros(n, bool) for k in ("arp", "pwm", "filter", "syncring", "vibrato")}
     beats_total = int(np.ceil(total / fpb))
     pcw = np.zeros((beats_total + 1, 12))
@@ -129,6 +132,9 @@ def metrics(doc: dict) -> dict:
                 continue
             fl = instrument_flags(inst)
             sounding[a:b] += 1
+            if min(nt.pitches) <= 36:
+                sub[a:b] = True
+            lowest = min(lowest, min(nt.pitches))
             if nt.arp or "arp" in fl:
                 eff["arp"][a:b] = True
             if "pwm" in fl:
@@ -150,9 +156,9 @@ def metrics(doc: dict) -> dict:
                 w = (hi - lo) / fpb / len(nt.pitches)
                 for p in nt.pitches:
                     pcw[bt, p % 12] += w
-                    lowest = min(nt.pitches)
-                    if bass[bt] is None or lowest < bass[bt]:
-                        bass[bt] = lowest
+                    low = min(nt.pitches)
+                    if bass[bt] is None or low < bass[bt]:
+                        bass[bt] = low
     for sid, (owner, routed) in filters.items():
         routed_sounding = np.zeros(n, bool)
         for vid in routed:
@@ -175,6 +181,8 @@ def metrics(doc: dict) -> dict:
         "distinct_chords": sum(1 for c in counts.values() if c >= 1),
         "chord_changes_per_min": round(changes / minutes, 1) if minutes else 0.0,
         **{f"share_{k}": round(float((v & active).sum()) / act, 2) for k, v in eff.items()},
+        "share_sub_c2": round(float((sub & active).sum()) / act, 2),
+        "lowest_note": NAMES[lowest % 12] + str(lowest // 12 - 1) if lowest < 999 else None,
         "repeated_bar_share": repeated_bar_share(doc, notes, sec, fpb, followers),
         "top_chords": [NAMES[r] + q for (r, q), _ in sorted(counts.items(), key=lambda kv: -kv[1])[:6]],
     }

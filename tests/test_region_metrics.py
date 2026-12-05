@@ -45,6 +45,7 @@ def test_chords_changes_and_repetition():
     assert m["chord_changes_per_min"] > 0
     assert m["repeated_bar_share"] == round(1 / 3, 2)
     assert m["voices_mean"] == 3.0 and m["voices_max"] == 3
+    assert m["lowest_note"] == "G3" and m["share_sub_c2"] == 0.0
 
 
 def test_effect_shares():

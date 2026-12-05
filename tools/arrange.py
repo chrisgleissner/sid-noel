@@ -420,7 +420,7 @@ class Score:
                 v["patterns"] = pats if pats else {"rest": {"groove": "-"}}
             voices.append(v)
         return {
-            "sidwave": 1.5, "title": self.title, "author": self.author, "tempo": self.tempo, "mode": "PAL",
+            "sidwave": 1.6, "title": self.title, "author": self.author, "tempo": self.tempo, "mode": "PAL",
             "meter": self.meter, "cpu": "turbo", "sids": self.sids, "instruments": self.instruments,
             **({"kit": self.kit} if getattr(self, "kit", None) else {}),
             "voices": voices, "timeline": [s.entry() for s in self.timeline],
