@@ -79,12 +79,6 @@ Requirements: Python 3.12 or newer, Node 20 or newer, and for the full render a 
 
 This section is for developers; to just play it, see [Run it yourself](#run-it-yourself). CI (`.github/workflows/ci.yml`) runs the host gate on every push and pull request.
 
-## Deliverables
-
-- A release package: `sidnoel.prg`, `sidnoel.reu`, `sidnoel.cfg`, a user README and `SHA256SUMS`
-  (`./build.sh package`).
-- A YouTube video of 4 h 30 min 17 s (six repeats of the cycle) captured from the hardware.
-
 ## Layout
 
 - `music/`: score generation and regions. `tools/`: renderer, preview, checks, packaging.
