@@ -46,17 +46,26 @@ Ultimate.
 
 ### 🔧 Step 2: Prepare your machine
 
-The picture needs speed and the music needs memory, so check these settings:
+**Firmware 1.2.1 or newer:** there is nothing to do. When you run the program, your Ultimate reads
+`sidnoel.cfg` from the same folder and applies the settings for you.
+
+<details>
+<summary><b>Older firmware:</b> set these by hand</summary>
+<br>
 
 | Menu | Setting | Value |
 | --- | --- | --- |
-| C64 and Cartridge Settings | REU | Enabled, 16 MB |
+| C64 and Cartridge Settings | RAM Expansion Unit | Enabled |
+| C64 and Cartridge Settings | REU Size | 16 MB |
 | C64 and Cartridge Settings | Command Interface | Enabled |
 | U64 Specific Settings | System Mode | PAL |
 | U64 Specific Settings | CPU Speed | 64 |
 | U64 Specific Settings | Turbo Control | C64U Turbo Registers |
 
-The sound settings take care of themselves: the program reads them from `sidnoel.cfg`. Now you are ready.
+The program loads the sound settings from `sidnoel.cfg` itself. The picture also needs firmware with palette
+control; the program tells you if yours is too old.
+
+</details>
 
 ### 🔥 Step 3: Light the fire
 
@@ -67,7 +76,7 @@ Now sit back. When you are ready to say goodnight, simply reset the machine.
 
 ### 💡 If the fire will not light
 
-The program tells you on screen when a check fails. Look at the settings in Step 2 again, and make sure that all
+The program tells you on screen when a check fails. Check your firmware version and the settings in Step 2, and make sure that all
 three files are in the `sid-noel` folder. The `README.md` inside the zip lists every sound setting in detail.
 
 ## 🎶 What You Are Hearing

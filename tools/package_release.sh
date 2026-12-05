@@ -74,12 +74,15 @@ $image_line
 
 ## Settings
 
-Set these in the Ultimate menu (F2), or let the program apply them:
+With firmware 1.2.1 or newer there is nothing to set: running sidnoel.prg applies sidnoel.cfg from the same
+folder. The changes are not saved to flash.
 
-1. C64 and Cartridge Settings: REU enabled, size 16 MB. Command Interface enabled.
+With older firmware, set items 1 and 2 in the Ultimate menu (F2):
+
+1. C64 and Cartridge Settings: RAM Expansion Unit enabled, REU Size 16 MB, Command Interface enabled.
 2. U64 Specific Settings: System Mode PAL, CPU Speed 64, Turbo Control "C64U Turbo Registers".
    Without turbo the picture cannot be drawn.
-3. SID configuration for ten SIDs. The file sidnoel.cfg contains these values and the loader applies them:
+3. SID configuration for ten SIDs. sidnoel.cfg contains these values and the program applies them itself:
 
    | Section | Item | Value |
    | --- | --- | --- |
@@ -106,7 +109,7 @@ If you have no physical SIDs in the sockets, nothing essential is missing.
 1. Copy the folder \`sid-noel\` (sidnoel.prg, sidnoel.reu, sidnoel.cfg) to the root of a USB stick or SD card.
    The loader finds it as /USB0/sid-noel/ to /USB3/sid-noel/ or /SD/sid-noel/, or in the directory it was
    started from.
-2. Make the settings above.
+2. With firmware older than 1.2.1, make the settings above.
 3. In the Ultimate file browser, select sidnoel.prg and choose Run. The program checks the REU, loads
    sidnoel.reu ($size_mb MB) into it, tests that all ten SIDs answer, and starts.
 4. If a check fails, the program stops with a message instead of playing.
@@ -119,7 +122,7 @@ Playback repeats indefinitely. To stop, reset the machine or select another prog
 | --- | --- |
 | sidnoel.prg | Player and uPic engine |
 | sidnoel.reu | Music stream and picture data, loaded into the REU |
-| sidnoel.cfg | SID and mixer settings listed above |
+| sidnoel.cfg | Machine, SID and mixer settings listed above |
 | SHA256SUMS | Checksums; verify with \`sha256sum -c SHA256SUMS\` |
 
 ## Credits
