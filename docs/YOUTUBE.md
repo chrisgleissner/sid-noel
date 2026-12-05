@@ -7,18 +7,31 @@ The user uploads; nothing here is published automatically.
 
 ## Title
 
-Christmas After Dark: 4.5 Hours of Cozy Commodore 64 Christmas Music by the Fireplace (10 SIDs, C64 Ultimate)
+Commodore 64 Christmas Music & Cozy Fireplace 🎄 4.5 Hours of Carols with Falling Snow (C64, SID)
 
 ## Description
 
-A calm, warm Christmas evening by the fire, played live on a real Commodore 64 Ultimate: a 45-minute cycle of
-carols arranged for ten SID sound chips, each part in its own style, from glass arpeggios and canons to cathedral
-organ, repeated six times for 4 hours, 30 minutes and 17 seconds. The fireplace, candles, falling snow and gently
-fading tree lights are a full-screen uPic picture, animated at 50 Hz on the same machine while it plays the music.
-Picture and sound are captured from the C64 Ultimate.
+🎄 Merry Christmas! Four and a half hours of cozy Christmas carols played by a Commodore 64, with a crackling
+fireplace, candles, a decorated tree and snow falling outside the window. 🔥❄️
 
-Chapters (six complete cycles):
-00:00 Embers: Jingle Bells, Deck the Halls (cycle 1)
+Put it on while you decorate, wrap presents, work, read, code or simply sit by the fire. It is calm, warm
+Christmas music with the unmistakable sound of the SID chip, for everyone who grew up with a C64 and for anyone
+discovering it now.
+
+✨ HOW IT WAS MADE
+• The music and the picture both come from a Commodore 64 Ultimate, a modern version of the classic C64.
+• Instead of one SID sound chip it uses ten, so 30 voices can play together like a small orchestra, choir and
+  church organ.
+• Every carol was newly arranged for these chips, and each part of the journey has its own style: music boxes,
+  bells, gentle canons, a grand choir and a cathedral organ.
+• While the music plays, the same machine draws the whole fireside scene: flickering flames, candle light,
+  slowly glowing tree lights and snow that drifts with the wind and settles among the firs.
+• The sound and picture were recorded straight from the machine, with a soft old-television look added to the
+  picture.
+• One journey through all the carols lasts 45 minutes. This video plays it six times.
+
+🎶 SONGS
+00:00 Embers: Jingle Bells, Deck the Halls
 0:02:48 Hearth: Good King Wenceslas, O Tannenbaum
 0:07:47 Noel: The First Noel, Hark! The Herald Angels Sing
 0:12:59 Window: We Wish You a Merry Christmas, Jolly Old St Nicholas
@@ -28,79 +41,37 @@ Chapters (six complete cycles):
 0:32:18 Gloria: Angels We Have Heard on High
 0:37:31 Faithful: O Come All Ye Faithful, Away in a Manger
 0:42:24 Return: Silent Night, Jingle Bells, Joy to the World
-0:45:02 Embers (cycle 2)
-0:47:51 Hearth
-0:52:50 Noel
-0:58:01 Window
-1:02:55 Bells
-1:07:35 Wassail
-1:12:20 Holy Night
-1:17:21 Gloria
-1:22:33 Faithful
-1:27:27 Return
-1:30:05 Embers (cycle 3)
-1:32:54 Hearth
-1:37:53 Noel
-1:43:04 Window
-1:47:58 Bells
-1:52:38 Wassail
-1:57:23 Holy Night
-2:02:23 Gloria
-2:07:36 Faithful
-2:12:30 Return
-2:15:08 Embers (cycle 4)
-2:17:56 Hearth
-2:22:56 Noel
-2:28:07 Window
-2:33:01 Bells
-2:37:41 Wassail
-2:42:26 Holy Night
-2:47:26 Gloria
-2:52:39 Faithful
-2:57:33 Return
-3:00:11 Embers (cycle 5)
-3:02:59 Hearth
-3:07:58 Noel
-3:13:10 Window
-3:18:03 Bells
-3:22:43 Wassail
-3:27:29 Holy Night
-3:32:29 Gloria
-3:37:42 Faithful
-3:42:35 Return
-3:45:13 Embers (cycle 6)
-3:48:02 Hearth
-3:53:01 Noel
-3:58:12 Window
-4:03:06 Bells
-4:07:46 Wassail
-4:12:32 Holy Night
-4:17:32 Gloria
-4:22:45 Faithful
-4:27:38 Return
+0:45:02 The journey begins again (repeats every 45 minutes)
 
-Carols (all traditional or public domain): Jingle Bells (J. Pierpont), Deck the Halls, Good King Wenceslas,
-O Tannenbaum, The First Noel, Hark! The Herald Angels Sing (Mendelssohn), We Wish You a Merry Christmas, Jolly
-Old St Nicholas, Carol of the Bells / Shchedryk (Leontovych), Ding Dong Merrily on High, God Rest Ye Merry
-Gentlemen, I Saw Three Ships, O Holy Night (Adam), Angels We Have Heard on High,
-O Come All Ye Faithful, Away in a Manger (Kirkpatrick), Silent Night (Gruber), Joy to the World.
+Jingle Bells • Deck the Halls • Good King Wenceslas • O Tannenbaum (O Christmas Tree) • The First Noel •
+Hark! The Herald Angels Sing • We Wish You a Merry Christmas • Jolly Old Saint Nicholas • Carol of the Bells •
+Ding Dong Merrily on High • God Rest Ye Merry Gentlemen • I Saw Three Ships • O Holy Night •
+Angels We Have Heard on High (Gloria) • O Come, All Ye Faithful • Away in a Manger • Silent Night •
+Joy to the World
 
-Credits:
-- Arrangements, composition and C64 programming: <your name>
-- uPic full-screen picture technique: Aleksi Eeben
-- SIDWave music toolchain
-- Hardware: Commodore 64 Ultimate, 8 UltiSIDs plus 2 socket SIDs; the music is complete on the 8 UltiSIDs alone.
-- CRT look (scanlines, blur, bloom): C64 Stream, the OBS plugin for streaming the C64 Ultimate, with its C64 Stream
-  Effects filter (Classic CRT, wide scanlines): https://github.com/chrisgleissner/c64stream
+All melodies are traditional or in the public domain. The arrangements are new.
 
-#commodore64 #c64 #sid #chiptune #christmas #fireplace #christmasmusic
+❤️ THANKS
+• Arrangements and production: [your name]
+• Full-screen picture technique "uPic": Aleksi Eeben
+• Old-television look: C64 Stream, https://github.com/chrisgleissner/c64stream
+• How it all works: https://github.com/chrisgleissner/sid-noel
+
+Wishing you a peaceful and happy Christmas, and a cozy evening with your favourite 8-bit computer. 🎅
+If it brings you some Christmas cheer, say hello in the comments: what was your first Commodore 64 memory?
+
+#Commodore64 #ChristmasMusic #Fireplace
+
+## Tags
+
+commodore 64,c64,christmas music,christmas carols,fireplace,cozy christmas,christmas ambience,sid chip,chiptune,8 bit christmas,retro christmas,commodore 64 music,sid music,instrumental christmas music,snow,yule log,retro computer,c64 ultimate,relaxing christmas music,demoscene
 
 ## Settings
 
 - Category: Music. Not made for kids (background music; choose per your preference).
 - Verify the uploading account for videos longer than 15 minutes. The published limit is 12 hours or
   256 GB, whichever is reached first. [YouTube upload limits](https://support.google.com/youtube/answer/71673?hl=en)
-- The chapter list starts at 00:00, is chronological, and every chapter exceeds ten seconds.
+- Only the first pass through the carols is listed; the list starts at 00:00, is chronological, and every chapter exceeds ten seconds.
   [YouTube chapter requirements](https://support.google.com/youtube/answer/9884579?hl=en)
 - Video: 3840x2160 (4K UHD) H.264, CRF 16, yuv420p, at the captured PAL rate of 50.1245 frames per second, with
   48 kHz AAC stereo at 320 kbit/s in MP4. A 4K upload gets YouTube's higher-bitrate encodes; the 4K versions can
