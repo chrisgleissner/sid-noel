@@ -474,9 +474,10 @@ def expected_modes(d, notes, sec, sid):
         per.setdefault(n.section_index, set()).update(table_modes(insts.get(n.inst)))
     out, last = [], set()
     for (i, _n, _a, _b, _bt) in sec:
+        # the filter keeps the previous setting until the owner's first note in this section
+        out.append(base | per.get(i, set()) | last)
         if per.get(i):
             last = per[i]
-        out.append(base | per.get(i, set()) | last)
     return out
 
 

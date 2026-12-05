@@ -121,7 +121,9 @@ def build():
     # half speed (twice, on the choir, an octave down) and at quarter speed (once, the low voice, an octave down).
     b = P.block("g-prolation", 16, seg=2, fpb=FPB8)
     fast = ANG_MELISMA
-    b.line("bellL", with_inst(place(64, (0, fast), (32, fast)), "r08_airL"))
+    # the second statement enters half a beat after the section edge: entering on it, its first note came two
+    # frames early in the full-cycle render (a splice there)
+    b.line("bellL", with_inst(place(64, (0, fast), (F(65, 2), fast)), "r08_airL"))
     b.line("pluckR2", with_inst(place(64, (16, octave(fast, 1)), (48, octave(fast, 1))), "r08_glassR"))
     half = augment(octave(fast, -1), 2)
     b.line("padL1", with_inst(half + " " + half, "r08_choir"))

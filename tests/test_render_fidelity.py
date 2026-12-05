@@ -369,3 +369,12 @@ def test_notes_follow_each_sections_own_tempo():
     notes, *_ = R.expected_notes(d)
     starts = [round(n.start) for n in notes[1]]
     assert starts == [0, 44, 88, 132, 176, 208, 240, 272]
+
+
+def test_filter_keeps_the_previous_mode_until_the_owner_plays():
+    insts = {"bp": {"filtertable": [{"cutoff": 40, "type": "bandpass"}]}, "lp": {"filtertable": [{"cutoff": 40}]}}
+    d = {"sids": {"overrides": {"sid1": {"filter": {"owner": "v1"}}}}, "timeline": [], "instruments": insts}
+    notes = {1: [R.Note(1, 0, 10, "a", 0, (60,), None, "bp", None), R.Note(1, 30, 40, "b", 1, (60,), None, "lp", None)]}
+    sec = [(0, "a", 0, 20, 4), (1, "b", 20, 40, 4)]
+    modes = R.expected_modes(d, notes, sec, 1)
+    assert 0x20 in modes[0] and 0x20 in modes[1]          # band-pass still set when section b starts
