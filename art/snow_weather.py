@@ -20,7 +20,7 @@ from scipy.ndimage import gaussian_filter1d
 
 ROOT = Path(__file__).resolve().parents[1]
 FPS = 985248 / 19656
-CYCLE_FRAMES = 133496
+CYCLE_FRAMES = 134972                  # frames of build/cycle.reu (recomposed cycle, 2026-12-05)
 BLOCK = 1024
 OUT = ROOT / "art/out/upic/snow-mood.bin"
 

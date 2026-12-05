@@ -17,7 +17,7 @@ EFFECTS = ROOT / "native/upic/effects.s"
 TABLES = ROOT / "build/upic/scene_tables.s"
 
 
-MOOD = bytes([8] * 131)
+MOOD = bytes([8] * (m.CYCLE_FRAMES // 1024 + 1))
 
 
 def test_weather_eases_towards_targets_far_away():
@@ -80,7 +80,7 @@ def test_weather_changes_slowly_and_follows_the_music_a_little():
             d.append(s.den >> 8)
     assert np.abs(np.diff(d)).max() <= 2                                   # at most 2 ranks per second
     assert np.ptp(d) > 30                                                  # but it does change
-    quiet, full = m.Snow(bytes([0] * 131)), m.Snow(bytes([15] * 131))     # same chance, different music
+    quiet, full = m.Snow(bytes([0] * len(MOOD))), m.Snow(bytes([15] * len(MOOD)))     # same chance, different music
     for s in (quiet, full):
         s.weather_timer = 1
         s.step()

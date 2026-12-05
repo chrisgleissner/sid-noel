@@ -85,7 +85,8 @@ export_video() {  # [crt]
     echo "$sel" | tee "$out/selection.json"
     start=$(echo "$sel" | $py -c "import json, sys; print(json.load(sys.stdin)['start_frame'])")
     frames=$(echo "$sel" | $py -c "import json, sys; print(json.load(sys.stdin)['frames'])")
-    [ "$frames" = 133496 ] || { echo "cycle is $frames frames, expected 133496" >&2; exit 1; }
+    want=$($py -c "import sys; sys.path.insert(0, 'capture'); import select_cycle as s; print(s.reu_frames('$reu'))")
+    [ "$frames" = "$want" ] || { echo "cycle is $frames frames, expected $want" >&2; exit 1; }
     if [ "${1:-}" = crt ]; then
         # Wide scanlines (2 bright + 2 gap rows per C64 line inside the filter) are drawn x2 at 2048 lines,
         # the height of the pixel-exact master; Normal fits only x2 = 1536 lines on a 4K canvas.
@@ -108,7 +109,7 @@ export_video() {  # [crt]
         --mp4 "$out/christmas-after-dark-single-cycle.mp4" || echo "check_capture: see docs/REPORT.md" >&2
     $py -c "
 import json, subprocess, sys
-want = {'christmas-after-dark-6x.mp4': 800976, 'christmas-after-dark-single-cycle.mp4': 133496}
+want = {'christmas-after-dark-6x.mp4': 6 * $frames, 'christmas-after-dark-single-cycle.mp4': $frames}
 for name, n in want.items():
     p = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-count_packets', '-show_entries',
                         'stream=nb_read_packets', '-of', 'csv=p=0', '$out/' + name], capture_output=True, text=True, check=True)
