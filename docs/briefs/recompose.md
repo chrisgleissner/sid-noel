@@ -104,3 +104,10 @@ again. Report when the cycle renders, verifies and passes CI.
 
 Every region has its own style, instrument set, featured SID techniques, tempo feel and metre, texture and form.
 The plan carries a distinctness matrix (one row per region), checked in both reviews.
+
+> I also want you to experiment with very deep base and other things. Think excessively deep organs in a church
+> and a huge orchestrate of voices, interacting with each other. At least some songs must play with this.
+
+At least two regions feature a very deep organ foundation (sub-octave pedals, stacked ranks across SIDs, pedal
+points, warm low-pass) and a massed ensemble of many SID voices across all eight UltiSIDs that interact
+(antiphony, canon, call and response, overlapping entries), not unison blocks.
