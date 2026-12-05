@@ -9,9 +9,12 @@
 
 *Christmas After Dark* is 45 minutes of carols for ten SID chips, with a fireside scene that fills the whole
 screen: dancing flames, flickering candles, a decorated tree and a snowy window. When the last carol fades, the
-first one begins again, so your Christmas evening lasts as long as you like. No other computer is involved.
+first one begins again, so your Christmas evening lasts as long as you like. The C64 Ultimate does it all by
+itself, and you can have it playing in a few minutes. Here is how.
 
 ## Getting Started
+
+There are only three steps. First, gather your things.
 
 ### What you will need
 
@@ -26,11 +29,12 @@ You do not need any physical SID chips, and there is nothing to compile.
 
 Download [christmas-after-dark.zip](https://github.com/chrisgleissner/sid-noel/releases/latest/download/christmas-after-dark.zip)
 and unzip it. Copy the folder `sid-noel` to the top level of your stick or card. Inside are three files:
-`sidnoel.prg`, `sidnoel.reu` and `sidnoel.cfg`. Please keep their names, as the program looks for them.
+`sidnoel.prg`, `sidnoel.reu` and `sidnoel.cfg`. Please keep their names, as the program looks for them. With the files in place, plug the stick into your
+Ultimate.
 
 ### Step 2: Prepare your machine
 
-Check these settings:
+The picture needs speed and the music needs memory, so check these settings:
 
 | Menu | Setting | Value |
 | --- | --- | --- |
@@ -40,14 +44,14 @@ Check these settings:
 | U64 Specific Settings | CPU Speed | 64 |
 | U64 Specific Settings | Turbo Control | C64U Turbo Registers |
 
-The sound settings take care of themselves: the program reads them from `sidnoel.cfg`.
+The sound settings take care of themselves: the program reads them from `sidnoel.cfg`. Now you are ready.
 
 ### Step 3: Light the fire
 
 In the file browser, open `sid-noel`, select `sidnoel.prg` and choose **Run**. The program loads its REU image,
 sets up the sound, and checks that all ten SIDs answer. Then the room appears and the music begins.
 
-Now sit back. To stop, simply reset the machine.
+Now sit back. When you are ready to say goodnight, simply reset the machine.
 
 ### If the fire will not light
 
@@ -56,7 +60,7 @@ three files are in the `sid-noel` folder. The `README.md` inside the zip lists e
 
 ## What You Are Hearing
 
-The journey passes through ten rooms of music, each with its own character:
+While you sit by the fire, the music takes you on a journey in ten parts, each with its own character:
 
 | Part | Carols |
 | --- | --- |
@@ -74,6 +78,8 @@ The journey passes through ten rooms of music, each with its own character:
 Eight of the ten SIDs are the Ultimate's built-in UltiSIDs, and they carry the whole performance. If you have real
 SIDs in the two sockets, they add extra width and echo.
 
+How can a Commodore 64 do all of this at once? Let us peek behind the curtain.
+
 ## How the Magic Works
 
 - **The music** was written as Python scores and turned into a list of SID register writes, one for every video
@@ -90,7 +96,8 @@ SIDs in the two sockets, they add extra width and echo.
   the 16 MB REU until it is needed.
 
 Curious to know more? [How Christmas After Dark works](docs/TECHNICAL.md) explains it all, with memory maps, the
-timing of a single frame, the physics of the snow, and how the recording was checked frame by frame.
+timing of a single frame, the physics of the snow, and how the recording was checked frame by frame. And if you
+would rather try things with your own hands, read on.
 
 ## For Programmers
 
