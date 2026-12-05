@@ -1,9 +1,21 @@
-# Christmas After Dark
+<div align="center">
+
+# 🎄 Christmas After Dark
+
+**A fireside evening of carols, played and drawn live by the Commodore 64 Ultimate**
 
 [![Latest release](https://img.shields.io/github/v/release/chrisgleissner/sid-noel?label=release)](https://github.com/chrisgleissner/sid-noel/releases/latest)
 [![Download](https://img.shields.io/badge/download-christmas--after--dark.zip-brightgreen)](https://github.com/chrisgleissner/sid-noel/releases/latest/download/christmas-after-dark.zip)
 [![CI](https://github.com/chrisgleissner/sid-noel/actions/workflows/ci.yml/badge.svg)](https://github.com/chrisgleissner/sid-noel/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/chrisgleissner/sid-noel/graph/badge.svg)](https://codecov.io/gh/chrisgleissner/sid-noel)
+
+<img src="art/out/upic/scene-still-x4.png" width="768" alt="The scene on screen: a fireplace with candles, a decorated Christmas tree, two armchairs and a window onto a snowy night">
+
+[Getting Started](#-getting-started) · [The Carols](#-what-you-are-hearing) · [How It Works](#-how-the-magic-works) · [For Programmers](#-for-programmers)
+
+</div>
+
+---
 
 **Pull up a chair. The fire is lit, the snow is falling, and your C64 Ultimate is about to play for you.**
 
@@ -12,11 +24,11 @@ screen: dancing flames, flickering candles, a decorated tree and a snowy window.
 first one begins again, so your Christmas evening lasts as long as you like. The C64 Ultimate does it all by
 itself, and you can have it playing in a few minutes. Here is how.
 
-## Getting Started
+## 🚀 Getting Started
 
 There are only three steps. First, gather your things.
 
-### What you will need
+### 🧰 What you will need
 
 - A **Commodore 64 Ultimate**. This is the machine the program was made and tested on. An Ultimate 64 may work,
   but has not been tried.
@@ -25,14 +37,14 @@ There are only three steps. First, gather your things.
 
 You do not need any physical SID chips, and there is nothing to compile.
 
-### Step 1: Fetch the program
+### 📦 Step 1: Fetch the program
 
 Download [christmas-after-dark.zip](https://github.com/chrisgleissner/sid-noel/releases/latest/download/christmas-after-dark.zip)
 and unzip it. Copy the folder `sid-noel` to the top level of your stick or card. Inside are three files:
 `sidnoel.prg`, `sidnoel.reu` and `sidnoel.cfg`. Please keep their names, as the program looks for them. With the files in place, plug the stick into your
 Ultimate.
 
-### Step 2: Prepare your machine
+### 🔧 Step 2: Prepare your machine
 
 The picture needs speed and the music needs memory, so check these settings:
 
@@ -46,60 +58,60 @@ The picture needs speed and the music needs memory, so check these settings:
 
 The sound settings take care of themselves: the program reads them from `sidnoel.cfg`. Now you are ready.
 
-### Step 3: Light the fire
+### 🔥 Step 3: Light the fire
 
 In the file browser, open `sid-noel`, select `sidnoel.prg` and choose **Run**. The program loads its REU image,
 sets up the sound, and checks that all ten SIDs answer. Then the room appears and the music begins.
 
 Now sit back. When you are ready to say goodnight, simply reset the machine.
 
-### If the fire will not light
+### 💡 If the fire will not light
 
 The program tells you on screen when a check fails. Look at the settings in Step 2 again, and make sure that all
 three files are in the `sid-noel` folder. The `README.md` inside the zip lists every sound setting in detail.
 
-## What You Are Hearing
+## 🎶 What You Are Hearing
 
 While you sit by the fire, the music takes you on a journey in ten parts, each with its own character:
 
 | Part | Carols |
 | --- | --- |
-| Embers | Jingle Bells, Deck the Halls |
-| Hearth | Good King Wenceslas, O Tannenbaum |
-| Noel | The First Noel, Hark! The Herald Angels Sing |
-| Window | We Wish You a Merry Christmas, Jolly Old Saint Nicholas |
-| Bells | Carol of the Bells, Ding Dong Merrily on High |
-| Wassail | God Rest Ye Merry Gentlemen, I Saw Three Ships |
-| Holy Night | O Holy Night |
-| Gloria | Angels We Have Heard on High |
-| Faithful | O Come, All Ye Faithful, Away in a Manger |
-| Return | Silent Night, Jingle Bells, Joy to the World |
+| 🔥 Embers | Jingle Bells, Deck the Halls |
+| 🏡 Hearth | Good King Wenceslas, O Tannenbaum |
+| ⭐ Noel | The First Noel, Hark! The Herald Angels Sing |
+| 🪟 Window | We Wish You a Merry Christmas, Jolly Old Saint Nicholas |
+| 🔔 Bells | Carol of the Bells, Ding Dong Merrily on High |
+| 🍷 Wassail | God Rest Ye Merry Gentlemen, I Saw Three Ships |
+| 🌌 Holy Night | O Holy Night |
+| 👼 Gloria | Angels We Have Heard on High |
+| 🕯️ Faithful | O Come, All Ye Faithful, Away in a Manger |
+| 🌙 Return | Silent Night, Jingle Bells, Joy to the World |
 
 Eight of the ten SIDs are the Ultimate's built-in UltiSIDs, and they carry the whole performance. If you have real
 SIDs in the two sockets, they add extra width and echo.
 
 How can a Commodore 64 do all of this at once? Let us peek behind the curtain.
 
-## How the Magic Works
+## ✨ How the Magic Works
 
-- **The music** was written as Python scores and turned into a list of SID register writes, one for every video
+- 🎼 **The music** was written as Python scores and turned into a list of SID register writes, one for every video
   frame. The list lives in the RAM Expansion Unit (REU). Fifty times a second, a small player passes the next
   entry to the SID chips. Every sound you hear is made by the C64.
-- **The picture** is 384 x 256 pixels in 16 colours, drawn with Aleksi Eeben's *uPic* technique. The normal
+- 🖼️ **The picture** is 384 x 256 pixels in 16 colours, drawn with Aleksi Eeben's *uPic* technique. The normal
   display is switched off, and the processor, running at 64 MHz, changes the border colour once for every pixel,
   in step with the TV beam. Changing the palette makes the firelight and tree lamps glow without redrawing
   anything.
-- **The fire** is streamed from the REU in short pieces, chosen at random, so it never falls into a fixed loop.
-- **The snow** is a little weather system: 104 flakes at four distances, carried by wind and eddies. Showers
+- 🔥 **The fire** is streamed from the REU in short pieces, chosen at random, so it never falls into a fixed loop.
+- ❄️ **The snow** is a little weather system: 104 flakes at four distances, carried by wind and eddies. Showers
   come and go, and grow a touch heavier when the music is full.
-- **The memory** is tight. The picture alone takes 48 KB of the C64's 64 KB, so nearly everything else waits in
+- 💾 **The memory** is tight. The picture alone takes 48 KB of the C64's 64 KB, so nearly everything else waits in
   the 16 MB REU until it is needed.
 
 Curious to know more? [How Christmas After Dark works](docs/TECHNICAL.md) explains it all, with memory maps, the
 timing of a single frame, the physics of the snow, and how the recording was checked frame by frame. And if you
 would rather try things with your own hands, read on.
 
-## For Programmers
+## 💻 For Programmers
 
 Want to look under the lid or build it yourself? You need Python 3.12 or newer and Node 20 or newer. A full
 render of the music also needs [SIDWave](https://github.com/chrisgleissner/sidwave) checked out next to this
@@ -124,10 +136,16 @@ assembler.
 | `tests/` | The test suite |
 | `docs/` | Documentation; contributors start with [AGENTS.md](AGENTS.md) |
 
-## With Thanks
+## ❤️ With Thanks
 
 - **Aleksi Eeben**, for the [uPic](https://csdb.dk/release/?id=263889) picture technique.
 - **Commodore** and **Gideon's Logic**, for the C64 Ultimate and the Ultimate family.
 - The composers of the carols. All melodies are traditional or in the public domain; the arrangements are new.
 
-*Merry Christmas, and READY.*
+---
+
+<div align="center">
+
+🎄 *Merry Christmas, and READY.* 🎄
+
+</div>
