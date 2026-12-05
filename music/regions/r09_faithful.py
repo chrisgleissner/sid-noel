@@ -3,8 +3,8 @@ then 3/4.
 
 The organ is built from SID voices the way a real organ is built from ranks of pipes. The pedal has a 32-foot rank
 (a pure triangle two octaves below the written bass, down to A-flat 0, about 26 Hz) and a 16-foot rank (a square
-through a closed low-pass on SID 4). The manual has an 8-foot diapason (three square voices through SID 8's warm
-low-pass, doubled with a slight detune on the socket SID 9), a 4-foot octave rank on SIDs 1 and 5, and a mixture:
+through a closed low-pass on SID 4). The manual has an 8-foot diapason (three square voices on SIDs 3, 5 and 7, their
+widths breathing slowly), a 4-foot octave rank on SIDs 1 and 5, and a mixture:
 the chord with its octave and twelfth played as a one-frame arpeggio, which the ear hears as one bright timbre.
 
 The congregation answers the organ: a left choir (SIDs 2 and 3, square voices) and a right choir (SIDs 6 and 7,
@@ -67,8 +67,9 @@ INSTRUMENTS.update({
     # Pedal 16' (SID 4 channel 1): a square through a closed low-pass; pedal 32' (channel 2): a pure triangle.
     "r09_ped16": inst("pulse", [5, 0, 15, 9], pw=0.5, filt=fenv("230Hz", 4, "lowpass")),
     "r09_ped32": inst("triangle", [6, 0, 15, 9]),
-    # Diapason 8' (SID 8, three voices, warm low-pass); octave 4' (SIDs 1 and 5); a mixture (one-frame arpeggio).
-    "r09_diapason": inst("pulse", [4, 0, 15, 8], pw=0.5, filt=fenv("1100Hz", 2, "lowpass")),
+    # Diapason 8' (SIDs 3, 5 and 7, a square breathing slowly between 44 and 50 % width); octave 4' (SIDs 1 and
+    # 5); a mixture (one-frame arpeggio).
+    "r09_diapason": inst("pulse", [4, 0, 15, 8], pulse=pwm(0.44, 0.5, 300, reset=False)),
     "r09_octave": inst("triangle", [4, 0, 15, 8], filt=fenv("3200Hz", 1, "lowpass")),
     "r09_mixture": inst("pulse", [4, 0, 15, 8], pw=0.25),
     # Reed (SID 6 channel 3): a trumpet stop, sawtooth through a resonant low-pass.
@@ -83,17 +84,20 @@ INSTRUMENTS.update({
     "r09_flute4": inst("pulse", [3, 0, 14, 7], pw=0.3, filt=fenv("1800Hz", 2, "lowpass")),
 })
 
+# The manual's three diapason voices (SIDs 3, 5 and 7). With the diapason on padL1-3 (and their unison partners)
+# the SIDWave player mistimed and mistuned keysL1 in the verse and refrain render windows (2026-12-05).
+MANUAL = ("lead2", "keysR3", "vib")
 CHOIR = {"L": ("pluckL1", "bellL", "pluckL2", "r09_congL"), "R": ("pluckR1", "bellR", "pluckR2", "r09_congR")}
 
 
-def organ(b, prog, total, ped=True, mixture=True, against=()):
-    """The organ: pedal 16' and 32', the diapason (three voices), the octave rank and the mixture."""
+def organ(b, prog, total, ped=True, mixture=True, against=(), manual=None):
+    """The organ: pedal 16' and 32', the diapason (three voices on `manual`), the octave rank and the mixture."""
     if ped:
         b.line("bass", bass_line(prog, 32, inst="r09_ped16"))
         b.line("kick", bass_line(prog, 20, inst="r09_ped32"))
     av = sounding_per_chord(prog, [parse_line(a) for a in against]) if against else None
     v = voiced(prog, 3, "Eb3", "Eb4", key="manual", avoid=av)
-    for j, role in enumerate(("padL1", "padL2", "padL3")):
+    for j, role in enumerate(manual or MANUAL):
         b.line(role, " ".join(f"r:{d}" if nts is None else f"{name(nts[j])}@r09_diapason:{d}" for s, d, nts in v))
     b.line("keysL1", " ".join(f"r:{d}" if nts is None else f"{name(nts[0] + 12)}@r09_octave:{d}" for s, d, nts in v))
     b.line("keysR1", " ".join(f"r:{d}" if nts is None else f"{name(nts[2] + 12)}@r09_octave:{d}" for s, d, nts in v))
@@ -128,9 +132,9 @@ def build():
     b.line("kick", "Ab0:32", inst="r09_ped32")
     b.line("bass", "r:8 Ab1:24", inst="r09_ped16")
     organ(b, PRELUDE, 32, ped=False)
-    b.dyn("kick", (0, 8), (4, 12), (8, 12)).dyn("bass", (2, 9), (8, 12)).dyn(["padL1", "padL2", "padL3"], (0, 5), (8, 9))
+    b.dyn("kick", (0, 8), (4, 12), (8, 12)).dyn("bass", (2, 9), (8, 12)).dyn(list(MANUAL), (0, 5), (8, 9))
     b.dyn(["keysL1", "keysR1"], (2, 6), (8, 10)).dyn("keysL3", (4, 4), (8, 8))
-    b.fcurve("sid4", (0, -100), (8, 0)).fcurve("sid8", (0, -200), (8, 0))
+    b.fcurve("sid4", (0, -100), (8, 0))
 
     for k, (prog, name_) in enumerate(((VERSE, "f-verse1"), (VERSE2, "f-verse2"))):
         # Verse, 13 bars: organ line 1; the left choir answers with line 2; the right choir sings line 3, the
@@ -153,7 +157,7 @@ def build():
                                 rhythm=[[4], [2], [2], [4], [2], [2], [2], [2], [2], [2], [2], [2], [2], [2], [4]])
             b.line("brass", desc)
             b.dyn("brass", (0, 9), (13, 11))
-        b.dyn(["padL1", "padL2", "padL3"], (0, 9), (13, 9)).dyn(["keysL1", "keysR1"], (0, 9), (13, 9))
+        b.dyn(list(MANUAL), (0, 9), (13, 9)).dyn(["keysL1", "keysR1"], (0, 9), (13, 9))
         b.dyn("keysL3", (0, 7), (13, 8)).dyn("lead", (0, 11), (5, 10))
         b.dyn(["pluckL1", "bellL", "pluckL2"], (0, 10), (13, 11)).dyn(["pluckR1", "bellR", "pluckR2"], (8, 10), (13, 11))
         b.dyn("bass", (0, 12), (13, 12)).dyn("kick", (0, 11), (13, 12))
@@ -176,17 +180,16 @@ def build():
         b.line("pluckR1", with_inst(place(32, (8, r2 + " " + r3)), "r09_congR"))
         b.line("bellR", with_inst(place(32, (8, A(8, 32))), "r09_congR"))
         b.line("pluckR2", with_inst(place(32, (8, T_(8, 32))), "r09_congR"))
-        b.dyn(["padL1", "padL2", "padL3"], (0, 9), (8, 10)).dyn(["keysL1", "keysR1"], (0, 9), (8, 11))
+        b.dyn(list(MANUAL), (0, 9), (8, 10)).dyn(["keysL1", "keysR1"], (0, 9), (8, 11))
         b.dyn("keysL3", (0, 8), (4, 10), (8, 9)).dyn("bass", (0, 12), (8, 13)).dyn("kick", (0, 12), (8, 13))
         b.dyn(["pluckL1", "bellL", "pluckL2", "pluckR1", "bellR", "pluckR2"], (0, 11), (8, 12))
-        b.fcurve("sid8", (0, 0), (6, 200), (8, 100)).fcurve("sid4", (0, 0), (6, 100), (8, 0))
+        b.fcurve("sid4", (0, 0), (6, 100), (8, 0))
 
     # Interlude, 6 bars: the organ alone, the F-flat once more; the stops close one by one.
     b = P.block("f-interlude", 6, seg=2, fpb=FPB9)
     organ(b, INTERLUDE, 24)
-    b.dyn(["padL1", "padL2", "padL3"], (0, 9), (6, 6)).dyn(["keysL1", "keysR1"], (0, 9), (3, 3)).dyn("keysL3", (0, 8), (2, 2))
+    b.dyn(list(MANUAL), (0, 9), (6, 6)).dyn(["keysL1", "keysR1"], (0, 9), (3, 3)).dyn("keysL3", (0, 8), (2, 2))
     b.dyn("bass", (0, 11), (6, 9)).dyn("kick", (0, 12), (6, 8))
-    b.fcurve("sid8", (0, 100), (6, -200))
 
     # Organ trio, 3/4, 19 + 21 bars: Away in a Manger on a quiet 8-foot flute stop, a 4-foot flute line moving
     # against it (SID 1), and a 16-foot pedal that walks (two notes to the bar) instead of holding. The organ
