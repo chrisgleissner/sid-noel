@@ -11,7 +11,7 @@ revision 3 is gone: each region, and some sections, set their own frames per bea
 | Region | Style | Featured SID technique | Tempo / metre | Key |
 | --- | --- | --- | --- | --- |
 | 1 Embers | nocturne on a cantus firmus | morphing glass arpeggios (3-6 frames per step), ring bell | 62.5 BPM (48), 4/4 | Db |
-| 2 Hearth | passacaglia over Good King Wenceslas | resonant gliding bourdon, recorder and viol consort | 68.2 (44) 4/4; 62.5 (48) 3/4 | Ab Mixolydian |
+| 2 Hearth | passacaglia over Good King Wenceslas | resonant gliding bourdon, recorder and viol consort | 68.2 (44) 4/4; 57.7 (52) 3/4 | Ab Mixolydian |
 | 3 Noel | consort of canons, Renaissance polyphony | PWM viols without arpeggios, crossing pulse-width unison | 75 (40), 3/4; Hark in 4/4 | F, D Dorian |
 | 4 Window | clockwork hocket | single-gate sixteenth arpeggios, drum programs on melodic voices | 93.75 (32), 5/4 | Bb, all twelve roots |
 | 5 Bells | phasing bell minimalism | ring bells, arpeggio acceleration to a 1-frame timbre | 83.3 (36), 3/4 against 4 and 5 | G minor to Bb |

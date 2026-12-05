@@ -69,7 +69,8 @@ INSTRUMENTS.update({
     "r09_ped32": inst("triangle", [6, 0, 15, 9]),
     # Diapason 8' (SIDs 3, 5 and 7, a square breathing slowly between 44 and 50 % width); octave 4' (SIDs 1 and
     # 5); a mixture (one-frame arpeggio).
-    "r09_diapason": inst("pulse", [4, 0, 15, 8], pulse=pwm(0.44, 0.5, 300, reset=False)),
+    "r09_diapason": inst("pulse", [4, 0, 15, 8], pw=0.5, filt=fenv("1100Hz", 2, "lowpass")) if FULL_TEXTURES
+    else inst("pulse", [4, 0, 15, 8], pulse=pwm(0.44, 0.5, 300, reset=False)),
     "r09_octave": inst("triangle", [4, 0, 15, 8], filt=fenv("3200Hz", 1, "lowpass")),
     "r09_mixture": inst("pulse", [4, 0, 15, 8], pw=0.25),
     # Reed (SID 6 channel 3): a trumpet stop, sawtooth through a resonant low-pass.
@@ -86,7 +87,7 @@ INSTRUMENTS.update({
 
 # The manual's three diapason voices (SIDs 3, 5 and 7). With the diapason on padL1-3 (and their unison partners)
 # the SIDWave player mistimed and mistuned keysL1 in the verse and refrain render windows (2026-12-05).
-MANUAL = ("lead2", "keysR3", "vib")
+MANUAL = ("padL1", "padL2", "padL3") if FULL_TEXTURES else ("lead2", "keysR3", "vib")
 CHOIR = {"L": ("pluckL1", "bellL", "pluckL2", "r09_congL"), "R": ("pluckR1", "bellR", "pluckR2", "r09_congR")}
 
 
@@ -135,6 +136,8 @@ def build():
     b.dyn("kick", (0, 8), (4, 12), (8, 12)).dyn("bass", (2, 9), (8, 12)).dyn(list(MANUAL), (0, 5), (8, 9))
     b.dyn(["keysL1", "keysR1"], (2, 6), (8, 10)).dyn("keysL3", (4, 4), (8, 8))
     b.fcurve("sid4", (0, -100), (8, 0))
+    if FULL_TEXTURES:
+        b.fcurve("sid8", (0, -200), (8, 0))
 
     for k, (prog, name_) in enumerate(((VERSE, "f-verse1"), (VERSE2, "f-verse2"))):
         # Verse, 13 bars: organ line 1; the left choir answers with line 2; the right choir sings line 3, the
@@ -184,12 +187,16 @@ def build():
         b.dyn("keysL3", (0, 8), (4, 10), (8, 9)).dyn("bass", (0, 12), (8, 13)).dyn("kick", (0, 12), (8, 13))
         b.dyn(["pluckL1", "bellL", "pluckL2", "pluckR1", "bellR", "pluckR2"], (0, 11), (8, 12))
         b.fcurve("sid4", (0, 0), (6, 100), (8, 0))
+        if FULL_TEXTURES:
+            b.fcurve("sid8", (0, 0), (6, 200), (8, 100))
 
     # Interlude, 6 bars: the organ alone, the F-flat once more; the stops close one by one.
     b = P.block("f-interlude", 6, seg=2, fpb=FPB9)
     organ(b, INTERLUDE, 24)
     b.dyn(list(MANUAL), (0, 9), (6, 6)).dyn(["keysL1", "keysR1"], (0, 9), (3, 3)).dyn("keysL3", (0, 8), (2, 2))
     b.dyn("bass", (0, 11), (6, 9)).dyn("kick", (0, 12), (6, 8))
+    if FULL_TEXTURES:
+        b.fcurve("sid8", (0, 100), (6, -200))
 
     # Organ trio, 3/4, 19 + 21 bars: Away in a Manger on a quiet 8-foot flute stop, a 4-foot flute line moving
     # against it (SID 1), and a 16-foot pedal that walks (two notes to the bar) instead of holding. The organ
@@ -205,10 +212,12 @@ def build():
             walk.append([d] if d < 3 else [F(d) - 1, 1])
         ped = counter_line(prog, "Ab1", "Eb3", against=[tune], rhythm=walk, prefer=(0, 7, 3, 4))
         b.line("bass", with_inst(ped, "r09_ped16"))
+        b.line("kick", with_inst(octave(ped, -1), "r09_ped32"))           # the 32-foot rank doubles the walk
         flute4 = counter_line(prog, "Eb4", "Eb5", against=[tune, ped], rhythm=[[F(d) / 2, F(d) / 2] if d >= 3 else [d]
                                                                                  for _, d in items])
         b.line("keysL1", with_inst(flute4, "r09_flute4"))
         b.dyn("lead", (0, 10), (bars, 10)).dyn("keysL1", (0, 8), (bars, 8)).dyn("bass", (0, 11), (bars, 10))
+        b.dyn("kick", (0, 9), (bars, 8))
         b.fcurve("sid1", (0, 0), (bars, 50)).fcurve("sid4", (0, 0), (bars, 30))
 
 

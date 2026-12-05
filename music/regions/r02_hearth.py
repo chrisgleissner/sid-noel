@@ -8,7 +8,7 @@ filtered viol add counterpoint in variations of unequal length (8, 8, 6, 10, 8 b
 modally: G-flat (the flat seventh), D-flat, B-flat minor, E-flat minor; no dominant seventh anywhere.
 
 The moment to look up: in the six-bar variation the bass falls silent and the ground jumps to the top as a
-glassy one-frame arpeggio, a chord heard as one timbre. Then O Tannenbaum in 3/4 (slower, 62.7 BPM) over the ground's rising
+glassy one-frame arpeggio, a chord heard as one timbre. Then O Tannenbaum in 3/4 (slower, 57.7 BPM) over the ground's rising
 tetrachord (E-flat, F, G, A-flat), the consort's two reeds answering each other, a drone of fifths in SIDs 1
 and 5; the second time the viol takes the tune an octave down and the recorder a descant above it. The
 region ends on D-flat, then C7: the dominant of Region 3's F. See NOTES-r02.md."""
@@ -17,7 +17,7 @@ from kit import F, P, INSTRUMENTS, place, augment, octave, with_inst, counter_li
 from instruments import inst, pwm, fenv, vib, strike, breath
 
 FPB2 = 44
-FPB2_TB = 48       # the 3/4 Tannenbaum and coda at 62.7 BPM (no other region pairs 3/4 with 48)
+FPB2_TB = 52       # the 3/4 Tannenbaum and coda at 57.7 BPM, stately (no other region pairs 3/4 with 52)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Material: public-domain melodies in A-flat, quarter note = 1 beat.

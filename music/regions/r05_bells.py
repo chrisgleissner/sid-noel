@@ -197,12 +197,13 @@ def build():
     speeds = [2, 4, 9, 18]
     shim = " ".join(arp_line(p, n=4, lo="F4", hi="F5", speed=s, inst="r05_glow", key="glow")
                     for p, s in zip(prog.split(), speeds))
-    # the shimmer is on keysL1 (SID 1's band-pass, which also colours the glockenspiel's left echo): on padL1
-    # the SIDWave player mistuned and dropped notes of keysL2 in the render windows (2026-12-05)
-    b.line("keysL1", shim)
+    # the shimmer is on padL1 (SID 8's band-pass); with SIDWave 0.11.0 it is on keysL1 (SID 1, which also colours
+    # the glockenspiel's left echo), because on padL1 that player mistuned and dropped notes of keysL2
+    sv, sf = ("padL1", "sid8") if FULL_TEXTURES else ("keysL1", "sid1")
+    b.line(sv, shim)
     b.dyn("lead", (0, 11), (22, 10)).dyn(["padL2", "padL3"], (0, 8), (22, 7)).dyn("brass", (0, 8), (22, 7))
-    b.dyn("bass", (0, 11), (22, 9)).dyn("keysL1", (0, 8), (22, 7))
-    b.fcurve("sid1", (0, 0), (22, -100))
+    b.dyn("bass", (0, 11), (22, 9)).dyn(sv, (0, 8), (22, 7))
+    b.fcurve(sf, (0, 0), (22, -100))
 
     # Exit, 10 bars: B-flat to G7 through the circle; one bell keeps the cell on G and B.
     b = P.block("b-exit", 10, meter=M, seg=2, fpb=FPB5)

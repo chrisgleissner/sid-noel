@@ -251,9 +251,17 @@ def build():
     b.line("lead2", place(T, (4, " ".join(f"{name(midi('D6') + 2 * k)}:3 {name(midi('B5') + 2 * k)}:3" for k in range(6)))),
            inst="r04_long")
     _arp(b, "keysR1", arp_line(prog, n=3, lo="Bb4", hi="Bb5", speed=8, shape="down", inst="r04_arp", key="arpR", avoid=_avoid(prog, [tune])))
-    # One arpeggio only (keysR1), a guide-tone line on keysL1, and no pad: with three arpeggios, or with padL1
-    # playing in this block, the SIDWave player drops, shifts or mistunes notes in the render windows (2026-12-05).
-    b.line("keysL1", counter_line(prog, "F4", "Bb5", against=(tune,), inst="r04_arp"))
+    if FULL_TEXTURES:
+        # three arpeggios: left with a sparkle an octave up, right falling, and the pad arpeggio in the middle
+        _arp(b, "keysL1", arp_line(prog, n=3, lo="F4", hi="F5", extra=(12,), speed=8, inst="r04_arp", key="arpL",
+                                   avoid=_avoid(prog, [tune])))
+        _arp(b, "padL1", arp_line(prog, n=3, lo="D4", hi="D5", speed=16, shape="updown", inst="r04_arpC", key="arpC",
+                                  avoid=_avoid(prog, [tune])))
+        b.dyn("padL1", (0, 7), (8, 10), (18, 9)).fcurve("sid8", (0, 0), (8, 200), (18, 0))
+    else:
+        # One arpeggio only (keysR1), a guide-tone line on keysL1, and no pad: with three arpeggios, or with padL1
+        # playing in this block, the SIDWave 0.11.0 player drops, shifts or mistunes notes in the render windows.
+        b.line("keysL1", counter_line(prog, "F4", "Bb5", against=(tune,), inst="r04_arp"))
     b.line("bass", "r:4 " + bass_blips(LADDER_H + " " + H2 + " " + TID), inst="r04_bass")
     b.line("kick", "r:0.5 G4:0.5 G4:0.5 G4:0.5 F4:0.5 F4:0.5 F4:1 " + " ".join(["G4:0.5 r:2.5 G4:0.5 r:2.5"] * 7)
            + " r:44", inst="r04_wood")

@@ -112,16 +112,18 @@ def build():
     tune = octave(SN, 1)
     box(b, "bellL", "pluckL1", _broken_thirds(tune))
     desc = counter_line(prog, "F5", "Db6", against=[tune, walk], rhythm=WALK_RHYTHM)
-    # the descant is on wind (SID 2), not on lead: with the lead's echoes following it, the SIDWave player
-    # mistuned the left echo in the full-cycle render windows (2026-12-05)
-    b.line("wind", with_inst(desc, "r10_voice"))
+    # the descant on the lead with its echoes and the choir on SID 8 (padL1-2); with SIDWave 0.11.0 the descant
+    # is on wind and the choir on SIDs 5 and 6, because that player mistuned the lead's left echo here
+    sing, ch = ("lead", ("padL1", "padL2")) if FULL_TEXTURES else ("wind", ("keysR1", "brass"))
+    b.line(sing, with_inst(desc, "r10_voice"))
     alto, tenor = inner_voices(prog, 2, "Db4", "Bb4", against=[tune, walk, desc], key="choir")
-    b.line("keysR1", with_inst(tenor, "r10_choir"))       # the choir on SIDs 5 and 6 (filter owners), not padL1-2
-    b.line("brass", with_inst(alto, "r10_choir"))
+    b.line(ch[0], with_inst(tenor, "r10_choir"))
+    b.line(ch[1], with_inst(alto, "r10_choir"))
     b.line("keysL1", with_inst(counter_line(prog, "F3", "Db4", against=[tune, walk, alto, tenor]), "r10_glow"))
-    b.dyn("wind", (0, 9), (12, 11), (24, 10)).dyn("bass", (0, 10), (24, 12)).dyn(["keysR1", "brass"], (0, 7), (12, 9), (24, 8))
+    b.dyn(sing, (0, 9), (12, 11), (24, 10)).dyn("bass", (0, 10), (24, 12)).dyn(list(ch), (0, 7), (12, 9), (24, 8))
     b.dyn("keysL1", (0, 6), (24, 6)).dyn("bellL", (0, 10), (24, 10))
-    b.fcurve("sid5", (0, -50), (12, 100), (24, 0)).fcurve("sid6", (0, -50), (12, 100), (24, 0))
+    for sid in (("sid8",) if FULL_TEXTURES else ("sid5", "sid6")):
+        b.fcurve(sid, (0, -50), (12, 100), (24, 0))
     b.fcurve("sid4", (0, 0), (20, 600), (24, 150))
 
     # The music box alone, 8 bars: the Jingle Bells head, slowing (its last notes stretched), stopping on A-flat

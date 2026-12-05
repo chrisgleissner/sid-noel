@@ -340,6 +340,11 @@ def bass_line(prog, octave_lo=31, inst=None):
 
 VOICE_DELAY = {"lead2": 1}   # the second lead sits a frame behind the beat
 
+# True once the SIDWave player handles padL1-3 (unison sources) and the lead's echo followers in dense blocks
+# (docs/reviews/sidwave-player-bug.md, fixed in SIDWave 0.11.1). Regions 4, 5, 9 and 10 then use their fuller
+# original textures; with False they use the workarounds that verified with SIDWave 0.11.0.
+FULL_TEXTURES = True
+
 
 def lint_instruments(doc):
     """Refuse instruments that would start harshly on an unfiltered voice of a loud SID (see instruments.harsh)."""
