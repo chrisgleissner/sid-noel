@@ -32,7 +32,9 @@ def test_region_one_renders_to_a_sound_stream(cycle, need_sidwave, tmp_path):
     assert sk.check_image(data) == []
     assert sk.check_stats(json.loads(stats.read_text())) == []
     img = sk.parse_image(data)
-    assert img.frames == round(regions[0].beats * sc.FRAMES_PER_BEAT)
+    import render_fidelity as rf
+    _, sections, *_ = rf.expected_notes(rf.load(str(out / "region-01.yaml")))
+    assert img.frames == round(sections[-1][3])          # each section at its own tempo
 
 
 def test_render_splices_windows_with_no_overlap(cycle, need_sidwave, tmp_path):

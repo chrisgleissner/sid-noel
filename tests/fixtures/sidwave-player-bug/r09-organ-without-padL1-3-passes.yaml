@@ -1,0 +1,2350 @@
+sidwave: 1.6
+title: Christmas After Dark
+author: sid-noel
+tempo: 68.351648
+mode: PAL
+meter: 4
+cpu: turbo
+sids:
+  layout: ultisid8+sockets
+  overrides:
+    sid1:
+      model: '8580'
+      pan: Left 3
+      volume: 5
+      filter:
+        owner: v1
+        route:
+        - 1
+        - 2
+        - 3
+    sid2:
+      model: '8580'
+      pan: Left 3
+      volume: 15
+      filter:
+        owner: v6
+        route:
+        - 3
+    sid3:
+      model: '8580'
+      pan: Left 3
+      volume: 15
+    sid4:
+      model: '8580'
+      pan: Center
+      volume: 15
+      filter:
+        owner: v10
+        route:
+        - 1
+    sid5:
+      model: '8580'
+      pan: Right 3
+      volume: 5
+      filter:
+        owner: v13
+        route:
+        - 1
+        - 2
+        - 3
+    sid6:
+      model: '8580'
+      pan: Right 3
+      volume: 15
+      filter:
+        owner: v18
+        route:
+        - 3
+    sid7:
+      model: '8580'
+      pan: Right 3
+      volume: 15
+    sid8:
+      model: '8580'
+      pan: Center
+      volume: 10
+      filter:
+        owner: v22
+        route:
+        - 1
+        - 2
+        - 3
+    sid9:
+      model: '8580'
+      pan: Center
+      volume: 10
+    sid10:
+      model: '8580'
+      pan: Center
+      volume: 15
+instruments:
+  plain:
+    waveform: triangle
+    adsr:
+    - 2
+    - 8
+    - 8
+    - 8
+  r09_ped16:
+    waveform: pulse
+    adsr:
+    - 5
+    - 0
+    - 15
+    - 9
+    pulse_width: 0.5
+    filtertable:
+    - cutoff: 230Hz
+      resonance: 4
+      type: lowpass
+  r09_ped32:
+    waveform: triangle
+    adsr:
+    - 6
+    - 0
+    - 15
+    - 9
+  r09_diapason:
+    waveform: pulse
+    adsr:
+    - 4
+    - 0
+    - 15
+    - 8
+    pulse_width: 0.5
+    filtertable:
+    - cutoff: 1100Hz
+      resonance: 2
+      type: lowpass
+  r09_octave:
+    waveform: triangle
+    adsr:
+    - 4
+    - 0
+    - 15
+    - 8
+    filtertable:
+    - cutoff: 3200Hz
+      resonance: 1
+      type: lowpass
+  r09_mixture:
+    waveform: pulse
+    adsr:
+    - 4
+    - 0
+    - 15
+    - 8
+    pulse_width: 0.25
+  r09_reed:
+    waveform: sawtooth
+    adsr:
+    - 3
+    - 6
+    - 13
+    - 7
+    filtertable:
+    - cutoff: 1500Hz
+      resonance: 9
+      type: lowpass
+  r09_congL:
+    waveform: pulse
+    adsr:
+    - 5
+    - 6
+    - 12
+    - 8
+    pulsetable:
+      loop: 1
+      steps:
+      - set: 0.42
+      - add: 5
+        frames: 120
+      - add: -5
+        frames: 120
+    wavetable:
+    - wave: noise
+      note: '+24'
+      frames: 1
+    - wave: pulse
+      note: '+0'
+  r09_congR:
+    waveform: sawtooth
+    adsr:
+    - 6
+    - 6
+    - 11
+    - 8
+    wavetable:
+    - wave: noise
+      note: '+24'
+      frames: 1
+    - wave: saw
+      note: '+0'
+  r09_flute8:
+    waveform: triangle
+    adsr:
+    - 3
+    - 0
+    - 15
+    - 7
+  r09_flute4:
+    waveform: pulse
+    adsr:
+    - 3
+    - 0
+    - 14
+    - 7
+    pulse_width: 0.3
+    filtertable:
+    - cutoff: 1800Hz
+      resonance: 2
+      type: lowpass
+voices:
+- id: 1
+  name: keysL1
+  instrument: plain
+  level: 9
+  patterns:
+    p5:
+      length: 8.0
+      groove: Eb4@r09_octave
+    p13:
+      length: 8.0
+      groove: F4@r09_octave
+    p21:
+      length: 8.0
+      groove: F4@r09_octave
+    p29:
+      length: 8.0
+      groove: Eb4@r09_octave
+    p37:
+      length: 2.0
+      groove: Eb4@r09_octave ~ Eb4@r09_octave F4@r09_octave
+    p46:
+      length: 2.0
+      groove: G4@r09_octave ~ Ab4@r09_octave F4@r09_octave
+    p55:
+      length: 2.0
+      groove: Eb4@r09_octave Eb4@r09_octave F4@r09_octave G4@r09_octave
+    p67:
+      length: 2.0
+      groove: G4@r09_octave Ab4@r09_octave G4@r09_octave F4@r09_octave
+    p78:
+      length: 2.0
+      groove: Eb4@r09_octave ~ Eb4@r09_octave G4@r09_octave
+    p93:
+      length: 2.0
+      groove: F4@r09_octave Eb4@r09_octave F4@r09_octave Eb4@r09_octave
+    p105:
+      length: 2.0
+      groove: Eb4@r09_octave Eb4@r09_octave
+    p116:
+      length: 1.0
+      groove: Eb4@r09_octave ~ F4@r09_octave Eb4@r09_octave Eb4@r09_octave ~ Eb4@r09_octave
+        Eb4@r09_octave
+    p127:
+      length: 1.0
+      groove: F4@r09_octave F4@r09_octave F4@r09_octave F4@r09_octave F4@r09_octave
+        ~ G4@r09_octave F4@r09_octave
+    p138:
+      length: 1.0
+      groove: F4@r09_octave Eb4@r09_octave F4@r09_octave Eb4@r09_octave Eb4@r09_octave
+        ~ E4@r09_octave ~
+    p152:
+      length: 0.5
+      groove: F4@r09_octave ~ ~ ~ Eb4@r09_octave ~ ~ Eb4@r09_octave ~ ~ ~ ~ ~ ~ ~
+        ~
+    p166:
+      length: 2.0
+      groove: Eb4@r09_octave ~ Eb4@r09_octave F4@r09_octave
+    p176:
+      length: 2.0
+      groove: G4@r09_octave ~ Ab4@r09_octave F4@r09_octave
+    p186:
+      length: 2.0
+      groove: Eb4@r09_octave Eb4@r09_octave F4@r09_octave F4@r09_octave
+    p199:
+      length: 2.0
+      groove: G4@r09_octave Ab4@r09_octave G4@r09_octave F4@r09_octave
+    p211:
+      length: 2.0
+      groove: Eb4@r09_octave ~ Eb4@r09_octave Eb4@r09_octave
+    p227:
+      length: 2.0
+      groove: F4@r09_octave Eb4@r09_octave F4@r09_octave Eb4@r09_octave
+    p240:
+      length: 2.0
+      groove: Eb4@r09_octave Eb4@r09_octave
+    p252:
+      length: 1.0
+      groove: Eb4@r09_octave ~ F4@r09_octave Eb4@r09_octave Eb4@r09_octave ~ Eb4@r09_octave
+        Eb4@r09_octave
+    p263:
+      length: 1.0
+      groove: F4@r09_octave F4@r09_octave F4@r09_octave F4@r09_octave F4@r09_octave
+        ~ G4@r09_octave F4@r09_octave
+    p274:
+      length: 1.0
+      groove: F4@r09_octave Eb4@r09_octave F4@r09_octave Eb4@r09_octave Eb4@r09_octave
+        ~ E4@r09_octave ~
+    p288:
+      length: 0.5
+      groove: F4@r09_octave ~ ~ ~ Eb4@r09_octave ~ ~ Eb4@r09_octave ~ ~ ~ ~ ~ ~ ~
+        ~
+    p302:
+      length: 4.0
+      groove: Eb4@r09_octave E4@r09_octave
+    p310:
+      length: 4.0
+      groove: Ab4@r09_octave Ab4@r09_octave
+    p318:
+      length: 4.0
+      groove: F4@r09_octave Ab4@r09_octave
+    p322:
+      length: 1.5
+      groove: Bb4@r09_flute4 C5@r09_flute4 Bb4@r09_flute4 C5@r09_flute4
+    p325:
+      length: 1.5
+      groove: Db5@r09_flute4 Ab4@r09_flute4 Db5@r09_flute4 Eb5@r09_flute4
+    p328:
+      length: 1.5
+      groove: C5@r09_flute4 Bb4@r09_flute4 C5@r09_flute4 Bb4@r09_flute4
+    p331:
+      length: 1.5
+      groove: F4@r09_flute4 Eb4@r09_flute4 G4@r09_flute4 G4@r09_flute4
+    p334:
+      length: 1.5
+      groove: Bb4@r09_flute4 Bb4@r09_flute4 Ab4@r09_flute4 D5@r09_flute4
+    p337:
+      length: 1.5
+      groove: Db5@r09_flute4 Db5@r09_flute4 C5@r09_flute4 Eb5@r09_flute4
+    p340:
+      length: 1.5
+      groove: Eb4@r09_flute4 Eb5@r09_flute4 C5@r09_flute4 Bb4@r09_flute4
+    p343:
+      length: 1.5
+      groove: F4@r09_flute4 Eb4@r09_flute4 G4@r09_flute4 G4@r09_flute4
+    p346:
+      length: 0.5
+      groove: Bb4@r09_flute4 ~ ~ Bb4@r09_flute4 ~ ~ Ab4@r09_flute4 ~ ~ ~ Db5@r09_flute4
+        ~
+    p349:
+      length: 1.5
+      groove: C5@r09_flute4 Bb4@r09_flute4
+    p352:
+      length: 1.5
+      groove: Ab4@r09_flute4 Db5@r09_flute4 Eb5@r09_flute4 Eb4@r09_flute4
+    p355:
+      length: 1.5
+      groove: F4@r09_flute4 Eb4@r09_flute4 Ab4@r09_flute4 F4@r09_flute4
+    p358:
+      length: 1.5
+      groove: Ab4@r09_flute4 Ab4@r09_flute4 F4@r09_flute4 Eb4@r09_flute4
+    p361:
+      length: 1.5
+      groove: Ab4@r09_flute4 Eb4@r09_flute4 Ab4@r09_flute4 Db5@r09_flute4
+    p364:
+      length: 1.5
+      groove: F4@r09_flute4 Db5@r09_flute4 Eb5@r09_flute4 F4@r09_flute4
+    p367:
+      length: 1.5
+      groove: Eb4@r09_flute4 F4@r09_flute4 Ab4@r09_flute4 Bb4@r09_flute4
+    p370:
+      length: 1.5
+      groove: F4@r09_flute4 F4@r09_flute4 Ab4@r09_flute4 Bb4@r09_flute4
+    p373:
+      length: 1.5
+      groove: Ab4@r09_flute4 Eb4@r09_flute4 Ab4@r09_flute4 Db5@r09_flute4
+    p376:
+      length: 1.5
+      groove: Eb5@r09_flute4 Eb4@r09_flute4 F4@r09_flute4 Eb4@r09_flute4
+    p379:
+      length: 1.5
+      groove: F4@r09_flute4 F4@r09_flute4 Gb4@r09_flute4 Gb4@r09_flute4
+    p382:
+      length: 1.5
+      groove: C5@r09_flute4 Gb4@r09_flute4
+- id: 2
+  name: keysL2
+  echo:
+    voice: 12
+    delay: 22
+    volume: 0.4
+    detune: -4
+- id: 3
+  name: keysL3
+  instrument: plain
+  level: 9
+  patterns:
+    p7:
+      length: 8.0
+      groove:
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+    p15:
+      length: 8.0
+      groove:
+      - chord: C
+        arp: 29,39,36
+        speed: 1
+        inst: r09_mixture
+    p23:
+      length: 8.0
+      groove:
+      - chord: C
+        arp: 29,37,36
+        speed: 1
+        inst: r09_mixture
+    p31:
+      length: 8.0
+      groove:
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+    p39:
+      length: 2.0
+      groove:
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,37,36
+        speed: 1
+        inst: r09_mixture
+    p48:
+      length: 2.0
+      groove:
+      - chord: C
+        arp: 31,39,38
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - chord: C
+        arp: 32,39,39
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,37,36
+        speed: 1
+        inst: r09_mixture
+    p57:
+      length: 2.0
+      groove:
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,37,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,36,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 31,36,38
+        speed: 1
+        inst: r09_mixture
+    p69:
+      length: 2.0
+      groove:
+      - chord: C
+        arp: 31,39,38
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 32,39,39
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 31,39,38
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,34,36
+        speed: 1
+        inst: r09_mixture
+    p80:
+      length: 2.0
+      groove:
+      - chord: C
+        arp: 27,34,34
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 31,37,38
+        speed: 1
+        inst: r09_mixture
+    p95:
+      length: 2.0
+      groove:
+      - chord: C
+        arp: 29,37,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,39,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,34,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+    p107:
+      length: 2.0
+      groove:
+      - chord: C
+        arp: 27,34,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,37,34
+        speed: 1
+        inst: r09_mixture
+    p118:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - chord: C
+        arp: 29,37,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - chord: C
+        arp: 27,34,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+    p129:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 29,36,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,37,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,36,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,37,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,36,36
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - chord: C
+        arp: 31,39,38
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,36,36
+        speed: 1
+        inst: r09_mixture
+    p140:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 29,37,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,37,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,34,34
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - chord: C
+        arp: 28,35,35
+        speed: 1
+        inst: r09_mixture
+      - '~'
+    p154:
+      length: 0.5
+      groove:
+      - chord: C
+        arp: 29,34,36
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 27,37,34
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - '~'
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+    p168:
+      length: 2.0
+      groove:
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,37,36
+        speed: 1
+        inst: r09_mixture
+    p178:
+      length: 2.0
+      groove:
+      - chord: C
+        arp: 31,39,38
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - chord: C
+        arp: 32,39,39
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,36,36
+        speed: 1
+        inst: r09_mixture
+    p188:
+      length: 2.0
+      groove:
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,37,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,36,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,37,36
+        speed: 1
+        inst: r09_mixture
+    p201:
+      length: 2.0
+      groove:
+      - chord: C
+        arp: 31,39,38
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 32,39,39
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 31,39,38
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,34,36
+        speed: 1
+        inst: r09_mixture
+    p213:
+      length: 2.0
+      groove:
+      - chord: C
+        arp: 27,34,34
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - chord: C
+        arp: 27,34,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,34,34
+        speed: 1
+        inst: r09_mixture
+    p229:
+      length: 2.0
+      groove:
+      - chord: C
+        arp: 29,34,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,39,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,34,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+    p242:
+      length: 2.0
+      groove:
+      - chord: C
+        arp: 27,34,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,37,34
+        speed: 1
+        inst: r09_mixture
+    p254:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - chord: C
+        arp: 29,37,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - chord: C
+        arp: 27,34,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+    p265:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 29,36,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,37,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,36,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,37,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,36,36
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - chord: C
+        arp: 31,39,38
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,36,36
+        speed: 1
+        inst: r09_mixture
+    p276:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 29,37,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 29,37,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 27,34,34
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - chord: C
+        arp: 28,35,35
+        speed: 1
+        inst: r09_mixture
+      - '~'
+    p290:
+      length: 0.5
+      groove:
+      - chord: C
+        arp: 29,34,36
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 27,37,34
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - '~'
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+    p304:
+      length: 4.0
+      groove:
+      - chord: C
+        arp: 27,36,34
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 28,35,35
+        speed: 1
+        inst: r09_mixture
+    p312:
+      length: 4.0
+      groove:
+      - chord: C
+        arp: 32,37,39
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 32,39,39
+        speed: 1
+        inst: r09_mixture
+    p320:
+      length: 4.0
+      groove:
+      - chord: C
+        arp: 29,39,36
+        speed: 1
+        inst: r09_mixture
+      - chord: C
+        arp: 32,37,39
+        speed: 1
+        inst: r09_mixture
+- id: 4
+  name: pluckL1
+  instrument: plain
+  level: 10
+  patterns:
+    p59:
+      length: 1.0
+      groove: '- - - - Ab4@r09_congL ~ G4@r09_congL F4@r09_congL'
+    p70:
+      length: 0.5
+      groove: G4@r09_congL ~ Ab4@r09_congL ~ Bb4@r09_congL ~ C5@r09_congL ~ G4@r09_congL
+        ~ ~ ~ F4@r09_congL ~ ~ Eb4@r09_congL
+    p81:
+      length: 4.0
+      groove: Eb4@r09_congL -
+    p119:
+      length: 1.0
+      groove: Ab4@r09_congL G4@r09_congL Ab4@r09_congL Bb4@r09_congL Ab4@r09_congL
+        ~ Eb4@r09_congL C5@r09_congL
+    p141:
+      length: 1.0
+      groove: F4@r09_congL Eb4@r09_congL Db4@r09_congL Eb4@r09_congL Bb3@r09_congL
+        ~ B3@r09_congL ~
+    p155:
+      length: 0.5
+      groove: Bb3@r09_congL ~ ~ ~ Bb3@r09_congL ~ ~ C4@r09_congL ~ ~ ~ ~ ~ ~ ~ ~
+    p190:
+      length: 1.0
+      groove: '- - - - Ab4@r09_congL ~ G4@r09_congL F4@r09_congL'
+    p202:
+      length: 0.5
+      groove: G4@r09_congL ~ Ab4@r09_congL ~ Bb4@r09_congL ~ C5@r09_congL ~ G4@r09_congL
+        ~ ~ ~ F4@r09_congL ~ ~ Eb4@r09_congL
+    p214:
+      length: 4.0
+      groove: Eb4@r09_congL -
+    p255:
+      length: 1.0
+      groove: Ab4@r09_congL G4@r09_congL Ab4@r09_congL Bb4@r09_congL Ab4@r09_congL
+        ~ Eb4@r09_congL C5@r09_congL
+    p277:
+      length: 1.0
+      groove: F4@r09_congL Eb4@r09_congL Db4@r09_congL Eb4@r09_congL Bb3@r09_congL
+        ~ B3@r09_congL ~
+    p291:
+      length: 0.5
+      groove: Bb3@r09_congL ~ ~ ~ Bb3@r09_congL ~ ~ C4@r09_congL ~ ~ ~ ~ ~ ~ ~ ~
+- id: 5
+  name: bellL
+  instrument: plain
+  level: 9
+  patterns:
+    p60:
+      length: 2.0
+      groove: '- - Ab3@r09_congL G3@r09_congL'
+    p71:
+      length: 2.0
+      groove: Eb3@r09_congL Eb3@r09_congL G3@r09_congL F3@r09_congL
+    p82:
+      length: 4.0
+      groove: G3@r09_congL -
+    p120:
+      length: 1.0
+      groove: C4@r09_congL ~ Ab3@r09_congL C4@r09_congL C4@r09_congL ~ Bb3@r09_congL
+        C4@r09_congL
+    p142:
+      length: 1.0
+      groove: Db5@r09_congL C5@r09_congL Bb4@r09_congL Ab4@r09_congL G4@r09_congL
+        ~ Ab4@r09_congL Db5@r09_congL
+    p156:
+      length: 0.5
+      groove: C5@r09_congL ~ ~ ~ Bb4@r09_congL ~ ~ Ab4@r09_congL Ab4@r09_congL ~ ~
+        ~ ~ ~ ~ ~
+    p191:
+      length: 2.0
+      groove: '- - Ab3@r09_congL F3@r09_congL'
+    p203:
+      length: 2.0
+      groove: Eb3@r09_congL Eb3@r09_congL G3@r09_congL F3@r09_congL
+    p215:
+      length: 4.0
+      groove: G3@r09_congL -
+    p256:
+      length: 1.0
+      groove: C4@r09_congL ~ Ab3@r09_congL C4@r09_congL C4@r09_congL ~ Bb3@r09_congL
+        C4@r09_congL
+    p278:
+      length: 1.0
+      groove: Db5@r09_congL C5@r09_congL Bb4@r09_congL Ab4@r09_congL G4@r09_congL
+        ~ Ab4@r09_congL Db5@r09_congL
+    p292:
+      length: 0.5
+      groove: C5@r09_congL ~ ~ ~ Bb4@r09_congL ~ ~ Ab4@r09_congL Ab4@r09_congL ~ ~
+        ~ ~ ~ ~ ~
+- id: 6
+  name: wind
+  instrument: plain
+  level: 12
+  patterns:
+    p87:
+      length: 2.0
+      groove: '- - - Eb4@r09_congL'
+    p99:
+      length: 1.0
+      groove: Db4@r09_congL C4@r09_congL Db4@r09_congL ~ C4@r09_congL ~ - -
+    p220:
+      length: 2.0
+      groove: '- - - Eb4@r09_congL'
+    p233:
+      length: 1.0
+      groove: Db4@r09_congL C4@r09_congL Db4@r09_congL ~ C4@r09_congL ~ - -
+- id: 7
+  name: pluckL2
+  instrument: plain
+  level: 10
+  patterns:
+    p61:
+      length: 2.0
+      groove: '- - C5@r09_congL Bb4@r09_congL'
+    p72:
+      length: 2.0
+      groove: Bb4@r09_congL C5@r09_congL Bb4@r09_congL Ab4@r09_congL
+    p83:
+      length: 4.0
+      groove: Bb4@r09_congL -
+    p121:
+      length: 1.0
+      groove: Eb4@r09_congL ~ F4@r09_congL Eb4@r09_congL Eb4@r09_congL ~ G4@r09_congL
+        Eb4@r09_congL
+    p143:
+      length: 1.0
+      groove: Ab4@r09_congL C5@r09_congL Ab4@r09_congL Ab4@r09_congL G4@r09_congL
+        ~ Ab4@r09_congL ~
+    p157:
+      length: 0.5
+      groove: Ab4@r09_congL ~ ~ ~ Eb4@r09_congL ~ ~ Eb4@r09_congL ~ ~ ~ ~ ~ ~ ~ ~
+    p192:
+      length: 2.0
+      groove: '- - C5@r09_congL Db5@r09_congL'
+    p204:
+      length: 2.0
+      groove: Bb4@r09_congL Ab4@r09_congL Bb4@r09_congL Ab4@r09_congL
+    p216:
+      length: 4.0
+      groove: Bb4@r09_congL -
+    p257:
+      length: 1.0
+      groove: Eb4@r09_congL ~ F4@r09_congL Eb4@r09_congL Eb4@r09_congL ~ G4@r09_congL
+        Eb4@r09_congL
+    p279:
+      length: 1.0
+      groove: Ab4@r09_congL C5@r09_congL Ab4@r09_congL Ab4@r09_congL G4@r09_congL
+        ~ Ab4@r09_congL ~
+    p293:
+      length: 0.5
+      groove: Ab4@r09_congL ~ ~ ~ Eb4@r09_congL ~ ~ Eb4@r09_congL ~ ~ ~ ~ ~ ~ ~ ~
+- id: 8
+  name: percL
+  instrument: plain
+  level: 7
+  role: drums
+  patterns:
+    rest:
+      groove: '-'
+- id: 9
+  name: lead2
+  instrument: plain
+  level: 10
+  patterns:
+    rest:
+      groove: '-'
+- id: 10
+  name: bass
+  instrument: plain
+  level: 14
+  patterns:
+    p9:
+      length: 8.0
+      groove: Ab1@r09_ped16
+    p17:
+      length: 8.0
+      groove: '~'
+    p25:
+      length: 8.0
+      groove: '~'
+    p32:
+      length: 2.0
+      groove: Ab1@r09_ped16 ~ Ab1@r09_ped16 Ab1@r09_ped16
+    p41:
+      length: 2.0
+      groove: Eb2@r09_ped16 ~ C2@r09_ped16 Db2@r09_ped16
+    p50:
+      length: 2.0
+      groove: Eb2@r09_ped16 Eb2@r09_ped16 F2@r09_ped16 E2@r09_ped16
+    p62:
+      length: 2.0
+      groove: G2@r09_ped16 Ab1@r09_ped16 Bb1@r09_ped16 Bb1@r09_ped16
+    p73:
+      length: 2.0
+      groove: Eb2@r09_ped16 ~ Eb2@r09_ped16 Eb2@r09_ped16
+    p88:
+      length: 2.0
+      groove: Db2@r09_ped16 C2@r09_ped16 Bb1@r09_ped16 F2@r09_ped16
+    p100:
+      length: 2.0
+      groove: Eb2@r09_ped16 Eb2@r09_ped16
+    p111:
+      length: 1.0
+      groove: Ab1@r09_ped16 ~ Ab1@r09_ped16 Ab1@r09_ped16 Ab1@r09_ped16 ~ G2@r09_ped16
+        C2@r09_ped16
+    p122:
+      length: 1.0
+      groove: F2@r09_ped16 Bb1@r09_ped16 F2@r09_ped16 Db2@r09_ped16 C2@r09_ped16 ~
+        G2@r09_ped16 Ab1@r09_ped16
+    p133:
+      length: 1.0
+      groove: Db2@r09_ped16 C2@r09_ped16 Bb1@r09_ped16 Ab1@r09_ped16 Eb2@r09_ped16
+        ~ E2@r09_ped16 ~
+    p147:
+      length: 0.5
+      groove: Gb2@r09_ped16 ~ ~ ~ Gb2@r09_ped16 ~ ~ Ab1@r09_ped16 ~ ~ ~ ~ ~ ~ ~ ~
+    p161:
+      length: 2.0
+      groove: Ab1@r09_ped16 ~ F2@r09_ped16 Ab1@r09_ped16
+    p171:
+      length: 2.0
+      groove: G2@r09_ped16 ~ C2@r09_ped16 Db2@r09_ped16
+    p181:
+      length: 2.0
+      groove: Eb2@r09_ped16 Eb2@r09_ped16 F2@r09_ped16 F2@r09_ped16
+    p194:
+      length: 2.0
+      groove: G2@r09_ped16 Ab1@r09_ped16 Bb1@r09_ped16 Bb1@r09_ped16
+    p206:
+      length: 2.0
+      groove: Eb2@r09_ped16 ~ Eb2@r09_ped16 Eb2@r09_ped16
+    p222:
+      length: 2.0
+      groove: Db2@r09_ped16 C2@r09_ped16 Bb1@r09_ped16 F2@r09_ped16
+    p235:
+      length: 2.0
+      groove: Eb2@r09_ped16 Eb2@r09_ped16
+    p247:
+      length: 1.0
+      groove: Ab1@r09_ped16 ~ Ab1@r09_ped16 Ab1@r09_ped16 Ab1@r09_ped16 ~ G2@r09_ped16
+        C2@r09_ped16
+    p258:
+      length: 1.0
+      groove: F2@r09_ped16 Bb1@r09_ped16 F2@r09_ped16 Db2@r09_ped16 C2@r09_ped16 ~
+        G2@r09_ped16 Ab1@r09_ped16
+    p269:
+      length: 1.0
+      groove: Db2@r09_ped16 C2@r09_ped16 Bb1@r09_ped16 Ab1@r09_ped16 Eb2@r09_ped16
+        ~ E2@r09_ped16 ~
+    p283:
+      length: 0.5
+      groove: Gb2@r09_ped16 ~ ~ ~ Gb2@r09_ped16 ~ ~ Ab1@r09_ped16 ~ ~ ~ ~ ~ ~ ~ ~
+    p297:
+      length: 4.0
+      groove: Ab1@r09_ped16 E2@r09_ped16
+    p305:
+      length: 4.0
+      groove: Gb2@r09_ped16 Ab1@r09_ped16
+    p313:
+      length: 4.0
+      groove: Db2@r09_ped16 Eb2@r09_ped16
+    p321:
+      length: 1.0
+      groove: Eb2@r09_ped16 ~ C2@r09_ped16 Eb2@r09_ped16 ~ C2@r09_ped16
+    p324:
+      length: 1.0
+      groove: Db2@r09_ped16 ~ Bb1@r09_ped16 Eb2@r09_ped16 ~ G2@r09_ped16
+    p327:
+      length: 1.0
+      groove: Ab2@r09_ped16 ~ Eb2@r09_ped16 C2@r09_ped16 ~ Eb2@r09_ped16
+    p330:
+      length: 1.0
+      groove: Db2@r09_ped16 ~ F2@r09_ped16 Eb2@r09_ped16 ~ G2@r09_ped16
+    p333:
+      length: 1.0
+      groove: Ab2@r09_ped16 ~ C3@r09_ped16 Bb2@r09_ped16 ~ D3@r09_ped16
+    p336:
+      length: 1.0
+      groove: Eb3@r09_ped16 ~ Bb2@r09_ped16 Ab2@r09_ped16 ~ C3@r09_ped16
+    p339:
+      length: 1.0
+      groove: Ab2@r09_ped16 ~ F2@r09_ped16 Eb2@r09_ped16 ~ C2@r09_ped16
+    p342:
+      length: 1.0
+      groove: Db2@r09_ped16 ~ F2@r09_ped16 Eb2@r09_ped16 ~ G2@r09_ped16
+    p345:
+      length: 1.0
+      groove: Ab2@r09_ped16 ~ C3@r09_ped16 Db3@r09_ped16 ~ Eb3@r09_ped16
+    p348:
+      length: 1.0
+      groove: C3@r09_ped16 ~ Eb3@r09_ped16
+    p351:
+      length: 1.0
+      groove: Db2@r09_ped16 ~ Bb1@r09_ped16 Ab1@r09_ped16 ~ C2@r09_ped16
+    p354:
+      length: 0.5
+      groove: Db2@r09_ped16 ~ ~ ~ F2@r09_ped16 ~ Db2@r09_ped16 ~ ~ Eb2@r09_ped16 ~
+        ~
+    p357:
+      length: 1.0
+      groove: Gb2@r09_ped16 ~ Bb2@r09_ped16 Ab2@r09_ped16 ~ F2@r09_ped16
+    p360:
+      length: 0.5
+      groove: Ab2@r09_ped16 ~ ~ ~ F2@r09_ped16 ~ Db2@r09_ped16 ~ ~ Eb2@r09_ped16 ~
+        ~
+    p363:
+      length: 1.0
+      groove: G2@r09_ped16 ~ Eb2@r09_ped16 Db2@r09_ped16 ~ F2@r09_ped16
+    p366:
+      length: 1.0
+      groove: Ab2@r09_ped16 ~ F2@r09_ped16 Gb2@r09_ped16 ~ Bb2@r09_ped16
+    p369:
+      length: 1.0
+      groove: Eb3@r09_ped16 ~ Eb2@r09_ped16 Db2@r09_ped16 ~ Bb1@r09_ped16
+    p372:
+      length: 0.5
+      groove: Ab1@r09_ped16 ~ ~ ~ C2@r09_ped16 ~ Db2@r09_ped16 ~ ~ Eb2@r09_ped16 ~
+        ~
+    p375:
+      length: 1.0
+      groove: F2@r09_ped16 ~ Ab2@r09_ped16 F2@r09_ped16 ~ Ab2@r09_ped16
+    p378:
+      length: 1.0
+      groove: Bb2@r09_ped16 ~ D3@r09_ped16 Eb3@r09_ped16 ~ Ab2@r09_ped16
+    p381:
+      length: 1.0
+      groove: C3@r09_ped16 ~ Eb3@r09_ped16
+- id: 11
+  name: kick
+  instrument: plain
+  level: 10
+  role: drums
+  patterns:
+    p1:
+      length: 8.0
+      groove: Ab0@r09_ped32
+    p8:
+      length: 8.0
+      groove: '~'
+    p16:
+      length: 8.0
+      groove: '~'
+    p24:
+      length: 8.0
+      groove: '~'
+    p33:
+      length: 2.0
+      groove: Ab0@r09_ped32 ~ Ab0@r09_ped32 Ab0@r09_ped32
+    p42:
+      length: 2.0
+      groove: Eb1@r09_ped32 ~ C1@r09_ped32 Db1@r09_ped32
+    p51:
+      length: 2.0
+      groove: Eb1@r09_ped32 Eb1@r09_ped32 F1@r09_ped32 E1@r09_ped32
+    p63:
+      length: 2.0
+      groove: G1@r09_ped32 Ab0@r09_ped32 Bb0@r09_ped32 Bb0@r09_ped32
+    p74:
+      length: 2.0
+      groove: Eb1@r09_ped32 ~ Eb1@r09_ped32 Eb1@r09_ped32
+    p89:
+      length: 2.0
+      groove: Db1@r09_ped32 C1@r09_ped32 Bb0@r09_ped32 F1@r09_ped32
+    p101:
+      length: 2.0
+      groove: Eb1@r09_ped32 Eb1@r09_ped32
+    p112:
+      length: 1.0
+      groove: Ab0@r09_ped32 ~ Ab0@r09_ped32 Ab0@r09_ped32 Ab0@r09_ped32 ~ G1@r09_ped32
+        C1@r09_ped32
+    p123:
+      length: 1.0
+      groove: F1@r09_ped32 Bb0@r09_ped32 F1@r09_ped32 Db1@r09_ped32 C1@r09_ped32 ~
+        G1@r09_ped32 Ab0@r09_ped32
+    p134:
+      length: 1.0
+      groove: Db1@r09_ped32 C1@r09_ped32 Bb0@r09_ped32 Ab0@r09_ped32 Eb1@r09_ped32
+        ~ E1@r09_ped32 ~
+    p148:
+      length: 0.5
+      groove: Gb1@r09_ped32 ~ ~ ~ Gb1@r09_ped32 ~ ~ Ab0@r09_ped32 ~ ~ ~ ~ ~ ~ ~ ~
+    p162:
+      length: 2.0
+      groove: Ab0@r09_ped32 ~ F1@r09_ped32 Ab0@r09_ped32
+    p172:
+      length: 2.0
+      groove: G1@r09_ped32 ~ C1@r09_ped32 Db1@r09_ped32
+    p182:
+      length: 2.0
+      groove: Eb1@r09_ped32 Eb1@r09_ped32 F1@r09_ped32 F1@r09_ped32
+    p195:
+      length: 2.0
+      groove: G1@r09_ped32 Ab0@r09_ped32 Bb0@r09_ped32 Bb0@r09_ped32
+    p207:
+      length: 2.0
+      groove: Eb1@r09_ped32 ~ Eb1@r09_ped32 Eb1@r09_ped32
+    p223:
+      length: 2.0
+      groove: Db1@r09_ped32 C1@r09_ped32 Bb0@r09_ped32 F1@r09_ped32
+    p236:
+      length: 2.0
+      groove: Eb1@r09_ped32 Eb1@r09_ped32
+    p248:
+      length: 1.0
+      groove: Ab0@r09_ped32 ~ Ab0@r09_ped32 Ab0@r09_ped32 Ab0@r09_ped32 ~ G1@r09_ped32
+        C1@r09_ped32
+    p259:
+      length: 1.0
+      groove: F1@r09_ped32 Bb0@r09_ped32 F1@r09_ped32 Db1@r09_ped32 C1@r09_ped32 ~
+        G1@r09_ped32 Ab0@r09_ped32
+    p270:
+      length: 1.0
+      groove: Db1@r09_ped32 C1@r09_ped32 Bb0@r09_ped32 Ab0@r09_ped32 Eb1@r09_ped32
+        ~ E1@r09_ped32 ~
+    p284:
+      length: 0.5
+      groove: Gb1@r09_ped32 ~ ~ ~ Gb1@r09_ped32 ~ ~ Ab0@r09_ped32 ~ ~ ~ ~ ~ ~ ~ ~
+    p298:
+      length: 4.0
+      groove: Ab0@r09_ped32 E1@r09_ped32
+    p306:
+      length: 4.0
+      groove: Gb1@r09_ped32 Ab0@r09_ped32
+    p314:
+      length: 4.0
+      groove: Db1@r09_ped32 Eb1@r09_ped32
+- id: 12
+  name: lead
+  instrument: plain
+  level: 15
+  patterns:
+    p40:
+      length: 1.0
+      groove: '- - - Ab4@r09_diapason Ab4@r09_diapason ~ Eb4@r09_diapason Ab4@r09_diapason'
+    p49:
+      length: 1.0
+      groove: Bb4@r09_diapason ~ Eb4@r09_diapason ~ C5@r09_diapason Bb4@r09_diapason
+        C5@r09_diapason Db5@r09_diapason
+    p58:
+      length: 1.0
+      groove: C5@r09_diapason ~ Bb4@r09_diapason Ab4@r09_diapason - - - -
+    p169:
+      length: 1.0
+      groove: '- - - Ab4@r09_diapason Ab4@r09_diapason ~ Eb4@r09_diapason Ab4@r09_diapason'
+    p179:
+      length: 1.0
+      groove: Bb4@r09_diapason ~ Eb4@r09_diapason ~ C5@r09_diapason Bb4@r09_diapason
+        C5@r09_diapason Db5@r09_diapason
+    p189:
+      length: 1.0
+      groove: C5@r09_diapason ~ Bb4@r09_diapason Ab4@r09_diapason - - - -
+    p323:
+      length: 0.5
+      groove: '- - - - Eb4@r09_flute8 ~ Ab4@r09_flute8 ~ Ab4@r09_flute8 ~ Bb4@r09_flute8
+        C5@r09_flute8'
+    p326:
+      length: 0.5
+      groove: Ab4@r09_flute8 ~ Ab4@r09_flute8 ~ C5@r09_flute8 Db5@r09_flute8 Eb5@r09_flute8
+        ~ Eb5@r09_flute8 ~ F5@r09_flute8 ~
+    p329:
+      length: 0.5
+      groove: Db5@r09_flute8 ~ ~ ~ Bb4@r09_flute8 C5@r09_flute8 Db5@r09_flute8 ~ Db5@r09_flute8
+        ~ Eb5@r09_flute8 ~
+    p332:
+      length: 0.5
+      groove: C5@r09_flute8 ~ C5@r09_flute8 ~ Ab4@r09_flute8 C5@r09_flute8 Bb4@r09_flute8
+        ~ F4@r09_flute8 ~ Ab4@r09_flute8 ~
+    p335:
+      length: 0.5
+      groove: G4@r09_flute8 ~ ~ ~ Eb4@r09_flute8 ~ Ab4@r09_flute8 ~ Ab4@r09_flute8
+        ~ Bb4@r09_flute8 C5@r09_flute8
+    p338:
+      length: 0.5
+      groove: Ab4@r09_flute8 ~ Ab4@r09_flute8 ~ C5@r09_flute8 Db5@r09_flute8 Eb5@r09_flute8
+        ~ Eb5@r09_flute8 ~ F5@r09_flute8 ~
+    p341:
+      length: 0.5
+      groove: Db5@r09_flute8 ~ ~ ~ Bb4@r09_flute8 C5@r09_flute8 Db5@r09_flute8 ~ Db5@r09_flute8
+        ~ Eb5@r09_flute8 ~
+    p344:
+      length: 0.5
+      groove: C5@r09_flute8 ~ C5@r09_flute8 ~ Ab4@r09_flute8 C5@r09_flute8 Bb4@r09_flute8
+        ~ F4@r09_flute8 ~ G4@r09_flute8 ~
+    p347:
+      length: 3.0
+      groove: Ab4@r09_flute8
+    p350:
+      length: 0.5
+      groove: '- - - - Eb4@r09_flute8 ~ Ab4@r09_flute8 ~ Ab4@r09_flute8 ~ Bb4@r09_flute8
+        C5@r09_flute8'
+    p353:
+      length: 0.5
+      groove: Ab4@r09_flute8 ~ Ab4@r09_flute8 ~ C5@r09_flute8 Db5@r09_flute8 Eb5@r09_flute8
+        ~ Eb5@r09_flute8 ~ F5@r09_flute8 ~
+    p356:
+      length: 0.5
+      groove: Db5@r09_flute8 ~ ~ ~ Bb4@r09_flute8 C5@r09_flute8 Db5@r09_flute8 ~ Db5@r09_flute8
+        ~ Eb5@r09_flute8 ~
+    p359:
+      length: 0.5
+      groove: C5@r09_flute8 ~ C5@r09_flute8 ~ Ab4@r09_flute8 C5@r09_flute8 Bb4@r09_flute8
+        ~ F4@r09_flute8 ~ Ab4@r09_flute8 ~
+    p362:
+      length: 0.5
+      groove: G4@r09_flute8 ~ ~ ~ Eb4@r09_flute8 ~ Ab4@r09_flute8 ~ Ab4@r09_flute8
+        ~ Bb4@r09_flute8 C5@r09_flute8
+    p365:
+      length: 0.5
+      groove: Ab4@r09_flute8 ~ Ab4@r09_flute8 ~ C5@r09_flute8 Db5@r09_flute8 Eb5@r09_flute8
+        ~ Eb5@r09_flute8 ~ F5@r09_flute8 ~
+    p368:
+      length: 0.5
+      groove: Db5@r09_flute8 ~ ~ ~ Bb4@r09_flute8 C5@r09_flute8 Db5@r09_flute8 ~ Db5@r09_flute8
+        ~ Eb5@r09_flute8 ~
+    p371:
+      length: 0.5
+      groove: C5@r09_flute8 ~ C5@r09_flute8 ~ Ab4@r09_flute8 C5@r09_flute8 Bb4@r09_flute8
+        ~ F4@r09_flute8 ~ G4@r09_flute8 ~
+    p374:
+      length: 3.0
+      groove: Ab4@r09_flute8 F5@r09_flute8
+    p377:
+      length: 3.0
+      groove: D5@r09_flute8 Eb5@r09_flute8
+    p380:
+      length: 3.0
+      groove: '~'
+- id: 13
+  name: keysR1
+  instrument: plain
+  level: 9
+  patterns:
+    p6:
+      length: 8.0
+      groove: C5@r09_octave
+    p14:
+      length: 8.0
+      groove: Eb5@r09_octave
+    p22:
+      length: 8.0
+      groove: Db5@r09_octave
+    p30:
+      length: 8.0
+      groove: C5@r09_octave
+    p38:
+      length: 2.0
+      groove: C5@r09_octave ~ C5@r09_octave Db5@r09_octave
+    p47:
+      length: 2.0
+      groove: Eb5@r09_octave ~ Eb5@r09_octave Db5@r09_octave
+    p56:
+      length: 2.0
+      groove: C5@r09_octave Db5@r09_octave C5@r09_octave C5@r09_octave
+    p68:
+      length: 2.0
+      groove: Eb5@r09_octave Eb5@r09_octave Eb5@r09_octave Bb4@r09_octave
+    p79:
+      length: 2.0
+      groove: Bb4@r09_octave ~ C5@r09_octave Db5@r09_octave
+    p94:
+      length: 2.0
+      groove: Db5@r09_octave Eb5@r09_octave Bb4@r09_octave C5@r09_octave
+    p106:
+      length: 2.0
+      groove: Bb4@r09_octave Db5@r09_octave
+    p117:
+      length: 1.0
+      groove: C5@r09_octave ~ Db5@r09_octave C5@r09_octave C5@r09_octave ~ Bb4@r09_octave
+        C5@r09_octave
+    p128:
+      length: 1.0
+      groove: C5@r09_octave Db5@r09_octave C5@r09_octave Db5@r09_octave C5@r09_octave
+        ~ Eb5@r09_octave C5@r09_octave
+    p139:
+      length: 1.0
+      groove: Db5@r09_octave C5@r09_octave Db5@r09_octave C5@r09_octave Bb4@r09_octave
+        ~ B4@r09_octave ~
+    p153:
+      length: 0.5
+      groove: Bb4@r09_octave ~ ~ ~ Db5@r09_octave ~ ~ C5@r09_octave ~ ~ ~ ~ ~ ~ ~
+        ~
+    p167:
+      length: 2.0
+      groove: C5@r09_octave ~ C5@r09_octave Db5@r09_octave
+    p177:
+      length: 2.0
+      groove: Eb5@r09_octave ~ Eb5@r09_octave C5@r09_octave
+    p187:
+      length: 2.0
+      groove: C5@r09_octave Db5@r09_octave C5@r09_octave Db5@r09_octave
+    p200:
+      length: 2.0
+      groove: Eb5@r09_octave Eb5@r09_octave Eb5@r09_octave Bb4@r09_octave
+    p212:
+      length: 2.0
+      groove: Bb4@r09_octave ~ Bb4@r09_octave Bb4@r09_octave
+    p228:
+      length: 2.0
+      groove: Bb4@r09_octave Eb5@r09_octave Bb4@r09_octave C5@r09_octave
+    p241:
+      length: 2.0
+      groove: Bb4@r09_octave Db5@r09_octave
+    p253:
+      length: 1.0
+      groove: C5@r09_octave ~ Db5@r09_octave C5@r09_octave C5@r09_octave ~ Bb4@r09_octave
+        C5@r09_octave
+    p264:
+      length: 1.0
+      groove: C5@r09_octave Db5@r09_octave C5@r09_octave Db5@r09_octave C5@r09_octave
+        ~ Eb5@r09_octave C5@r09_octave
+    p275:
+      length: 1.0
+      groove: Db5@r09_octave C5@r09_octave Db5@r09_octave C5@r09_octave Bb4@r09_octave
+        ~ B4@r09_octave ~
+    p289:
+      length: 0.5
+      groove: Bb4@r09_octave ~ ~ ~ Db5@r09_octave ~ ~ C5@r09_octave ~ ~ ~ ~ ~ ~ ~
+        ~
+    p303:
+      length: 4.0
+      groove: C5@r09_octave B4@r09_octave
+    p311:
+      length: 4.0
+      groove: Db5@r09_octave Eb5@r09_octave
+    p319:
+      length: 4.0
+      groove: Eb5@r09_octave Db5@r09_octave
+- id: 14
+  name: keysR2
+  echo:
+    voice: 12
+    delay: 44
+    volume: 0.3
+    detune: 4
+- id: 15
+  name: keysR3
+  instrument: plain
+  level: 9
+  patterns:
+    rest:
+      groove: '-'
+- id: 16
+  name: pluckR1
+  instrument: plain
+  level: 10
+  patterns:
+    p84:
+      length: 1.0
+      groove: '- - - - Eb5@r09_congR ~ Db5@r09_congR C5@r09_congR'
+    p96:
+      length: 1.0
+      groove: Db5@r09_congR ~ C5@r09_congR ~ Bb4@r09_congR C5@r09_congR Ab4@r09_congR
+        Bb4@r09_congR
+    p108:
+      length: 1.0
+      groove: G4@r09_congR ~ Eb4@r09_congR Ab4@r09_congR
+    p130:
+      length: 1.0
+      groove: C5@r09_congR Bb4@r09_congR C5@r09_congR Db5@r09_congR C5@r09_congR ~
+        Bb4@r09_congR C5@r09_congR
+    p144:
+      length: 1.0
+      groove: Db5@r09_congR C5@r09_congR Bb4@r09_congR Ab4@r09_congR G4@r09_congR
+        ~ Ab4@r09_congR Db5@r09_congR
+    p158:
+      length: 0.5
+      groove: C5@r09_congR ~ ~ ~ Bb4@r09_congR ~ ~ Ab4@r09_congR Ab4@r09_congR ~ ~
+        ~ ~ ~ ~ ~
+    p217:
+      length: 1.0
+      groove: '- - - - Eb5@r09_congR ~ Db5@r09_congR C5@r09_congR'
+    p230:
+      length: 1.0
+      groove: Db5@r09_congR ~ C5@r09_congR ~ Bb4@r09_congR C5@r09_congR Ab4@r09_congR
+        Bb4@r09_congR
+    p243:
+      length: 1.0
+      groove: G4@r09_congR ~ Eb4@r09_congR Ab4@r09_congR
+    p266:
+      length: 1.0
+      groove: C5@r09_congR Bb4@r09_congR C5@r09_congR Db5@r09_congR C5@r09_congR ~
+        Bb4@r09_congR C5@r09_congR
+    p280:
+      length: 1.0
+      groove: Db5@r09_congR C5@r09_congR Bb4@r09_congR Ab4@r09_congR G4@r09_congR
+        ~ Ab4@r09_congR Db5@r09_congR
+    p294:
+      length: 0.5
+      groove: C5@r09_congR ~ ~ ~ Bb4@r09_congR ~ ~ Ab4@r09_congR Ab4@r09_congR ~ ~
+        ~ ~ ~ ~ ~
+- id: 17
+  name: bellR
+  instrument: plain
+  level: 9
+  patterns:
+    p85:
+      length: 2.0
+      groove: '- - C4@r09_congR Db4@r09_congR'
+    p97:
+      length: 2.0
+      groove: F4@r09_congR Eb4@r09_congR Db4@r09_congR Eb4@r09_congR
+    p109:
+      length: 2.0
+      groove: Bb3@r09_congR Bb3@r09_congR
+    p131:
+      length: 1.0
+      groove: C4@r09_congR Db4@r09_congR C4@r09_congR F4@r09_congR C4@r09_congR ~
+        Bb3@r09_congR C4@r09_congR
+    p145:
+      length: 1.0
+      groove: F4@r09_congR Eb4@r09_congR Db4@r09_congR Eb4@r09_congR Bb3@r09_congR
+        ~ B3@r09_congR ~
+    p159:
+      length: 0.5
+      groove: Bb3@r09_congR ~ ~ ~ Bb3@r09_congR ~ ~ C4@r09_congR ~ ~ ~ ~ ~ ~ ~ ~
+    p218:
+      length: 2.0
+      groove: '- - Eb3@r09_congR G3@r09_congR'
+    p231:
+      length: 2.0
+      groove: Ab3@r09_congR Eb4@r09_congR Db4@r09_congR Eb4@r09_congR
+    p244:
+      length: 2.0
+      groove: Bb3@r09_congR Bb3@r09_congR
+    p267:
+      length: 1.0
+      groove: C4@r09_congR Db4@r09_congR C4@r09_congR F4@r09_congR C4@r09_congR ~
+        Bb3@r09_congR C4@r09_congR
+    p281:
+      length: 1.0
+      groove: F4@r09_congR Eb4@r09_congR Db4@r09_congR Eb4@r09_congR Bb3@r09_congR
+        ~ B3@r09_congR ~
+    p295:
+      length: 0.5
+      groove: Bb3@r09_congR ~ ~ ~ Bb3@r09_congR ~ ~ C4@r09_congR ~ ~ ~ ~ ~ ~ ~ ~
+- id: 18
+  name: brass
+  instrument: plain
+  level: 11
+  patterns:
+    p170:
+      length: 2.0
+      groove: Eb6@r09_reed ~ Eb5@r09_reed F5@r09_reed
+    p180:
+      length: 2.0
+      groove: Eb5@r09_reed ~ C6@r09_reed F5@r09_reed
+    p193:
+      length: 2.0
+      groove: C6@r09_reed Db6@r09_reed Ab5@r09_reed F5@r09_reed
+    p205:
+      length: 2.0
+      groove: G5@r09_reed Ab5@r09_reed G5@r09_reed Ab5@r09_reed
+    p221:
+      length: 2.0
+      groove: G5@r09_reed ~ Bb5@r09_reed G5@r09_reed
+    p234:
+      length: 2.0
+      groove: Ab5@r09_reed C6@r09_reed Db6@r09_reed Eb6@r09_reed
+    p246:
+      length: 2.0
+      groove: G5@r09_reed Db6@r09_reed
+- id: 19
+  name: pluckR2
+  instrument: plain
+  level: 10
+  patterns:
+    p86:
+      length: 2.0
+      groove: '- - Eb4@r09_congR G4@r09_congR'
+    p98:
+      length: 2.0
+      groove: Ab4@r09_congR C5@r09_congR Ab4@r09_congR Ab4@r09_congR
+    p110:
+      length: 2.0
+      groove: G4@r09_congR Db4@r09_congR
+    p132:
+      length: 1.0
+      groove: Ab4@r09_congR Ab4@r09_congR Ab4@r09_congR Ab4@r09_congR Ab4@r09_congR
+        ~ G4@r09_congR Ab4@r09_congR
+    p146:
+      length: 1.0
+      groove: Ab4@r09_congR C5@r09_congR Ab4@r09_congR Ab4@r09_congR G4@r09_congR
+        ~ Ab4@r09_congR ~
+    p160:
+      length: 0.5
+      groove: Ab4@r09_congR ~ ~ ~ Eb4@r09_congR ~ ~ Eb4@r09_congR ~ ~ ~ ~ ~ ~ ~ ~
+    p219:
+      length: 2.0
+      groove: '- - Bb4@r09_congR Bb4@r09_congR'
+    p232:
+      length: 2.0
+      groove: Db5@r09_congR C5@r09_congR Ab4@r09_congR Ab4@r09_congR
+    p245:
+      length: 2.0
+      groove: G4@r09_congR Db4@r09_congR
+    p268:
+      length: 1.0
+      groove: Ab4@r09_congR Ab4@r09_congR Ab4@r09_congR Ab4@r09_congR Ab4@r09_congR
+        ~ G4@r09_congR Ab4@r09_congR
+    p282:
+      length: 1.0
+      groove: Ab4@r09_congR C5@r09_congR Ab4@r09_congR Ab4@r09_congR G4@r09_congR
+        ~ Ab4@r09_congR ~
+    p296:
+      length: 0.5
+      groove: Ab4@r09_congR ~ ~ ~ Eb4@r09_congR ~ ~ Eb4@r09_congR ~ ~ ~ ~ ~ ~ ~ ~
+- id: 20
+  name: percR
+  instrument: plain
+  level: 7
+  role: drums
+  patterns:
+    rest:
+      groove: '-'
+- id: 21
+  name: vib
+  instrument: plain
+  level: 10
+  patterns:
+    rest:
+      groove: '-'
+- id: 22
+  name: padL1
+  instrument: plain
+  level: 7
+  patterns:
+    p2:
+      length: 8.0
+      groove: Eb3@r09_diapason
+    p10:
+      length: 8.0
+      groove: F3@r09_diapason
+    p18:
+      length: 8.0
+      groove: F3@r09_diapason
+    p26:
+      length: 8.0
+      groove: Eb3@r09_diapason
+    p34:
+      length: 2.0
+      groove: Eb3@r09_diapason ~ Eb3@r09_diapason F3@r09_diapason
+    p43:
+      length: 2.0
+      groove: G3@r09_diapason ~ Ab3@r09_diapason F3@r09_diapason
+    p52:
+      length: 2.0
+      groove: Eb3@r09_diapason Eb3@r09_diapason F3@r09_diapason G3@r09_diapason
+    p64:
+      length: 2.0
+      groove: G3@r09_diapason Ab3@r09_diapason G3@r09_diapason F3@r09_diapason
+    p75:
+      length: 2.0
+      groove: Eb3@r09_diapason ~ Eb3@r09_diapason G3@r09_diapason
+    p90:
+      length: 2.0
+      groove: F3@r09_diapason Eb3@r09_diapason F3@r09_diapason Eb3@r09_diapason
+    p102:
+      length: 2.0
+      groove: Eb3@r09_diapason Eb3@r09_diapason
+    p113:
+      length: 1.0
+      groove: Eb3@r09_diapason ~ F3@r09_diapason Eb3@r09_diapason Eb3@r09_diapason
+        ~ Eb3@r09_diapason Eb3@r09_diapason
+    p124:
+      length: 1.0
+      groove: F3@r09_diapason F3@r09_diapason F3@r09_diapason F3@r09_diapason F3@r09_diapason
+        ~ G3@r09_diapason F3@r09_diapason
+    p135:
+      length: 1.0
+      groove: F3@r09_diapason Eb3@r09_diapason F3@r09_diapason Eb3@r09_diapason Eb3@r09_diapason
+        ~ E3@r09_diapason ~
+    p149:
+      length: 0.5
+      groove: F3@r09_diapason ~ ~ ~ Eb3@r09_diapason ~ ~ Eb3@r09_diapason ~ ~ ~ ~
+        ~ ~ ~ ~
+    p163:
+      length: 2.0
+      groove: Eb3@r09_diapason ~ Eb3@r09_diapason F3@r09_diapason
+    p173:
+      length: 2.0
+      groove: G3@r09_diapason ~ Ab3@r09_diapason F3@r09_diapason
+    p183:
+      length: 2.0
+      groove: Eb3@r09_diapason Eb3@r09_diapason F3@r09_diapason F3@r09_diapason
+    p196:
+      length: 2.0
+      groove: G3@r09_diapason Ab3@r09_diapason G3@r09_diapason F3@r09_diapason
+    p208:
+      length: 2.0
+      groove: Eb3@r09_diapason ~ Eb3@r09_diapason Eb3@r09_diapason
+    p224:
+      length: 2.0
+      groove: F3@r09_diapason Eb3@r09_diapason F3@r09_diapason Eb3@r09_diapason
+    p237:
+      length: 2.0
+      groove: Eb3@r09_diapason Eb3@r09_diapason
+    p249:
+      length: 1.0
+      groove: Eb3@r09_diapason ~ F3@r09_diapason Eb3@r09_diapason Eb3@r09_diapason
+        ~ Eb3@r09_diapason Eb3@r09_diapason
+    p260:
+      length: 1.0
+      groove: F3@r09_diapason F3@r09_diapason F3@r09_diapason F3@r09_diapason F3@r09_diapason
+        ~ G3@r09_diapason F3@r09_diapason
+    p271:
+      length: 1.0
+      groove: F3@r09_diapason Eb3@r09_diapason F3@r09_diapason Eb3@r09_diapason Eb3@r09_diapason
+        ~ E3@r09_diapason ~
+    p285:
+      length: 0.5
+      groove: F3@r09_diapason ~ ~ ~ Eb3@r09_diapason ~ ~ Eb3@r09_diapason ~ ~ ~ ~
+        ~ ~ ~ ~
+    p299:
+      length: 4.0
+      groove: Eb3@r09_diapason E3@r09_diapason
+    p307:
+      length: 4.0
+      groove: Ab3@r09_diapason Ab3@r09_diapason
+    p315:
+      length: 4.0
+      groove: F3@r09_diapason Ab3@r09_diapason
+- id: 23
+  name: padL2
+  instrument: plain
+  level: 7
+  patterns:
+    p3:
+      length: 8.0
+      groove: Bb3@r09_diapason
+    p11:
+      length: 8.0
+      groove: Bb3@r09_diapason
+    p19:
+      length: 8.0
+      groove: Ab3@r09_diapason
+    p27:
+      length: 8.0
+      groove: Bb3@r09_diapason
+    p35:
+      length: 2.0
+      groove: Bb3@r09_diapason ~ Ab3@r09_diapason Ab3@r09_diapason
+    p44:
+      length: 2.0
+      groove: Bb3@r09_diapason ~ C4@r09_diapason Ab3@r09_diapason
+    p53:
+      length: 2.0
+      groove: Ab3@r09_diapason Bb3@r09_diapason Ab3@r09_diapason Bb3@r09_diapason
+    p65:
+      length: 2.0
+      groove: Bb3@r09_diapason C4@r09_diapason Bb3@r09_diapason Ab3@r09_diapason
+    p76:
+      length: 2.0
+      groove: G3@r09_diapason ~ Ab3@r09_diapason Bb3@r09_diapason
+    p91:
+      length: 2.0
+      groove: Ab3@r09_diapason Ab3@r09_diapason Ab3@r09_diapason Ab3@r09_diapason
+    p103:
+      length: 2.0
+      groove: G3@r09_diapason Bb3@r09_diapason
+    p114:
+      length: 1.0
+      groove: Ab3@r09_diapason ~ Ab3@r09_diapason Ab3@r09_diapason Ab3@r09_diapason
+        ~ G3@r09_diapason Ab3@r09_diapason
+    p125:
+      length: 1.0
+      groove: Ab3@r09_diapason Ab3@r09_diapason Ab3@r09_diapason Ab3@r09_diapason
+        Ab3@r09_diapason ~ Bb3@r09_diapason Ab3@r09_diapason
+    p136:
+      length: 1.0
+      groove: Ab3@r09_diapason Ab3@r09_diapason Ab3@r09_diapason Ab3@r09_diapason
+        G3@r09_diapason ~ Ab3@r09_diapason ~
+    p150:
+      length: 0.5
+      groove: Ab3@r09_diapason ~ ~ ~ Bb3@r09_diapason ~ ~ Ab3@r09_diapason ~ ~ ~ ~
+        ~ ~ ~ ~
+    p164:
+      length: 2.0
+      groove: Ab3@r09_diapason ~ Ab3@r09_diapason Ab3@r09_diapason
+    p174:
+      length: 2.0
+      groove: Bb3@r09_diapason ~ C4@r09_diapason Ab3@r09_diapason
+    p184:
+      length: 2.0
+      groove: Ab3@r09_diapason Bb3@r09_diapason Ab3@r09_diapason Ab3@r09_diapason
+    p197:
+      length: 2.0
+      groove: Bb3@r09_diapason C4@r09_diapason Bb3@r09_diapason Ab3@r09_diapason
+    p209:
+      length: 2.0
+      groove: G3@r09_diapason ~ G3@r09_diapason G3@r09_diapason
+    p225:
+      length: 2.0
+      groove: Ab3@r09_diapason Ab3@r09_diapason Ab3@r09_diapason Ab3@r09_diapason
+    p238:
+      length: 2.0
+      groove: G3@r09_diapason Bb3@r09_diapason
+    p250:
+      length: 1.0
+      groove: Ab3@r09_diapason ~ Ab3@r09_diapason Ab3@r09_diapason Ab3@r09_diapason
+        ~ G3@r09_diapason Ab3@r09_diapason
+    p261:
+      length: 1.0
+      groove: Ab3@r09_diapason Ab3@r09_diapason Ab3@r09_diapason Ab3@r09_diapason
+        Ab3@r09_diapason ~ Bb3@r09_diapason Ab3@r09_diapason
+    p272:
+      length: 1.0
+      groove: Ab3@r09_diapason Ab3@r09_diapason Ab3@r09_diapason Ab3@r09_diapason
+        G3@r09_diapason ~ Ab3@r09_diapason ~
+    p286:
+      length: 0.5
+      groove: Ab3@r09_diapason ~ ~ ~ Bb3@r09_diapason ~ ~ Ab3@r09_diapason ~ ~ ~ ~
+        ~ ~ ~ ~
+    p300:
+      length: 4.0
+      groove: Ab3@r09_diapason Ab3@r09_diapason
+    p308:
+      length: 4.0
+      groove: Bb3@r09_diapason C4@r09_diapason
+    p316:
+      length: 4.0
+      groove: Bb3@r09_diapason Bb3@r09_diapason
+- id: 24
+  name: padL3
+  instrument: plain
+  level: 7
+  patterns:
+    p4:
+      length: 8.0
+      groove: C4@r09_diapason
+    p12:
+      length: 8.0
+      groove: Eb4@r09_diapason
+    p20:
+      length: 8.0
+      groove: Db4@r09_diapason
+    p28:
+      length: 8.0
+      groove: C4@r09_diapason
+    p36:
+      length: 2.0
+      groove: C4@r09_diapason ~ C4@r09_diapason Db4@r09_diapason
+    p45:
+      length: 2.0
+      groove: Eb4@r09_diapason ~ Eb4@r09_diapason Db4@r09_diapason
+    p54:
+      length: 2.0
+      groove: C4@r09_diapason Db4@r09_diapason C4@r09_diapason C4@r09_diapason
+    p66:
+      length: 2.0
+      groove: Eb4@r09_diapason Eb4@r09_diapason Eb4@r09_diapason Bb3@r09_diapason
+    p77:
+      length: 2.0
+      groove: Bb3@r09_diapason ~ C4@r09_diapason Db4@r09_diapason
+    p92:
+      length: 2.0
+      groove: Db4@r09_diapason Eb4@r09_diapason Bb3@r09_diapason C4@r09_diapason
+    p104:
+      length: 2.0
+      groove: Bb3@r09_diapason Db4@r09_diapason
+    p115:
+      length: 1.0
+      groove: C4@r09_diapason ~ Db4@r09_diapason C4@r09_diapason C4@r09_diapason ~
+        Bb3@r09_diapason C4@r09_diapason
+    p126:
+      length: 1.0
+      groove: C4@r09_diapason Db4@r09_diapason C4@r09_diapason Db4@r09_diapason C4@r09_diapason
+        ~ Eb4@r09_diapason C4@r09_diapason
+    p137:
+      length: 1.0
+      groove: Db4@r09_diapason C4@r09_diapason Db4@r09_diapason C4@r09_diapason Bb3@r09_diapason
+        ~ B3@r09_diapason ~
+    p151:
+      length: 0.5
+      groove: Bb3@r09_diapason ~ ~ ~ Db4@r09_diapason ~ ~ C4@r09_diapason ~ ~ ~ ~
+        ~ ~ ~ ~
+    p165:
+      length: 2.0
+      groove: C4@r09_diapason ~ C4@r09_diapason Db4@r09_diapason
+    p175:
+      length: 2.0
+      groove: Eb4@r09_diapason ~ Eb4@r09_diapason C4@r09_diapason
+    p185:
+      length: 2.0
+      groove: C4@r09_diapason Db4@r09_diapason C4@r09_diapason Db4@r09_diapason
+    p198:
+      length: 2.0
+      groove: Eb4@r09_diapason Eb4@r09_diapason Eb4@r09_diapason Bb3@r09_diapason
+    p210:
+      length: 2.0
+      groove: Bb3@r09_diapason ~ Bb3@r09_diapason Bb3@r09_diapason
+    p226:
+      length: 2.0
+      groove: Bb3@r09_diapason Eb4@r09_diapason Bb3@r09_diapason C4@r09_diapason
+    p239:
+      length: 2.0
+      groove: Bb3@r09_diapason Db4@r09_diapason
+    p251:
+      length: 1.0
+      groove: C4@r09_diapason ~ Db4@r09_diapason C4@r09_diapason C4@r09_diapason ~
+        Bb3@r09_diapason C4@r09_diapason
+    p262:
+      length: 1.0
+      groove: C4@r09_diapason Db4@r09_diapason C4@r09_diapason Db4@r09_diapason C4@r09_diapason
+        ~ Eb4@r09_diapason C4@r09_diapason
+    p273:
+      length: 1.0
+      groove: Db4@r09_diapason C4@r09_diapason Db4@r09_diapason C4@r09_diapason Bb3@r09_diapason
+        ~ B3@r09_diapason ~
+    p287:
+      length: 0.5
+      groove: Bb3@r09_diapason ~ ~ ~ Db4@r09_diapason ~ ~ C4@r09_diapason ~ ~ ~ ~
+        ~ ~ ~ ~
+    p301:
+      length: 4.0
+      groove: C4@r09_diapason B3@r09_diapason
+    p309:
+      length: 4.0
+      groove: Db4@r09_diapason Eb4@r09_diapason
+    p317:
+      length: 4.0
+      groove: Eb4@r09_diapason Db4@r09_diapason
+- id: 25
+  name: padR1
+  unison:
+    voice: 22
+    detune: 7
+- id: 26
+  name: padR2
+  unison:
+    voice: 23
+    detune: -6
+- id: 27
+  name: padR3
+  unison:
+    voice: 24
+    detune: 7
+- id: 28
+  name: echo
+  echo:
+    voice: 9
+    delay: 33
+    volume: 0.3
+    detune: 5
+- id: 29
+  name: atmos
+  instrument: plain
+  level: 6
+  patterns:
+    rest:
+      groove: '-'
+- id: 30
+  name: spare
+  instrument: plain
+  level: 8
+  patterns:
+    rest:
+      groove: '-'
+timeline:
+- section: f-verse1-4
+  bars: 2
+  tempo: 75.186813
+  levels:
+    v1: 9
+    v13: 9
+    v3: 8
+    v12: 10
+    v4: 11
+    v5: 11
+    v7: 11
+    v16: 10
+    v17: 10
+    v19: 10
+    v10: 12
+    v11: 12
+  layers:
+    v10: p73
+    v11: p74
+    v1: p78
+    v13: p79
+    v3: p80
+    v4: p81
+    v5: p82
+    v7: p83
+    v16: p84
+    v17: p85
+    v19: p86
+    v6: p87
+- section: f-verse1-5
+  bars: 2
+  tempo: 75.186813
+  levels:
+    v1: 9
+    v13: 9
+    v3: 8
+    v12: 10
+    v4: 11
+    v5: 11
+    v7: 11
+    v16:
+      from: 10
+      to: 11
+    v17:
+      from: 10
+      to: 11
+    v19:
+      from: 10
+      to: 11
+    v10: 12
+    v11: 12
+  layers:
+    v10: p88
+    v11: p89
+    v1: p93
+    v13: p94
+    v3: p95
+    v16: p96
+    v17: p97
+    v19: p98
+    v6: p99
+- section: f-verse1-6
+  bars: 1
+  tempo: 75.186813
+  levels:
+    v1: 9
+    v13: 9
+    v3: 8
+    v12: 10
+    v4: 11
+    v5: 11
+    v7: 11
+    v16: 11
+    v17: 11
+    v19: 11
+    v10: 12
+    v11: 12
+  layers:
+    v10: p100
+    v11: p101
+    v1: p105
+    v13: p106
+    v3: p107
+    v16: p108
+    v17: p109
+    v19: p110
+- section: f-adore1-0
+  bars: 2
+  tempo: 75.186813
+  levels:
+    v1:
+      from: 9
+      to: 10
+    v13:
+      from: 9
+      to: 10
+    v3:
+      from: 8
+      to: 9
+    v10: 12
+    v11: 12
+    v4: 11
+    v5: 11
+    v7: 11
+    v16: 11
+    v17: 11
+    v19: 11
+  filter:
+    sid8:
+      cutoff:
+        from: 0
+        to: 67
+    sid4:
+      cutoff:
+        from: 0
+        to: 33
+  layers:
+    v10: p111
+    v11: p112
+    v1: p116
+    v13: p117
+    v3: p118
+    v4: p119
+    v5: p120
+    v7: p121
+- section: f-adore1-1
+  bars: 2
+  tempo: 75.186813
+  levels:
+    v1: 10
+    v13: 10
+    v3:
+      from: 9
+      to: 10
+    v10: 12
+    v11: 12
+    v4:
+      from: 11
+      to: 12
+    v5:
+      from: 11
+      to: 12
+    v7:
+      from: 11
+      to: 12
+    v16:
+      from: 11
+      to: 12
+    v17:
+      from: 11
+      to: 12
+    v19:
+      from: 11
+      to: 12
+  filter:
+    sid8:
+      cutoff:
+        from: 67
+        to: 133
+    sid4:
+      cutoff:
+        from: 33
+        to: 67
+  layers:
+    v10: p122
+    v11: p123
+    v1: p127
+    v13: p128
+    v3: p129
+    v16: p130
+    v17: p131
+    v19: p132
+- section: f-adore1-2
+  bars: 2
+  tempo: 75.186813
+  levels:
+    v1: 10
+    v13: 10
+    v3: 10
+    v10:
+      from: 12
+      to: 13
+    v11:
+      from: 12
+      to: 13
+    v4: 12
+    v5: 12
+    v7: 12
+    v16: 12
+    v17: 12
+    v19: 12
+  filter:
+    sid8:
+      cutoff:
+        from: 133
+        to: 200
+    sid4:
+      cutoff:
+        from: 67
+        to: 100
+  layers:
+    v10: p133
+    v11: p134
+    v1: p138
+    v13: p139
+    v3: p140
+    v4: p141
+    v5: p142
+    v7: p143
+    v16: p144
+    v17: p145
+    v19: p146
+- section: f-adore1-3
+  bars: 2
+  tempo: 75.186813
+  levels:
+    v1:
+      from: 10
+      to: 11
+    v13:
+      from: 10
+      to: 11
+    v3:
+      from: 10
+      to: 9
+    v10: 13
+    v11: 13
+    v4: 12
+    v5: 12
+    v7: 12
+    v16: 12
+    v17: 12
+    v19: 12
+  filter:
+    sid8:
+      cutoff:
+        from: 200
+        to: 100
+    sid4:
+      cutoff:
+        from: 100
+        to: 0
+  layers:
+    v10: p147
+    v11: p148
+    v1: p152
+    v13: p153
+    v3: p154
+    v4: p155
+    v5: p156
+    v7: p157
+    v16: p158
+    v17: p159
+    v19: p160
+- section: f-verse2-0
+  bars: 2
+  tempo: 75.186813
+  levels:
+    v18: 9
+    v1: 9
+    v13: 9
+    v3: 7
+    v12: 11
+    v4: 10
+    v5: 10
+    v7: 10
+    v16: 10
+    v17: 10
+    v19: 10
+    v10: 12
+    v11: 11
+  layers:
+    v10: p161
+    v11: p162
+    v1: p166
+    v13: p167
+    v3: p168
+    v12: p169
+    v18: p170

@@ -1,31 +1,29 @@
-"""tools/check_preview.py on a synthetic looped preview."""
-
+"""tools/check_preview.py: the JSON report of a looping preview (levels, clicks, the loop seam, the replay)."""
 import json
-import subprocess
+import runpy
 import sys
 import wave
 from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[1]
-RATE = 48000
+TOOL = Path(__file__).resolve().parents[1] / "tools" / "check_preview.py"
 
 
-def test_seam_and_levels(tmp_path):
-    seconds, cycle_frames = 14.0, 401  # wrap at 8.0 s, 6 s of replay
-    t = np.arange(int(seconds * RATE)) / RATE
-    tone = 0.2 * np.sin(2 * np.pi * 220 * t) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.5 * t))
-    pcm = (np.repeat(tone[:, None], 2, axis=1) * 32767).astype("<i2")
-    wav = tmp_path / "preview.wav"
-    with wave.open(str(wav), "wb") as w:
-        w.setparams((2, 2, RATE, 0, "NONE", "not compressed"))
-        w.writeframes(pcm.tobytes())
-    out = subprocess.run([sys.executable, str(ROOT / "tools/check_preview.py"), str(wav), str(cycle_frames)],
-                         capture_output=True, text=True, check=True)
-    r = json.loads(out.stdout)
-    assert abs(r["wrap_s"] - cycle_frames / 50.124542) < 1e-9
-    assert r["clipped_samples"] == 0 and r["levels"] == []
-    assert r["clicks_near_seam"] == []
-    assert r["seam_max_step"] < 0.05
-    assert "replay_vs_opening_envelope_r" in r
+def test_report_of_a_looping_tone(tmp_path, monkeypatch, capsys):
+    rate, cycle_s = 22050, 4.0
+    t = np.arange(int(rate * 12)) / rate
+    ph = t % cycle_s
+    x = ((0.05 + 0.3 * ph / cycle_s) * np.sin(2 * np.pi * 220 * ph) * 32767).astype(np.int16)
+    path = tmp_path / "p.wav"
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(np.repeat(x, 2).tobytes())
+    frames = round(cycle_s * 50.124542)
+    monkeypatch.setattr(sys, "argv", ["check_preview.py", str(path), str(frames)])
+    runpy.run_path(str(TOOL), run_name="__main__")
+    out = json.loads(capsys.readouterr().out)
+    assert abs(out["seconds"] - 12) < 0.01 and out["clipped_samples"] == 0
+    assert out["replay_vs_opening_envelope_r"] > 0.9

@@ -1,0 +1,3568 @@
+sidwave: 1.6
+title: Christmas After Dark
+author: sid-noel
+tempo: 68.351648
+mode: PAL
+meter: 4
+cpu: turbo
+sids:
+  layout: ultisid8+sockets
+  overrides:
+    sid1:
+      model: '8580'
+      pan: Left 3
+      volume: 5
+      filter:
+        owner: v1
+        route:
+        - 1
+        - 2
+        - 3
+    sid2:
+      model: '8580'
+      pan: Left 3
+      volume: 15
+      filter:
+        owner: v6
+        route:
+        - 3
+    sid3:
+      model: '8580'
+      pan: Left 3
+      volume: 15
+    sid4:
+      model: '8580'
+      pan: Center
+      volume: 15
+      filter:
+        owner: v10
+        route:
+        - 1
+    sid5:
+      model: '8580'
+      pan: Right 3
+      volume: 5
+      filter:
+        owner: v13
+        route:
+        - 1
+        - 2
+        - 3
+    sid6:
+      model: '8580'
+      pan: Right 3
+      volume: 15
+      filter:
+        owner: v18
+        route:
+        - 3
+    sid7:
+      model: '8580'
+      pan: Right 3
+      volume: 15
+    sid8:
+      model: '8580'
+      pan: Center
+      volume: 10
+      filter:
+        owner: v22
+        route:
+        - 1
+        - 2
+        - 3
+    sid9:
+      model: '8580'
+      pan: Center
+      volume: 10
+    sid10:
+      model: '8580'
+      pan: Center
+      volume: 15
+instruments:
+  plain:
+    waveform: triangle
+    adsr:
+    - 2
+    - 8
+    - 8
+    - 8
+  r04_plinkA:
+    waveform: pulse
+    adsr:
+    - 0
+    - 7
+    - 0
+    - 5
+    pulse_width: 0.5
+    wavetable:
+    - wave: tri
+      note: '+24'
+      frames: 1
+    - wave: pulse
+    hard_restart:
+      frames: 2
+      test: true
+  r04_plinkB:
+    waveform: triangle
+    adsr:
+    - 0
+    - 8
+    - 0
+    - 6
+    pulse_width: 0.45
+    wavetable:
+    - wave: pulse
+      note: '+12'
+      frames: 1
+    - wave: tri
+    hard_restart:
+      frames: 2
+      test: true
+  r04_long:
+    waveform: pulse
+    adsr:
+    - 2
+    - 9
+    - 6
+    - 7
+    pulsetable:
+      loop: 1
+      steps:
+      - set: 0.44
+      - add: 5
+        frames: 100
+      - add: -5
+        frames: 100
+  r04_arp:
+    waveform: pulse
+    adsr:
+    - 0
+    - 9
+    - 7
+    - 6
+    pulse_width: 0.5
+    filtertable:
+    - cutoff: 2400Hz
+      resonance: 9
+      type: lowpass
+    - add: -12
+      frames: 60
+  r04_arpC:
+    waveform: triangle
+    adsr:
+    - 0
+    - 8
+    - 8
+    - 8
+    filtertable:
+    - cutoff: 1500Hz
+      resonance: 4
+      type: lowpass
+  r04_bass:
+    waveform: pulse
+    adsr:
+    - 0
+    - 7
+    - 5
+    - 4
+    pulse_width: 0.5
+    filtertable:
+    - cutoff: 1000Hz
+      resonance: 10
+      type: lowpass
+    - add: -25
+      frames: 24
+    hard_restart:
+      frames: 2
+      test: true
+  r04_wood:
+    waveform: triangle
+    adsr:
+    - 0
+    - 5
+    - 0
+    - 0
+    wavetable:
+    - wave: tri
+      note: '+19'
+      frames: 1
+    - wave: tri
+      note: '+0'
+    hard_restart:
+      frames: 2
+      test: true
+  r04_tickA:
+    waveform: noise
+    adsr:
+    - 1
+    - 3
+    - 0
+    - 1
+    wavetable:
+    - wave: noise
+      note: C7
+  r04_tickB:
+    waveform: noise
+    adsr:
+    - 1
+    - 2
+    - 0
+    - 1
+    wavetable:
+    - wave: noise
+      note: F6
+  r04_rim:
+    waveform: pulse
+    adsr:
+    - 1
+    - 4
+    - 0
+    - 3
+    pulse_width: 0.5
+    wavetable:
+    - wave: noise
+      note: A6
+      frames: 1
+    - wave: pulse
+      note: E5
+  r04_farbell:
+    waveform: triangle
+    adsr:
+    - 0
+    - 10
+    - 0
+    - 11
+    wavetable:
+    - wave: tri
+      ring: true
+      note: '+12'
+    - wave: tri
+      ring: true
+      note: '+0'
+  r04_mod:
+    waveform: triangle
+    adsr:
+    - 0
+    - 0
+    - 0
+    - 0
+    wavetable:
+    - wave: none
+voices:
+- id: 1
+  name: keysL1
+  instrument: plain
+  level: 9
+  patterns:
+    p2:
+      length: 1.0
+      groove:
+      - '-'
+      - '-'
+      - '-'
+      - '-'
+      - '-'
+      - chord: C
+        arp: 21,24,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,26,29,41
+        speed: 8
+        inst: r04_arp
+      - '~'
+    p4:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 22,26,29,41
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,26,29,41
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 22,26,29,41
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,26,29,41
+        speed: 8
+        inst: r04_arp
+      - '~'
+    p7:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 19,22,27,39
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 17,19,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 19,22,27,39
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,22,27,39
+        speed: 8
+        inst: r04_arp
+      - '~'
+    p13:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 21,24,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,26,29,41
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 21,24,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 17,22,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+    p19:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 17,19,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,22,27,39
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 17,19,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,22,27,39
+        speed: 8
+        inst: r04_arp
+      - '~'
+    p27:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 22,24,27,39
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 19,24,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 17,23,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,22,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+    p34:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 19,21,27,39
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 18,21,24,36
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 17,22,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,22,27,39
+        speed: 8
+        inst: r04_arp
+    p43:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 19,22,27,39
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 19,21,27,39
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 19,24,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,22,27,39
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 17,24,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 17,19,26,38
+        speed: 8
+        inst: r04_arp
+    p53:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 17,19,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 19,22,24,36
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 17,21,24,36
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 17,19,22,34
+        speed: 8
+        inst: r04_arp
+      - '~'
+    p63:
+      length: 0.5
+      groove:
+      - chord: C
+        arp: 17,19,22,34
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 19,22,24,36
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,22,27,39
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,21,27,39
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 20,22,29,41
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,24,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+    p75:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 19,22,27,39
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 19,24,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 21,24,29,41
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,26,29,41
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+    p88:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 21,24,29,41
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,26,29,41
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 22,24,27,39
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,22,27,39
+        speed: 8
+        inst: r04_arp
+    p101:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 19,22,27,39
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 19,21,27,39
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 19,24,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 22,24,27,39
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 19,24,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 17,23,26,38
+        speed: 8
+        inst: r04_arp
+    p114:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 17,23,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 19,22,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,21,27,39
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 18,21,24,36
+        speed: 8
+        inst: r04_arp
+      - '~'
+    p127:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 18,21,24,36
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 17,22,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 19,22,27,39
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 19,21,27,39
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 19,24,26,38
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+    p137:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 17,22,26,38
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 17,19,26,38
+        speed: 8
+        inst: r04_arp
+    p142:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 15,22,26,38
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 17,22,26,38
+        speed: 8
+        inst: r04_arp
+    p149:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 17,22,26,38
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 17,19,26,38
+        speed: 8
+        inst: r04_arp
+    p156:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 15,22,26,38
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 17,22,26,38
+        speed: 8
+        inst: r04_arp
+    p163:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 17,22,26,38
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 17,19,26,38
+        speed: 8
+        inst: r04_arp
+    p168:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 15,22,26,38
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 17,22,26,38
+        speed: 8
+        inst: r04_arp
+    p218:
+      length: 1.0
+      groove: C5@r04_arp ~ ~ ~ F5@r04_arp ~ ~ F4@r04_arp ~ ~ E5@r04_arp ~ ~ Db5@r04_arp
+        ~
+    p231:
+      length: 1.0
+      groove: ~ Gb5@r04_arp ~ ~ Eb5@r04_arp ~ ~ Ab5@r04_arp ~ ~ F5@r04_arp ~ ~ Bb5@r04_arp
+        ~
+    p244:
+      length: 1.0
+      groove: ~ G5@r04_arp ~ ~ C5@r04_arp ~ ~ Eb5@r04_arp ~ ~ G5@r04_arp D5@r04_arp
+        ~ ~ F5@r04_arp
+    p257:
+      length: 1.0
+      groove: ~ ~ G5@r04_arp ~ ~ F5@r04_arp ~ ~ G5@r04_arp ~ ~ G5@r04_arp ~ ~ Bb5@r04_arp
+    p269:
+      length: 0.5
+      groove: ~ ~ A5@r04_arp ~ Ab5@r04_arp ~ ~ D5@r04_arp ~ ~ Eb5@r04_arp ~ D5@r04_arp
+        ~ ~ ~ ~ ~ C5@r04_arp ~ ~ ~ ~ ~ F5@r04_arp ~ ~ ~ ~ ~
+    p281:
+      length: 1.0
+      groove: F5@r04_arp ~ ~ G5@r04_arp ~ ~ Bb5@r04_arp ~ ~ Bb4@r04_arp ~ Eb5@r04_arp
+        D5@r04_arp ~ ~
+    p289:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 14,21,24,36
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 14,17,22,34
+        speed: 8
+        inst: r04_arp
+    p299:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 14,17,19,31
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 15,19,22,34
+        speed: 8
+        inst: r04_arp
+    p307:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 14,17,22,34
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 14,17,19,31
+        speed: 8
+        inst: r04_arp
+    p314:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 15,19,22,34
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 15,19,24,36
+        speed: 8
+        inst: r04_arp
+    p321:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 19,21,24,36
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 15,18,24,36
+        speed: 8
+        inst: r04_arp
+    p325:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 14,17,22,34
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 14,17,19,31
+        speed: 8
+        inst: r04_arp
+    p330:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 15,19,22,34
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 15,19,24,36
+        speed: 8
+        inst: r04_arp
+- id: 2
+  name: keysL2
+  echo:
+    voice: 12
+    delay: 22
+    volume: 0.4
+    detune: -4
+- id: 3
+  name: keysL3
+  instrument: plain
+  level: 9
+  patterns:
+    rest:
+      groove: '-'
+- id: 4
+  name: pluckL1
+  instrument: plain
+  level: 10
+  patterns:
+    p23:
+      length: 0.5
+      groove: '- - D5@r04_plinkA - D5@r04_plinkA - C5@r04_plinkA - C5@r04_plinkA ~
+        - - - D5@r04_plinkA - D5@r04_plinkA - C5@r04_plinkA - -'
+    p25:
+      length: 0.5
+      groove: F4@r04_plinkA ~ - - Bb4@r04_plinkA - Bb4@r04_plinkA - G4@r04_plinkA
+        ~ - - G4@r04_plinkA ~ - - C5@r04_plinkA - C5@r04_plinkA -
+    p32:
+      length: 0.5
+      groove: A4@r04_plinkA ~ - - A4@r04_plinkA ~ - - D5@r04_plinkA - D5@r04_plinkA
+        - Bb4@r04_plinkA ~ - - F4@r04_plinkA - G4@r04_plinkA ~
+    p39:
+      length: 0.5
+      groove: '- - A4@r04_plinkA ~ - - - - - - F4@r04_plinkA ~ - - - - Bb4@r04_plinkA
+        - - -'
+    p49:
+      length: 0.5
+      groove: '- - G4@r04_plinkA ~ - - - - C5@r04_plinkA - - - - - A4@r04_plinkA ~
+        - - - -'
+    p59:
+      length: 0.5
+      groove: D5@r04_plinkA - - - - - F4@r04_plinkA - - - - - A4@r04_plinkA ~ - -
+        - - - -
+    p69:
+      length: 1.0
+      groove: F4@r04_plinkA - - - - - - Bb4@r04_plinkA - -
+    p82:
+      length: 1.0
+      groove: '- - - - C5@r04_plinkA - - - - G4@r04_plinkA'
+    p95:
+      length: 1.0
+      groove: '- - - - - F4@r04_plinkA - - - G4@r04_plinkA'
+    p108:
+      length: 0.5
+      groove: '- - - - - - - - C5@r04_plinkA - - - - - - - - - D5@r04_plinkA -'
+    p121:
+      length: 0.5
+      groove: '- - - - - - F4@r04_plinkA - - - - - - - - - - - - -'
+    p134:
+      length: 0.25
+      groove: D5@r04_plinkA ~ - - D5@r04_plinkA ~ - - C5@r04_plinkA ~ - C5@r04_plinkA
+        ~ ~ ~ ~ - - Bb4@r04_plinkA ~ - - Bb4@r04_plinkA - - - - - - - - - - - - -
+        - - - -
+    p139:
+      length: 0.25
+      groove: '- - D5@r04_plinkA ~ - - D5@r04_plinkA ~ - - C5@r04_plinkA - - - - -
+        Bb4@r04_plinkA ~ - - Bb4@r04_plinkA ~ - D5@r04_plinkA ~ ~ ~ ~ ~ ~ ~ ~ - -
+        - - - - - -'
+    p144:
+      length: 1.0
+      groove: '- - D5@r04_plinkA - - - C5@r04_plinkA - - -'
+    p151:
+      length: 1.0
+      groove: '- Bb4@r04_plinkA - - - - - - G4@r04_plinkA -'
+    p158:
+      length: 1.0
+      groove: '- - F4@r04_plinkA - - - - Bb4@r04_plinkA - -'
+    p191:
+      length: 1.0
+      groove: '- - - - - - - - - - - A4@r04_plinkA - - -'
+    p201:
+      length: 0.5
+      groove: '- - - - - - D5@r04_plinkA ~ - - - - - - - - - F4@r04_plinkA - - - -
+        - - - - - - - -'
+    p209:
+      length: 0.5
+      groove: '- - - - - - - - Bb4@r04_plinkA ~ - - - - - - G4@r04_plinkA ~ - - -
+        - - - - B4@r04_plinkA - - - -'
+    p222:
+      length: 0.5
+      groove: '- - - - - E5@r04_plinkA - - - - - - - - E5@r04_plinkA ~ - - - - - -
+        Db5@r04_plinkA ~ - - - - - -'
+    p235:
+      length: 0.5
+      groove: '- F5@r04_plinkA - - - - - - - - - Bb5@r04_plinkA - - - - - - - - -
+        - Bb4@r04_plinkA ~ - - - - - -'
+    p249:
+      length: 0.5
+      groove: G4@r04_plinkA ~ - - - - - - - Bb4@r04_plinkA - - - - - - - - - Eb5@r04_plinkA
+        - - - - - - - F4@r04_plinkA - -
+    p261:
+      length: 1.0
+      groove: '- - - - - F4@r04_plinkA - - - - - - Bb4@r04_plinkA - -'
+    p273:
+      length: 1.0
+      groove: '- - - - C5@r04_plinkA - - - - G4@r04_plinkA - - - - -'
+    p285:
+      length: 1.0
+      groove: F4@r04_plinkA - - - A4@r04_plinkA ~ - - - -
+    p295:
+      length: 1.0
+      groove: '- - - Bb4@r04_plinkA - - - - - -'
+    p305:
+      length: 1.0
+      groove: '- C5@r04_plinkA - G4@r04_plinkA ~ ~ - - - -'
+    p312:
+      length: 1.0
+      groove: '- - C5@r04_plinkA - G4@r04_plinkA ~ ~ - - -'
+    p319:
+      length: 1.0
+      groove: '- - - - - - D5@r04_plinkA - A4@r04_plinkA ~'
+    p328:
+      length: 1.0
+      groove: '- - - F#4@r04_plinkA ~ - - - - -'
+- id: 5
+  name: bellL
+  instrument: plain
+  level: 9
+  patterns:
+    p73:
+      length: 1.0
+      groove: '- - Bb4@r04_plinkB - - - - - - G4@r04_plinkB'
+    p86:
+      length: 1.0
+      groove: '- - - - - - F5@r04_plinkB - - -'
+    p99:
+      length: 0.5
+      groove: '- - A4@r04_plinkB ~ - - - - - - - - - - - - Bb4@r04_plinkB - - -'
+    p112:
+      length: 0.5
+      groove: '- - - - - - C5@r04_plinkB - - - - - - - A4@r04_plinkB ~ - - - -'
+    p125:
+      length: 1.0
+      groove: '- Bb4@r04_plinkB - - - - A4@r04_plinkB - - -'
+    p171:
+      length: 1.0
+      groove: F4@r04_long ~ Bb4@r04_long ~ Bb4@r04_long C5@r04_long Bb4@r04_long A4@r04_long
+        G4@r04_long ~ G4@r04_long ~ G4@r04_long ~ -
+    p177:
+      length: 1.0
+      groove: '- - - - - - - - - - - D5@r04_long ~ D5@r04_long Eb5@r04_long'
+    p183:
+      length: 1.0
+      groove: D5@r04_long C5@r04_long Bb4@r04_long ~ G4@r04_long ~ F4@r04_long F4@r04_long
+        - - - - - - -
+    p189:
+      length: 1.0
+      groove: '- - - - - - Bb4@r04_plinkB - - - - - - A4@r04_plinkB -'
+    p199:
+      length: 1.0
+      groove: '- - - - - Bb4@r04_plinkB - - - - C5@r04_plinkB - - - -'
+    p213:
+      length: 0.5
+      groove: '- - - - - - - - - - - - - A4@r04_plinkB - - - - - - - - - D5@r04_plinkB
+        - - - - - -'
+    p226:
+      length: 0.5
+      groove: '- - D5@r04_plinkB ~ - - - - - - B4@r04_plinkB ~ - - - - - - - Eb5@r04_plinkB
+        - - - - - - - - - Ab5@r04_plinkB'
+    p239:
+      length: 0.5
+      groove: '- - - - - - - - Ab5@r04_plinkB ~ - - - - - - F5@r04_plinkB ~ - - -
+        - - - - - - A4@r04_plinkB - -'
+    p253:
+      length: 0.5
+      groove: '- - - - - - - D5@r04_plinkB - - - - - - - - D5@r04_plinkB ~ - - - -
+        - - G4@r04_plinkB ~ - - - -'
+    p265:
+      length: 1.0
+      groove: '- - Bb4@r04_plinkB ~ ~ - - - - A4@r04_plinkB ~ - - - -'
+    p277:
+      length: 0.5
+      groove: '- - - - F4@r04_plinkB ~ - - - - - - - - - - F4@r04_plinkB - - - - -
+        - - - - - - - -'
+    p306:
+      length: 1.0
+      groove: D5@r04_plinkB - Bb4@r04_plinkB - - - - - - -
+- id: 6
+  name: wind
+  instrument: plain
+  level: 12
+  patterns:
+    rest:
+      groove: '-'
+- id: 7
+  name: pluckL2
+  instrument: plain
+  level: 10
+  patterns:
+    p41:
+      length: 0.5
+      groove: '- - - - - - - - - - - - - - Bb4@r04_plinkB - - - G4@r04_plinkB ~'
+    p51:
+      length: 0.5
+      groove: '- - - - - - C5@r04_plinkB - - - A4@r04_plinkB ~ - - - - - - D5@r04_plinkB
+        -'
+    p61:
+      length: 1.0
+      groove: '- Bb4@r04_plinkB - - G4@r04_plinkB - - - - -'
+    p71:
+      length: 1.0
+      groove: '- Bb4@r04_plinkB - - - - - - A4@r04_plinkB -'
+    p84:
+      length: 1.0
+      groove: '- - - - - Bb4@r04_plinkB - - - -'
+    p97:
+      length: 0.5
+      groove: C5@r04_plinkB ~ - - - - - - - - - - - - Bb4@r04_plinkB - - - - -
+    p110:
+      length: 1.0
+      groove: '- G4@r04_plinkB - - - A4@r04_plinkB - - - -'
+    p123:
+      length: 0.5
+      groove: D5@r04_plinkB - - - - - - - G4@r04_plinkB ~ - - - - - - - - - -
+    p146:
+      length: 0.5
+      groove: '- - - - - - D5@r04_plinkB ~ - - - - - - C5@r04_plinkB - - - - -'
+    p153:
+      length: 1.0
+      groove: '- - Bb4@r04_plinkB - - - - - - G4@r04_plinkB'
+    p160:
+      length: 0.5
+      groove: '- - - - - - F4@r04_plinkB - - - - - - - - - C5@r04_plinkB ~ - -'
+    p193:
+      length: 1.0
+      groove: '- - - - - - - - Bb4@r04_plinkB - - - - - -'
+    p203:
+      length: 1.0
+      groove: F4@r04_plinkB ~ - - - - - F4@r04_plinkB - - - - Bb4@r04_plinkB ~ ~
+    p211:
+      length: 0.5
+      groove: '- - - - - - - - - - - C5@r04_plinkB - - - - - - - - C5@r04_plinkB ~
+        - - - - - - A4@r04_plinkB ~'
+    p224:
+      length: 0.5
+      groove: '- - - - - - - Db5@r04_plinkB - - - - - - - - - Gb5@r04_plinkB - - -
+        - - - - - Gb5@r04_plinkB ~ - -'
+    p237:
+      length: 0.5
+      groove: '- - - - Eb5@r04_plinkB ~ - - - - - - - G5@r04_plinkB - - - - - - -
+        - - - - C5@r04_plinkB - - - -'
+    p251:
+      length: 0.5
+      groove: '- - - - C5@r04_plinkB ~ - - - - - - A4@r04_plinkB ~ - - - - - - - C5@r04_plinkB
+        - - - - - - - -'
+    p263:
+      length: 1.0
+      groove: C5@r04_plinkB - - - - - - Bb4@r04_plinkB - - - - - - G4@r04_plinkB
+    p275:
+      length: 1.0
+      groove: '- - - - - - F5@r04_plinkB - - - - A4@r04_plinkB - - -'
+    p287:
+      length: 1.0
+      groove: '- - Bb4@r04_plinkB - - - - - - -'
+    p297:
+      length: 1.0
+      groove: '- Bb4@r04_plinkB - - - - - - - -'
+- id: 8
+  name: percL
+  instrument: plain
+  level: 7
+  role: drums
+  patterns:
+    p1:
+      length: 0.25
+      groove: '- - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA
+        - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+        C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -'
+    p3:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p6:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p11:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p17:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p29:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p36:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p46:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p56:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p66:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p79:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p92:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p105:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p118:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p131:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p176:
+      length: 0.25
+      groove: C3@r04_tickA - - - - - - - - - C3@r04_tickA - - - C3@r04_tickA - - -
+        - - C3@r04_tickA - - - - - - - - - C3@r04_tickA - - - C3@r04_tickA - - - -
+        - C3@r04_tickA - - - - - - - - - C3@r04_tickA - - - C3@r04_tickA - - - - -
+    p182:
+      length: 0.25
+      groove: C3@r04_tickA - - - - - - - - - C3@r04_tickA - - - C3@r04_tickA - - -
+        - - C3@r04_tickA - - - - - - - - - C3@r04_tickA - - - C3@r04_tickA - - - -
+        - C3@r04_tickA - - - - - - - - - C3@r04_tickA - - - C3@r04_tickA - - - - -
+    p188:
+      length: 0.25
+      groove: C3@r04_tickA - - - - - - - - - C3@r04_tickA - - - C3@r04_tickA - - -
+        - - C3@r04_tickA - - - - - - - - - C3@r04_tickA - - - C3@r04_tickA - - - -
+        - C3@r04_tickA - - - - - - - - - C3@r04_tickA - - - C3@r04_tickA - - - - -
+    p198:
+      length: 0.25
+      groove: C3@r04_tickA - - - - - - - - - C3@r04_tickA - - - C3@r04_tickA - - -
+        - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - -
+        - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p208:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - -
+    p221:
+      length: 0.25
+      groove: '- - - - - - - - - - - - - - - - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA -'
+    p234:
+      length: 0.25
+      groove: C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        -
+    p247:
+      length: 0.25
+      groove: C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        -
+    p259:
+      length: 0.25
+      groove: C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        -
+    p271:
+      length: 0.25
+      groove: C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        -
+    p283:
+      length: 0.25
+      groove: C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA - C3@r04_tickA
+        -
+    p293:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p303:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p310:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+    p317:
+      length: 0.25
+      groove: C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA -
+        - - C3@r04_tickA - C3@r04_tickA - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA
+        - - - C3@r04_tickA - - - C3@r04_tickA - C3@r04_tickA - - -
+- id: 9
+  name: lead2
+  instrument: plain
+  level: 10
+  patterns:
+    p215:
+      length: 1.0
+      groove: '- - - - D6@r04_long ~ ~ B5@r04_long ~ ~ E6@r04_long ~ ~ Db6@r04_long
+        ~'
+    p228:
+      length: 1.0
+      groove: ~ Gb6@r04_long ~ ~ Eb6@r04_long ~ ~ Ab6@r04_long ~ ~ F6@r04_long ~ ~
+        Bb6@r04_long ~
+    p241:
+      length: 1.0
+      groove: ~ G6@r04_long ~ ~ C7@r04_long ~ ~ A6@r04_long ~ ~ - - - - -
+- id: 10
+  name: bass
+  instrument: plain
+  level: 14
+  patterns:
+    p10:
+      length: 0.25
+      groove: C2@r04_bass ~ ~ - - - - - - - - - F2@r04_bass ~ ~ - - - - - C2@r04_bass
+        ~ ~ - - - - - - - - - F2@r04_bass ~ ~ - - - - -
+    p16:
+      length: 0.25
+      groove: Bb1@r04_bass ~ ~ - - - - - - - - - Bb1@r04_bass ~ ~ - - - - - Bb1@r04_bass
+        ~ ~ - - - - - - - - - G2@r04_bass ~ ~ - - - - -
+    p22:
+      length: 0.25
+      groove: Eb2@r04_bass ~ ~ - - - - - - - - - C2@r04_bass ~ ~ - - - - - F2@r04_bass
+        ~ ~ - - - - - - - - - F2@r04_bass ~ ~ - - - - -
+    p28:
+      length: 0.25
+      groove: F2@r04_bass ~ ~ ~ Bb1@r04_bass ~ ~ - - - - - - - - - G2@r04_bass ~ ~
+        - - - - - - - - - C2@r04_bass ~ ~ - - - - - - - - -
+    p35:
+      length: 0.25
+      groove: F2@r04_bass ~ ~ - - - - - - - - - D2@r04_bass ~ ~ - - - - - - - - -
+        G2@r04_bass ~ ~ - - - - - - - - - C2@r04_bass ~ ~ -
+    p45:
+      length: 0.25
+      groove: '- - - - F2@r04_bass ~ ~ ~ Bb1@r04_bass ~ ~ - - - - - - - - - F2@r04_bass
+        ~ ~ ~ Bb1@r04_bass ~ ~ - - - - - - - - - Eb2@r04_bass ~ ~ -'
+    p55:
+      length: 0.25
+      groove: '- - - - - - - - Ab2@r04_bass ~ ~ - - - - - - - - - D2@r04_bass ~ ~
+        - - - - - - - - - G2@r04_bass ~ ~ - - - - -'
+    p65:
+      length: 0.25
+      groove: '- - - - Eb2@r04_bass ~ ~ - - - - - - - - - C2@r04_bass ~ ~ - - - -
+        - F2@r04_bass ~ ~ ~ Gb2@r04_bass ~ ~ ~ ~ ~ Bb1@r04_bass ~ ~ ~ ~ ~'
+    p78:
+      length: 0.25
+      groove: F2@r04_bass ~ ~ ~ Bb1@r04_bass ~ ~ - - - - - - - - - A2@r04_bass ~ ~
+        - - - - - - - - - G2@r04_bass ~ ~ - - - - - - - - -
+    p91:
+      length: 0.25
+      groove: D2@r04_bass ~ ~ - - - - - - - - - Eb2@r04_bass ~ ~ - - - - - - - - -
+        Eb2@r04_bass ~ ~ - - - - - - - - - C2@r04_bass ~ ~ -
+    p104:
+      length: 0.25
+      groove: '- - - - F2@r04_bass ~ ~ ~ Bb1@r04_bass ~ ~ - - - - - - - - - F2@r04_bass
+        ~ ~ ~ Bb1@r04_bass ~ ~ - - - - - - - - - G2@r04_bass ~ ~ -'
+    p117:
+      length: 0.25
+      groove: '- - - - - - - - C2@r04_bass ~ ~ - - - - - - - - - F2@r04_bass ~ ~ -
+        - - - - - - - - D2@r04_bass ~ ~ - - - - -'
+    p130:
+      length: 0.25
+      groove: '- - - - G2@r04_bass ~ ~ - - - - - - - - - C2@r04_bass ~ ~ - - - - -
+        F2@r04_bass ~ ~ ~ Bb1@r04_bass ~ ~ - - - - - - - - -'
+    p138:
+      length: 0.25
+      groove: G2@r04_bass ~ ~ - - - - - - - - - D3@r04_bass ~ - - - - - - Eb2@r04_bass
+        ~ ~ - - - - - - - - - Bb2@r04_bass ~ - - - - - -
+    p143:
+      length: 0.25
+      groove: C2@r04_bass ~ ~ - - - - - - - - - G2@r04_bass ~ - - - - - - D2@r04_bass
+        ~ ~ - - - - - - - - - A2@r04_bass ~ - - - - - -
+    p150:
+      length: 0.25
+      groove: G2@r04_bass ~ ~ - - - - - - - - - D3@r04_bass ~ - - - - - - Eb2@r04_bass
+        ~ ~ - - - - - - - - - Bb2@r04_bass ~ - - - - - -
+    p157:
+      length: 0.25
+      groove: C2@r04_bass ~ ~ - - - - - - - - - G2@r04_bass ~ - - - - - - D2@r04_bass
+        ~ ~ - - - - - - - - - A2@r04_bass ~ - - - - - -
+    p164:
+      length: 0.25
+      groove: G2@r04_bass ~ ~ - - - - - - - - - D3@r04_bass ~ - - - - - - Eb2@r04_bass
+        ~ ~ - - - - - - - - - Bb2@r04_bass ~ - - - - - -
+    p169:
+      length: 0.25
+      groove: C2@r04_bass ~ ~ - - - - - - - - - G2@r04_bass ~ - - - - - - D2@r04_bass
+        ~ ~ - - - - - - - - - A2@r04_bass ~ - - - - - -
+    p175:
+      length: 0.25
+      groove: F2@r04_bass ~ ~ - - - - - Bb1@r04_bass ~ ~ - - - - - - - - - F2@r04_bass
+        ~ - - - - - - - - - - G2@r04_bass ~ ~ - - - - - - - - - D3@r04_bass ~ - -
+        - - - - - - - - C2@r04_bass ~ ~ -
+    p181:
+      length: 0.25
+      groove: '- - - - - - - - G2@r04_bass ~ - - - - - - - - - - F2@r04_bass ~ ~ -
+        - - - - - - - - C3@r04_bass ~ - - - - - - - - - - D2@r04_bass ~ ~ - - - -
+        - - - - - A2@r04_bass ~ - -'
+    p187:
+      length: 0.25
+      groove: '- - - - - - - - G2@r04_bass ~ ~ - - - - - - - - - D3@r04_bass ~ - -
+        - - - - - - - - C2@r04_bass ~ ~ - - - - - - - - - - - - - F2@r04_bass ~ ~
+        - - - - - Bb1@r04_bass ~ ~ -'
+    p197:
+      length: 0.25
+      groove: '- - - - - - - - F2@r04_bass ~ - - - - - - - - - - F2@r04_bass ~ ~ ~
+        Bb1@r04_bass ~ ~ - - - - - - - - - A2@r04_bass ~ ~ - - - - - - - - - G2@r04_bass
+        ~ ~ - - - - - - - - -'
+    p207:
+      length: 0.25
+      groove: D2@r04_bass ~ ~ - - - - - - - - - Eb2@r04_bass ~ ~ - - - - - - - - -
+        Eb2@r04_bass ~ ~ - - - - - - - - - C2@r04_bass ~ ~ - - - - - F2@r04_bass ~
+        ~ ~ Bb1@r04_bass ~ ~ - - - - - - - - -
+    p219:
+      length: 0.25
+      groove: '- - - - - - - - - - - - - - - - Bb1@r04_bass ~ ~ - - - - - - - - -
+        G2@r04_bass ~ ~ - - - - - - - - - C2@r04_bass ~ ~ - - - - - - - - - A2@r04_bass
+        ~ ~ - - - - -'
+    p232:
+      length: 0.25
+      groove: '- - - - D2@r04_bass ~ ~ - - - - - - - - - B1@r04_bass ~ ~ - - - - -
+        - - - - E2@r04_bass ~ ~ - - - - - - - - - Db2@r04_bass ~ ~ - - - - - - - -
+        - Gb2@r04_bass ~ ~ - - - - -'
+    p245:
+      length: 0.25
+      groove: '- - - - Eb2@r04_bass ~ ~ - - - - - - - - - Ab2@r04_bass ~ ~ - - - -
+        - - - - - F2@r04_bass ~ ~ - - - - - - - - - F2@r04_bass ~ ~ ~ Bb1@r04_bass
+        ~ ~ - - - - - - - - - Eb2@r04_bass ~ ~ -'
+    p258:
+      length: 0.25
+      groove: '- - - - - - - - Ab2@r04_bass ~ ~ - - - - - - - - - D2@r04_bass ~ ~
+        - - - - - - - - - G2@r04_bass ~ ~ - - - - - - - - - Eb2@r04_bass ~ ~ - - -
+        - - - - - - C2@r04_bass ~ ~ -'
+    p270:
+      length: 0.25
+      groove: '- - - - F2@r04_bass ~ ~ ~ Gb2@r04_bass ~ ~ ~ ~ ~ Bb1@r04_bass ~ ~ ~
+        ~ ~ F2@r04_bass ~ ~ ~ Bb1@r04_bass ~ ~ - - - - - - - - - A2@r04_bass ~ ~ -
+        - - - - - - - - G2@r04_bass ~ ~ - - - - - - - - -'
+    p282:
+      length: 0.25
+      groove: D2@r04_bass ~ ~ - - - - - - - - - Eb2@r04_bass ~ ~ - - - - - - - - -
+        Eb2@r04_bass ~ ~ - - - - - - - - - C2@r04_bass ~ ~ - - - - - F2@r04_bass ~
+        ~ ~ Bb1@r04_bass ~ ~ - - - - - - - - -
+    p292:
+      length: 0.25
+      groove: Bb1@r04_bass ~ ~ - - - - - - - - - F2@r04_bass ~ - - - - - - G2@r04_bass
+        ~ ~ - - - - - - - - - D3@r04_bass ~ - - - - - -
+    p302:
+      length: 0.25
+      groove: Eb2@r04_bass ~ ~ - - - - - - - - - Bb2@r04_bass ~ - - - - - - C2@r04_bass
+        ~ ~ - - - - - - - - - G2@r04_bass ~ - - - - - -
+    p309:
+      length: 0.25
+      groove: G2@r04_bass ~ ~ - - - - - - - - - D3@r04_bass ~ - - - - - - Eb2@r04_bass
+        ~ ~ - - - - - - - - - Bb2@r04_bass ~ - - - - - -
+    p316:
+      length: 0.25
+      groove: C2@r04_bass ~ ~ - - - - - - - - - G2@r04_bass ~ - - - - - - A2@r04_bass
+        ~ ~ - - - - - - - - - E2@r04_bass ~ - - - - - -
+    p323:
+      length: 0.25
+      groove: D2@r04_bass ~ ~ - - - - - - - - - A2@r04_bass ~ - - - - - - D2@r04_bass
+        ~ ~ - - - - - - - - - A2@r04_bass ~ - - - - - -
+    p327:
+      length: 0.25
+      groove: G2@r04_bass ~ ~ - - - - - - - - - D3@r04_bass ~ - - - - - - G2@r04_bass
+        ~ ~ - - - - - - - - - D3@r04_bass ~ - - - - - -
+    p332:
+      length: 0.25
+      groove: G2@r04_bass ~ ~ - - - - - - - - - D3@r04_bass ~ - - - - - - D2@r04_bass
+        ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+    p336:
+      length: 10.0
+      groove: '~'
+    p340:
+      length: 5.0
+      groove: '~'
+- id: 11
+  name: kick
+  instrument: plain
+  level: 10
+  role: drums
+  patterns:
+    p5:
+      length: 0.5
+      groove: '- - - - G4@r04_wood G4@r04_wood G4@r04_wood G4@r04_wood F4@r04_wood
+        F4@r04_wood F4@r04_wood ~ - - - - G4@r04_wood G4@r04_wood G4@r04_wood G4@r04_wood'
+    p9:
+      length: 0.5
+      groove: F4@r04_wood F4@r04_wood F4@r04_wood ~ - - - - G4@r04_wood G4@r04_wood
+        G4@r04_wood G4@r04_wood F4@r04_wood F4@r04_wood F4@r04_wood ~ - - - -
+    p15:
+      length: 0.5
+      groove: G4@r04_wood G4@r04_wood G4@r04_wood G4@r04_wood F4@r04_wood F4@r04_wood
+        F4@r04_wood ~ - - - - G4@r04_wood G4@r04_wood G4@r04_wood G4@r04_wood F4@r04_wood
+        F4@r04_wood F4@r04_wood ~
+    p21:
+      length: 0.5
+      groove: '- - - - G4@r04_wood G4@r04_wood G4@r04_wood G4@r04_wood F4@r04_wood
+        F4@r04_wood F4@r04_wood ~ - - - - - - - -'
+    p31:
+      length: 0.5
+      groove: G4@r04_wood - - - - - G4@r04_wood - - - G4@r04_wood - - - - - G4@r04_wood
+        - - -
+    p38:
+      length: 0.5
+      groove: G4@r04_wood - - - - - G4@r04_wood - - - G4@r04_wood - - - - - G4@r04_wood
+        - - -
+    p48:
+      length: 0.5
+      groove: G4@r04_wood - - - - - G4@r04_wood - - - G4@r04_wood - - - - - G4@r04_wood
+        - - -
+    p58:
+      length: 0.5
+      groove: G4@r04_wood - - - - - G4@r04_wood - - - G4@r04_wood - - - - - G4@r04_wood
+        - - -
+    p68:
+      length: 0.5
+      groove: G4@r04_wood - - - - - G4@r04_wood - - - G4@r04_wood - - - - - G4@r04_wood
+        - - -
+    p81:
+      length: 0.5
+      groove: G4@r04_wood - - - - - G4@r04_wood - - - G4@r04_wood - - - - - G4@r04_wood
+        - - -
+    p94:
+      length: 0.5
+      groove: G4@r04_wood - - - - - G4@r04_wood - - - G4@r04_wood - - - - - G4@r04_wood
+        - - -
+    p107:
+      length: 0.5
+      groove: G4@r04_wood - - - - - G4@r04_wood - - - G4@r04_wood - - - - - G4@r04_wood
+        - - -
+    p120:
+      length: 0.5
+      groove: G4@r04_wood - - - - - G4@r04_wood - - - G4@r04_wood - - - - - G4@r04_wood
+        - - -
+    p133:
+      length: 0.5
+      groove: G4@r04_wood - - - - - G4@r04_wood - - - G4@r04_wood - - - - - G4@r04_wood
+        - - -
+    p136:
+      length: 0.5
+      groove: G4@r04_wood G4@r04_wood - - G4@r04_wood - - - - - G4@r04_wood G4@r04_wood
+        - - G4@r04_wood - - - - -
+    p141:
+      length: 0.5
+      groove: G4@r04_wood G4@r04_wood - - G4@r04_wood - - - - - G4@r04_wood G4@r04_wood
+        - - G4@r04_wood - - - - -
+    p148:
+      length: 0.5
+      groove: G4@r04_wood G4@r04_wood - - G4@r04_wood - - - - - G4@r04_wood G4@r04_wood
+        - - G4@r04_wood - - - - -
+    p155:
+      length: 0.5
+      groove: G4@r04_wood G4@r04_wood - - G4@r04_wood - - - - - G4@r04_wood G4@r04_wood
+        - - G4@r04_wood - - - - -
+    p162:
+      length: 0.5
+      groove: G4@r04_wood G4@r04_wood - - G4@r04_wood - - - - - G4@r04_wood G4@r04_wood
+        - - G4@r04_wood - - - - -
+    p167:
+      length: 0.5
+      groove: G4@r04_wood G4@r04_wood - - G4@r04_wood - - - - - G4@r04_wood G4@r04_wood
+        - - G4@r04_wood - - - - -
+    p220:
+      length: 0.5
+      groove: '- G4@r04_wood G4@r04_wood G4@r04_wood F4@r04_wood F4@r04_wood F4@r04_wood
+        ~ G4@r04_wood - - - - - G4@r04_wood - - - - - G4@r04_wood - - - - - G4@r04_wood
+        - - -'
+    p233:
+      length: 0.5
+      groove: '- - G4@r04_wood - - - - - G4@r04_wood - - - - - G4@r04_wood - - - -
+        - G4@r04_wood - - - - - G4@r04_wood - - -'
+    p246:
+      length: 0.5
+      groove: '- - G4@r04_wood - - - - - G4@r04_wood - - - - - G4@r04_wood - - - -
+        - G4@r04_wood - - - - - G4@r04_wood - - -'
+    p294:
+      length: 0.5
+      groove: G4@r04_wood - - - - - G4@r04_wood - - - G4@r04_wood - - - - - G4@r04_wood
+        - - -
+    p304:
+      length: 0.5
+      groove: G4@r04_wood - - - - - G4@r04_wood - - - G4@r04_wood - - - - - G4@r04_wood
+        - - -
+    p311:
+      length: 0.5
+      groove: G4@r04_wood - - - - - G4@r04_wood - - - G4@r04_wood - - - - - G4@r04_wood
+        - - -
+    p318:
+      length: 0.5
+      groove: G4@r04_wood - - - - - G4@r04_wood - - - G4@r04_wood - - - - - G4@r04_wood
+        - - -
+    p324:
+      length: 0.5
+      groove: G4@r04_wood - - - - - G4@r04_wood - - - G4@r04_wood - - - - - G4@r04_wood
+        - - -
+- id: 12
+  name: lead
+  instrument: plain
+  level: 15
+  patterns:
+    rest:
+      groove: '-'
+- id: 13
+  name: keysR1
+  instrument: plain
+  level: 9
+  patterns:
+    p8:
+      length: 1.0
+      groove:
+      - '-'
+      - '-'
+      - '-'
+      - '-'
+      - '-'
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+    p14:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 33,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,29,26
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 33,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 33,29,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+    p20:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 31,29,26
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 31,29,26
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+    p44:
+      length: 1.0
+      groove:
+      - '-'
+      - '-'
+      - '-'
+      - '-'
+      - '-'
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 33,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,29,26
+        speed: 8
+        inst: r04_arp
+    p54:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 31,29,26
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 34,31,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 33,29,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,29,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+    p64:
+      length: 0.5
+      groove:
+      - chord: C
+        arp: 31,29,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 31,24,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 33,31,27
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 34,32,29
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+    p76:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 31,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 33,29,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,29,26
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+    p89:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 33,29,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,29,26
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 34,27,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+    p102:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 33,31,27
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 31,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 34,27,24
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 31,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 29,26,23
+        speed: 8
+        inst: r04_arp
+    p115:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 29,26,23
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 31,26,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 33,31,27
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 33,30,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+    p128:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 33,30,24
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 33,29,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 33,31,27
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 31,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+    p173:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 34,27,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 31,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 29,26,23
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,26,22
+        speed: 8
+        inst: r04_arp
+    p179:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 31,26,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 33,31,27
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 33,30,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - '~'
+    p185:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 33,30,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 33,29,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 33,31,27
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 31,26,24
+        speed: 8
+        inst: r04_arp
+    p195:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 31,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 31,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 33,29,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,29,26
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+    p205:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 33,29,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,29,26
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 34,27,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 33,31,27
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 31,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+    p216:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 33,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 33,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 29,26,23
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,28,26
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,28,25
+        speed: 8
+        inst: r04_arp
+      - '~'
+    p229:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 31,28,25
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 33,30,28
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 33,30,27
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 32,30,23
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 32,29,23
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 32,25,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+    p242:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 32,25,22
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 31,25,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 27,24,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 33,27,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 33,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,29,26
+        speed: 8
+        inst: r04_arp
+    p255:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 31,29,26
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 34,31,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 33,29,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,29,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,24,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+    p267:
+      length: 0.5
+      groove:
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 33,31,27
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 34,32,29
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 31,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 33,29,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,29,26
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+    p279:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 33,29,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,29,26
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 34,27,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - chord: C
+        arp: 33,31,27
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 31,26,24
+        speed: 8
+        inst: r04_arp
+      - '~'
+      - '~'
+    p290:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 33,26,24
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 33,29,22
+        speed: 8
+        inst: r04_arp
+    p300:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 31,29,26
+        speed: 8
+        inst: r04_arp
+      - chord: C
+        arp: 31,27,22
+        speed: 8
+        inst: r04_arp
+- id: 14
+  name: keysR2
+  echo:
+    voice: 12
+    delay: 44
+    volume: 0.3
+    detune: 4
+- id: 15
+  name: keysR3
+  instrument: plain
+  level: 9
+  patterns:
+    rest:
+      groove: '-'
+- id: 16
+  name: pluckR1
+  instrument: plain
+  level: 10
+  patterns:
+    p24:
+      length: 0.5
+      groove: '- - - D5@r04_plinkB - D5@r04_plinkB - C5@r04_plinkB - - - - D5@r04_plinkB
+        - D5@r04_plinkB - C5@r04_plinkB - C5@r04_plinkB ~'
+    p26:
+      length: 0.5
+      groove: '- - Bb4@r04_plinkB ~ - C5@r04_plinkB - A4@r04_plinkB - - G4@r04_plinkB
+        ~ - - C5@r04_plinkB ~ - D5@r04_plinkB - Bb4@r04_plinkB'
+    p33:
+      length: 0.5
+      groove: '- - A4@r04_plinkB ~ - - D5@r04_plinkB ~ - Eb5@r04_plinkB - C5@r04_plinkB
+        - - G4@r04_plinkB ~ - F4@r04_plinkB - -'
+    p40:
+      length: 0.5
+      groove: C5@r04_plinkB ~ - - Bb4@r04_plinkB ~ ~ ~ ~ ~ - - Bb4@r04_plinkB ~ -
+        - - A4@r04_plinkB - -
+    p50:
+      length: 0.5
+      groove: '- - - - C5@r04_plinkB ~ - - - Bb4@r04_plinkB - - - - - - D5@r04_plinkB
+        ~ - -'
+    p60:
+      length: 0.5
+      groove: '- C5@r04_plinkB - - - - - F4@r04_plinkB - - - - - - Bb4@r04_plinkB
+        ~ ~ ~ ~ ~'
+    p70:
+      length: 1.0
+      groove: '- - - Bb4@r04_plinkB - - - - - -'
+    p83:
+      length: 1.0
+      groove: F4@r04_plinkB ~ - - - - - F4@r04_plinkB - -
+    p96:
+      length: 1.0
+      groove: '- - Bb4@r04_plinkB ~ ~ - Bb4@r04_plinkB - - -'
+    p109:
+      length: 0.5
+      groove: G4@r04_plinkB ~ - - - - - - - Bb4@r04_plinkB - - - - - - - - - Eb5@r04_plinkB
+    p122:
+      length: 0.5
+      groove: '- - - - - - - F4@r04_plinkB - - - - - - - - - - - -'
+    p135:
+      length: 0.25
+      groove: '- - D5@r04_plinkB ~ - - D5@r04_plinkB ~ - - C5@r04_plinkB - - - - -
+        Bb4@r04_plinkB ~ - - Bb4@r04_plinkB ~ - D5@r04_plinkB ~ ~ ~ ~ ~ ~ ~ ~ - -
+        - - - - - -'
+    p140:
+      length: 0.25
+      groove: D5@r04_plinkB ~ - - D5@r04_plinkB ~ - - C5@r04_plinkB ~ - C5@r04_plinkB
+        ~ ~ ~ ~ - - Bb4@r04_plinkB ~ - - Bb4@r04_plinkB - - - - - - - - - - - - -
+        - - - -
+    p145:
+      length: 0.5
+      groove: '- - - - - - - - D5@r04_plinkB ~ - - - - - C5@r04_plinkB ~ ~ ~ ~'
+    p152:
+      length: 0.5
+      groove: '- - - - - - Bb4@r04_plinkB - - - - - - - - - - - - -'
+    p159:
+      length: 0.5
+      groove: G4@r04_plinkB ~ - - - - - Bb4@r04_plinkB ~ ~ ~ ~ - - - - - - D5@r04_plinkB
+        -
+    p192:
+      length: 1.0
+      groove: '- - - - - - - - - A4@r04_plinkB ~ - - - -'
+    p202:
+      length: 0.5
+      groove: '- - - - F4@r04_plinkB ~ - - - - - - - - - - F4@r04_plinkB - - - - -
+        - - - - - - - -'
+    p210:
+      length: 0.5
+      groove: '- - - - - - - - - - Bb4@r04_plinkB - - - - - - - G4@r04_plinkB ~ -
+        - - - - - A4@r04_plinkB ~ - -'
+    p223:
+      length: 0.5
+      groove: '- - - - - - D5@r04_plinkB - - - - - - - - - E5@r04_plinkB - - - - -
+        - - Db5@r04_plinkB ~ - - - -'
+    p236:
+      length: 0.5
+      groove: '- - Eb5@r04_plinkB ~ - - - - - - - - Ab5@r04_plinkB - - - - - - - F4@r04_plinkB
+        ~ - - - - - - G4@r04_plinkB ~'
+    p250:
+      length: 0.5
+      groove: '- - - - - - - - C5@r04_plinkB - - - - - - - - - D5@r04_plinkB - - -
+        - - - - F4@r04_plinkB - - -'
+    p262:
+      length: 1.0
+      groove: '- - - - - - Bb4@r04_plinkB - - - - - - A4@r04_plinkB -'
+    p274:
+      length: 1.0
+      groove: '- - - - - Bb4@r04_plinkB - - - - C5@r04_plinkB - - - -'
+    p286:
+      length: 1.0
+      groove: '- Bb4@r04_plinkB - - - - - - - -'
+    p296:
+      length: 1.0
+      groove: '- - Bb4@r04_plinkB - - - - - - -'
+    p313:
+      length: 1.0
+      groove: '- D5@r04_plinkB - Bb4@r04_plinkB - - - - - -'
+    p320:
+      length: 1.0
+      groove: '- - - - - - - Bb4@r04_plinkB - -'
+    p329:
+      length: 1.0
+      groove: '- A4@r04_plinkB ~ - - - - - - -'
+    p333:
+      length: 1.0
+      groove: '- D7@r04_mod ~ ~ - - A6@r04_mod ~ - -'
+    p337:
+      length: 5.0
+      groove: D7@r04_mod
+- id: 17
+  name: bellR
+  instrument: plain
+  level: 9
+  patterns:
+    p74:
+      length: 1.0
+      groove: '- - - - - - A4@r04_plinkA - - -'
+    p87:
+      length: 0.5
+      groove: '- - - - - - D5@r04_plinkA ~ - - - - - - - - - F4@r04_plinkA - -'
+    p100:
+      length: 0.5
+      groove: '- - - - - - - - - - - - - - - - - A4@r04_plinkA - -'
+    p113:
+      length: 0.5
+      groove: '- - - - - - - D5@r04_plinkA - - - - - - - - D5@r04_plinkA ~ - -'
+    p126:
+      length: 1.0
+      groove: '- - G4@r04_plinkA - - - - Bb4@r04_plinkA ~ ~'
+    p172:
+      length: 1.0
+      groove: '- - - - - - - - - - - - - - C5@r04_long'
+    p178:
+      length: 1.0
+      groove: ~ C5@r04_long D5@r04_long C5@r04_long Bb4@r04_long A4@r04_long ~ A4@r04_long
+        ~ A4@r04_long ~ - - - -
+    p184:
+      length: 1.0
+      groove: '- - - - - - - - G4@r04_long ~ C5@r04_long ~ A4@r04_long ~ Bb4@r04_long'
+    p190:
+      length: 1.0
+      groove: ~ ~ ~ ~ ~ F4@r04_plinkA - - - - - - Bb4@r04_plinkA - -
+    p200:
+      length: 1.0
+      groove: '- - - - C5@r04_plinkA - - - - G4@r04_plinkA - - - - -'
+    p214:
+      length: 0.5
+      groove: '- - - - - - - - - - - - - - G4@r04_plinkA ~ - - - - - - - - C5@r04_plinkA
+        - - - - -'
+    p227:
+      length: 0.5
+      groove: '- - - - D5@r04_plinkA - - - - - - - B4@r04_plinkA ~ - - - - - - Db5@r04_plinkA
+        ~ - - - - - - - -'
+    p240:
+      length: 0.5
+      groove: Gb5@r04_plinkA - - - - - - - - - Ab5@r04_plinkA - - - - - - - F5@r04_plinkA
+        ~ - - - - - - Bb4@r04_plinkA - - -
+    p254:
+      length: 0.5
+      groove: '- - - - - - C5@r04_plinkA - - - - - - - A4@r04_plinkA ~ - - - - - -
+        Bb4@r04_plinkA ~ - - - - - -'
+    p266:
+      length: 1.0
+      groove: '- A4@r04_plinkA - - - - - - - - - A4@r04_plinkA - - -'
+    p278:
+      length: 0.5
+      groove: '- - - - - - D5@r04_plinkA ~ - - - - - - - - - F4@r04_plinkA - - - -
+        - - - - - - - -'
+    p334:
+      length: 1.0
+      groove: '- D6@r04_farbell ~ ~ - - A5@r04_farbell ~ - -'
+    p338:
+      length: 5.0
+      groove: D6@r04_farbell
+- id: 18
+  name: brass
+  instrument: plain
+  level: 11
+  patterns:
+    rest:
+      groove: '-'
+- id: 19
+  name: pluckR2
+  instrument: plain
+  level: 10
+  patterns:
+    p42:
+      length: 0.5
+      groove: '- - - - - - - - - - - - - - - C5@r04_plinkA - - - -'
+    p52:
+      length: 0.5
+      groove: G4@r04_plinkA ~ - - - - - D5@r04_plinkA - - - - A4@r04_plinkA ~ - -
+        - - - Eb5@r04_plinkA
+    p62:
+      length: 1.0
+      groove: '- - G4@r04_plinkA - - C5@r04_plinkA - - - -'
+    p72:
+      length: 2.0
+      groove: '- - A4@r04_plinkA - -'
+    p85:
+      length: 0.5
+      groove: '- - - - F4@r04_plinkA ~ - - - - - - - - - - F4@r04_plinkA - - -'
+    p98:
+      length: 0.5
+      groove: '- - - - - - - - - - - - - - - C5@r04_plinkA - - - -'
+    p111:
+      length: 1.0
+      groove: '- - C5@r04_plinkA - - - A4@r04_plinkA - - -'
+    p124:
+      length: 0.5
+      groove: '- C5@r04_plinkA - - - - - - - - C5@r04_plinkA ~ - - - - - - - -'
+    p147:
+      length: 1.0
+      groove: '- - - - - D5@r04_plinkA - - - -'
+    p154:
+      length: 0.5
+      groove: Bb4@r04_plinkA ~ - - - - - D5@r04_plinkA ~ ~ ~ ~ ~ ~ ~ ~ - - - -
+    p161:
+      length: 0.5
+      groove: '- - G4@r04_plinkA ~ - - - - - - - - F4@r04_plinkA ~ - - - - - C5@r04_plinkA'
+    p166:
+      length: 2.0
+      groove: ~ ~ - - -
+    p194:
+      length: 1.0
+      groove: '- - - - - - - Bb4@r04_plinkA - - - - - - G4@r04_plinkA'
+    p204:
+      length: 1.0
+      groove: '- - - - - - F5@r04_plinkA - - - - A4@r04_plinkA - - -'
+    p212:
+      length: 0.5
+      groove: '- - - - - - - - - - - - Bb4@r04_plinkA - - - - - - - - - C5@r04_plinkA
+        - - - - - - -'
+    p225:
+      length: 0.5
+      groove: A4@r04_plinkA ~ - - - - - - B4@r04_plinkA ~ - - - - - - - - E5@r04_plinkA
+        - - - - - - - - - Gb5@r04_plinkA -
+    p238:
+      length: 0.5
+      groove: '- - - - - - Eb5@r04_plinkA ~ - - - - - - F5@r04_plinkA ~ - - - - -
+        - - - Bb4@r04_plinkA - - - - -'
+    p252:
+      length: 0.5
+      groove: '- - G4@r04_plinkA ~ - - - - - - A4@r04_plinkA ~ - - - - - - - - D5@r04_plinkA
+        - - - - - - - G4@r04_plinkA ~'
+    p264:
+      length: 1.0
+      groove: '- - - - - - - - Bb4@r04_plinkA - - - - - -'
+    p276:
+      length: 1.0
+      groove: F4@r04_plinkA ~ - - - - - F4@r04_plinkA - - - - Bb4@r04_plinkA ~ ~
+    p288:
+      length: 1.0
+      groove: '- - - Bb4@r04_plinkA - - - - - -'
+    p298:
+      length: 1.0
+      groove: F4@r04_plinkA - - - A4@r04_plinkA ~ - - - -
+- id: 20
+  name: percR
+  instrument: plain
+  level: 7
+  role: drums
+  patterns:
+    p12:
+      length: 0.25
+      groove: '- - - - - - - - - - - - - - - - - - - - - C3@r04_tickB - - C3@r04_tickB
+        - - - C3@r04_tickB - C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - -'
+    p18:
+      length: 0.25
+      groove: '- C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB -
+        - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB - - C3@r04_tickB - -
+        - C3@r04_tickB - C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - -'
+    p30:
+      length: 0.25
+      groove: '- C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB -
+        - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB - - C3@r04_tickB - -
+        - C3@r04_tickB - C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - -'
+    p37:
+      length: 0.25
+      groove: '- C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB -
+        - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB - - C3@r04_tickB - -
+        - C3@r04_tickB - C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - -'
+    p47:
+      length: 0.25
+      groove: '- C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB -
+        - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB - - C3@r04_tickB - -
+        - C3@r04_tickB - C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - -'
+    p57:
+      length: 0.25
+      groove: '- C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB -
+        - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB - - C3@r04_tickB - -
+        - C3@r04_tickB - C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - -'
+    p67:
+      length: 0.25
+      groove: '- C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB -
+        - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB - - C3@r04_tickB - -
+        - C3@r04_tickB - C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - -'
+    p80:
+      length: 0.25
+      groove: '- - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB - - - C3@r04_tickB
+        - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB -
+        C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB - - - C3@r04_tickB -'
+    p93:
+      length: 0.25
+      groove: '- - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB - - - C3@r04_tickB
+        - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB -
+        C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB - - - C3@r04_tickB -'
+    p106:
+      length: 0.25
+      groove: '- - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB - - - C3@r04_tickB
+        - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB -
+        C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB - - - C3@r04_tickB -'
+    p119:
+      length: 0.25
+      groove: '- - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB - - - C3@r04_tickB
+        - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB -
+        C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB - - - C3@r04_tickB -'
+    p132:
+      length: 0.25
+      groove: '- - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB - - - C3@r04_tickB
+        - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB -
+        C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB - - - C3@r04_tickB -'
+    p165:
+      length: 0.25
+      groove: C3@r04_tickB - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB
+        - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB
+        - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB
+        - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB
+        -
+    p170:
+      length: 0.25
+      groove: C3@r04_tickB - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB
+        - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB
+        - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB
+        - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB - C3@r04_tickB
+        -
+    p248:
+      length: 0.25
+      groove: '- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+        - - - - - - - C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB
+        - - C3@r04_tickB - - - C3@r04_tickB - -'
+    p260:
+      length: 0.25
+      groove: '- C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB -
+        - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB - - C3@r04_tickB - -
+        - C3@r04_tickB - C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB
+        - - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB - - C3@r04_tickB - - -
+        C3@r04_tickB - -'
+    p272:
+      length: 0.25
+      groove: '- C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB -
+        - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB - - C3@r04_tickB - -
+        - C3@r04_tickB - C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB
+        - - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB - - C3@r04_tickB - - -
+        C3@r04_tickB - -'
+    p284:
+      length: 0.25
+      groove: '- C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB -
+        - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB - - C3@r04_tickB - -
+        - C3@r04_tickB - C3@r04_tickB - - C3@r04_tickB - - - C3@r04_tickB - - - C3@r04_tickB
+        - - C3@r04_tickB - - - C3@r04_tickB - C3@r04_tickB - - C3@r04_tickB - - -
+        C3@r04_tickB - -'
+- id: 21
+  name: vib
+  instrument: plain
+  level: 10
+  patterns:
+    rest:
+      groove: '-'
+- id: 22
+  name: padL1
+  instrument: plain
+  level: 7
+  patterns:
+    p77:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 15,19,22,19
+        speed: 16
+        inst: r04_arpC
+      - chord: C
+        arp: 14,19,24,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - chord: C
+        arp: 17,21,24,21
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - chord: C
+        arp: 17,19,26,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+    p90:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 17,21,24,21
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - chord: C
+        arp: 17,19,26,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - chord: C
+        arp: 15,22,24,22
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - chord: C
+        arp: 15,22,26,22
+        speed: 16
+        inst: r04_arpC
+    p103:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 15,22,26,22
+        speed: 16
+        inst: r04_arpC
+      - chord: C
+        arp: 15,19,21,19
+        speed: 16
+        inst: r04_arpC
+      - chord: C
+        arp: 14,19,24,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - chord: C
+        arp: 15,22,24,22
+        speed: 16
+        inst: r04_arpC
+      - chord: C
+        arp: 14,19,24,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - chord: C
+        arp: 14,17,23,17
+        speed: 16
+        inst: r04_arpC
+    p116:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 14,17,23,17
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - chord: C
+        arp: 14,19,22,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - chord: C
+        arp: 15,19,21,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - chord: C
+        arp: 15,18,24,18
+        speed: 16
+        inst: r04_arpC
+      - '~'
+    p129:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 15,18,24,18
+        speed: 16
+        inst: r04_arpC
+      - chord: C
+        arp: 14,17,22,17
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - chord: C
+        arp: 15,19,22,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - chord: C
+        arp: 15,19,21,19
+        speed: 16
+        inst: r04_arpC
+      - chord: C
+        arp: 14,19,24,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+    p174:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 15,22,24,22
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - chord: C
+        arp: 14,19,24,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 14,17,23,17
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 14,19,22,19
+        speed: 16
+        inst: r04_arpC
+    p180:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 14,19,22,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 15,19,21,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 15,18,24,18
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - '~'
+    p186:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 15,18,24,18
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - chord: C
+        arp: 14,17,22,17
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 15,19,22,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 15,19,21,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - chord: C
+        arp: 14,19,24,19
+        speed: 16
+        inst: r04_arpC
+    p196:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 14,19,24,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - '~'
+      - '~'
+      - chord: C
+        arp: 15,19,22,19
+        speed: 16
+        inst: r04_arpC
+      - chord: C
+        arp: 14,19,24,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - chord: C
+        arp: 17,21,24,21
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - chord: C
+        arp: 17,19,26,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+    p206:
+      length: 1.0
+      groove:
+      - chord: C
+        arp: 17,21,24,21
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - chord: C
+        arp: 17,19,26,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - chord: C
+        arp: 15,22,24,22
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+      - chord: C
+        arp: 15,22,26,22
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - chord: C
+        arp: 15,19,21,19
+        speed: 16
+        inst: r04_arpC
+      - chord: C
+        arp: 14,19,24,19
+        speed: 16
+        inst: r04_arpC
+      - '~'
+      - '~'
+    p217:
+      length: 1.0
+      groove: A4@r04_arpC ~ ~ ~ D5@r04_arpC ~ ~ B4@r04_arpC ~ ~ E4@r04_arpC ~ ~ G4@r04_arpC
+        ~
+    p230:
+      length: 1.0
+      groove: ~ Gb4@r04_arpC ~ ~ Eb4@r04_arpC ~ ~ Gb4@r04_arpC ~ ~ F4@r04_arpC ~ ~
+        Ab4@r04_arpC ~
+    p243:
+      length: 1.0
+      groove: ~ G4@r04_arpC ~ ~ Bb4@r04_arpC ~ ~ A4@r04_arpC ~ ~ G4@r04_arpC D4@r04_arpC
+        ~ ~ F4@r04_arpC
+    p256:
+      length: 1.0
+      groove: ~ ~ G4@r04_arpC ~ ~ F4@r04_arpC ~ ~ G4@r04_arpC ~ ~ Eb4@r04_arpC ~ ~
+        D4@r04_arpC
+    p268:
+      length: 0.5
+      groove: ~ ~ Eb4@r04_arpC ~ F4@r04_arpC ~ ~ D4@r04_arpC ~ ~ Eb4@r04_arpC ~ D4@r04_arpC
+        ~ ~ ~ ~ ~ F4@r04_arpC ~ ~ ~ ~ ~ F4@r04_arpC ~ ~ ~ ~ ~
+    p280:
+      length: 1.0
+      groove: C5@r04_arpC ~ ~ G4@r04_arpC ~ ~ Bb4@r04_arpC ~ ~ D5@r04_arpC ~ G4@r04_arpC
+        D4@r04_arpC ~ ~
+    p291:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 14,21,24,21
+        speed: 16
+        inst: r04_arpC
+      - chord: C
+        arp: 14,17,22,17
+        speed: 16
+        inst: r04_arpC
+    p301:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 14,17,19,17
+        speed: 16
+        inst: r04_arpC
+      - chord: C
+        arp: 15,19,22,19
+        speed: 16
+        inst: r04_arpC
+    p308:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 14,17,22,17
+        speed: 16
+        inst: r04_arpC
+      - chord: C
+        arp: 14,17,19,17
+        speed: 16
+        inst: r04_arpC
+    p315:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 15,19,22,19
+        speed: 16
+        inst: r04_arpC
+      - chord: C
+        arp: 15,19,24,19
+        speed: 16
+        inst: r04_arpC
+    p322:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 19,21,24,21
+        speed: 16
+        inst: r04_arpC
+      - chord: C
+        arp: 15,18,24,18
+        speed: 16
+        inst: r04_arpC
+    p326:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 14,17,22,17
+        speed: 16
+        inst: r04_arpC
+      - chord: C
+        arp: 14,17,19,17
+        speed: 16
+        inst: r04_arpC
+    p331:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 15,19,22,19
+        speed: 16
+        inst: r04_arpC
+      - chord: C
+        arp: 15,19,24,19
+        speed: 16
+        inst: r04_arpC
+    p335:
+      length: 10.0
+      groove:
+      - chord: C
+        arp: 15,18,24,18
+        speed: 16
+        inst: r04_arpC
+    p339:
+      length: 5.0
+      groove:
+      - chord: C
+        arp: 15,18,24,18
+        speed: 16
+        inst: r04_arpC
+- id: 23
+  name: padL2
+  instrument: plain
+  level: 7
+  patterns:
+    rest:
+      groove: '-'
+- id: 24
+  name: padL3
+  instrument: plain
+  level: 7
+  patterns:
+    rest:
+      groove: '-'
+- id: 25
+  name: padR1
+  unison:
+    voice: 22
+    detune: 7
+- id: 26
+  name: padR2
+  unison:
+    voice: 23
+    detune: -6
+- id: 27
+  name: padR3
+  unison:
+    voice: 24
+    detune: 7
+- id: 28
+  name: echo
+  echo:
+    voice: 9
+    delay: 33
+    volume: 0.3
+    detune: 5
+- id: 29
+  name: atmos
+  instrument: plain
+  level: 6
+  patterns:
+    rest:
+      groove: '-'
+- id: 30
+  name: spare
+  instrument: plain
+  level: 8
+  patterns:
+    rest:
+      groove: '-'
+timeline:
+- section: w-augment-3
+  bars: 3
+  meter: 5/4
+  tempo: 93.983516
+  levels:
+    v5: 12
+    v17: 12
+    v1:
+      from: 12
+      to: 11
+    v13:
+      from: 12
+      to: 11
+    v22: 9
+    v10: 11
+    v8: 6
+    v4: 11
+    v16: 11
+    v7: 11
+    v19: 11
+  filter:
+    sid1:
+      cutoff: 160
+    sid5:
+      cutoff:
+        from: 180
+        to: 140
+    sid8:
+      cutoff:
+        from: 80
+        to: 100
+  layers:
+    v5: p189
+    v17: p190
+    v4: p191
+    v16: p192
+    v7: p193
+    v19: p194
+    v13: p195
+    v22: p196
+    v10: p197
+    v8: p198
+- section: w-augment-4
+  bars: 3
+  meter: 5/4
+  tempo: 93.983516
+  levels:
+    v5: 12
+    v17: 12
+    v1:
+      from: 11
+      to: 10
+    v13:
+      from: 11
+      to: 10
+    v22: 9
+    v10: 11
+    v8: 6
+    v4:
+      from: 11
+      to: 12
+    v16:
+      from: 11
+      to: 12
+    v7:
+      from: 11
+      to: 12
+    v19:
+      from: 11
+      to: 12
+  filter:
+    sid1:
+      cutoff: 95
+    sid5:
+      cutoff:
+        from: 140
+        to: 50
+    sid8:
+      cutoff: 100
+  layers:
+    v5: p199
+    v17: p200
+    v4: p201
+    v16: p202
+    v7: p203
+    v19: p204
+    v13: p205
+    v22: p206
+    v10: p207
+    v8: p208
+- section: w-ladder-0
+  bars: 3
+  meter: 5/4
+  tempo: 93.983516
+  levels:
+    v4:
+      from: 11
+      to: 12
+    v16:
+      from: 11
+      to: 12
+    v7:
+      from: 11
+      to: 12
+    v19:
+      from: 11
+      to: 12
+    v5:
+      from: 11
+      to: 12
+    v17:
+      from: 11
+      to: 12
+    v1:
+      from: 9
+      to: 10
+    v13:
+      from: 9
+      to: 10
+    v10:
+      from: 10
+      to: 11
+    v8:
+      from: 5
+      to: 6
+    v20:
+      from: 5
+      to: 6
+  filter:
+    sid1:
+      cutoff: 56
+    sid5:
+      cutoff:
+        from: 0
+        to: 112
+    sid4:
+      cutoff:
+        from: 0
+        to: 75
+    sid8:
+      cutoff:
+        from: 0
+        to: 75
+  layers:
+    v4: p209
+    v16: p210
+    v7: p211
+    v19: p212
+    v5: p213
+    v17: p214
+    v13: p216
+    v1: p218
+    v10: p219
+    v11: p220
+    v8: p221
+- section: w-ladder-1
+  bars: 3
+  meter: 5/4
+  tempo: 93.983516
+  levels:
+    v4: 12
+    v16: 12
+    v7: 12
+    v19: 12
+    v5: 12
+    v17: 12
+    v1:
+      from: 10
+      to: 11
+    v13:
+      from: 10
+      to: 11
+    v10:
+      from: 11
+      to: 12
+    v8: 6
+    v20: 6
+  filter:
+    sid1:
+      cutoff: 168
+    sid5:
+      cutoff:
+        from: 112
+        to: 225
+    sid4:
+      cutoff:
+        from: 75
+        to: 150
+    sid8:
+      cutoff:
+        from: 75
+        to: 150
+  layers:
+    v4: p222
+    v16: p223
+    v7: p224
+    v19: p225
+    v5: p226
+    v17: p227
+    v13: p229
+    v1: p231
+    v10: p232
+    v11: p233
+    v8: p234
+- section: w-ladder-2
+  bars: 3
+  meter: 5/4
+  tempo: 93.983516
+  levels:
+    v4:
+      from: 12
+      to: 13
+    v16:
+      from: 12
+      to: 13
+    v7:
+      from: 12
+      to: 13
+    v19:
+      from: 12
+      to: 13
+    v5:
+      from: 12
+      to: 13
+    v17:
+      from: 12
+      to: 13
+    v1:
+      from: 11
+      to: 12
+    v13:
+      from: 11
+      to: 12
+    v10: 12
+    v8:
+      from: 6
+      to: 7
+    v20:
+      from: 6
+      to: 7
+  filter:
+    sid1:
+      cutoff: 252
+    sid5:
+      cutoff:
+        from: 225
+        to: 280
+    sid4:
+      cutoff:
+        from: 150
+        to: 180
+    sid8:
+      cutoff:
+        from: 150
+        to: 180
+  layers:
+    v4: p235
+    v16: p236
+    v7: p237
+    v19: p238
+    v5: p239
+    v17: p240
+    v13: p242
+    v1: p244
+    v10: p245
+    v11: p246
+    v8: p247
+    v20: p248
+- section: w-ladder-3
+  bars: 3
+  meter: 5/4
+  tempo: 93.983516
+  levels:
+    v4: 13
+    v16: 13
+    v7: 13
+    v19: 13
+    v5: 13
+    v17: 13
+    v1: 12
+    v13: 12
+    v10: 12
+    v8: 7
+    v20: 7
+  filter:
+    sid1:
+      cutoff: 250
+    sid5:
+      cutoff:
+        from: 280
+        to: 220
+    sid4:
+      cutoff:
+        from: 180
+        to: 120
+    sid8:
+      cutoff:
+        from: 180
+        to: 120
+  layers:
+    v4: p249
+    v16: p250
+    v7: p251
+    v19: p252
+    v5: p253
+    v17: p254
+    v13: p255
+    v1: p257
+    v10: p258
+    v8: p259
+    v20: p260
+- section: w-ladder-4
+  bars: 3
+  meter: 5/4
+  tempo: 93.983516
+  levels:
+    v4:
+      from: 13
+      to: 12
+    v16:
+      from: 13
+      to: 12
+    v7:
+      from: 13
+      to: 12
+    v19:
+      from: 13
+      to: 12
+    v5:
+      from: 13
+      to: 12
+    v17:
+      from: 13
+      to: 12
+    v1:
+      from: 12
+      to: 11
+    v13:
+      from: 12
+      to: 11
+    v10:
+      from: 12
+      to: 11
+    v8:
+      from: 7
+      to: 6
+    v20:
+      from: 7
+      to: 6
+  filter:
+    sid1:
+      cutoff: 190
+    sid5:
+      cutoff:
+        from: 220
+        to: 160
+    sid4:
+      cutoff:
+        from: 120
+        to: 60
+    sid8:
+      cutoff:
+        from: 120
+        to: 60
+  layers:
+    v4: p261
+    v16: p262
+    v7: p263
+    v19: p264
+    v5: p265
+    v17: p266
+    v13: p267
+    v1: p269
+    v10: p270
+    v8: p271
+    v20: p272
+- section: w-ladder-5
+  bars: 3
+  meter: 5/4
+  tempo: 93.983516
+  levels:
+    v4: 12
+    v16: 12
+    v7: 12
+    v19: 12
+    v5: 12
+    v17: 12
+    v1: 11
+    v13: 11
+    v10: 11
+    v8: 6
+    v20: 6
+  filter:
+    sid1:
+      cutoff: 130
+    sid5:
+      cutoff:
+        from: 160
+        to: 100
+    sid4:
+      cutoff:
+        from: 60
+        to: 0
+    sid8:
+      cutoff:
+        from: 60
+        to: 0
+  layers:
+    v4: p273
+    v16: p274
+    v7: p275
+    v19: p276
+    v5: p277
+    v17: p278
+    v13: p279
+    v1: p281
+    v10: p282
+    v8: p283
+    v20: p284
