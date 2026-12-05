@@ -2,7 +2,7 @@
 
 Updated after every completed step. Legend: [x] done and verified, [~] in progress, [ ] open, [!] blocked or decision needed.
 
-Last update: 2026-11-29 (Claude)
+Last update: 2026-12-05 (Claude)
 
 ## Phase A: capability proof
 
@@ -71,6 +71,14 @@ user's listening when available. I cannot hear the music: verdicts on mood and b
 and are labelled as such.
 
 ## Log
+
+- 2026-12-05 06:30: Recomposition done (brief docs/briefs/recompose.md). All ten regions rewritten, each with its
+  own style, instruments, tempo and SID technique (music/ROADMAP.md revision 4); reviews in
+  docs/reviews/recompose-1.md and recompose-2.md (the per-region NOTES metrics are not refreshed yet). Final
+  full-cycle render build/cycle.reu: 134,972 frames (44.9 min), windowsVerified, 0 unallowed discrepancies,
+  0 routing problems, 0 harsh note starts; `./build.sh ci` passes (90.35 % coverage). SIDWave player faults
+  around padL1 and echo followers are worked around in the score and documented in
+  docs/reviews/sidwave-player-bug.md with fixtures.
 
 - 2026-12-04 18:00: Second round in progress. Done in code and verified on the host: snow in front of the firs,
   physically modelled snowfall (engine equals the model in py65), scripted opening title, CRT export through
