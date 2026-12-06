@@ -1,11 +1,11 @@
 """Region 5: Bells. A carillon and a bell-ringers' dance: G minor, then B-flat major.
 
-Revision 5 (docs/briefs/recompose-traditional.md). Carol of the Bells (Leontovych's Shchedryk) in 3/4 at 125 BPM
-(24 frames per beat): the four-note ostinato on a struck square through a low-pass whose cutoff sweeps open and
+Revision 5 (docs/briefs/recompose-traditional.md). Carol of the Bells (Leontovych's Shchedryk) in 3/4 at 107 BPM
+(28 frames per beat): the four-note ostinato on a struck square through a low-pass whose cutoff sweeps open and
 closed over the phrases (the same notes grow brighter and darker), over the classic descending bass G, F, E-flat,
 D. The upper bell joins in sixths, then the tenor line, then the "gaily they ring" climax on a singing lead with a
 soft choir. All bells are pure: a triangle struck with its own octave, nothing ring-modulated, so every bell is in
-tune. Ding Dong Merrily on High follows in B-flat, 4/4 at 107 BPM (28 frames per beat), in Charles Wood's four-part
+tune. Ding Dong Merrily on High follows in B-flat, 4/4 at 94 BPM (32 frames per beat), in Charles Wood's four-part
 harmony on a recorder consort, the ostinato bells answering in the Gloria. The region ends on G7, the dominant of
 Region 6's C minor.
 """
@@ -14,8 +14,8 @@ from kit import F, P, INSTRUMENTS, place, octave, with_inst, split_at  # noqa: F
 from instruments import inst, pwm, fenv, vib, strike
 from trad import bass_pattern, chorale
 
-FPB5 = 24
-FPB5_D = 28
+FPB5 = 28
+FPB5_D = 32
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Material: public-domain scores, quarter note = 1 beat.
@@ -97,17 +97,11 @@ def build():
     b.fcurve("sid2", (0, 60), (8, 150))
 
     # 8 bars: the climax, "gaily they ring", twice, on the singing lead with the choir.
-    b = P.block("b-climax", 8, meter="3/4", fpb=FPB5)
-    b.line("lead", CLIMAX + " " + CLIMAX, inst="r05_lead")
-    b.line("wind", cells(CELL, 8), inst="r05_carillon")
-    b.line("pluckR2", cells(UPPER, 8), inst="r05_bell")
-    b.line("bass", bass_pattern(DESC_C + " " + DESC_C, 31, ("R", "-", "-"), 1, inst="r05_sub"))
-    ch = chorale(DESC_C + " " + DESC_C, 3, "G3", "D4", key="ch", avoid=[CLIMAX + " " + CLIMAX])
-    for role, ln in zip(("padL1", "padL2", "padL3"), ch):
-        b.line(role, ln, inst="r05_choir")
-    b.dyn("lead", (0, 12), (4, 13), (8, 12)).dyn("wind", (0, 10)).dyn("pluckR2", (0, 9)).dyn("bass", (0, 11))
-    b.dyn(["padL1", "padL2", "padL3"], (0, 6), (4, 8), (8, 6))
-    b.fcurve("sid2", (0, 150), (8, 80)).fcurve("sid8", (0, 0), (4, 120), (8, 0))
+    _climax("b-climax", "lead", CLIMAX + " " + CLIMAX, "r05_lead")
+
+    # 8 bars: the viol sings the climax an octave lower over the bells alone; then the singing lead once more.
+    _climax("b-low", "brass", octave(CLIMAX + " " + CLIMAX, -1), "r05_viol", level=-1, choir=False)
+    _climax("b-climax2", "lead", CLIMAX + " " + CLIMAX, "r05_lead", level=1)
 
     # 8 bars: the bells alone again, high, dying away; the "ding, dong" octaves.
     b = P.block("b-fade", 8, meter="3/4", fpb=FPB5)
@@ -117,26 +111,22 @@ def build():
     b.line("bass", "G1:24", inst="r05_sub")
     b.dyn("wind", (0, 10), (8, 6)).dyn(["pluckR2", "pluckL2"], (0, 9)).dyn("bass", (0, 10), (8, 7))
     b.fcurve("sid2", (0, 80), (8, -150))
-    b.tempo((6, 28), (7, 32))
+    b.tempo((6, 32), (7, 36))
 
-    # Ding Dong Merrily on High, two stanzas in Wood's four parts; B-flat, 4/4.
-    for k in (1, 2):
-        b = P.block(f"b-ding{k}", 16, fpb=FPB5_D)
-        b.line("lead", with_inst(STANZA, "r05_recorder"))
-        alto = DDV_A + " " + DDV_A + " " + chorale(G_PROG, 1, "D4", "Bb4", key=f"a{k}", avoid=[REFRAIN])[0]
-        tenor = DDV_T + " " + DDV_T + " " + chorale(G_PROG, 1, "Bb3", "F4", key=f"t{k}", avoid=[REFRAIN, alto])[0]
-        bass = DDV_B + " " + DDV_B + " " + bass_pattern(G_PROG, 34, ("R",), 1)
-        b.line("pluckL2", with_inst(alto, "r05_alto"))
-        b.line("pluckR1", with_inst(tenor, "r05_alto"))
-        b.line("bass", with_inst(bass, "r05_bassoon"))
-        if k == 2:
-            # the carillon rings the B-flat cell (D C D B-flat) under the Gloria, and bells mark the verse ends
-            b.line("wind", place(64, (32, " ".join(["D5:1 C5:0.5 D5:0.5 Bb4:1 r:1"] * 8))), inst="r05_carillon")
-            b.line("pluckR2", place(64, (12, "Bb5:2 F5:2"), (28, "Bb5:2 F5:2"), (60, "Bb5:2 Bb4:2")), inst="r05_bell")
-        b.dyn("lead", (0, 11), (8, 12), (16, 11)).dyn(["pluckL2", "pluckR1"], (0, 8), (8, 9), (16, 8))
-        b.dyn("bass", (0, 10)).dyn("wind", (0, 9)).dyn("pluckR2", (0, 9))
-        b.fcurve("sid2", (0, 40))
-        b.tempo((15, 32))
+    # Ding Dong Merrily on High, four stanzas in Wood's four parts; B-flat, 4/4. After the second, the carillon
+    # rings the B-flat cell alone; the third stanza is quiet (the viol has the tune, recorders below it); the
+    # fourth is everything and broadens.
+    for k in (1, 2, 3, 4):
+        if k == 3:
+            b = P.block("b-inter", 8, fpb=FPB5_D)
+            b.line("wind", " ".join(["D5:1 C5:0.5 D5:0.5 Bb4:1 r:1"] * 8), inst="r05_carillon")
+            b.line("pluckR2", place(32, (4, "Bb5:2 F5:2"), (12, "Bb5:2 F5:2"), (20, "Bb5:2 F5:2"), (28, "Bb5:4")),
+                   inst="r05_bell")
+            b.line("bass", "Bb1:16 Eb2:8 F1:8", inst="r05_sub")
+            b.dyn("wind", (0, 10), (8, 8)).dyn("pluckR2", (0, 9)).dyn("bass", (0, 9))
+            b.fcurve("sid2", (0, -40), (4, 80), (8, -40))
+            b.tempo((7, 36))
+        _ding(k)
 
     # Coda, 4 bars: the bells, slowing, to G7.
     b = P.block("b-coda", 4, fpb=FPB5_D)
@@ -144,4 +134,41 @@ def build():
     b.line("pluckL2", "D4:4 Eb4:4 D4:4 F4:4", inst="r05_alto")
     b.line("bass", "Bb2:4 C3:4 G2:8", inst="r05_bassoon")
     b.dyn("pluckR2", (0, 9)).dyn("pluckL2", (0, 8), (4, 6)).dyn("bass", (0, 9), (4, 8))
-    b.tempo((2, 32), (3, 40))
+    b.tempo((2, 36), (3, 44))
+
+
+def _climax(name, role, line, ins, level=0, choir=True):
+    b = P.block(name, 8, meter="3/4", fpb=FPB5)
+    b.line(role, line, inst=ins)
+    b.line("wind", cells(CELL, 8), inst="r05_carillon")
+    b.line("pluckR2", cells(UPPER, 8), inst="r05_bell")
+    b.line("bass", bass_pattern(DESC_C + " " + DESC_C, 31, ("R", "-", "-"), 1, inst="r05_sub"))
+    if choir:
+        ch = chorale(DESC_C + " " + DESC_C, 3, "G3", "D4", key=name, avoid=[line, cells(CELL, 8), cells(UPPER, 8)])
+        for pad, ln in zip(("padL1", "padL2", "padL3"), ch):
+            b.line(pad, ln, inst="r05_choir")
+    b.dyn(role, (0, 12 + level), (4, 13 + level), (8, 12 + level))
+    b.dyn("wind", (0, 10)).dyn("pluckR2", (0, 9)).dyn("bass", (0, 11))
+    b.dyn(["padL1", "padL2", "padL3"], (0, 6 + level), (4, 8 + level), (8, 6 + level))
+    b.fcurve("sid2", (0, 150), (8, 80)).fcurve("sid8", (0, 0), (4, 120), (8, 0))
+
+
+def _ding(k):
+    b = P.block(f"b-ding{k}", 16, fpb=FPB5_D)
+    tune_role, tune_inst = ("brass", "r05_viol") if k == 3 else ("lead", "r05_recorder")
+    b.line(tune_role, with_inst(STANZA, tune_inst))
+    alto = DDV_A + " " + DDV_A + " " + chorale(G_PROG, 1, "D4", "Bb4", key=f"a{k}", avoid=[REFRAIN])[0]
+    tenor = DDV_T + " " + DDV_T + " " + chorale(G_PROG, 1, "Bb3", "F4", key=f"t{k}", avoid=[REFRAIN, alto])[0]
+    bass = DDV_B + " " + DDV_B + " " + bass_pattern(G_PROG, 34, ("R",), 1)
+    b.line("pluckL2", with_inst(alto, "r05_alto"))
+    b.line("pluckR1", with_inst(tenor, "r05_alto"))
+    b.line("bass", with_inst(bass, "r05_bassoon"))
+    if k in (2, 4):
+        # bells mark the verse ends
+        b.line("pluckR2", place(64, (12, "Bb5:2 F5:2"), (28, "Bb5:2 F5:2"), (60, "Bb5:2 Bb4:2")), inst="r05_bell")
+    lv = {1: 0, 2: 0, 3: -2, 4: 1}[k]
+    b.dyn(tune_role, (0, 11 + lv), (8, 12 + lv), (16, 11 + lv))
+    b.dyn(["pluckL2", "pluckR1"], (0, 8 + min(lv, 0)), (8, 9 + min(lv, 0)), (16, 8 + min(lv, 0)))
+    b.dyn("bass", (0, 10 + min(lv, 0))).dyn("wind", (0, 9)).dyn("pluckR2", (0, 9))
+    b.fcurve("sid2", (0, 40))
+    b.tempo(*(((13, 36), (14, 40), (15, 44)) if k == 4 else ((15, 36),)))

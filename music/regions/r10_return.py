@@ -2,11 +2,12 @@
 
 Revision 5 (docs/briefs/recompose-traditional.md). Silent Night in Gruber's own 6/8 at a dotted-quarter pulse of
 50 (40 frames per beat): a fingerpicked guitar (bass on the two pulses of the bar, the chord broken in eighths above
-it) with the plainest harmony, D-flat, A-flat 7 and G-flat. The first verse is the guitar alone, its tune on a
-second plucked string. In the second verse a warm voice sings, and a soft string pad enters at "sleep in heavenly
-peace". In the third verse the voice takes the tune an octave lower and the flute of Region 2's chorale sings a
-descant above it; the last line slows. Then the music box of Region 1 returns: the first phrase of Joy to the
-World on the celesta, slowing to a last D-flat chord.
+it) with the plainest harmony, D-flat, A-flat 7 and G-flat. Verse 1 is the guitar alone, its tune on a second
+plucked string. In verse 2 a warm voice sings, and a soft string pad enters at "sleep in heavenly peace". In
+verse 3 the music box of Region 1 plays the tune over the guitar and the strings. In verse 4 the voice sings an
+octave lower and a flute descant floats above it; the last line slows. Then the celesta plays the first phrase of
+Joy to the World, slowing to a last D-flat chord, and one silent bar releases every voice before the cycle
+starts again.
 """
 from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, place, octave, with_inst, augment, counter_line, split_at  # noqa: F401
@@ -86,7 +87,16 @@ def build():
     b.dyn(list(PAD), (8, 4), (12, 6))
     b.tempo((11, 44))
 
-    # Verse 3, 12 bars: the voice an octave lower, the flute's descant, the strings throughout; the last line slows.
+    # Verse 3, 12 bars: the music box (Region 1's celesta) plays the tune an octave up over the guitar and the strings.
+    b = P.block("r-silent-box", 12, meter=M, fpb=FPB10)
+    b.line("pluckR2", with_inst(octave(SN, 1), "r10_celesta"))
+    _guitar(b, SN_PROG)
+    for role, ln in zip(PAD, chorale(SN_PROG, 3, "F3", "Db4", key="pb", avoid=[SN])):
+        b.line(role, ln, inst="r10_strings")
+    b.dyn("pluckR2", (0, 10)).dyn("bass", (0, 8)).dyn("pluckL2", (0, 6)).dyn(list(PAD), (0, 5), (12, 5))
+    b.tempo((11, 44))
+
+    # Verse 4, 12 bars: the voice an octave lower, the flute's descant, the strings throughout; the last line slows.
     b = P.block("r-silent3", 12, meter=M, fpb=FPB10)
     low = octave(SN, -1)
     b.line("lead", with_inst(low, "r10_voice"))
@@ -107,3 +117,6 @@ def build():
     _guitar(b, JOY_PROG + " Db:6")
     b.dyn("lead", (0, 10)).dyn("pluckR2", (0, 9)).dyn("bass", (0, 8), (6, 6)).dyn("pluckL2", (0, 6), (6, 4))
     b.tempo((2, 44), (3, 48), (4, 52))
+
+    # One silent bar: every voice is released before the cycle starts again.
+    P.block("r-rest", 1, meter=M, fpb=FPB10)

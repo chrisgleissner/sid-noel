@@ -149,6 +149,24 @@ def build():
     b.fcurve("sid8", (0, -60), (17, 0))
     b.tempo((15, 32), (16, 36))
 
+    # O Tannenbaum 3, 17 bars: the accordion once more, the horn a third below in the long notes, the flute's
+    # descant and the organ: the whole band.
+    b = P.block("h-tb3", 17, meter="3/4", fpb=FPB2_TB)
+    b.line("lead", with_inst(TB, "r02_accord"))
+    horn = chorale(TB_PROG, 1, "Eb4", "Bb4", key="tbh", avoid=[TB], rhythm=[[3]])[0]
+    b.line("wind", with_inst(horn, "r02_horn"))
+    desc = counter_line(TB_PROG, "C6", "Ab6", against=[TB, horn], rhythm=[[3], [1, 2], [3], [3], [2, 1], [3]],
+                        start="Ab6", inst="r02_flute")
+    b.line("pluckR1", desc)
+    b.line("bass", bass_pattern(TB_PROG, 32, ("R", "-", "-", "5", "-", "-"), 1, inst="r02_pedal"))
+    b.line("keysL1", afterbeats(TB_PROG, [1, 2], "Eb4", "C5", length=F(1, 2), speed=2, key="strL", inst="r02_strum"))
+    b.line("keysR1", afterbeats(TB_PROG, [1, 2], "Ab4", "Eb5", length=F(1, 2), speed=3, key="strR", inst="r02_strum"))
+    _organ(b, TB_PROG, TB, "org7", "Ab3", "Ab4")
+    b.dyn("lead", (0, 12), (12, 13), (17, 12)).dyn("wind", (0, 9), (17, 9)).dyn("pluckR1", (0, 8), (12, 10))
+    b.dyn("bass", (0, 12)).dyn(["keysL1", "keysR1"], (0, 9)).dyn(list(ORGAN), (0, 5), (12, 7), (17, 6))
+    b.fcurve("sid8", (0, 0), (12, 80), (17, 0))
+    b.tempo((14, 32), (15, 36), (16, 40))
+
     # Coda, 6 bars of 3/4: the horn sighs the last phrase; D-flat, then C7, slowing.
     b = P.block("h-coda", 6, meter="3/4", fpb=FPB2_TB)
     b.line("wind", "Db5:1 C5:1 Bb4:1 Ab4:3 G4:3 E4:6 r:3", inst="r02_horn")

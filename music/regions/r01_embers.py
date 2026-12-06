@@ -109,6 +109,20 @@ def build():
     b.fcurve("sid8", (8, -60), (12, 40), (16, 0))
     b.tempo((15, 36))
 
+    # Deck the Halls 2, 16 bars: the celesta has the tune, the flute answers the phrase ends, the pad throughout.
+    b = P.block("e-deck2", 16, fpb=FPB1)
+    b.line("lead", with_inst(octave(DECK, 1), "r01_celesta"))
+    b.line("pluckR2", with_inst(ans, "r01_flute"))
+    b.line("pluckL1", _harp(DECK_PROG, key="harp2"))
+    b.line("bass", bass_pattern(DECK_PROG, 37, ("R", "-", "5", "-"), 1, inst="r01_bass"))
+    for role, ln in zip(("padL1", "padL2", "padL3"), pad):
+        b.line(role, ln, inst="r01_pad")
+    b.line("percR", drums("....x.......x...", 64), inst="r01_tick")
+    b.dyn("lead", (0, 11), (12, 12), (16, 11)).dyn("pluckR2", (0, 9)).dyn("pluckL1", (0, 8)).dyn("bass", (0, 10))
+    b.dyn(["padL1", "padL2", "padL3"], (0, 5), (12, 7), (16, 5)).dyn("percR", (0, 5))
+    b.fcurve("sid8", (0, 0), (12, 60), (16, 0))
+    b.tempo((15, 36))
+
     # Jingle Bells again, 16 bars: the celesta over the pad, the flute adds a low harmony in thirds below.
     b = P.block("e-jingle2", 16, fpb=FPB1)
     b.line("lead", with_inst(JB, "r01_celesta"))
@@ -136,3 +150,7 @@ def build():
     b.dyn("pluckL1", (0, 8), (8, 5)).dyn("bass", (0, 9), (8, 7)).dyn(["padL1", "padL2", "padL3"], (0, 6), (8, 4))
     b.fcurve("sid8", (0, 0), (8, -120))
     b.tempo((5, 36), (6, 40), (7, 44))
+
+    # Half a bar of silence: the region's held voices are released before Region 2 (and before a loop of Region 1
+    # built alone).
+    P.block("e-rest", 1, meter="2/4", fpb=FPB1)

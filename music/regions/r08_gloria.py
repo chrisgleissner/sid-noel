@@ -1,11 +1,12 @@
-"""Region 8: Gloria. Angels We Have Heard on High as a bright antiphonal anthem, F major, 4/4 at 94 BPM.
+"""Region 8: Gloria. Angels We Have Heard on High as a bright antiphonal anthem, F major, 4/4 at 83 BPM.
 
 Revision 5 (docs/briefs/recompose-traditional.md, docs/reviews/timbre-lab.md). The old breath lead in octaves 6-7
 swelled to full volume on every note; it is gone. Now a clean trumpet (a square with a soft attack and a late, narrow
 vibrato, written in octave 4-5) sings the verse over plucked harps and a pizzicato bass, with a string pad. In the
 Gloria the melisma is passed bar by bar between two violins, left and right, as two choirs answer each other in a
 church; the trumpet returns for "in excelsis Deo" with the violins a third below. The second stanza gives the verse
-to the left violin with a flute descant above it, adds timpani and moves a little faster; the last Gloria broadens.
+to the left violin with a flute descant above it and adds timpani; after a short interlude the third stanza is
+quiet (the flute over harps and pizzicato); the fourth is everything, a little faster, and its last Gloria broadens.
 A short coda turns from F through B-flat and C minor to E-flat 7, the dominant of Region 9's A-flat.
 """
 from kit import *  # noqa: F401,F403
@@ -13,8 +14,8 @@ from kit import F, P, INSTRUMENTS, place, octave, with_inst, counter_line, split
 from instruments import inst, pwm, fenv, vib, strike
 from trad import bass_pattern, broken, chorale
 
-FPB8 = 32
-FPB8_PUSH = 28
+FPB8 = 36
+FPB8_PUSH = 32
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Material: Angels We Have Heard on High (French traditional "Les anges dans nos campagnes"), F major, 4/4.
@@ -80,6 +81,54 @@ def _pad(b, prog, against, key, lo="A3", hi="F4"):
         b.line(role, ln, inst="r08_strings")
 
 
+def _stanza(name, fpb, verse_by, refrain_lead=True, descant=False, timpani=False, harp_only=False, broaden=False,
+            level=0):
+    """One stanza (21 bars): the verse on `verse_by` ("lead" trumpet, "wind" left violin or "lead2" flute), the
+    melisma passed between the two violins, "in excelsis" on the trumpet with the violins' alto a third below."""
+    b = P.block(name, 21, fpb=fpb)
+    inst_v = {"lead": "r08_trumpet", "wind": "r08_violin", "lead2": "r08_flute"}[verse_by]
+    left, right = antiphony((32, 56))
+    exc = place(84, (48, ANG_EXC1), (72, ANG_EXC2))
+    if verse_by == "lead":
+        b.line("lead", place(84, (0, VERSE), (48, ANG_EXC1), (72, ANG_EXC2)), inst="r08_trumpet")
+        b.line("wind", left, inst="r08_violin")
+    else:
+        b.line(verse_by, place(84, (0, VERSE)), inst=inst_v)
+        if verse_by == "wind":
+            b.line("wind", place(84, (0, VERSE), (32, seg(left, 32, 84))), inst="r08_violin")
+        else:
+            b.line("wind", left, inst="r08_violin")
+        if refrain_lead:
+            b.line("lead", exc, inst="r08_trumpet")
+    b.line("brass", right, inst="r08_violin")
+    if descant:
+        desc = counter_line(V_PROG + " " + V_PROG, "C5", "A5", against=[VERSE], rhythm=[[2, 2], [4], [1, 1, 2], [4]],
+                            start="F5", inst="r08_flute")
+        b.line("lead2", place(84, (0, desc)))
+    if refrain_lead:
+        alto = chorale(S_PROG, 1, "C4", "G4", key=name, avoid=[STANZA])[0]
+        b.line("pluckR1", place(84, (48, seg(alto, 48, 56)), (72, seg(alto, 72, 84))), inst="r08_violin")
+    _harps(b, S_PROG)
+    b.line("bass", bass_pattern(S_PROG, 29, ("R", "-", "5", "-") if harp_only else ("R", "3", "5", "3"), 1,
+                                inst="r08_pizz"))
+    if not harp_only:
+        _pad(b, S_PROG, [STANZA], name)
+    if timpani:
+        b.line("kick", place(84, *[(32 + 4 * k, "F2:1") for k in range(4)], *[(56 + 4 * k, "C2:1") for k in range(4)],
+                             (72, "F2:1"), (76, "C2:1"), (80, "F2:1")), inst="r08_timp")
+    b.dyn(["lead", "wind", "lead2"], (0, 11 + level), (8, 12 + level), (21, 12 + level))
+    b.dyn("brass", (8, 11 + level), (14, 12 + level)).dyn("pluckR1", (0, 8)).dyn(["pluckL2", "pluckR2"], (0, 7))
+    b.dyn("bass", (0, 10)).dyn(list(PAD), (0, 4 + level), (8, 6 + level), (21, 6 + level))
+    b.dyn("kick", (8, 8), (18, 10))
+    if descant:
+        b.dyn("lead2", (0, 8), (8, 7))
+    b.fcurve("sid8", (0, 0), (14, 80 + 40 * level), (21, 0))
+    if broaden:
+        b.tempo((18, fpb + 4), (19, fpb + 8), (20, fpb + 12))
+    else:
+        b.tempo((20, fpb + 4))
+
+
 def build():
     # Intro, 4 bars: harps and pizzicato.
     b = P.block("g-intro", 4, fpb=FPB8)
@@ -87,41 +136,22 @@ def build():
     b.line("bass", bass_pattern(INTRO, 29, ("R", "-", "5", "-"), 1, inst="r08_pizz"))
     b.dyn(["pluckL2", "pluckR2"], (0, 6), (4, 8)).dyn("bass", (0, 9))
 
-    # Stanza 1, 21 bars: the trumpet's verse; the violins' antiphonal Gloria; the trumpet's "in excelsis".
-    b = P.block("g-s1", 21, fpb=FPB8)
-    b.line("lead", place(84, (0, VERSE), (48, ANG_EXC1), (72, ANG_EXC2)), inst="r08_trumpet")
-    left, right = antiphony((32, 56))
-    b.line("wind", left, inst="r08_violin")
-    b.line("brass", right, inst="r08_violin")
-    _harps(b, S_PROG)
-    b.line("bass", bass_pattern(S_PROG, 29, ("R", "-", "5", "-"), 1, inst="r08_pizz"))
-    _pad(b, S_PROG, [STANZA], "p1")
-    b.dyn("lead", (0, 11), (8, 12), (21, 12)).dyn(["wind", "brass"], (8, 11), (14, 12))
-    b.dyn(["pluckL2", "pluckR2"], (0, 7)).dyn("bass", (0, 10)).dyn(list(PAD), (0, 4), (8, 6), (21, 6))
-    b.fcurve("sid8", (0, 0), (8, 80), (21, 0))
-    b.tempo((20, 36))
+    # Four stanzas: the trumpet's verse; the left violin's verse with a flute descant and timpani; an interlude;
+    # a quiet stanza for the flute over harps and pizzicato; the last, everything, broadening.
+    _stanza("g-s1", FPB8, "lead")
+    _stanza("g-s2", FPB8, "wind", descant=True, timpani=True, level=1)
 
-    # Stanza 2, 21 bars, a little faster: the left violin sings the verse, the flute a descant; the Gloria as
-    # before with timpani; the last "in excelsis" broadens.
-    b = P.block("g-s2", 21, fpb=FPB8_PUSH)
-    b.line("wind", place(84, (0, VERSE), (32, seg(antiphony((32, 56))[0], 32, 84))), inst="r08_violin")
-    b.line("brass", antiphony((32, 56))[1], inst="r08_violin")
-    b.line("lead", place(84, (48, ANG_EXC1), (72, ANG_EXC2)), inst="r08_trumpet")
-    desc = counter_line(V_PROG + " " + V_PROG, "C5", "A5", against=[VERSE], rhythm=[[2, 2], [4], [1, 1, 2], [4]],
-                        start="F5", inst="r08_flute")
-    b.line("lead2", place(84, (0, desc)))
-    alto = chorale(S_PROG, 1, "C4", "G4", key="alto", avoid=[STANZA])[0]
-    b.line("pluckR1", place(84, (48, seg(alto, 48, 56)), (72, seg(alto, 72, 84))), inst="r08_violin")
-    _harps(b, S_PROG)
-    b.line("bass", bass_pattern(S_PROG, 29, ("R", "3", "5", "3"), 1, inst="r08_pizz"))
-    _pad(b, S_PROG, [STANZA, desc], "p2")
-    b.line("kick", place(84, *[(32 + 4 * k, "F2:1") for k in range(4)], *[(56 + 4 * k, "C2:1") for k in range(4)],
-                         (72, "F2:1"), (76, "C2:1"), (80, "F2:1")), inst="r08_timp")
-    b.dyn("wind", (0, 11), (8, 12)).dyn("brass", (8, 12)).dyn("lead2", (0, 8), (8, 7)).dyn("lead", (12, 12), (21, 13))
-    b.dyn("pluckR1", (0, 8)).dyn(["pluckL2", "pluckR2"], (0, 7)).dyn("bass", (0, 10))
-    b.dyn(list(PAD), (0, 6), (14, 8), (21, 7)).dyn("kick", (8, 8), (18, 10))
-    b.fcurve("sid8", (0, 40), (14, 160), (21, 40))
-    b.tempo((18, 32), (19, 36), (20, 40))
+    # Interlude, 8 bars: the flute plays the melisma once over the harps, then the violins answer.
+    b = P.block("g-inter", 8, fpb=FPB8)
+    b.line("lead2", place(32, (0, ANG_MELISMA)), inst="r08_flute")
+    b.line("wind", place(32, (16, ANG_MELISMA)), inst="r08_violin")
+    _harps(b, M_PROG + " " + M_PROG)
+    b.line("bass", bass_pattern(M_PROG + " " + M_PROG, 29, ("R", "-", "-", "-"), 1, inst="r08_pizz"))
+    b.dyn("lead2", (0, 10)).dyn("wind", (0, 10)).dyn(["pluckL2", "pluckR2"], (0, 7)).dyn("bass", (0, 9))
+    b.tempo((7, FPB8 + 4))
+
+    _stanza("g-s3", FPB8, "lead2", refrain_lead=False, harp_only=True, level=-1)
+    _stanza("g-s4", FPB8_PUSH, "lead", descant=False, timpani=True, broaden=True, level=1)
 
     # Coda, 4 bars: F, B-flat, C minor, E-flat 7.
     b = P.block("g-coda", 4, fpb=FPB8)
@@ -131,4 +161,4 @@ def build():
     _pad(b, CODA, ["C5:4 D5:4 Eb5:4 Db5:4"], "p3")
     b.dyn("lead", (0, 11), (4, 9)).dyn(["pluckL2", "pluckR2"], (0, 7), (4, 5)).dyn("bass", (0, 9))
     b.dyn(list(PAD), (0, 7), (4, 5))
-    b.tempo((2, 36), (3, 44))
+    b.tempo((2, FPB8 + 4), (3, FPB8 + 12))

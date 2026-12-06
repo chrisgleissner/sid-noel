@@ -6,7 +6,8 @@ melody above it, and asked for more drive and some changes of tempo. God Rest Ye
 resonant filter opens on every note, a frame drum and a snare on the beat, a drone fifth, and the tune on a reed
 (a hard-synced sawtooth an octave above a silent master: one fixed, warm formant, nothing that sweeps). The
 second verse adds a viol counter-line; in the third the tune goes down into the bass and the reed answers above.
-I Saw Three Ships follows as a quick jig in 6/8 on a fiddle; the region slows into G7, the dominant of Region 7's C.
+I Saw Three Ships follows as a quick jig in 6/8 on a fiddle, three times; the march returns with the tune in the
+bass, then once more with everything, pressing on to 125 BPM; the region slows into G7, the dominant of Region 7's C.
 """
 from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, place, octave, with_inst, counter_line, split_at  # noqa: F401
@@ -126,8 +127,8 @@ def build():
     b.dyn("bass", (0, 11)).dyn("kick", (0, 9)).dyn("percL", (0, 7))
     b.tempo((3, 32))
 
-    # I Saw Three Ships, 16 bars of 6/8, twice through: the fiddle, bass on the dotted beats, after-beat chords.
-    for k in (1, 2):
+    # I Saw Three Ships, 16 bars of 6/8, three times through: the fiddle, bass on the dotted beats, after-beat chords.
+    for k in (1, 2, 3):
         b = P.block(f"w-ships{k}", 16, meter="6/8", fpb=FPB6_JIG)
         tune = TS + " " + TS
         prog = TS_PROG + " " + TS_PROG
@@ -137,14 +138,15 @@ def build():
                                      inst="r06_chord", bar=3))
         b.line("kick", drums("x.....x.....", 48, note="C3", unit=F(1, 4)), inst="r06_drum")
         b.line("percR", drums("..x.x...x.x.", 48, note="E7", unit=F(1, 4)), inst="r06_tamb")
-        if k == 2:
+        if k >= 2:
             desc = counter_line(prog, "G5", "Eb6", against=[tune], rhythm=[[F(3, 2), F(3, 2)], [3]], start="Bb5",
                                 inst="r06_viol")
             b.line("wind", octave(desc, -1))
         b.dyn("brass", (0, 12)).dyn("bass", (0, 11)).dyn("pluckL1", (0, 7)).dyn("kick", (0, 9)).dyn("percR", (0, 5))
         b.dyn("wind", (0, 8))
         b.fcurve("sid6", (0, 0))
-        if k == 2:
+        if k == 3:
+            b.dyn("kick", (0, 10)).dyn("percR", (0, 6))
             b.tempo((14, 24), (15, 28))
 
     # Verse 3, 20 bars, back to C minor at 107 BPM: the tune in the deep bass, the reed answers an octave above
@@ -159,7 +161,23 @@ def build():
     b.dyn("bass", (0, 13), (12, 14), (20, 13)).dyn("brass", (0, 10), (12, 11), (20, 10)).dyn("kick", (0, 9))
     b.dyn("percL", (0, 6))
     b.fcurve("sid4", (0, 40), (12, 140), (20, 40))
-    b.tempo((18, 32), (19, 40))
+    b.tempo((18, 32), (19, 36))
+
+    # Verse 4, 20 bars, everything, driven: the reed and the viol, march, tambourine and drone; it presses on to
+    # 125 BPM (24 frames per beat) and holds back only for the last line.
+    b = P.block("w-v4", 20, fpb=FPB6_PUSH)
+    _reed(b, TUNE)
+    _march(b, GRY_PROG, 80, push=True)
+    viol = counter_line(GRY_PROG, "G3", "Eb4", against=[TUNE], rhythm=[[2, 2], [4], [2, 1, 1], [2, 2]], start="Eb4",
+                        inst="r06_viol")
+    b.line("wind", viol)
+    b.line("percR", drums("..x...x...x...x.", 80, note="E7"), inst="r06_tamb")
+    b.line("keysL1", "C2:32 Ab1:16 Eb2:16 Ab1:8 C2:8", inst="r06_drone")
+    b.line("keysR1", "G2:32 Eb2:16 Bb2:16 Eb2:8 G2:8", inst="r06_drone")
+    b.dyn("brass", (0, 12), (12, 13), (20, 12)).dyn("wind", (0, 9), (12, 10), (20, 9)).dyn("bass", (0, 12))
+    b.dyn("kick", (0, 10)).dyn("percL", (0, 7)).dyn("percR", (0, 5)).dyn(["keysL1", "keysR1"], (0, 7))
+    b.fcurve("sid6", (0, 60), (12, 180), (20, 40)).fcurve("sid4", (0, 40), (12, 120), (20, 0))
+    b.tempo((4, 24), (16, 28), (18, 32), (19, 40))
 
     # Coda, 4 bars: "comfort and joy" once more on the reed, slowing; C minor to G7.
     b = P.block("w-coda", 4, fpb=FPB6)
