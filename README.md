@@ -82,8 +82,7 @@ three files are in the `sid-noel` folder. The `README.md` inside the zip lists e
 ## 🎶 What You Are Hearing
 
 While you sit by the fire, the music takes you on a journey in ten parts. Each part has its own style, and every
-carol is set the traditional way, so you can sing along. One round lasts about 45 minutes (44:37 by the score;
-TODO-CYCLE: exact length from the render).
+carol is set the traditional way, so you can sing along. One round lasts about 45 minutes (44 min 37 s).
 
 | Part | Starts | Carols | Style |
 | --- | --- | --- | --- |

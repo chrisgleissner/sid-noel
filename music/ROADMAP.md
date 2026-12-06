@@ -14,7 +14,7 @@ What changed:
 - Toolkit: per-bar tempo changes (`Block.tempo` in `music/expr.py`), accompaniment helpers in `music/trad.py`,
   automatic echo voices removed from `music/kit.py`, SID 9 unison detune narrowed to 3 cents,
   `tools/sid_lab.py` and `tools/lab_compare.py` (isolated hardware timbre lab), `tools/beating_check.py`.
-- Cycle length: 44:37 by the score (TODO-CYCLE: exact value from `build/cycle-stats.json`).
+- Cycle length: 44 min 36.8 s (134,172 frames).
 
 | Region | Start | Style | Carols | Tempo (BPM) | Key |
 | --- | --- | --- | --- | --- | --- |

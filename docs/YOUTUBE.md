@@ -30,7 +30,7 @@ discovering it now.
   softly glowing tree lights and snow that drifts with the wind and settles among the firs.
 • The sound and picture were recorded straight from the machine, with a soft old-television look added to the
   picture.
-• One journey through all the carols lasts about 45 minutes (TODO-CYCLE: exact length). This video plays it six times.
+• One journey through all the carols lasts about 45 minutes (44:37). This video plays it six times.
 
 🎶 SONGS
 00:00 Embers: Jingle Bells, Deck the Halls
@@ -43,7 +43,7 @@ discovering it now.
 32:33 Gloria: Angels We Have Heard on High
 37:18 Faithful: O Come All Ye Faithful, Away in a Manger
 42:12 Return: Silent Night, Joy to the World
-44:37 The journey begins again (repeats every 44:37, TODO-CYCLE: exact time)
+44:37 The journey begins again (repeats every 44:37)
 
 Jingle Bells • Deck the Halls • Good King Wenceslas • O Tannenbaum (O Christmas Tree) • The First Noel •
 Hark! The Herald Angels Sing • We Wish You a Merry Christmas • Jolly Old Saint Nicholas • Carol of the Bells •

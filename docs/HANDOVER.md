@@ -173,7 +173,7 @@ Read first: `docs/DIRECTION.md` ("Revision 5"), `docs/briefs/recompose-tradition
 
 - The user rejected the 1.0.0 music ("too weird", "trying too hard"). All regions except 3 and 4 were recomposed or
   fixed (1, 2, 5, 6, 8, 10 rewritten; 7 timbre fixes; 9 plain hymnal harmony). Regions 3 and 4 are unchanged.
-  The cycle is about 44.6 minutes (44:37 by the score; exact length TODO-CYCLE from `build/cycle-stats.json`).
+  The cycle is about 44.6 minutes (44 min 36.8 s, 134,172 frames in `build/cycle-stats.json`).
   The six-repeat master length of 4 h 26 min 20 s (and the 1.0.0 export in `capture/out/upic/final-20261205-rc8`)
   is obsolete; the new duration is TODO-CYCLE.
 - Tree lamps: 2 x 2 pixel bulbs, whiter peak, fade exponent 0.6, fade cycle 5.1 s, dark amber when unlit
