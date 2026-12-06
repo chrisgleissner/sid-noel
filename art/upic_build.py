@@ -7,10 +7,11 @@ palette tables, the UPC1 REU image and the engine's generated tables.
 REU layout (UPC1, see art/upic.py):
   $010000  picture (49152)            $01C000  low block -> $0C00 (base palette, 1 KiB)
   $01D000  fire palette table: 64 levels x 16 bytes (entries 7-11, 15 bytes)
-  $01D400  lamp palette table: 256 phases x 8 bytes (entries 12-13)
-  $01DC00  outdoor palette table: 256 steps x 8 bytes (entries 14-15)
+  $01D400  LED palette table: 512 phases x 8 bytes (entries 12-13)
+  $01E400  outdoor palette table: 256 steps x 8 bytes (entries 14-15)
   $01EC00  song skip: one 256-byte seek record per region (tools/seek_table.py), up to $01F5FF
   $01F800  song skip: the loader stores the skip code here, two pages (native/upic/skip.s)
+  $01FA00  LED column/colour bytes, copied to $0900 at start (effects.s)
   $020000  fire frames, $2000 bytes each: level, jump lo, jump hi, 0, column data
   CANDLE   candle frames, 128 bytes each, candle c frame j at CANDLE + (c*32+j)*128
   music    after the graphics, 64 KiB aligned
@@ -195,7 +196,7 @@ LED_SRGB = [[(232, 62, 30), (255, 236, 190)],     # channel A (entry 12): red, w
             [(255, 196, 64), (255, 140, 20)]]     # channel B (entry 13): yellow, orange
 LED_PHASES = 512
 LED_ROWS = 0x30            # offset in the low block ($0c00): $0c30-$0c67, between the base palette and sm_cmd
-LED_BITS_DATA = 0x1C00     # offset in the data area ($01d000): $01ec00, after the outdoor table
+LED_BITS_DATA = 0x2A00     # offset in the data area ($01d000): $01fa00, after the seek records and skip stash
 LED_BITS_RAM = 0x0900      # where the engine keeps them (free since the lamp state table went)
 
 
@@ -686,9 +687,6 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
         data += pk.padded(palette_bytes(lamp_t[p]), 8)
     for q in range(256):
         data += pk.padded(palette_bytes(out_t[q]), 8)
-    assert len(data) <= LED_BITS_DATA
-    data = pk.padded(data, LED_BITS_DATA)
-    data += bytes((x >> 1) | ((x & 1) << 6) | (colour << 7) for _, x, _, colour in leds)
     candle_base = fire_end_page * 256
     graphics_tail = bytes(fire_blob) + bytes(candle_blob)
     # song skip: the music base write_image chooses, then one seek record per region behind the palettes
@@ -698,6 +696,10 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     if len(data) > seek_offset or SEEK_BASE + len(seek_data) > SKIP_STASH:
         raise SystemExit(f"palette tables ({len(data)} bytes) or seek records ({len(seek_data)}) overflow")
     data = pk.padded(data, seek_offset) + seek_data
+    # LED column/colour bytes behind the skip code's stash (two pages the loader fills at $01f800)
+    assert pk.DATA_OFFSET + len(data) <= LED_BITS_DATA + pk.DATA_OFFSET and SKIP_STASH + 0x200 <= 0x01d000 + LED_BITS_DATA
+    data = pk.padded(data, LED_BITS_DATA)
+    data += bytes((x >> 1) | ((x & 1) << 6) | (colour << 7) for _, x, _, colour in leds)
     low = bytearray(pk.padded(base_rgb, 0x400))
     # the snow's tables: sine, music mood, flake ranks, draw modes (art/snow_model.py, art/snow_weather.py)
     for offset, table in snow_model.low_tables(SNOW_MOOD.read_bytes()).items():
