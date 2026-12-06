@@ -4,7 +4,7 @@
 
 **A fireside evening of carols, played and drawn live by the Commodore 64 Ultimate**
 
-[![Latest release](https://img.shields.io/github/v/release/chrisgleissner/sid-noel?label=release)](https://github.com/chrisgleissner/sid-noel/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/chrisgleissner/sid-noel?label=release&sort=semver&display_name=tag)](https://github.com/chrisgleissner/sid-noel/releases/latest)
 [![Download](https://img.shields.io/badge/download-christmas--after--dark.zip-brightgreen)](https://github.com/chrisgleissner/sid-noel/releases/latest/download/christmas-after-dark.zip)
 [![CI](https://github.com/chrisgleissner/sid-noel/actions/workflows/ci.yml/badge.svg)](https://github.com/chrisgleissner/sid-noel/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/chrisgleissner/sid-noel/graph/badge.svg)](https://codecov.io/gh/chrisgleissner/sid-noel)
