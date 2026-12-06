@@ -22,6 +22,7 @@ dev = [
   "pyresidfp",
   "scipy",
   "py65",
+  "matplotlib",
 ]
 # Host emulation (tools/preview.py) and capture analysis. Not needed for lint and the default tests.
 render = [
