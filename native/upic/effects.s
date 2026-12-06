@@ -15,7 +15,7 @@ dma_n   = $1f                        ; length, 1-256 (0 = 256)
 fire_cur = $20                       ; 16-bit REU page of the current fire frame
 fire_next = $22
 fire_hdr = $3c                       ; level, next page (2), successor a page (2), b page (2), 0
-lamp_p  = $28                        ; lamp phase: one step per frame (a 5.1 s fade cycle)
+lamp_p  = $28                        ; lamp phase: three steps in four frames (a 6.8 s fade cycle)
 lamp_q  = $51                        ; its fraction
 lamp_seen = $52                      ; the phase the lamp logic last acted on
 out_q   = $29                        ; 16-bit, high byte indexes the outdoor table
@@ -416,8 +416,13 @@ palette_compose:
     lda #15
     sta dma_n
     jsr dma_go
-    inc lamp_p                       ; one phase step per frame (a 5.1 s fade cycle)
-    lda lamp_p
+    lda lamp_q
+    clc
+    adc #$c0
+    sta lamp_q
+    bcc +
+    inc lamp_p
++   lda lamp_p
     asl a
     asl a
     asl a
@@ -1123,15 +1128,23 @@ lm_pix:
     sta ptr+1
     lda lamp_row,x
     sta ptr
-    lda pix_c                        ; a 2 x 2 bulb: both pixels of the byte, two rows
-    asl a
-    asl a
-    asl a
-    asl a
-    ora pix_c
     ldy #0
+    lda lamp_odd,x
+    bne +
+    lda (ptr),y
+    and #$f0
+    ora pix_c
     sta (ptr),y
-    iny
+    jmp lm_next
++   lda pix_c
+    asl a
+    asl a
+    asl a
+    asl a
+    sta pix_c
+    lda (ptr),y
+    and #$0f
+    ora pix_c
     sta (ptr),y
 lm_next:
     dex

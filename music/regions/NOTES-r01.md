@@ -1,40 +1,18 @@
 # Region 1 "Embers" (D-flat major)
 
-Module: `music/regions/r01_embers.py`. Build: `.venv/bin/python music/cycle.py 1`. 306 beats, 198.5 s (3:19).
-Recomposed in revision 5 (brief `docs/briefs/recompose-traditional.md`). The earlier arpeggio texture was rejected
-by the user as too fast and too prominent.
+Module: `music/regions/r01_embers.py`. Approved by the user as reference v4, so the refinement pass changed only
+what the review (docs/reviews/composition-r01-r05.md) names as clear defects. Length: 176 beats (was 160).
 
-## Material
+## Changes in the refinement pass
 
-- Jingle Bells (Pierpont, 1857), chorus, 16 bars, in the usual rhythm.
-- Deck the Halls (Welsh traditional), 16 bars, A A B A.
+| Finding | Status |
+| --- | --- |
+| No outro: the region stopped on D-flat maj9 at medium density and Region 2 started at once (finding "End of region", fix 1, cross-region fix C8) | Fixed. New block `embers-outro`, 4 bars: D-flat maj9, G-flat maj7#11/B-flat, D-flat maj9/A-flat, G-flat maj7#11/D-flat. The arpeggio thins and darkens (dyn 6 to 2, filters -250), the pads and the percussion stop, the bass sinks D-flat 2, B-flat 1, A-flat 1, D-flat 1. A solo vibraphone plays Deck the Halls' half cadence (D-flat 5, C5, B-flat 4, A-flat 4) and stops two bars before the end. Its last note, A-flat, is Region 2's tonic, and Region 2 opens on the same D-flat 1 in the sub bass. |
+| jingle: shaker in eighths under all 16 bars (the sleigh-bell carpet banned in docs/DIRECTION.md) | Fixed. The shaker plays in bars 9-14 only, one stroke per two beats. |
+| jingle: lay the lead back by an eighth in bars 13-16 | Rejected. It changes the phrasing of approved material; not a defect. |
+| deck: hand "Fa la la" to vibraphone and bells in alternation; brushes on a fixed backbeat | Rejected for this pass, for the same reason. Deck the Halls is still heard once in full; the outro quotes its half cadence. |
+| deck: `guide_line` chorale on lead2 | Not changed (approved material). |
 
-## Form
+`OUTRO_PROG` is unchanged (Region 10 uses it for its own outro). The new block uses `EMBERS_OUT_PROG`.
 
-94 BPM (32 frames per beat), 4/4, with small ritardandi at the end of each block.
-
-| Block | Bars | What happens |
-| --- | --- | --- |
-| e-intro | 4 | Harp and bass alone. The celesta plays the first "jingle bells" once. |
-| e-jingle | 16 | Jingle Bells on the celesta, its echo on the right SID half a beat later. Harp, triangle bass, sleigh-bell tick on beats 2 and 4. |
-| e-deck | 16 | Deck the Halls on the flute. The celesta answers the phrase ends with the "fa la la" figure. A soft pad enters at the B part. |
-| e-deck2 | 16 | The celesta has the tune and the flute answers the phrase ends. The pad plays throughout. |
-| e-jingle2 | 16 | Jingle Bells again, with the pad under it. |
-| e-coda | 8 | The pad and harp slow down (tempo 32 to 44 frames per beat). The celesta plays "jingle all the way" once more. The harmony ends on E-flat sus4, the dominant that Region 2's A-flat resolves. |
-| e-rest | half a bar | Silence, so that held voices are released before Region 2. |
-
-## Instruments and SID techniques
-
-- Celesta / music box: triangle with a one-frame octave strike that decays to silence (`strike`).
-- Harp: soft triangle pluck, broken chords in eighths below the tune (A-flat 3 to F4).
-- Bass: round triangle through the SID 4 low-pass, roots and fifths.
-- Flute: triangle with a delayed vibrato that starts only on held notes.
-- Pad: pulse with slowly breathing width on SID 8 through a low-pass whose cutoff follows a per-block curve; SID 9
-  doubles it (kit unison, 3 cents).
-- Sleigh-bell tick: short high noise, one hit on beats 2 and 4.
-- Everything essential is on SIDs 1-8. The echo on SID 5 is a quiet, filtered copy of the celesta.
-
-## Transition
-
-Ends on E-flat sus4 and a half bar of silence. Region 2 opens on A-flat with a D-flat/A-flat pedal. The cycle loop
-joins Region 10's last chord (D-flat) to this region's opening harp chord on D-flat.
+`tools/analyze_score.py` reports the same clashes in `deck` as before this pass; the outro adds none.

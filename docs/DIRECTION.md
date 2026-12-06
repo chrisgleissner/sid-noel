@@ -44,14 +44,6 @@ The user's verdicts so far:
   history as well as the entirety of musical expression, but also approachable and immediately haunting".
   Refinement brief: docs/briefs/refine.md.
 
-- Revision 5 (user, 2026-12-05/06, after the 1.0.0 video): the compositions were "too weird" and "trying too
-  hard". The user wants a quiet Christmas evening with traditional, singable songs, each different in style from
-  the previous one, "not boring but also not confusing", with the C64 showcased through good use of its sound
-  and not through cleverness. Specific faults: Region 5 lead off-key and hollow; Region 6 grating high fiddle;
-  Region 7 roughness on the aria's low and middle notes; Region 8 lead rising to full volume on every note.
-  Liked and kept: Region 3 (canons and stretto of The First Noel, the closing swell), Region 4 (We Wish You as a
-  5/4 hocket), Region 7's composition, and Region 6's very deep bass under a melody.
-
 Resulting direction:
 
 - **Nothing trite, nothing kitschy:** no sleigh-bell-on-every-beat clichés, no sugary parallel thirds stacked
@@ -85,29 +77,6 @@ Resulting direction:
 - **Percussion:** soft only (brushes, shakers, hand percussion) and absent for long stretches.
 - **Expression:** phrase-level dynamics (crescendo and diminuendo per part), and rolled or laid-back timing of
   a few video frames, applied by the renderer.
-
-### Revision 5 (2026-12-06): traditional recomposition
-
-Direction recorded after the verdicts above (brief: `docs/briefs/recompose-traditional.md`; measured causes of the
-faults: `docs/reviews/timbre-lab.md`). This supersedes the earlier goals "nothing trite", "complexity with
-warmth" and "reharmonised carols" where they conflict.
-
-- Each carol is a traditional arrangement: the tune in its normal rhythm and metre, functional hymnal harmony,
-  two to four verses in different dress. Variety comes from instrumentation and texture, not from structure.
-- Sound rules from the timbre lab: no ring modulation on melodic voices; no swept hard sync on a lead; no
-  narrow pulses on high leads; a lead is never doubled at the unison or beaten against a steady voice in the same
-  register; echoes of a vibrato lead are not detuned; a lead swells over a phrase and never jumps to full level.
-- Region 3 and Region 4 are unchanged. Region 7 keeps its composition with the timbre fixes. Region 9 keeps its form
-  with plain hymnal harmony. Regions 1, 2, 5, 6, 8 and 10 were rewritten (music box; chorale and Ländler; carillon
-  and recorder consort; march over a very deep bass and a jig with tempo changes 94, 107, 125 BPM; trumpet with
-  antiphonal violins; guitar lullaby in 6/8).
-- An isolated C64U test of the Region 7 lead showed that UltiSID and the ARMSID sockets match the reSIDfp
-  emulation within 1 dB, so the roughness was a mix problem and not a hardware problem.
-- Cycle length is now 44 min 36.8 s (134,172 frames, `build/cycle-stats.json`). The earlier
-  figure of 45:02 and the 4 h 26 min 20 s master length above refer to the 1.0.0 video.
-- Picture: the tree lamps are brighter. Each lamp is a 2 x 2 pixel bulb (was one pixel), its peak colour is slightly
-  whiter, the fade curve exponent is 0.6 (was 1.6) so lamps stay bright for most of the cycle, the fade cycle is
-  5.1 s (was 6.8 s), and an unlit lamp is dark amber (palette entry 4) instead of the blue-grey needle tone.
 
 ## Picture
 

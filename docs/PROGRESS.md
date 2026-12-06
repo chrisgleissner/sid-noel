@@ -72,18 +72,6 @@ and are labelled as such.
 
 ## Log
 
-- 2026-12-06: Revision 5 (user: "too weird", "trying too hard"; brief docs/briefs/recompose-traditional.md).
-  Causes of the reported faults measured first (docs/reviews/timbre-lab.md, including an isolated C64U hardware
-  test: UltiSID and the ARMSID sockets match reSIDfp within 1 dB). All ten regions recomposed as traditional
-  arrangements (commit 59dacb6): 1 music box (Jingle Bells, Deck the Halls), 2 chorale and Ländler (Good King
-  Wenceslas, O Tannenbaum), 3 pastoral ballad and procession (The First Noel, Hark!), 4 chip waltz and polka
-  (We Wish You, Jolly Old Saint Nicholas), 5 carillon and recorder consort (Carol of the Bells, Ding Dong
-  Merrily), 6 march over the deep bass and a jig (God Rest Ye, I Saw Three Ships), 7 O Holy Night with the
-  aria's roughness removed, 8 trumpet and antiphonal violins (Angels We Have Heard on High), 9 organ hymn and
-  cradle song (Adeste Fideles, Away in a Manger), 10 guitar lullaby and music box (Silent Night, Joy to the
-  World). Every region renders with windowsVerified and 0 harsh starts. Old rc8 export stopped (obsolete).
-  Next: full cycle render, CI gate, docs, scene rebuild, probe, master, CRT export.
-
 - 2026-12-05 11:55: Final run (docs/HANDOVER-FINAL-RUN.md) started. On the final render: check_attacks 0 findings,
   ./build.sh ci pass (258 tests, coverage 90.35%). Audio references rendering; weather, scene, probe, master and
   exports follow. Cycle length 135,476 frames; the constants are committed together with the new weather table.

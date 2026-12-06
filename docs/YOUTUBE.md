@@ -1,9 +1,8 @@
 # YouTube upload kit
 
 The video file and thumbnail are produced by the release pipeline (`capture/final_run.sh crt`).
-Upload `christmas-after-dark-6x.mp4` from the `export-crt/` folder of the revision 5 run (CRT edition, duration
-TODO-CYCLE, 3840x2160 4K UHD, checksums in `export-crt/SHA256SUMS`). The earlier 1.0.0 export
-(`capture/out/upic/final-20261205-rc8`, 4:30:17) is obsolete: the music was recomposed in revision 5.
+Upload `capture/out/upic/final-20261205-rc8/export-crt/christmas-after-dark-6x.mp4` (CRT edition, 4:30:17,
+3840x2160 4K UHD, checksums in `export-crt/SHA256SUMS`).
 The user uploads; nothing here is published automatically.
 
 ## Title
@@ -12,7 +11,7 @@ Commodore 64 Christmas Music & Cozy Fireplace 🎄 4.5 Hours of Carols with Fall
 
 ## Description
 
-🎄 Merry Christmas! Four and a half hours of quiet, traditional Christmas carols played by a Commodore 64, with a crackling
+🎄 Merry Christmas! Four and a half hours of cozy Christmas carols played by a Commodore 64, with a crackling
 fireplace, candles, a decorated tree and snow falling outside the window. 🔥❄️
 
 Put it on while you decorate, wrap presents, work, read, code or simply sit by the fire. It is calm, warm
@@ -23,27 +22,26 @@ discovering it now.
 • The music and the picture both come from a Commodore 64 Ultimate, a modern version of the classic C64.
 • Instead of one SID sound chip it uses ten, so 30 voices can play together like a small orchestra, choir and
   church organ.
-• Every carol was newly arranged for these chips, as a traditional, singable setting. Each part of the journey has
-  its own style: a music box, a harmonium chorale and a waltz, gentle canons, bells and recorders, a march over a
-  very deep bass, a trumpet with answering violins, a cathedral organ and a guitar lullaby.
+• Every carol was newly arranged for these chips, and each part of the journey has its own style: music boxes,
+  bells, gentle canons, a grand choir and a cathedral organ.
 • While the music plays, the same machine draws the whole fireside scene: flickering flames, candle light,
-  softly glowing tree lights and snow that drifts with the wind and settles among the firs.
+  slowly glowing tree lights and snow that drifts with the wind and settles among the firs.
 • The sound and picture were recorded straight from the machine, with a soft old-television look added to the
   picture.
-• One journey through all the carols lasts about 45 minutes (44:37). This video plays it six times.
+• One journey through all the carols lasts 45 minutes. This video plays it six times.
 
 🎶 SONGS
 00:00 Embers: Jingle Bells, Deck the Halls
-03:19 Hearth: Good King Wenceslas, O Tannenbaum
-08:03 Noel: The First Noel, Hark! The Herald Angels Sing
-13:14 Window: We Wish You a Merry Christmas, Jolly Old St Nicholas
-18:08 Bells: Carol of the Bells, Ding Dong Merrily on High
-22:54 Wassail: God Rest Ye Merry Gentlemen, I Saw Three Ships
-27:33 Holy Night: O Holy Night
-32:33 Gloria: Angels We Have Heard on High
-37:18 Faithful: O Come All Ye Faithful, Away in a Manger
-42:12 Return: Silent Night, Joy to the World
-44:37 The journey begins again (repeats every 44:37)
+0:02:48 Hearth: Good King Wenceslas, O Tannenbaum
+0:07:47 Noel: The First Noel, Hark! The Herald Angels Sing
+0:12:59 Window: We Wish You a Merry Christmas, Jolly Old St Nicholas
+0:17:52 Bells: Carol of the Bells, Ding Dong Merrily on High
+0:22:32 Wassail: God Rest Ye Merry Gentlemen, I Saw Three Ships
+0:27:18 Holy Night: O Holy Night
+0:32:18 Gloria: Angels We Have Heard on High
+0:37:31 Faithful: O Come All Ye Faithful, Away in a Manger
+0:42:24 Return: Silent Night, Jingle Bells, Joy to the World
+0:45:02 The journey begins again (repeats every 45 minutes)
 
 Jingle Bells • Deck the Halls • Good King Wenceslas • O Tannenbaum (O Christmas Tree) • The First Noel •
 Hark! The Herald Angels Sing • We Wish You a Merry Christmas • Jolly Old Saint Nicholas • Carol of the Bells •
@@ -73,9 +71,6 @@ commodore 64,c64,christmas music,christmas carols,fireplace,cozy christmas,chris
 - Category: Music. Not made for kids (background music; choose per your preference).
 - Verify the uploading account for videos longer than 15 minutes. The published limit is 12 hours or
   256 GB, whichever is reached first. [YouTube upload limits](https://support.google.com/youtube/answer/71673?hl=en)
-- The chapter times are the start of each region in the revision 5 score (cycle time, computed from the score
-  with `tools/score_checks.py` `build_cycle`, accurate to about 1 s). TODO-CYCLE: recheck them against the exported
-  video (`export-crt` sync sidecar) once the final stream and the intro offset are known.
 - Only the first pass through the carols is listed; the list starts at 00:00, is chronological, and every chapter exceeds ten seconds.
   [YouTube chapter requirements](https://support.google.com/youtube/answer/9884579?hl=en)
 - Video: 3840x2160 (4K UHD) H.264, CRF 16, yuv420p, at the captured PAL rate of 50.1245 frames per second, with

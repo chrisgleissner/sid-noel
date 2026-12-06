@@ -115,24 +115,6 @@ class Block:
         self.curves = {}     # role -> [(bar, level)] breakpoints, level 1-15
         self.fcurves = {}    # sid id -> [(bar, cutoff offset)] breakpoints
         self.section_opts = {}
-        self.bar_fpb = {}    # bar index -> frames per beat for that bar (ritardando, push)
-
-    def tempo(self, *bars_fpb):
-        """Per-bar tempo changes: tempo((7, 44), (8, 48)) slows bars 7 and 8 (0-based) to 44 and 48 frames per beat.
-        Each value is a multiple of 4. A ritardando at a phrase end, a push into a chorus."""
-        for bar, fpb in bars_fpb:
-            if fpb % 4:
-                raise ValueError(f"block {self.name}: {fpb} frames per beat is not a multiple of 4")
-            self.bar_fpb[bar] = fpb
-        return self
-
-    def fpb_at(self, bar):
-        return self.bar_fpb.get(bar, self.fpb)
-
-    @property
-    def frames(self):
-        """Length of the block in frames, per-bar tempo changes included."""
-        return sum(self.bar_beats * self.fpb_at(k) for k in range(self.bars))
 
     @property
     def bar_beats(self):
@@ -243,11 +225,6 @@ class Block:
         chain = score.__dict__.setdefault("legato_chain", {})     # role -> sustain level of a gate held across sections
         while start < self.bars:
             n = min(self.seg, self.bars - start)
-            # a section has one tempo: end it where the per-bar tempo changes
-            for j in range(1, n):
-                if self.fpb_at(start + j) != self.fpb_at(start):
-                    n = j
-                    break
             levels = {}
             for role in self.curves:
                 a, b = self.level_at(role, start), self.level_at(role, start + n)
@@ -263,8 +240,7 @@ class Block:
                 if sid == "sid1" and not os.environ.get("SIDNOEL_SID1_RAMPS"):
                     a = b = round((a + b) / 2)
                 filt[sid] = {"cutoff": a if a == b else {"from": a, "to": b}}
-            fpb = self.fpb_at(start)
-            tempo = None if fpb == self.piece.fpb else grid_tempo(fpb)
+            tempo = None if self.fpb == self.piece.fpb else grid_tempo(self.fpb)
             sec = score.section(f"{self.name}-{k}", n, meter=self.meter, tempo=tempo, levels=levels or None,
                                 filt=filt or None, **self.section_opts)
             lo, hi = bb * start, bb * (start + n)

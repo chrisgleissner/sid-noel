@@ -68,7 +68,7 @@ def build_cycle(out_dir) -> list:
             importlib.import_module(module).build()
             blocks = kit.P.blocks[before:]
             beats = float(sum(b.beats for b in blocks))
-            seconds = float(sum(b.frames for b in blocks)) / FPS
+            seconds = float(sum(b.beats * b.fpb for b in blocks)) / FPS
             regions.append(Region(module, beats, start, seconds))
             start += beats
         kit.emit("master.yaml")

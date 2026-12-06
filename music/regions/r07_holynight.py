@@ -1,13 +1,8 @@
 """Region 7: Holy Night. O Holy Night (Adam, 1847) as an aria that grows into a massed choir over a cathedral
-pedal: the one real crescendo of the cycle.
-
-Revision 5 (docs/reviews/timbre-lab.md): the aria's roughness on its low and middle notes was beating between its
-vibrato and steady partials in the same register. The harp now plays below the aria (C3-G4), the room fifth sits
-two octaves lower, the halo arpeggios sit an octave above the tune, the aria's vibrato is narrower (0.12) and it
-has no echoes. C major, then A-flat (a chromatic mediant down, not a lift), then
+pedal: the one real crescendo of the cycle. C major, then A-flat (a chromatic mediant down, not a lift), then
 D-flat, reached because A-flat turns into its dominant over sixteen bars.
 
-Texture: verse 1 is one SID: the aria (centre lead, no echoes since revision 5) over an eighth-note
+Texture: verse 1 is one SID: the aria (centre lead, with its own echoes left and right) over an eighth-note
 broken-chord accompaniment that is one arpeggio per bar on a single gate (the 12/8 of the hymn, written in 6/8
 bars of three beats), with a filter that closes on every bar. Refrain 1 adds a sixteenth-note arpeggio and a
 quiet centre choir; "Fall on your knees" sits on vi-iii with a 4-3 suspension. Verse 2 is a cappella in A-flat:
@@ -94,7 +89,7 @@ INSTRUMENTS.update({
     # The aria: one sawtooth frame for the consonant, then a breathing pulse; vibrato that waits and grows; short
     # glides between notes, as a singer's portamento.
     "r07_aria": inst("pulse", [2, 7, 11, 8], pulse=pwm(0.36, 0.48, 70, start=0.40),
-                     table=[{"wave": "saw", "frames": 1}, {"wave": "pulse"}], vibrato=vib(0.12, 5.0, 24, 30),
+                     table=[{"wave": "saw", "frames": 1}, {"wave": "pulse"}], vibrato=vib(0.18, 5.0, 24, 30),
                      porta=3),
     # The same singer's voice reduced to a plain triangle: the one unaccompanied phrase before the top.
     "r07_solo": inst("triangle", [4, 6, 13, 9], vibrato=vib(0.14, 4.6, 30, 40), porta=3),
@@ -136,20 +131,20 @@ def build():
     # -----------------------------------------------------------------------------------------------------------------
     # Intro, 4 bars: the accompaniment alone, plagal (I - IV/1 - I - iv/1), the room around it.
     b = P.block("hn-intro", 4, meter=M, seg=4)
-    b.line("bass", arp_line(INTRO_PROG, n=3, lo="C3", hi="G4", speed=22, inst="r07_harp", pattern=(-1, 0, 1, 2, 1, 0),
+    b.line("bass", arp_line(INTRO_PROG, n=3, lo="G3", hi="C5", speed=22, inst="r07_harp", pattern=(-1, 0, 1, 2, 1, 0),
                             key="harp"))
-    _put(b, "keysL1", "C3:12", "r07_room")
-    _put(b, "keysR1", "G3:12", "r07_room")
+    _put(b, "keysL1", "C5:12", "r07_room")
+    _put(b, "keysR1", "G5:12", "r07_room")
     b.dyn("bass", (0, 6), (4, 9)).dyn(["keysL1", "keysR1"], (0, 3), (4, 4))
 
     # -----------------------------------------------------------------------------------------------------------------
     # Verse 1, 28 bars: the aria and its accompaniment, one SID. The room fifth follows the line cliche.
     b = P.block("hn-verse1", 28, meter=M, seg=4)
     b.line("lead", with_inst(VERSE, "r07_aria"))
-    b.line("bass", arp_line(VERSE_PROG, n=3, lo="C3", hi="G4", speed=22, inst="r07_harp",
+    b.line("bass", arp_line(VERSE_PROG, n=3, lo="G3", hi="C5", speed=22, inst="r07_harp",
                             pattern=(-1, 0, 1, 2, 1, 0), key="harp", avoid=_avoid(VERSE_PROG, [VERSE])))
-    _put(b, "keysL1", octave("C5:27 Ab4:3 C5:15 B4:15 G4:24", -2), "r07_room")
-    _put(b, "keysR1", octave("G5:27 Eb5:3 G5:15 E5:6 D#5:3 E5:6 D5:24", -2), "r07_room")
+    _put(b, "keysL1", "C5:27 Ab4:3 C5:15 B4:15 G4:24", "r07_room")
+    _put(b, "keysR1", "G5:27 Eb5:3 G5:15 E5:6 D#5:3 E5:6 D5:24", "r07_room")
     b.dyn("lead", (0, 11), (9, 12), (12, 11), (19, 13), (28, 12)).dyn("bass", (0, 9), (19, 10), (28, 10))
     b.dyn(["keysL1", "keysR1"], (0, 4), (28, 5))
     b.fcurve("sid4", (0, 0), (9, 60), (12, 0), (19, 120), (28, 200))
@@ -159,11 +154,11 @@ def build():
     # left and then a right counter-voice answer the long notes.
     b = P.block("hn-refrain1", 24, meter=M, seg=4)
     b.line("lead", with_inst(REFRAIN, "r07_aria"))
-    b.line("bass", arp_line(REFRAIN_PROG, n=3, lo="C3", hi="G4", speed=22, inst="r07_harp",
+    b.line("bass", arp_line(REFRAIN_PROG, n=3, lo="G3", hi="C5", speed=22, inst="r07_harp",
                             pattern=(-1, 0, 1, 2, 1, 0), key="harp", avoid=_avoid(REFRAIN_PROG, [REFRAIN])))
-    b.line("keysL1", arp_line(REFRAIN_PROG, n=3, lo="C6", hi="C7", speed=11, inst="r07_halo",
+    b.line("keysL1", arp_line(REFRAIN_PROG, n=3, lo="C5", hi="C6", extra=(12,), speed=11, inst="r07_halo",
                               shape="updown", key="haloL", avoid=_avoid(REFRAIN_PROG, [REFRAIN])))
-    b.line("keysR1", arp_line(REFRAIN_PROG, n=3, lo="C6", hi="C7", speed=11, inst="r07_halo",
+    b.line("keysR1", arp_line(REFRAIN_PROG, n=3, lo="C5", hi="C6", extra=(12,), speed=11, inst="r07_halo",
                               shape="down", key="haloR", avoid=_avoid(REFRAIN_PROG, [REFRAIN])))
     inner = inner_voices(REFRAIN_PROG, 3, "C4", "A4", against=[REFRAIN], key="choirC")
     # the 4-3: A (the fourth of E) held from "on your" into "knees", resolving to G
@@ -224,9 +219,9 @@ def build():
     mel = _even_repeats(transpose(REFRAIN, 1))
     hole = (42, 48)                                   # bars 15-16, in beats
     b.line("lead", _hole_inst(mel, hole, "r07_aria", "r07_solo"))
-    b.line("keysL1", _gap(arp_line(REFRAIN2_PROG, n=3, lo="Db6", hi="Db7", speed=11, inst="r07_halo",
+    b.line("keysL1", _gap(arp_line(REFRAIN2_PROG, n=3, lo="Db5", hi="Db6", extra=(12,), speed=11, inst="r07_halo",
                                    shape="updown", key="haloL", avoid=_avoid(REFRAIN2_PROG, [mel])), hole))
-    b.line("keysR1", _gap(arp_line(REFRAIN2_PROG, n=3, lo="Db6", hi="Db7", speed=11, inst="r07_halo",
+    b.line("keysR1", _gap(arp_line(REFRAIN2_PROG, n=3, lo="Db5", hi="Db6", extra=(12,), speed=11, inst="r07_halo",
                                    shape="outside", key="haloR", avoid=_avoid(REFRAIN2_PROG, [mel])), hole))
     bass16 = bass_line(REFRAIN2_PROG, 37)
     dbl = octave(mel, -1)
@@ -278,7 +273,7 @@ def build():
         _put(b, role, ln, "r07_choirC")
     _put(b, "bass", bass_line(CODA_PROG, 37), "r07_pedal16")
     _put(b, "kick", "Db1:12 C1:6", "r07_pedal32")
-    b.line("keysL1", arp_line(CODA_PROG, n=3, lo="Db6", hi="Db7", speed=3, inst="r07_halo", key="haloL"))
+    b.line("keysL1", arp_line(CODA_PROG, n=3, lo="Db5", hi="Db6", speed=3, inst="r07_halo", key="haloL"))
     b.dyn(["pluckL1", "pluckR1", "lead2"], (0, 10), (6, 6)).dyn(list(CHOIR_C), (0, 9), (6, 5))
     b.dyn("bass", (0, 9), (6, 7)).dyn("kick", (0, 11), (6, 8)).dyn("keysL1", (0, 6), (6, 4))
     b.fcurve("sid8", (0, 100), (6, -150))

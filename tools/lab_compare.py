@@ -66,6 +66,7 @@ def align(hw, emu, search_s=30):
     coarse = bo * hop - SR * search_s
     pad = np.concatenate([np.zeros(SR * search_s), hw])
     k0 = coarse + SR * search_s
+    seg = pad[k0 - 2400:k0 + 2400 + SR * 10]
     e = emu[SR * 10:SR * 20]
     c = correlate(pad[k0 + SR * 10 - 2400:k0 + SR * 20 + 2400], e, "valid", method="fft")
     return coarse + int(np.argmax(np.abs(c))) - 2400

@@ -1,11 +1,5 @@
 # Region 4 "Window" (B-flat major): notes
 
-> Status 2026-12-06: this file describes an earlier piano-trio version of the region. The current region (the 5/4
-> hocket of We Wish You a Merry Christmas, unchanged by revision 5) is described by the docstring of `r04_window.py`.
-> Current form: 460 beats, 293.7 s (4:54), 94 BPM (32 frames per beat), blocks `w-clock` (10 bars of 5/4),
-> `w-hocket1` (20), `w-jolly` (12), `w-augment` (15), `w-ladder` (18) and `w-outro` (17 bars). The rest of this file
-> is not current.
-
 Module: `music/regions/r04_window.py`. Build: `.venv/bin/python music/cycle.py 4` (332 beats, about 291 s).
 Character (ROADMAP): quiet piano bar (electric piano, brushes, walking upright bass, jazz voicings). Refinement pass
 of 2026-11-30 (brief `docs/briefs/refine.md`, review `docs/reviews/composition-r01-r05.md`). The region was rewritten

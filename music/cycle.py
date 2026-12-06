@@ -16,9 +16,6 @@ REGIONS = sorted(p.stem for p in (Path(__file__).resolve().parent / "regions").g
 
 def main():
     want = [int(a) for a in sys.argv[1:]]
-    if want:
-        # a region built alone starts after one silent bar: the SIDWave trace drops a note at the very first frame
-        kit.P.block("lead-in", 1)
     for mod in REGIONS:
         if want and int(mod[1:3]) not in want:
             continue

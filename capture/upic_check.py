@@ -137,7 +137,7 @@ def main():
 
 def meta_lamp_dim(meta):
     import upic_scene as sc
-    return sc.LAMP_OFF
+    return sc.ROOM[2]
 
 
 def load_candle_frames(scene, meta):

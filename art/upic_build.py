@@ -294,13 +294,13 @@ def palette_tables(base_lin):
             # entries 8-9 also light the hearth stone: they follow the fire level more strongly
             gain = 0.80 + 0.36 * u if k < 2 else (f if k < 3 else 0.97 + 0.03 * u)
             fire[lv, 1 + k] = np.clip(base_lin[e] * gain, 0, 1)
-    dim = base_lin[sc.LAMP_OFF]                      # lamp "off": an unlit amber bulb
-    bright = np.clip(0.75 * base_lin[sc.LAMPS[0]] + 0.25 * sc.srgb_to_linear(np.array(CORE_SRGB) / 255.0), 0, 1)
+    dim = base_lin[sc.ROOM[2]]                       # lamp "off": a dark needle tone
+    bright = base_lin[sc.LAMPS[0]]
     lamps = np.zeros((256, 2, 3))
     for p in range(256):
         for k in range(2):
             b = 0.5 + 0.5 * np.cos(2 * np.pi * ((p + 128 * k) % 256) / 256)
-            b = b ** 0.6                             # bright for most of the cycle, dark only near the minimum
+            b = b ** 1.6
             lamps[p, k] = dim + (bright - dim) * b
     # late blue hour outside: entry 14 = sky and shadowed snow, entry 15 = sky-lit snow and
     # flakes. One slow cosine over the 256 steps moves towards night and back (seamless).
@@ -504,11 +504,9 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
         idx[y, x] = np.bincount(win).argmax()
 
     # lamps
-    # each lamp is a 2 x 2 bulb on a whole byte (two pixels) and two rows, so it reads at 4K
-    lamps = [(y, x & ~1) for y, x in pick_lamps(lin, masks)]
+    lamps = pick_lamps(lin, masks)
     for k, (y, x) in enumerate(lamps):
-        idx[y:y + 2, x:x + 2] = sc.LAMPS[k & 1]
-    lamp_pixels = [(y + dy, x + dx) for y, x in lamps for dy in (0, 1) for dx in (0, 1)]
+        idx[y, x] = sc.LAMPS[k & 1]
 
     # palettes
     fire_t, lamp_t, out_t, dim = palette_tables(pal)
@@ -547,7 +545,7 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     rows.append(f"candle_base_bank = ${candle_base >> 16:02x}")
     rows.append(f"candle_base_mid = ${(candle_base >> 8) & 0xFF:02x}")
     rows.append(f"lamp_count = {len(lamps)}")
-    rows.append(f"lamp_dim = {sc.LAMP_OFF}")
+    rows.append(f"lamp_dim = {sc.ROOM[2]}")
     rows.append(f"glint_colour = {sc.FIRE[3]}")
     rows.append(f"jump_mask = {JUMP_MASK}")
     rows.append("fire_col_page: .byte " + ",".join(f"${0x10 + c:02x}" for c, _, _ in columns))
@@ -559,6 +557,7 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     rows.append(f"candle_cols = {(candle_rects[0][2] - candle_rects[0][0]) // 2}")
     rows.append("lamp_page:     .byte " + ",".join(f"${0x10 + (x >> 1):02x}" for _, x in lamps))
     rows.append("lamp_row:      .byte " + ",".join(str(y) for y, _ in lamps))
+    rows.append("lamp_odd:      .byte " + ",".join(str(x & 1) for _, x in lamps))
     tables = "\n".join(rows) + "\n"
     if tables_path:
         Path(tables_path).write_text(tables)
@@ -570,7 +569,7 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
                 music_capacity=music_capacity(n_frames, stride_pages), fire_columns=columns, fire_bytes_per_frame=fire_bytes, levels=levels.tolist(),
                 jumps=jumps, jump_links=sum(1 for j in jumps if j), typical_step=typical,
                 junction_step_ratio=junction_ratio,
-                candle_rects=candle_rects, lamps=lamp_pixels, lamp_bulbs=lamps, firebox=[bx0, fy0, bx1, fy1],
+                candle_rects=candle_rects, lamps=lamps, firebox=[bx0, fy0, bx1, fy1],
                 base_palette=sc.to_rgb8(base).tolist(), palette=sc.to_rgb8(pal).tolist(),
                 fire_palette=[sc.to_rgb8(fire_t[lv]).tolist() for lv in range(LEVELS)],
                 lamp_palette=[sc.to_rgb8(lamp_t[p]).tolist() for p in range(256)],
