@@ -196,15 +196,46 @@ def log_envelope(x, rate, hop=0.1):
     return block_rms_db(x, rate, hop)
 
 
-def envelope_correlation(capture, cap_rate, reference, ref_rate, hop=0.1):
+DRIFT_PPM = 400       # clock drift searched between the capture and the emulated reference
+DRIFT_STEP_PPM = 25
+
+
+def envelope_correlation(capture, cap_rate, reference, ref_rate, hop=0.1, drift_ppm=DRIFT_PPM,
+                         drift_step_ppm=DRIFT_STEP_PPM):
     """(correlation, offset in seconds of the capture relative to the reference).
 
     FFT-based sliding Pearson correlation over every alignment; fast enough for a 45-minute reference.
+    The C64U's audio clock and the emulated reference differ by up to a few hundred ppm (a 2026-12-06
+    master drifted 0.3 s over 45 minutes, enough to blur 100 ms envelope hops in rhythmic passages), so the
+    reference rate is also scaled over +-drift_ppm around the best offset and the best correlation is kept.
     """
     a, b = log_envelope(capture, cap_rate, hop), log_envelope(reference, ref_rate, hop)
-    if len(a) > len(b):
-        return _fft_corr(b, a, hop, invert=True)
-    return _fft_corr(a, b, hop)
+    corr, offset = _fft_corr(b, a, hop, invert=True) if len(a) > len(b) else _fft_corr(a, b, hop)
+    if drift_ppm <= 0 or corr < -1:
+        return corr, offset
+    k0 = int(round(offset / hop))
+    for ppm in np.arange(-drift_ppm, drift_ppm + drift_step_ppm / 2, drift_step_ppm):
+        if abs(ppm) < 1e-9:
+            continue
+        bs = log_envelope(reference, ref_rate * (1 + ppm * 1e-6), hop)
+        for k in range(k0 - 20, k0 + 21):
+            c = _pearson_at(a, bs, k)
+            if c > corr:
+                corr, offset = c, k * hop
+    return corr, offset
+
+
+def _pearson_at(a, b, k):
+    """Pearson correlation of capture envelope `a` with reference envelope `b`, capture index i at reference
+    index i + k (the convention of envelope_correlation's offset), over the overlap."""
+    lo_a, lo_b = max(0, -k), max(0, k)
+    length = min(len(a) - lo_a, len(b) - lo_b)
+    if length < max(2, int(0.8 * min(len(a), len(b)))):
+        return -2.0
+    sa, sb = a[lo_a: lo_a + length], b[lo_b: lo_b + length]
+    if sa.std() < 1e-9 or sb.std() < 1e-9:
+        return -2.0
+    return float(np.corrcoef(sa, sb)[0, 1])
 
 
 def _fft_corr(a, b, hop, invert=False):
@@ -240,8 +271,45 @@ def _window_dot(a, b, lo_a, lo_b, length, cross, off):
     return float(np.dot(a[lo_a: lo_a + length], b[lo_b: lo_b + length]))
 
 
+SEGMENT_SECONDS = 60.0   # window of the segment-wise correlation
+SEGMENT_SLACK = 0.5      # each window may shift this much (s) against the global alignment
+
+
+def segment_correlations(capture, cap_rate, reference, ref_rate, offset, hop=0.1, seconds=SEGMENT_SECONDS,
+                         slack=SEGMENT_SLACK):
+    """Envelope correlation per `seconds` window of the reference, each window aligned on its own within
+    +-slack of the global `offset` (capture time = reference time - offset, as envelope_correlation returns).
+    Long captures drift slowly against the emulated reference; a window-wise alignment follows that drift."""
+    a, b = log_envelope(capture, cap_rate, hop), log_envelope(reference, ref_rate, hop)
+    k0, w, sl = int(round(offset / hop)), int(round(seconds / hop)), int(round(slack / hop))
+    out = []
+    for s in range(0, len(b) - w + 1, w):
+        best = -2.0
+        for k in range(-sl, sl + 1):
+            lo = s - k0 + k
+            if lo < 0 or lo + w > len(a):
+                continue
+            sa, sb = a[lo: lo + w], b[s: s + w]
+            if sa.std() > 1e-9 and sb.std() > 1e-9:
+                best = max(best, float(np.corrcoef(sa, sb)[0, 1]))
+        if best > -2.0:
+            out.append(best)
+    return out
+
+
 def check_envelope_correlation(capture, cap_rate, reference, ref_rate, minimum=MIN_ENVELOPE_CORRELATION, hop=0.1):
+    """The capture must follow the emulated reference. Short captures use the single best alignment. When the
+    reference holds at least three segment windows (a full cycle), the median of the window-wise correlations
+    is used instead, so slow clock drift between the C64U and the emulation over 45 minutes does not count as
+    a mismatch."""
     corr, offset = envelope_correlation(capture, cap_rate, reference, ref_rate, hop)
+    segs = segment_correlations(capture, cap_rate, reference, ref_rate, offset, hop)
+    if len(segs) >= 3:
+        med = float(np.median(segs))
+        if med < minimum:
+            return [f"envelope correlation with the emulation is {med:.3f} (median of {len(segs)} windows of "
+                    f"{SEGMENT_SECONDS:.0f} s; minimum {minimum}; global {corr:.3f}, best offset {offset:.1f} s)"]
+        return []
     if corr < minimum:
         return [f"envelope correlation with the emulation is {corr:.3f} (minimum {minimum}, best offset {offset:.1f} s)"]
     return []

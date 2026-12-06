@@ -169,8 +169,8 @@ def build():
 
     # Coda, 6 bars of 3/4: the horn sighs the last phrase; D-flat, then C7, slowing.
     b = P.block("h-coda", 6, meter="3/4", fpb=FPB2_TB)
-    b.line("wind", "Db5:1 C5:1 Bb4:1 Ab4:3 G4:3 E4:6 r:3", inst="r02_horn")
-    _organ(b, CODA, "Db5:1 C5:1 Bb4:1 Ab4:3 G4:3 E4:6 r:3", "org6", "Ab3", "Ab4")
+    b.line("wind", "Db5:1 C5:1 Bb4:1 Ab4:3 G4:3 E4:9", inst="r02_horn")
+    _organ(b, CODA, "Db5:1 C5:1 Bb4:1 Ab4:3 G4:3 E4:9", "org6", "Ab3", "Ab4")
     b.line("bass", bass_pattern(CODA, 32, ("R", "-", "-"), 1, inst="r02_pedal"))
     b.dyn("wind", (0, 11), (6, 8)).dyn(list(ORGAN), (0, 6), (6, 4)).dyn("bass", (0, 10), (6, 8))
     b.tempo((3, 32), (4, 36), (5, 40))

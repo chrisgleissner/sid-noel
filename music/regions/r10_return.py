@@ -6,7 +6,7 @@ it) with the plainest harmony, D-flat, A-flat 7 and G-flat. Verse 1 is the guita
 plucked string. In verse 2 a warm voice sings, and a soft string pad enters at "sleep in heavenly peace". In
 verse 3 the music box of Region 1 plays the tune over the guitar and the strings. In verse 4 the voice sings an
 octave lower and a flute descant floats above it; the last line slows. Then the celesta plays the first phrase of
-Joy to the World, slowing to a last D-flat chord, and one silent bar releases every voice before the cycle
+Joy to the World, slowing to a last D-flat chord, and a short silence (two beats, 0.6 s) releases every voice before the cycle
 starts again.
 """
 from kit import *  # noqa: F401,F403
@@ -115,8 +115,12 @@ def build():
     b.line("lead", place(18, (0, JOY)), inst="r10_celesta")
     b.line("pluckR2", place(18, (12, "Db5:6")), inst="r10_celesta")
     _guitar(b, JOY_PROG + " Db:6")
+    # the strings hold the last D-flat chord, fading, so the region does not end in a dead silence
+    for role, ln in zip(PAD, ("r:12 Db3:6", "r:12 F3:6", "r:12 Ab3:6")):
+        b.line(role, ln, inst="r10_strings")
+    b.dyn(list(PAD), (4, 6), (6, 3))
     b.dyn("lead", (0, 10)).dyn("pluckR2", (0, 9)).dyn("bass", (0, 8), (6, 6)).dyn("pluckL2", (0, 6), (6, 4))
     b.tempo((2, 44), (3, 48), (4, 52))
 
     # One silent bar: every voice is released before the cycle starts again.
-    P.block("r-rest", 1, meter=M, fpb=FPB10)
+    P.block("r-rest", 1, meter="2/4", fpb=16)

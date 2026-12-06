@@ -153,4 +153,4 @@ def build():
 
     # Half a bar of silence: the region's held voices are released before Region 2 (and before a loop of Region 1
     # built alone).
-    P.block("e-rest", 1, meter="2/4", fpb=FPB1)
+    P.block("e-rest", 1, meter="2/4", fpb=16)
