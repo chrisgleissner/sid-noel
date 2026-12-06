@@ -6,8 +6,8 @@ session ends before the work is done. This file is updated at every milestone.
 ---
 
 You are continuing "Christmas After Dark": a 45-minute circular, carol-driven Christmas composition for ten SIDs,
-played from the REU on the C64 Ultimate with a full-frame uPic fireplace animation, delivered as a 4 h 26 min 20 s
-YouTube video (six repeats of the cycle) plus a release package. The user is away and asked you to continue to
+played from the REU on the C64 Ultimate with a full-frame uPic fireplace animation, delivered as a YouTube video
+(six repeats of the cycle; 4 h 26 min 20 s for the 1.0.0 music, TODO-CYCLE for revision 5) plus a release package. The user is away and asked you to continue to
 the end without stopping and without asking questions. Decide yourself, record decisions, commit and push after
 every step (private repo github.com/chrisgleissner/sid-noel, no attribution lines in commits).
 
@@ -165,3 +165,32 @@ free and at the playback baseline:
 2. `capture/final_run.sh probe`, look at the snow (`capture/upic_check.py` reports `snow_on_firs_pixels_mean`).
 3. `capture/final_run.sh master`, repair if needed, then `export` (exact edition with the intro) and `crt`
    (CRT edition with the intro), checksums, `capture/out/release/`, docs, a new draft rc. Never publish.
+
+## State 2026-12-06: revision 5 (traditional recomposition)
+
+Read first: `docs/DIRECTION.md` ("Revision 5"), `docs/briefs/recompose-traditional.md`, `docs/reviews/timbre-lab.md`,
+`music/ROADMAP.md` (revision 5 table) and `music/regions/NOTES-r*.md`.
+
+- The user rejected the 1.0.0 music ("too weird", "trying too hard"). All regions except 3 and 4 were recomposed or
+  fixed (1, 2, 5, 6, 8, 10 rewritten; 7 timbre fixes; 9 plain hymnal harmony). Regions 3 and 4 are unchanged.
+  The cycle is about 44.6 minutes (44:37 by the score; exact length TODO-CYCLE from `build/cycle-stats.json`).
+  The six-repeat master length of 4 h 26 min 20 s (and the 1.0.0 export in `capture/out/upic/final-20261205-rc8`)
+  is obsolete; the new duration is TODO-CYCLE.
+- Tree lamps: 2 x 2 pixel bulbs, whiter peak, fade exponent 0.6, fade cycle 5.1 s, dark amber when unlit
+  (`art/upic_build.py`, `native/upic/effects.s`, `art/upic_scene.py` `LAMP_OFF`). The committed scene outputs
+  in `art/out/upic/` must be rebuilt with the final cycle.
+- Revision 5 is rendered (a full render of `build/cycle.reu` was running when this was written; check
+  `build/cycle-stats.json`: `windowsVerified` true, 0 discrepancies, and note `frames`).
+- Next steps, in order, as in `docs/HANDOVER-FINAL-RUN.md` (its length constants and file names refer to the 1.0.0
+  render; use the new values):
+  1. `.venv/bin/python tools/check_attacks.py build/cycle.reu` (0 findings) and `./build.sh ci`.
+  2. Set `CYCLE_FRAMES` in `art/snow_model.py` and `art/snow_weather.py` to the `frames` value from
+     `build/cycle-stats.json`; copy `build/cycle.reu` to `build/final/`; render the host references
+     (`proof-reference.wav`, `full-cycle-reference.wav`, cycle seconds plus about 17).
+  3. Weather table and scene rebuild: `art/snow_weather.py`, `art/upic_build.py`, `native/upic/build.sh`,
+     tests, `build/final/candidate.sha256`.
+  4. Probe on the C64U (`capture/final_run.sh probe <run>`), then master, CRT export (the YouTube upload), spot
+     check, pixel-exact export, release package, release. Hardware rules in `AGENTS.md` apply (C64U only, never
+     Mickey, lock `/tmp/sid-noel-c64u.lock`).
+  5. Fill every TODO-CYCLE in `docs/YOUTUBE.md`, `README.md`, `docs/DIRECTION.md`, `music/ROADMAP.md` and this file
+     from the final cycle length and the export's sync sidecar.

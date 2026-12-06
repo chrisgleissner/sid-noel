@@ -1,4 +1,8 @@
-# Region 7 "Holy Night" (C, climax in E-flat, pivot to F)
+# Region 7 "Holy Night" (C, A-flat, D-flat)
+
+Revision 5 (see the last section) kept the composition and changed its timbre. The sections below describe the
+refinement-pass version. Where they differ from the revision 5 section (key plan, block names and lengths, echoes,
+registers), the revision 5 section and the module docstring apply.
 
 Module: `music/regions/r07_holynight.py`. Build: `.venv/bin/python music/cycle.py 7`.
 Rewritten in the refinement pass (brief `docs/briefs/refine.md`, review `docs/reviews/composition-r06-r10.md`).
@@ -109,3 +113,35 @@ Rejected or changed:
 - The fugato subject is four notes; it is an imitative sequence with a countersubject, not a full fugue.
 - The top note is Bb5, which is the highest melody note of Regions 6 and 7; whether it is the highest of the
   cycle depends on the other regions.
+
+## Revision 5: the timbre fix (2026-12-06)
+
+The user called this region the favourite in style and composition, but heard a roughness "like quickly drizzling
+rain drops on a metal foil" on the aria's lower and middle notes (27:45 and 28:35 in the 1.0.0 video). A stream
+that plays the aria alone on the C64U and in the reSIDfp emulation matched within 1 dB on every note, on UltiSID and
+on the ARMSID sockets (`tools/sid_lab.py`, `tools/lab_compare.py`, `docs/reviews/timbre-lab.md`). The cause is in
+the mix: the aria's vibrato moves each harmonic by +-1 % past steady partials at the same pitch, from the harp
+arpeggio (same SID, same octave range G3-C5) and from the aria's own echoes (detuned by -4 and +4 cents, vibrato
+out of phase). `tools/beating_check.py` reports near-unison voice pairs in a stream.
+
+Changes:
+
+- No echoes on the aria in any block. The automatic echo voices were removed from `music/kit.py`.
+- The harp plays below the aria (C3-G4). The room fifth sits two octaves lower. The halo arpeggios sit an octave
+  above the tune.
+- The aria's vibrato is narrower (depth 0.12).
+- SID 9's unison detune is 3 cents (kit-wide).
+
+Current form (module docstring): C major (aria over a broken-chord accompaniment, filter closing every bar), then A-flat,
+then D-flat. A-flat turns into its own dominant over sixteen bars.
+
+| Block | Bars (6/8, three beats each) | What happens |
+| --- | --- | --- |
+| hn-intro | 4 | The harp accompaniment alone (I, IV/1, I, iv/1) with the room fifths. |
+| hn-verse1 | 28 | Verse 1: the aria on one SID over the broken-chord accompaniment. |
+| hn-refrain1 | 24 | "Fall on your knees": sixteenth-note arpeggio, quiet centre choir; vi-iii with a 4-3 suspension. |
+| hn-verse2 | 28 | A cappella in A-flat. Three choirs (left SIDs 2-3, right SIDs 6-7, centre SID 8) pass the tune, answer each other and enter in canon over an organ pedal. |
+| hn-refrain2 | 24 | D-flat, everything, 32- and 16-foot pedal ranks. All voices stop and one triangle sings "born" alone, then the full ensemble returns on IV, iv(add6), I6/4 over a dominant pedal. |
+| hn-coda | 6 | Choirs fade in canon. D-flat to C7b9 (V of F, Region 8). |
+
+All blocks are 44 frames per beat (68 BPM). The region is 342 beats, 300.2 s (5:00).
