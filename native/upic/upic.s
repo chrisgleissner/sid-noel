@@ -274,11 +274,14 @@ copy_header:
     sta $dc02
     lda #0
     sta $dc03
-    ldx #keys_size-1                 ; song skip: keys into the stack page, the skip code into the REU
--   lda keys_image,x
+    ldx #0                           ; song skip: keys into the stack page, the skip code into the REU
+keys_copy:
+-   lda keys_image,x                 ; (counts up: keys_size is above 128, so a DEX/BPL loop would stop at once)
     sta keys_start,x
-    dex
-    bpl -
+    inx
+    cpx #keys_size
+    bne -
+keys_copied:
     lda #<skip_image
     sta $df02
     lda #>skip_image

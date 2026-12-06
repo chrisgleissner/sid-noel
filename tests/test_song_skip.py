@@ -256,3 +256,20 @@ def test_held_keys_and_joysticks(tmp_path):
             skips += 1
         was = m.irq_target()
     assert skips == 1
+
+
+def test_loader_copies_all_of_keys_into_the_stack_page(tmp_path):
+    """The loader's copy loop itself: keys.s is larger than 128 bytes, so a DEX/BPL loop copied one byte
+    and the engine ran into a BRK on the first key scan (found on the C64U)."""
+    m = Machine(tmp_path)
+    sym, mpu = m.sym, m.mpu
+    size = sym["keys_size"]
+    assert size > 128
+    m.ram[0x0100:0x0100 + size] = bytes(size)
+    mpu.pc, mpu.x = sym["keys_copy"], 0
+    steps = 0
+    while mpu.pc != sym["keys_copied"]:
+        mpu.step()
+        steps += 1
+        assert steps < 10000
+    assert m.ram[0x0100:0x0100 + size] == m.ram[sym["keys_image"]:sym["keys_image"] + size]
