@@ -5,12 +5,15 @@
 ; over the second, whose code (frames 1-8) is done by then.
 ;
 ; Frame 1:    find the playing song (frames_left against seek_frames_left), choose the next or previous one,
-;             send volume writes to vol_target again (as at start) and begin the fade.
-; Frames 1-8: fade: volume_limit 16 -> 0 in steps of 2 while the music holds still (ramp_volumes).
-;             At volume 0: gates off with release 0, so every envelope is at zero by the next frame.
-; Next frame: fetch the target's seek record (tools/seek_table.py) into ring+$100, write its register
-;             file through reg_lo/reg_hi (volume into vol_target), set the stream position and frames_left, hand the IRQ back to music_frame, which ramps the volume
-;             up exactly as at start (volume_limit 0 -> 16, then route_live_volume).
+;             and fade every voice with its envelope: attack 0, decay 3, sustain 0, release 3 (72 ms to
+;             zero, plus at most 33 ms of the SID's rate-counter delay), while the music holds still.
+;             The volume register is not touched: on the UltiSID it hardly scales the voices but moves a
+;             DC offset, so a volume fade is a thump followed by a hard cut (measured on the C64U).
+; Frames 1-8: wait; at frame 8: gates off with release 0 (the envelopes are at zero by then).
+; Next frame: fetch the target's seek record (tools/seek_table.py) into ring+$100, put the current
+;             volumes (vol_target) into it, write its register file through reg_lo/reg_hi, set the stream
+;             position and frames_left and hand the IRQ back to music_frame. The new song's held notes
+;             attack from zero; the volume stays as it was, so there is no DC step.
 record = ring+$100
 
 skip_entry:
@@ -29,7 +32,17 @@ skip_land:
     ldx #seek_base_bank
     ldy #>record
     jsr res_dma_page
-    ldx #0                           ; register file, in index order (volume into vol_target)
+    ldx #9                           ; the volumes as they are (a record holds those of its song's start,
+    ldy #249                         ; and song 1's are 0): vol_target, which reg_lo/reg_hi feed during the
+-   lda vol_target,x                 ; start ramp, and which the live volume equals after it
+    sta record,y
+    tya
+    sec
+    sbc #25
+    tay
+    dex
+    bpl -
+    ldx #0                           ; register file, in index order
 -   lda reg_lo,x
     sta write_count
     lda reg_hi,x
@@ -53,7 +66,6 @@ skip_land:
     sta page_final
     sta index_limit+1
     sta value_limit+1
-    sta volume_limit                 ; music_frame ramps up from 0, as at start
     sta skip_phase
     lda #>ring                       ; the next page goes to ring+$100 (EOR #1), never over this code
     sta index_read+2
@@ -96,35 +108,33 @@ skip_begin:
     bcc +
     lda #0                           ; after the last: the first
 +   sta skip_target
-    ldx #9                           ; volume writes to vol_target, as during the start ramp
-    ldy #249
--   txa
-    clc
-    adc #<vol_target
-    sta reg_lo,y
-    lda #>vol_target
-    sta reg_hi,y
-    tya
-    sec
-    sbc #25
-    tay
+    ldx #9                           ; every voice decays to zero: AD $03, SR $03
+-   lda res_sid_lo,x
+    sta write_count
+    lda res_sid_hi,x
+    sta write_count+1
+    lda #$03
+    ldy #5
+    sta (write_count),y
+    iny
+    sta (write_count),y
+    ldy #12
+    sta (write_count),y
+    iny
+    sta (write_count),y
+    ldy #19
+    sta (write_count),y
+    iny
+    sta (write_count),y
     dex
     bpl -
-    lda volume_limit                 ; 16, or lower inside a ramp
+    lda #skip_fade_frames
     sta skip_level
     inc skip_phase
 skip_fade:
-    lda skip_level
-    sec
-    sbc #2
-    bcs +
-    lda #0
-+   sta skip_level
-    sta volume_limit
-    jsr ramp_volumes
-    lda skip_level
+    dec skip_level
     bne skip_out
-    ldx #9                           ; silent: every gate off, release 0 (6 ms)
+    ldx #9                           ; silent: every gate off, release 0
 -   lda res_sid_lo,x
     sta write_count
     lda res_sid_hi,x
@@ -148,6 +158,7 @@ skip_fade:
 skip_out:
     rts
 
+skip_fade_frames = 8                 ; frames 1-8: 160 ms for the envelopes to reach zero
 skip_fl0: .byte <seek_frames_left
 skip_fl1: .byte >seek_frames_left
 skip_fl2: .byte `seek_frames_left

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build the uPic engine PRG for a UPC1 REU image.
 # Usage: native/upic/build.sh IMAGE.reu [OUTPUT.prg]
-# SIDNOEL_UPIC_TEST=1 builds the U1 feasibility variant.
+# SIDNOEL_UPIC_TEST=1 builds the U1 feasibility variant. SIDNOEL_KEY_INJECT=1 builds a hardware test variant
+# whose key scan also reads keys written over REST to key_inject (native/upic/keys.s); never for release.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 image=$(realpath -e -- "$1")
@@ -35,6 +36,6 @@ for definition in "${definitions[@]}"; do
     args+=(-D "$definition")
 done
 cd -- "$root/native/upic"
-64tass -D "upic_test=${SIDNOEL_UPIC_TEST:-0}" --cbm-prg --long-branch -Wall "${args[@]}" \
+64tass -D "upic_test=${SIDNOEL_UPIC_TEST:-0}" -D "key_inject_test=${SIDNOEL_KEY_INJECT:-0}" --cbm-prg --long-branch -Wall "${args[@]}" \
     -L "${output%.prg}.lst" -l "${output%.prg}.sym" -o "$output" upic.s
 echo "$output"

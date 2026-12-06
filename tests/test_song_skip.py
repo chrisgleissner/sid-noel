@@ -208,21 +208,25 @@ def test_next_and_previous_follow_the_cycle(tmp_path, stream, starts):
         m.ram[wt], m.ram[wt + 1] = 0x34, 0x12
 
 
-def test_fade_out_and_ramp_up_are_gradual(tmp_path, stream, starts):
+def test_voices_fade_by_envelope_and_the_volume_stays(tmp_path, stream, starts):
+    """The UltiSID volume register moves a DC offset more than it scales the voices (measured on the C64U),
+    so the skip fades the envelopes and leaves the volumes alone: no volume write changes a volume."""
     m = Machine(tmp_path)
     for _ in range(100):
         m.frame()
+    volumes = {i: m.sid[i] for i in VOLUME}
     m.sid_log.clear()
     _skip(m, "space")
     for _ in range(20):
         m.frame()
-    levels = [v & 15 for i, v in m.sid_log if i == 24]   # SID 1's volume, target $15
-    down = levels[:levels.index(0) + 1]
-    up = levels[levels.index(0):]
-    assert down == sorted(down, reverse=True) and len(down) >= 3
-    assert up == sorted(up) and up[-1] == stream.state[0][24] & 15 and len(up) >= 4
-    assert m.sid[24] == stream.state[0][24]
-    releases = [(i, v) for i, v in m.sid_log if i % 25 in (6, 13, 20) and i < 250]
+    assert all(v == volumes[i] for i, v in m.sid_log if i in VOLUME)
+    assert {i: m.sid[i] for i in VOLUME} == volumes
+    log = m.sid_log
+    fade = [k for k, (i, v) in enumerate(log) if i % 25 in (5, 6, 12, 13, 19, 20) and v == 0x03]
+    assert fade[:60] == list(range(60))                  # first, AD and SR of all 30 voices
+    gates_off = [k for k, (i, v) in enumerate(log) if i % 25 in (4, 11, 18) and v == 0]
+    assert gates_off and min(gates_off) > 59
+    releases = [(i, v) for i, v in log if i % 25 in (6, 13, 20) and i < 250]
     assert (6, 0) in releases                            # release 0 before the new register file
 
 

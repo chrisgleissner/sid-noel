@@ -1012,6 +1012,9 @@ skip_size = * - skip_start
     .cerror * > ring+$200, "Song skip code larger than the ring: ", *
     .here
 key_settle = 64
+.weak
+key_inject_test = 0                  ; build.sh SIDNOEL_KEY_INJECT=1: hardware test variant (keys.s)
+.endweak
 skip_weather = 12                    ; snow steps from a skip request to new weather targets (keys.s)
 drawb_image:
     .logical wtimer+2

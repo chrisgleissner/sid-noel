@@ -56,6 +56,9 @@ k_shifted:
     asl a
     asl a
     ora key_now                      ; $08 next, $10 previous, $18 both (ignored), 0 none
+.if key_inject_test != 0
+    ora key_inject                   ; hardware test build only: keys written over REST
+.endif
     cmp key_prev
     sta key_prev
     bne key_done                     ; not the same as last frame yet

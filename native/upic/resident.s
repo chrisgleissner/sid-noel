@@ -59,6 +59,7 @@ key_rows     = vars+$b5          ; 5
 key_now      = vars+$ba
 key_prev     = vars+$bb
 key_armed    = vars+$bc
+key_inject   = vars+$bd          ; hardware test build only (build.sh SIDNOEL_KEY_INJECT=1)
 base_palette = $0c00             ; 48 bytes initial palette (REU low block, 1 KiB at $0c00)
 sm_cmd       = $0c80             ; 64-byte UCI command buffer (palette updates)
 blk_cmd      = $0cc0             ; 64-byte UCI command buffer (blocking)
