@@ -72,6 +72,9 @@ and are labelled as such.
 
 ## Log
 
+- 2026-12-06: The user watched the revision 5 video and approved it. PR #1 merged (f368d99); tag `1.0.0` pushed.
+  The drafts 1.0.0-rc1 and rc2 on GitHub are obsolete. A GitHub release and package were not made.
+
 - 2026-12-06 10:40: Revision 5 YouTube video ready for the user's review:
   `capture/out/upic/final-20261206-rc10/export-crt/christmas-after-dark-6x.mp4` (4:27:26, 804,312 frames, 4K,
   CRT edition). Master (rc10) and export checks pass; spot check (202 points) clean. Regions 3 and 4 restored
