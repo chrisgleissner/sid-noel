@@ -57,7 +57,7 @@ LAND_HIGH = (0, 0, 7, 0)
 AMPLITUDE = 12                         # sine table: wind units (1/64 px per frame, near layer)
 GLASS_LO, FIR, HAZE, SNOW = 14, 0, 3, 15
 CALM_BELOW, SWIRL_FROM = 14, 18        # gustiness thresholds
-CYCLE_FRAMES = 135476                  # frames of build/cycle.reu (recomposed cycle, 2026-12-05)
+CYCLE_FRAMES = 134052                  # frames of build/cycle.reu (recomposed cycle, 2026-12-05)
 SAVE_MAX = 180
 
 

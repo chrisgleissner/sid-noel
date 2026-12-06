@@ -169,11 +169,22 @@ def check_capture_report(report, fps=PAL_FPS):
     return problems
 
 
+def unwrapped_pal_sent(end):
+    """pal_sent is a 16-bit counter in the engine and wraps every 65,536 frames (22 minutes); a master
+    recording passes it several times. The engine pushes one palette command per frame (probe reports:
+    pal_sent == frames while below 65,536), so the true count is the value congruent to pal_sent modulo
+    65,536 that is closest to, and not above, the engine's frame count."""
+    sent, frames = end.get("pal_sent", 0), end.get("frames", 0)
+    if frames > sent:
+        sent += 65536 * ((frames - sent) // 65536)
+    return sent
+
+
 def check_palette_deadlines(report, max_fraction=MAX_PALETTE_MISS_FRACTION):
     """Palette updates that missed their raster deadline (pal_late, pal_done_late, pal_missed)."""
     end = report.get("end") or {}
     misses = sum(end.get(k, 0) for k in ("pal_late", "pal_done_late", "pal_missed"))
-    sent = max(end.get("pal_sent", 0), 1)
+    sent = max(unwrapped_pal_sent(end), 1)
     if misses > max_fraction * sent:
         return [f"{misses} palette deadline misses in {sent} updates (limit {max_fraction:.2%})"]
     return []

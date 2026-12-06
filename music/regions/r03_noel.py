@@ -13,7 +13,7 @@ two voices with slow vibratos at different rates, so that the unison beats (the 
 the last line of Hark! the Herald Angels Sing ("Glory to the newborn King") in 4/4, sequenced upwards through F,
 G minor and A minor, ending on F7, the dominant of Region 4's B-flat. See NOTES-r03.md."""
 from kit import *  # noqa: F401,F403
-from kit import F, P, INSTRUMENTS, place, octave, with_inst, delayed, counter_line, inner_voices  # noqa: F401
+from kit import F, P, INSTRUMENTS, place, octave, with_inst, delayed, counter_line, inner_voices, split_at  # noqa: F401
 from instruments import inst, pwm, pw_sweep, fenv, vib, breath
 
 FPB3 = 40
@@ -85,6 +85,15 @@ V = {"A": ("pluckL1", "r03_violA"), "B": ("pluckR1", "r03_violB"), "C": ("pluckL
      "D": ("pluckR2", "r03_violA"), "T": ("bellR", "r03_treble"), "S": ("bass", "r03_sackbut")}
 
 
+def _bridge(note, line, beats=3):
+    """`line` with a soft pedal `note` in the first `beats` of its leading rest: it bridges the breath between
+    two sections (a silence of more than a second fails the capture's silence check)."""
+    head, _, rest = line.partition(" ")
+    n, d = head.split(":")
+    assert n == "r" and F(d) > beats, line[:40]
+    return f"{note}:{beats} r:{F(d) - beats} {rest}"
+
+
 def put(b, key, line):
     role, ins = V[key]
     b.line(role, with_inst(line, ins))
@@ -94,7 +103,7 @@ def build():
     # Solo, 9 bars: one viol, left, the verse; the sackbut's F enters under the last phrase.
     b = P.block("n-solo", 9, meter="3/4", seg=3, fpb=FPB3)
     put(b, "A", "r:2 " + VERSE + " r:1")
-    put(b, "S", "r:18 F2:9")
+    put(b, "S", "F2:3 r:15 F2:9")                  # the pedal bridges the breath before the solo
     b.dyn("pluckL1", (0, 10), (9, 11)).dyn("bass", (6, 7), (9, 8))
     b.fcurve("sid4", (0, -60))
 
@@ -104,7 +113,8 @@ def build():
     lead = place(T, (2, LINE))
     put(b, "A", lead)
     put(b, "B", delayed(lead, 6, -12, T))
-    b.dyn("pluckL1", (0, 11), (27, 11)).dyn("pluckR1", (0, 10), (27, 11))
+    put(b, "S", "F2:3 r:78")                        # the pedal bridges the breath between the sections
+    b.dyn("pluckL1", (0, 11), (27, 11)).dyn("pluckR1", (0, 10), (27, 11)).dyn("bass", (0, 7))
 
     # Canon II, 29 bars: three voices entering downwards two bars apart: treble, viol (right), sackbut.
     T = 87
@@ -112,7 +122,7 @@ def build():
     top = place(T, (2, LINE))
     put(b, "T", top)
     put(b, "B", delayed(top, 6, -12, T))
-    put(b, "S", delayed(top, 12, -24, T))
+    put(b, "S", _bridge("F2", delayed(top, 12, -24, T)))
     b.dyn("bass", (0, 10), (29, 11)).dyn("pluckR1", (0, 10), (29, 11)).dyn("bellR", (0, 9), (29, 10))
     b.fcurve("sid4", (0, -60), (29, 40))
 
@@ -122,7 +132,7 @@ def build():
     dor = place(T, (2, modal(LINE, dst=D_DORIAN)))
     # the right viol sings it at half speed (a canon by augmentation): it reaches only the second phrase
     v2 = cut(place(T + 200, (5, augment(octave(modal(LINE, dst=D_DORIAN), -1), 2))), T)
-    v3 = delayed(dor, 12, -24, T)
+    v3 = _bridge("D2", delayed(dor, 12, -24, T))
     put(b, "A", dor)
     put(b, "B", v2)
     put(b, "S", v3)

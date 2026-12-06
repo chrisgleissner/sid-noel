@@ -142,6 +142,17 @@ def test_palette_deadline_misses_are_counted():
     assert vc.check_palette_deadlines({}) == []
 
 
+def test_palette_deadline_fraction_uses_the_unwrapped_counter():
+    # A 2026-12-06 master: 271,407 frames, pal_sent reads 9,263 (271,407 mod 65,536), 25 misses = 0.009 %.
+    report = good_report()
+    report["end"].update(frames=271_407, pal_sent=9_263, pal_missed=25)
+    assert vc.unwrapped_pal_sent(report["end"]) == 271_407
+    assert vc.check_palette_deadlines(report) == []
+    report["end"].update(pal_missed=300)                     # 0.11 % of the true count still fails
+    assert "300 palette deadline misses in 271407 updates" in vc.check_palette_deadlines(report)[0]
+    assert vc.unwrapped_pal_sent({"pal_sent": 3_292, "frames": 3_292}) == 3_292
+
+
 def test_robust_z_low_first_value_does_not_flag_the_next_frames():
     # Fire change counts from a C64U probe: the first difference is low, the rest are normal.
     rng = np.random.default_rng(1)

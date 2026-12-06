@@ -73,3 +73,38 @@ def test_cli_writes_json(tmp_path, capsys):
     M.main()
     assert "r" in json.loads((tmp_path / "o.json").read_text())
     assert '"minutes"' in capsys.readouterr().out
+
+
+def test_instrument_flags_detect_each_effect():
+    assert M.instrument_flags({"waveform": "triangle"}) == set()
+    pwm = {"waveform": "pulse", "pulsetable": [{"set": 0.5}, {"add": 8}]}
+    assert M.instrument_flags(pwm) == {"pwm"}
+    assert M.instrument_flags({"waveform": "saw", "pulsetable": [{"add": 8}]}) == set()
+    wt = {"wavetable": {"steps": [{"wave": "pulse", "sync": True}, {"wave": "saw", "ring": True}]},
+          "pulsetable": {"steps": [{"add": 1}]}}
+    assert M.instrument_flags(wt) == {"pwm", "sync", "ring"}
+    arp = {"wavetable": [{"note": "0"}, {"note": "+7"}], "loop": 0}
+    assert M.instrument_flags(arp) == {"arp"}
+    assert "arp" not in M.instrument_flags({"wavetable": [{"note": "0"}, {"note": "+7"}]})
+    assert M.instrument_flags({"vibrato": {"depth": 1}, "filtertable": {"steps": [{"add": 3}]}}) == {"vibrato", "filtermove"}
+    assert "filtermove" not in M.instrument_flags({"filtertable": [{"set": 3}]})
+
+
+def test_sid_filters_maps_owner_and_routed_voices():
+    d = {"sids": {"overrides": {"sid2": {"filter": {"owner": "v4", "route": [0, 2]}}, "sid3": {}}}}
+    assert M.sid_filters(d) == {1: (4, [3, 5])}
+    assert M.sid_filters({}) == {}
+
+
+def test_main_prints_metrics_and_writes_json(tmp_path, monkeypatch, capsys):
+    import json
+
+    import yaml
+    d = doc([{1: {"length": 1, "groove": "C4 ~ ~ ~"}}])
+    src = tmp_path / "score.yaml"
+    src.write_text(yaml.safe_dump(d))
+    out = tmp_path / "m.json"
+    monkeypatch.setattr(sys, "argv", ["region_metrics.py", str(src), "--json", str(out)])
+    M.main()
+    assert capsys.readouterr().out.startswith("score ")
+    assert "score" in json.loads(out.read_text())

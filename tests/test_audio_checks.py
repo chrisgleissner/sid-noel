@@ -124,6 +124,34 @@ def test_envelope_correlation_survives_a_different_sample_rate():
     assert corr > 0.8
 
 
+def test_envelope_correlation_compensates_clock_drift():
+    """A capture whose clock runs 200 ppm fast against the reference still correlates; without the drift
+    search a rhythmic envelope loses its alignment over a long recording."""
+    from scipy.signal import resample
+
+    ref = synth.amplitude_modulated(600, seed=3)
+    n = int(len(ref) * (1 - 200e-6))
+    cap = resample(ref, n)
+    plain, _ = ac.envelope_correlation(cap, RATE, ref, RATE, drift_ppm=0)
+    corr, _ = ac.envelope_correlation(cap, RATE, ref, RATE)
+    assert corr > plain
+    assert corr > 0.9
+
+
+def test_segment_correlation_follows_drift_and_rejects_unrelated_audio():
+    from scipy.signal import resample
+
+    ref = synth.amplitude_modulated(300, seed=4)
+    cap = resample(ref, int(len(ref) * (1 - 2000e-6)))           # 0.6 s behind by the end
+    corr, offset = ac.envelope_correlation(cap, RATE, ref, RATE, drift_ppm=0)
+    segs = ac.segment_correlations(cap, RATE, ref, RATE, offset)
+    assert len(segs) == 5 and min(segs) > 0.9
+    assert ac.check_envelope_correlation(cap, RATE, ref, RATE) == []
+    other = synth.amplitude_modulated(300, seed=5)
+    msg = ac.check_envelope_correlation(other, RATE, ref, RATE)
+    assert msg and "median of" in msg[0]
+
+
 def test_unrelated_audio_fails_the_correlation_check():
     ref = synth.amplitude_modulated(120, seed=1)
     other = synth.amplitude_modulated(60, seed=2)

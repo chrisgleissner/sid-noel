@@ -1,55 +1,36 @@
-# Region 10 "Return" (D-flat)
+# Region 10 "Return" (D-flat major)
 
-Module: `music/regions/r10_return.py`. Build: `.venv/bin/python music/cycle.py 10`. 200 beats (about 176 s).
-The region is the approved v4 material. Only the fixes from `docs/reviews/composition-r06-r10.md` (section 8)
-were made; character, carols and block lengths are unchanged.
+Module: `music/regions/r10_return.py`. Build: `.venv/bin/python music/cycle.py 10`. 177 beats, 145.1 s (2:25).
+Recomposed in revision 5. The earlier pedal-point version, the Jingle Bells reprise and the music-box outro are gone.
+
+## Material
+
+- Silent Night (Franz Gruber, 1818) in Gruber's 6/8, written as 3/4 values halved: 12 bars of 6/8, three beats per bar.
+- The first phrase of Joy to the World (Handel, arr. Lowell Mason 1839), the falling scale.
 
 ## Form
 
-| Block | Bars | Beats | What happens |
-| --- | --- | --- | --- |
-| silent-night | 24 (3/4) | 72 | Silent Night on the voice (unchanged). The snow motif is now played once (beat 9), not twice. SID 10 adds a slow line of held notes above the voice from bar 9. |
-| jingle2 | 16 | 64 | Jingle Bells, brass then lead (unchanged). The shaker plays two of every four eighths at a lower level, and the brushes start in bar 9. |
-| joy | 8 | 32 | Joy to the World (unchanged). The descending scale moved from `bellL` in octave 6 to `bellR` in octave 5. |
-| outro | 8 | 32 | New progression, no music box. The bass plays the Joy to the World scale (Db C Bb Ab Gb F Eb) at four beats per note and stops on Ab, the dominant. SID 10 plays "Joy to the world" once, far away. |
+All blocks are 6/8 with 40 frames per beat (2.4 s per bar, a dotted-quarter pulse of 50).
 
-## Changes and the review findings they answer
+| Block | Bars | What happens |
+| --- | --- | --- |
+| r-intro | 4 | The guitar alone: bass on the two pulses of the bar, the chord broken in eighths above it. D-flat, A-flat 7, G-flat. |
+| r-silent1 | 12 | Verse 1: the guitar plays the tune on a second plucked string. |
+| r-silent2 | 12 | Verse 2: a warm voice sings. A soft string pad enters at "sleep in heavenly peace" (bar 9). |
+| r-silent-box | 12 | Verse 3: the music box of Region 1 plays the tune an octave up over the guitar and the strings. |
+| r-silent3 | 12 | Verse 4: the voice sings an octave lower, a flute descant floats above it, the strings play throughout. Two colours are added (G-flat 6, B-flat minor 7). The last three bars slow (44, 48, 52 frames per beat). |
+| r-goodnight | 6 | The celesta plays the first phrase of Joy to the World over the guitar, slowing to a last D-flat chord. |
+| r-rest | 1 | One silent bar so that every voice is released before Region 1 starts again. |
 
-- **Loop seam (problem 1, fix 1).** The previous outro used Region 1's intro progression and the same
-  music-box Jingle Bells figure, so every loop played 16 bars of one progression and one bell phrase twice.
-  The outro now uses `Dbmaj9 - Ab/C - Bbm9 - Dbmaj9/Ab - Gbmaj9 - Fm9 - Ebm9 - Gbmaj9/Ab`. The last four chords
-  are the ones the review proposed. The `bellL` figure is removed. The only bell is the existing rising
-  `bellR` figure that ends on a held C6. Region 1's music box is therefore the first statement after the seam.
-- **Bass.** The outro bass is the Joy to the World scale that the bell plays at the end of `joy`, eight
-  times slower (one note per bar), on a sustained triangle (`r10_deep`). The line ends on Ab1, so the loop
-  closes with a dominant into Region 1's D-flat.
-- **Music-box overuse (problem 4, K4).** Region 9's outro no longer has a music box (see NOTES-r09.md), the
-  second snow motif in `silent-night` is removed, and the outro has no bell melody. The seam from Region 9
-  keeps one snow motif, in Region 10.
-- **Jingle Bells shaker (problem 2, fix 3).** The review allows halving the shaker and dropping the brushes
-  in bars 1-8. This was done because a shaker on every beat for 16 bars is the "sleigh bells on every beat"
-  pattern that `docs/briefs/refine.md` bans. The Jingle Bells heads in Regions 8 and 9 are removed as well.
-- **Joy scale (K10).** Moved to `bellR`, octave 5, as proposed. Bells have sustain 0, so their level cannot
-  be lowered with `dyn`; the lower octave makes the figure less prominent.
+## Instruments and SID techniques
 
-## SIDs 9 and 10
+- Guitar: plucked pulse near square (width 0.42); bass strings are a triangle through the SID 4 low-pass. The tune
+  string is slightly brighter (width 0.46).
+- Voice: soft pulse with slowly breathing width and a vibrato that starts after the note has settled.
+- Flute descant: triangle, late vibrato, generated against the low voice by `counter_line`.
+- Strings: sawtooth pad on SID 8 (SID 9 detuned by 3 cents) through a low-pass.
+- Celesta: the same strike triangle as Region 1.
 
-- SID 10, `atmos` (`r10_halo`, a thin pulse with slow attack): held notes above Silent Night from bar 9
-  (`SN_HALO`), and a held Ab6 over the outro.
-- SID 10, `spare` (`r10_air`, a triangle with vibrato): the first phrase of Joy to the World (Db6 C6 Bb5 Ab5)
-  once in the outro, over Gbmaj9 and Fm9.
-- SID 10, `echo`: the automatic echo of the voice, unchanged.
-- SID 9 doubles the three pad voices of SID 8 with a small detune. `kit.py` defines these three voices as
-  followers, and a follower cannot carry its own notes. Changing that is a `kit.py` change that would affect
-  every region, so it was not done here. The pads sound in all four blocks, so SID 9 widens the whole region.
-- All parts on SIDs 9 and 10 are additions. The region is complete on SIDs 1-8.
+## Transition
 
-## Not changed
-
-`silent-night`, `jingle2` and `joy` keep their melodies, harmony, instruments and dynamics. Finding 3 of the
-review (lead and voice in octaves in `joy`) is not changed, because the block is approved.
-
-## Build detail
-
-`build()` now forgets the voicing state of the previous region at its start, so the region has the same
-voicings when it is built alone and inside the cycle.
+Enters on D-flat from Region 9's A-flat 7. The cycle loop continues with Region 1's D-flat harp chord.

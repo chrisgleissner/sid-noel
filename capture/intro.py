@@ -34,7 +34,7 @@ WINDOW = (318, 12, 384, 160)
 # Every colour is an entry of the scene's own palette (art/out/upic/scene.json base_palette), so the title
 # card and the room are lit by the same light: lamp gold for the letters, the flame core for the glint,
 # firelit wood for the letter edges and the subtitle, the moonlit snow and the dusk blue for the flakes.
-PALETTE = {"lamp_gold": (253, 211, 118), "flame_core": (254, 236, 178), "wood_glow": (146, 76, 34),
+PALETTE = {"lamp_gold": (253, 217, 136), "flame_core": (254, 236, 178), "wood_glow": (146, 76, 34),
            "wood_lit": (104, 53, 24), "wood": (69, 39, 17), "snow": (78, 92, 128), "dusk": (39, 45, 62)}
 TITLE_RGB = {1: PALETTE["wood_lit"], 2: PALETTE["lamp_gold"], 3: PALETTE["wood"], 4: PALETTE["wood_glow"]}
 GLINT_RGB = PALETTE["flame_core"]
