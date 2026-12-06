@@ -206,7 +206,7 @@ def frame_palettes(meta, work, replay):
         w = work[i]
         level = min(63, max(0, levels[replay[w]] + burn[(w >> 9) & 127] - span))
         pals[i, 7:12] = fire_pal[level]
-        pals[i, 12:14] = lamp_pal[((3 * (w + 1)) >> 2) & 255]
+        pals[i, 12:14] = lamp_pal[((w + 1) >> 1) % len(lamp_pal)]   # one LED step every second frame
         pals[i, 14:16] = out_pal[((w + 1) >> 8) & 255]
     return pals
 

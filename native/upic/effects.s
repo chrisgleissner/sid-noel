@@ -1,5 +1,5 @@
 ; Scene effects, run by the main loop in the vertical blank after each picture.
-; Order per frame: fire choice, palette push, fire columns, candles, snow, lamps,
+; Order per frame: fire choice, palette push, fire columns, candles, snow,
 ; palette reply. Every REU transfer is set up and run with interrupts masked; the
 ; raster IRQ (picture and music) preempts everything else.
     .include "../../build/upic/scene_tables.s"
@@ -15,9 +15,9 @@ dma_n   = $1f                        ; length, 1-256 (0 = 256)
 fire_cur = $20                       ; 16-bit REU page of the current fire frame
 fire_next = $22
 fire_hdr = $3c                       ; level, next page (2), successor a page (2), b page (2), 0
-lamp_p  = $28                        ; lamp phase: one step per frame (a 5.1 s fade cycle)
-lamp_q  = $51                        ; its fraction
-lamp_seen = $52                      ; the phase the lamp logic last acted on
+lamp_p  = $28                        ; LED phase, low byte: one step every second frame (art/upic_build.py
+lamp_q  = $51                        ; led_channel); lamp_q counts the frames, lamp_hi is bit 8 of the phase
+lamp_hi = $52
 out_q   = $29                        ; 16-bit, high byte indexes the outdoor table
 wind    = $2b                        ; signed 8.8
 wind_t  = $2d                        ; signed target, high byte only
@@ -48,7 +48,7 @@ fyh = fyl+flakes                     ; win_h and above: parked below the window
 fvl = fyh+flakes                     ; fall speed, low byte (the high byte is fixed per layer: layer_vh)
 fph = fvl+flakes                     ; flutter phase
 fdp = fph+flakes                     ; flutter phase step; ends $08f3
-    .cerror fdp + flakes > $0900, "snow arrays overlap the lamps"
+    .cerror fdp + flakes > $0900, "snow arrays overlap the variables at $0900"
 ; Tables in the REU low block ($0c00-$0fff, loaded at start; art/upic_build.py, art/snow_model.py).
 ; $0e00 is also the U1 test variant's scratch buffer; that variant does not run the scene.
 sine     = $0d00                     ; 256 signed bytes, amplitude 12 (wind units)
@@ -57,7 +57,6 @@ frank    = $0e90                     ; 104 ranks: a flake is active while its ra
 fland    = $0f00                     ; 104 landing rows (art/snow_model.py LAND_BASE), set by flake_spawn
 fire_burn = $0f80                    ; 128 entries 0-24, indexed by the frame counter >> 9 (art/upic_build.py)
 burn_span = 12
-lamp_as  = $0900                     ; 0 = L1, 1 = L2, 2 = off
 cand_sway = $0940
 cand_h    = $0943
 pal_pending = $0950
@@ -149,13 +148,20 @@ effects_init:
     sta sm_cmd+2,x
     dex
     bpl -
-    ; lamps alternate between the two lamp entries
-    ldx #lamp_count-1
--   txa
-    and #1
-    sta lamp_as,x
-    dex
-    bpl -
+    ; the LED bit table from the REU (art/upic_build.py LED_BITS_REU) to led_bits
+    lda #<led_bits
+    sta dma_c
+    lda #>led_bits
+    sta dma_c+1
+    lda #<led_bits_reu
+    sta dma_r
+    lda #>led_bits_reu
+    sta dma_r+1
+    lda #`led_bits_reu
+    sta dma_r+2
+    lda #led_count
+    sta dma_n
+    jsr dma_go
     ldx #2
 -   lda #3
     sta cand_sway,x
@@ -176,7 +182,6 @@ effects_init:
     sta parity
     sta lamp_p
     sta lamp_q
-    sta lamp_seen
     sta den
     sta wb
     sta gu
@@ -332,7 +337,6 @@ fw_snow:
     jsr too_late
     bcs fw_skip_snow
     jsr snow
-    jsr lamps
     jmp fw_poll
 fw_skip_snow:
     inc snow_skipped
@@ -416,22 +420,43 @@ palette_compose:
     lda #15
     sta dma_n
     jsr dma_go
-    inc lamp_p                       ; one phase step per frame (a 5.1 s fade cycle)
-    lda lamp_p
+    inc lamp_q                       ; LED phase (0-511): one step every second frame
+    lda lamp_q
+    lsr a
+    bcs lp_fetch
+    inc lamp_p
+    bne +
+    lda lamp_hi
+    eor #1
+    sta lamp_hi
++   jsr led_switch
+lp_fetch:
+    lda lamp_p                       ; table row: $01d400 + 8 x phase
     asl a
     asl a
     asl a
     sta dma_r
+    lda lamp_hi
+    asl a
+    asl a
+    asl a
+    sta tmp
     lda lamp_p
     lsr a
     lsr a
     lsr a
     lsr a
     lsr a
-    ora #$d4
+    clc
+    adc tmp
+    adc #$d4
     sta dma_r+1
+    lda #$01
+    sta dma_r+2
     lda #<(sm_cmd+2+36)
     sta dma_c
+    lda #>(sm_cmd+2+36)
+    sta dma_c+1
     lda #6
     sta dma_n
     jsr dma_go
@@ -449,7 +474,8 @@ palette_compose:
     lsr a
     lsr a
     lsr a
-    ora #$dc
+    clc
+    adc #$e4                         ; outdoor table at $01e400, after the 512 LED rows
     sta dma_r+1
     lda #<(sm_cmd+2+42)
     sta dma_c
@@ -1061,80 +1087,73 @@ ks_hi: .byte >ks4, >ks3, >ks2, >ks1
 ds_lo: .byte <ds2a, <ds1a, <ds1a, <ds0a
 ds_hi: .byte >ds2a, >ds1a, >ds1a, >ds0a
 
-; ---- tree lamps: two entries fade slowly in antiphase (lamp_p), lamps swap entries at the
-; crossings and go off or come back at an entry's minimum, where the change cannot be seen ----
-lamps:
-    lda lamp_p                       ; act once per phase step
-    cmp lamp_seen
-    beq lm_draw
-    sta lamp_seen
-    cmp #64
-    beq lm_cross
-    cmp #192
-    beq lm_cross
-    cmp #128
-    beq lm_min1
-    cmp #0
-    beq lm_min2
-    jmp lm_draw
-lm_cross:
-    ldx #lamp_count-1
--   lda lamp_as,x
-    cmp #2
-    beq +
-    jsr rand_fx
-    and #1
-    eor lamp_as,x
-    sta lamp_as,x
-+   dex
-    bpl -
-    jmp lm_draw
-lm_min1:
+; ---- tree LEDs (art/upic_build.py led_string): two channels, palette entries 12 and 13, fade in antiphase.
+; A channel is fully dark at phase 128 or 384 (A) and 0 or 256 (B); there it switches to its other colour:
+; its LEDs of the new colour take the channel's entry, the others the off colour. Called after each step.
+led_switch:
+    lda lamp_p
+    and #$7f
+    bne ls_done                      ; only at phases 0, 128, 256, 384
+    lda lamp_p                       ; channel: A (0) at 128 / 384, B (1) at 0 / 256
+    asl a                            ; C = 1 for phase 128 / 384
     lda #0
-    beq +
-lm_min2:
-    lda #1
-+   sta tmp2
-    ldx #lamp_count-1
-lm_min_loop:
-    jsr rand_fx
-    and #3
-    bne lm_min_next
-    lda lamp_as,x
-    cmp tmp2
+    rol a
+    eor #1                           ; 0 = A, 1 = B
+    sta tmp2
+    tax                              ; colour now shown: B: bit 8 of the phase; A: bit 8 of (phase + 128)
+    lda lamp_hi
+    cpx #0
     bne +
-    lda #2                           ; at its minimum the lamp entry equals the off colour
-    sta lamp_as,x
-    bne lm_min_next
-+   cmp #2
-    bne lm_min_next
-    lda tmp2
-    sta lamp_as,x
-lm_min_next:
-    dex
-    bpl lm_min_loop
-lm_draw:
-    ldx #lamp_count-1
-lm_pix:
-    ldy lamp_as,x
-    lda lamp_colour,y
-    sta pix_c
-    lda lamp_page,x
+    ldy lamp_p                       ; A: + 128 carries into bit 8 when the low byte is 128
+    bpl +
+    eor #1
++   and #1
+    ror a
+    ror a                            ; colour into bit 7
+    sta pix_x
+    lda #12
+    clc
+    adc tmp2
+    sta pix_c                        ; the channel's palette entry
+    ldx tmp2                         ; LEDs of this channel: index parity
+ls_led:
+    cpx #led_count
+    bcs ls_done
+    lda led_bits,x
+    and #$3f
+    clc
+    adc #$10
     sta ptr+1
-    lda lamp_row,x
+    lda led_rows,x
     sta ptr
-    lda pix_c                        ; a 2 x 2 bulb: both pixels of the byte, two rows
+    lda led_bits,x
+    eor pix_x
+    bmi +                            ; another colour: off
+    lda pix_c
+    .byte $2c                        ; bit abs: skip the next load
++   lda #led_off
+    sta pix_y                        ; nybble value
     asl a
     asl a
     asl a
     asl a
-    ora pix_c
+    ora pix_y                        ; in both nybbles
+    sta pix_y
+    lda led_bits,x
+    and #$40
+    beq +
+    lda #$f0                         ; odd pixel: high nybble
+    .byte $2c
++   lda #$0f
+    sta tmp
     ldy #0
+    lda (ptr),y
+    eor pix_y
+    and tmp
+    eor (ptr),y
     sta (ptr),y
-    iny
-    sta (ptr),y
-lm_next:
-    dex
-    bpl lm_pix
+    inx
+    inx
+    jmp ls_led
+ls_done:
     rts
-lamp_colour: .byte 12, 13, lamp_dim

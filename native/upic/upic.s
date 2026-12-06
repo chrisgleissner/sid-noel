@@ -934,6 +934,7 @@ resident_start:
     .include "resident.s"
 resident_size = * - resident_start
     .cerror * > $fff8, "Resident code too large: ", *
+    .cerror * < resident_start, "Resident code wraps past $ffff: ", *
     .here
 .if upic_test == 0
 low_image:

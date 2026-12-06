@@ -24,6 +24,8 @@ W, H = 384, 256
 # Palette roles (indices are fixed; the engine animates them).
 BLACK = 0
 ROOM = [1, 2, 3, 4, 5, 6]        # static room tones (needle green and chair grey among them)
+GREY = 3                         # the moonlit chair grey, also the snow haze (fixed, not refined)
+GREY_SRGB = (39, 45, 62)
 LAMP_OFF = 4                     # an unlit bulb: dark amber, so a lamp fades to warm dark, not to a blue hole
 GLOW = 7                         # firelight on the room
 FIRE = [8, 9, 10, 11]            # deep red, orange, yellow, white-hot
@@ -236,10 +238,12 @@ def fit_palette(lin, masks):
     free = list(range(3, 8))
     warmth = c[free, 1] + c[free, 2] - np.abs(c[free, 0] - 0.6) * 0.4
     glow = free[int(np.argmax(warmth))]
-    rest = [i for i in range(1, 8) if i != glow]
+    # entry 3 is always the chair grey: the snow draws its haze and flake tails with it (effects.s)
+    rest = [i for i in range(1, 8) if i not in (glow, 2)]
     rest.sort(key=lambda i: c[i, 0])
     pal[BLACK] = c[0]
-    for slot, i in zip(ROOM, rest):
+    pal[GREY] = oklab(srgb_to_linear(np.array(GREY_SRGB) / 255.0))
+    for slot, i in zip([r for r in ROOM if r != GREY], rest):
         pal[slot] = c[i]
     pal[GLOW] = c[glow]
     fl = lab[m["flames"]]
@@ -436,7 +440,7 @@ def build_still(contrast=0.9, grade=None):
         wmap[masks[key]] *= f
     for r in CHAIRS + CANDLES:
         wmap[r[1]:r[3], r[0]:r[2]] *= 3.0
-    free = ROOM[2:] + [GLOW] + ROOM[:2] + FIRE + OUTDOOR
+    free = [r for r in ROOM[2:] + [GLOW] + ROOM[:2] + FIRE + OUTDOOR if r != GREY]
     pal, cost = refine_palette(pal, lin, region, sets, wmap, free, contrast)
     dith = PairDither(pal, contrast)
     idx = dith.apply(lin, region, sets, threshold_map())
