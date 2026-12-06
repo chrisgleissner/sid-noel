@@ -116,6 +116,34 @@ If you have no physical SIDs in the sockets, nothing essential is missing.
 
 Playback repeats indefinitely. To stop, reset the machine or select another program.
 
+## Skipping between songs
+
+The cycle has ten parts (songs). While the picture plays, keys on the C64 keyboard skip between them. The
+loading screen shows the same keys.
+
+| Go to | Keys |
+| --- | --- |
+| Next song | SPACE, F7, or CRSR LEFT/RIGHT (cursor right) |
+| Previous song | F1, the left-arrow key at the top left, or SHIFT + CRSR LEFT/RIGHT (cursor left) |
+
+The music fades out over about a sixth of a second and the chosen song starts from its beginning, fading in
+as at start. The cycle wraps: next after the tenth song is the first, previous before the first is the
+tenth. Each key press skips once; a held key does not repeat. The snow takes new weather for the new song.
+While a joystick in port 1 or 2 is moved or its button held, the keys are ignored.
+
+| Song | Starts at | Carols |
+| --- | --- | --- |
+| 1 Embers | 0:00 | Jingle Bells, Deck the Halls |
+| 2 Hearth | 3:17 | Good King Wenceslas, O Tannenbaum |
+| 3 Noel | 8:02 | The First Noel, Hark! The Herald Angels Sing |
+| 4 Window | 13:13 | We Wish You a Merry Christmas, Jolly Old St Nicholas |
+| 5 Bells | 18:07 | Carol of the Bells, Ding Dong Merrily on High |
+| 6 Wassail | 22:53 | God Rest Ye Merry Gentlemen, I Saw Three Ships |
+| 7 Holy Night | 27:32 | O Holy Night |
+| 8 Gloria | 32:32 | Angels We Have Heard on High |
+| 9 Faithful | 37:17 | O Come All Ye Faithful, Away in a Manger |
+| 10 Return | 42:11 | Silent Night, Joy to the World |
+
 ## Files
 
 | File | Purpose |

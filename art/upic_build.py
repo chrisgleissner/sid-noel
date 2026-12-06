@@ -9,6 +9,8 @@ REU layout (UPC1, see art/upic.py):
   $01D000  fire palette table: 64 levels x 16 bytes (entries 7-11, 15 bytes)
   $01D400  lamp palette table: 256 phases x 8 bytes (entries 12-13)
   $01DC00  outdoor palette table: 256 steps x 8 bytes (entries 14-15)
+  $01EC00  song skip: one 256-byte seek record per region (tools/seek_table.py), up to $01F5FF
+  $01F800  song skip: the loader stores the skip code here, two pages (native/upic/skip.s)
   $020000  fire frames, $2000 bytes each: level, jump lo, jump hi, 0, column data
   CANDLE   candle frames, 128 bytes each, candle c frame j at CANDLE + (c*32+j)*128
   music    after the graphics, 64 KiB aligned
@@ -16,6 +18,7 @@ REU layout (UPC1, see art/upic.py):
 
 import argparse
 import json
+import sys
 from pathlib import Path
 from zlib import crc32
 
@@ -27,7 +30,12 @@ import upic_fire as uf
 import upic_scene as sc
 import snow_model
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import seek_table  # noqa: E402
+
 FIRE_BASE = 0x020000
+SEEK_BASE = 0x01EC00                # song skip records (tools/seek_table.py), after the palette tables
+SKIP_STASH = 0x01F800               # two pages: the skip code, stored there by the loader (native/upic/upic.s)
 REU_SIZE = 16 * 1024 ** 2
 
 
@@ -527,6 +535,13 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
         data += pk.padded(palette_bytes(out_t[q]), 8)
     candle_base = fire_end_page * 256
     graphics_tail = bytes(fire_blob) + bytes(candle_blob)
+    # song skip: the music base write_image chooses, then one seek record per region behind the palettes
+    music_base = max(0x100000, align64k(pk.ART_BASE + pk.FIRE_OFFSET + (len(graphics_tail) + 255) // 256 * 256))
+    seek_offset = SEEK_BASE - pk.ART_BASE - pk.DATA_OFFSET
+    seek_data, seek_left = seek_table.build(music, base=music_base)
+    if len(data) > seek_offset or SEEK_BASE + len(seek_data) > SKIP_STASH:
+        raise SystemExit(f"palette tables ({len(data)} bytes) or seek records ({len(seek_data)}) overflow")
+    data = pk.padded(data, seek_offset) + seek_data
     low = bytearray(pk.padded(base_rgb, 0x400))
     # the snow's tables: sine, music mood, flake ranks, draw modes (art/snow_model.py, art/snow_weather.py)
     for offset, table in snow_model.low_tables(SNOW_MOOD.read_bytes()).items():
@@ -534,7 +549,8 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     burn = burn_table()
     low[0x380:0x380 + BURN_STEPS] = bytes(burn)
     low = bytes(low)
-    info = pk.write_image(music, output, pk.pack_picture(idx), low, data=bytes(data), fire=graphics_tail)
+    info = pk.write_image(music, output, pk.pack_picture(idx), low, data=bytes(data), fire=graphics_tail,
+                          music_base=music_base)
 
     # generated engine tables
     rows = []
@@ -550,6 +566,12 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     rows.append(f"lamp_dim = {sc.LAMP_OFF}")
     rows.append(f"glint_colour = {sc.FIRE[3]}")
     rows.append(f"jump_mask = {JUMP_MASK}")
+    rows.append(f"seek_base_mid = ${(SEEK_BASE >> 8) & 0xFF:02x}")
+    rows.append(f"seek_base_bank = ${SEEK_BASE >> 16:02x}")
+    rows.append(f"skip_stash_mid = ${(SKIP_STASH >> 8) & 0xFF:02x}")
+    rows.append(f"skip_stash_bank = ${SKIP_STASH >> 16:02x}")
+    rows.append(f"seek_regions = {len(seek_left)}")
+    rows.append("seek_frames_left = [" + ", ".join(str(v) for v in seek_left) + "]")
     rows.append("fire_col_page: .byte " + ",".join(f"${0x10 + c:02x}" for c, _, _ in columns))
     rows.append("fire_col_row:  .byte " + ",".join(str(y) for _, y, _ in columns))
     rows.append("fire_col_len:  .byte " + ",".join(str(n) for _, _, n in columns))
