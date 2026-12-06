@@ -7,7 +7,7 @@ session ends before the work is done. This file is updated at every milestone.
 
 You are continuing "Christmas After Dark": a 45-minute circular, carol-driven Christmas composition for ten SIDs,
 played from the REU on the C64 Ultimate with a full-frame uPic fireplace animation, delivered as a YouTube video
-(six repeats of the cycle; 4 h 26 min 20 s for the 1.0.0 music, TODO-CYCLE for revision 5) plus a release package. The user is away and asked you to continue to
+(six repeats of the cycle; 4 h 26 min 20 s for the 1.0.0 music, 4 h 27 min 26 s for revision 5) plus a release package. The user is away and asked you to continue to
 the end without stopping and without asking questions. Decide yourself, record decisions, commit and push after
 every step (private repo github.com/chrisgleissner/sid-noel, no attribution lines in commits).
 
@@ -173,9 +173,9 @@ Read first: `docs/DIRECTION.md` ("Revision 5"), `docs/briefs/recompose-tradition
 
 - The user rejected the 1.0.0 music ("too weird", "trying too hard"). All regions except 3 and 4 were recomposed or
   fixed (1, 2, 5, 6, 8, 10 rewritten; 7 timbre fixes; 9 plain hymnal harmony). Regions 3 and 4 are unchanged.
-  The cycle is about 44.6 minutes (44 min 36.8 s, 134,172 frames in `build/cycle-stats.json`).
+  The cycle is about 44.6 minutes (44 min 34.4 s, 134,052 frames in `build/cycle-stats.json`).
   The six-repeat master length of 4 h 26 min 20 s (and the 1.0.0 export in `capture/out/upic/final-20261205-rc8`)
-  is obsolete; the new duration is TODO-CYCLE.
+  is obsolete; the revision 5 export (`capture/out/upic/final-20261206-rc10/export-crt`) is 4 h 27 min 26 s.
 - Tree lamps: 2 x 2 pixel bulbs, whiter peak, fade exponent 0.6, fade cycle 5.1 s, dark amber when unlit
   (`art/upic_build.py`, `native/upic/effects.s`, `art/upic_scene.py` `LAMP_OFF`). The committed scene outputs
   in `art/out/upic/` must be rebuilt with the final cycle.
@@ -192,5 +192,5 @@ Read first: `docs/DIRECTION.md` ("Revision 5"), `docs/briefs/recompose-tradition
   4. Probe on the C64U (`capture/final_run.sh probe <run>`), then master, CRT export (the YouTube upload), spot
      check, pixel-exact export, release package, release. Hardware rules in `AGENTS.md` apply (C64U only, never
      Mickey, lock `/tmp/sid-noel-c64u.lock`).
-  5. Fill every TODO-CYCLE in `docs/YOUTUBE.md`, `README.md`, `docs/DIRECTION.md`, `music/ROADMAP.md` and this file
+  5. (Done 2026-12-06) Fill every TODO-CYCLE in `docs/YOUTUBE.md`, `README.md`, `docs/DIRECTION.md`, `music/ROADMAP.md` and this file
      from the final cycle length and the export's sync sidecar.

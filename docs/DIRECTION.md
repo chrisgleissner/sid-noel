@@ -103,7 +103,7 @@ warmth" and "reharmonised carols" where they conflict.
   antiphonal violins; guitar lullaby in 6/8).
 - An isolated C64U test of the Region 7 lead showed that UltiSID and the ARMSID sockets match the reSIDfp
   emulation within 1 dB, so the roughness was a mix problem and not a hardware problem.
-- Cycle length is now 44 min 36.8 s (134,172 frames, `build/cycle-stats.json`). The earlier
+- Cycle length is now 44 min 34.4 s (134,052 frames, `build/cycle-stats.json`). The earlier
   figure of 45:02 and the 4 h 26 min 20 s master length above refer to the 1.0.0 video.
 - Picture: the tree lamps are brighter. Each lamp is a 2 x 2 pixel bulb (was one pixel), its peak colour is slightly
   whiter, the fade curve exponent is 0.6 (was 1.6) so lamps stay bright for most of the cycle, the fade cycle is

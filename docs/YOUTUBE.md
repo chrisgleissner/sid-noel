@@ -2,7 +2,7 @@
 
 The video file and thumbnail are produced by the release pipeline (`capture/final_run.sh crt`).
 Upload `christmas-after-dark-6x.mp4` from the `export-crt/` folder of the revision 5 run (CRT edition, duration
-TODO-CYCLE, 3840x2160 4K UHD, checksums in `export-crt/SHA256SUMS`). The earlier 1.0.0 export
+4:27:26 (804,312 frames), 3840x2160 4K UHD, checksums in `export-crt/SHA256SUMS`). The earlier 1.0.0 export
 (`capture/out/upic/final-20261205-rc8`, 4:30:17) is obsolete: the music was recomposed in revision 5.
 The user uploads; nothing here is published automatically.
 
@@ -30,20 +30,20 @@ discovering it now.
   softly glowing tree lights and snow that drifts with the wind and settles among the firs.
 • The sound and picture were recorded straight from the machine, with a soft old-television look added to the
   picture.
-• One journey through all the carols lasts about 45 minutes (44:37). This video plays it six times.
+• One journey through all the carols lasts about 45 minutes (44:34). This video plays it six times.
 
 🎶 SONGS
 00:00 Embers: Jingle Bells, Deck the Halls
-03:19 Hearth: Good King Wenceslas, O Tannenbaum
-08:03 Noel: The First Noel, Hark! The Herald Angels Sing
-13:14 Window: We Wish You a Merry Christmas, Jolly Old St Nicholas
-18:08 Bells: Carol of the Bells, Ding Dong Merrily on High
-22:54 Wassail: God Rest Ye Merry Gentlemen, I Saw Three Ships
-27:33 Holy Night: O Holy Night
-32:33 Gloria: Angels We Have Heard on High
-37:18 Faithful: O Come All Ye Faithful, Away in a Manger
-42:12 Return: Silent Night, Joy to the World
-44:37 The journey begins again (repeats every 44:37)
+03:17 Hearth: Good King Wenceslas, O Tannenbaum
+08:02 Noel: The First Noel, Hark! The Herald Angels Sing
+13:13 Window: We Wish You a Merry Christmas, Jolly Old St Nicholas
+18:07 Bells: Carol of the Bells, Ding Dong Merrily on High
+22:53 Wassail: God Rest Ye Merry Gentlemen, I Saw Three Ships
+27:32 Holy Night: O Holy Night
+32:32 Gloria: Angels We Have Heard on High
+37:17 Faithful: O Come All Ye Faithful, Away in a Manger
+42:11 Return: Silent Night, Joy to the World
+44:34 The journey begins again (repeats every 44:34)
 
 Jingle Bells • Deck the Halls • Good King Wenceslas • O Tannenbaum (O Christmas Tree) • The First Noel •
 Hark! The Herald Angels Sing • We Wish You a Merry Christmas • Jolly Old Saint Nicholas • Carol of the Bells •
@@ -74,8 +74,8 @@ commodore 64,c64,christmas music,christmas carols,fireplace,cozy christmas,chris
 - Verify the uploading account for videos longer than 15 minutes. The published limit is 12 hours or
   256 GB, whichever is reached first. [YouTube upload limits](https://support.google.com/youtube/answer/71673?hl=en)
 - The chapter times are the start of each region in the revision 5 score (cycle time, computed from the score
-  with `tools/score_checks.py` `build_cycle`, accurate to about 1 s). TODO-CYCLE: recheck them against the exported
-  video (`export-crt` sync sidecar) once the final stream and the intro offset are known.
+  with `tools/score_checks.py` `build_cycle`, accurate to about 1 s; cycle 134,052 frames, 44 min 34.4 s). The intro is drawn over
+  the opening of the first copy (6 x 134,052 frames = 804,312, no added time), so cycle time is video time.
 - Only the first pass through the carols is listed; the list starts at 00:00, is chronological, and every chapter exceeds ten seconds.
   [YouTube chapter requirements](https://support.google.com/youtube/answer/9884579?hl=en)
 - Video: 3840x2160 (4K UHD) H.264, CRF 16, yuv420p, at the captured PAL rate of 50.1245 frames per second, with

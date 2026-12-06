@@ -82,20 +82,20 @@ three files are in the `sid-noel` folder. The `README.md` inside the zip lists e
 ## 🎶 What You Are Hearing
 
 While you sit by the fire, the music takes you on a journey in ten parts. Each part has its own style, and every
-carol is set the traditional way, so you can sing along. One round lasts about 45 minutes (44 min 37 s).
+carol is set the traditional way, so you can sing along. One round lasts about 45 minutes (44 min 34 s).
 
 | Part | Starts | Carols | Style |
 | --- | --- | --- | --- |
 | 🔥 Embers | 0:00 | Jingle Bells, Deck the Halls | A music box and a flute over a harp |
-| 🏡 Hearth | 3:19 | Good King Wenceslas, O Tannenbaum | A harmonium chorale, then a waltz |
-| ⭐ Noel | 8:03 | The First Noel, Hark! The Herald Angels Sing | Canons for a consort of viols |
-| 🪟 Window | 13:14 | We Wish You a Merry Christmas, Jolly Old Saint Nicholas | A clockwork tune handed between voices, in 5/4 |
-| 🔔 Bells | 18:08 | Carol of the Bells, Ding Dong Merrily on High | A carillon, then a recorder consort |
-| 🍷 Wassail | 22:54 | God Rest Ye Merry Gentlemen, I Saw Three Ships | A march over a very deep bass, then a jig |
-| 🌌 Holy Night | 27:33 | O Holy Night | A solo aria that grows into a choir |
-| 👼 Gloria | 32:33 | Angels We Have Heard on High | A trumpet answered by two violins |
-| 🕯️ Faithful | 37:18 | O Come, All Ye Faithful, Away in a Manger | A cathedral organ, then a quiet organ trio |
-| 🌙 Return | 42:12 | Silent Night, Joy to the World | A guitar lullaby and a music-box goodnight |
+| 🏡 Hearth | 3:17 | Good King Wenceslas, O Tannenbaum | A harmonium chorale, then a waltz |
+| ⭐ Noel | 8:02 | The First Noel, Hark! The Herald Angels Sing | Canons for a consort of viols |
+| 🪟 Window | 13:13 | We Wish You a Merry Christmas, Jolly Old Saint Nicholas | A clockwork tune handed between voices, in 5/4 |
+| 🔔 Bells | 18:07 | Carol of the Bells, Ding Dong Merrily on High | A carillon, then a recorder consort |
+| 🍷 Wassail | 22:53 | God Rest Ye Merry Gentlemen, I Saw Three Ships | A march over a very deep bass, then a jig |
+| 🌌 Holy Night | 27:32 | O Holy Night | A solo aria that grows into a choir |
+| 👼 Gloria | 32:32 | Angels We Have Heard on High | A trumpet answered by two violins |
+| 🕯️ Faithful | 37:17 | O Come, All Ye Faithful, Away in a Manger | A cathedral organ, then a quiet organ trio |
+| 🌙 Return | 42:11 | Silent Night, Joy to the World | A guitar lullaby and a music-box goodnight |
 
 Eight of the ten SIDs are the Ultimate's built-in UltiSIDs, and they carry the whole performance. If you have real
 SIDs in the two sockets, they add extra width and echo.
