@@ -88,11 +88,17 @@ export_video() {  # [crt]
     want=$($py -c "import sys; sys.path.insert(0, 'capture'); import select_cycle as s; print(s.reu_frames('$reu'))")
     [ "$frames" = "$want" ] || { echo "cycle is $frames frames, expected $want" >&2; exit 1; }
     if [ "${1:-}" = crt ]; then
+        # Scanline strength 0.2 and blur 0.25 instead of the preset's 0.6 and 0.5: at 0.6 the gap rows are
+        # at 40 % and the picture averages 66 % of the C64U's own brightness, and the blur flattens the
+        # pixel art; at 0.2/0.25 the export is as bright as the C64U picture and the lines still show
+        # (scanline peak about 85). Weak gaps are not darker than every lit row in dark, blurred areas, so
+        # up to 1500 of about 13000 sampled lines may miss a contiguous gap.
+        local crt_look="--set scan_line_strength=0.2 --set blur_strength=0.25 --max-gap-failures 1500"
         # Wide scanlines (2 bright + 2 gap rows per C64 line inside the filter) are drawn x2 at 2048 lines,
         # the height of the pixel-exact master; Normal fits only x2 = 1536 lines on a 4K canvas.
         # shellcheck disable=SC2086
         $py capture/crt_render.py "$dir" "$out/crt" --start-frame "$start" --frames "$frames" --intro \
-            --preset "${PRESET:-Classic CRT}" ${CRT_ARGS---set scan_line_distance=1.0}
+            --preset "${PRESET:-Classic CRT}" ${CRT_ARGS---set scan_line_distance=1.0 $crt_look}
         crt=(--crt "$out/crt/crt.json")
     fi
     # Two 4K encodes of the cycle, with and without the intro (capture/intro.py): the master is the intro copy
