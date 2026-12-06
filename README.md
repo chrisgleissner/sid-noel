@@ -124,8 +124,9 @@ How can a Commodore 64 do all of this at once? Let us peek behind the curtain.
   entry to the SID chips. Every sound you hear is made by the C64.
 - 🖼️ **The picture** is 384 x 256 pixels in 16 colours, drawn with Aleksi Eeben's *uPic* technique. The normal
   display is switched off, and the processor, running at 64 MHz, changes the border colour once for every pixel,
-  in step with the TV beam. Changing the palette makes the firelight and tree lamps glow without redrawing
-  anything. Each lamp is a 2 x 2 pixel bulb that fades in and out every 5.1 seconds.
+  in step with the TV beam. Changing the palette makes the firelight and the tree's lights glow without
+  redrawing anything. The tree carries a string of 56 single-pixel LEDs in four colours (red, warm white,
+  yellow and orange) that fade slowly in and out, two colours at a time, and its baubles mirror the fire.
 - 🔥 **The fire** is streamed from the REU in short pieces, chosen at random, so it never falls into a fixed loop.
 - ❄️ **The snow** is a little weather system: 104 flakes at four distances, carried by wind and eddies. Showers
   come and go, and grow a touch heavier when the music is full.

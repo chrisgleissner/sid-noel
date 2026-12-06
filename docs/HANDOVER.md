@@ -176,8 +176,10 @@ Read first: `docs/DIRECTION.md` ("Revision 5"), `docs/briefs/recompose-tradition
   The cycle is about 44.6 minutes (44 min 34.4 s, 134,052 frames in `build/cycle-stats.json`).
   The six-repeat master length of 4 h 26 min 20 s (and the 1.0.0 export in `capture/out/upic/final-20261205-rc8`)
   is obsolete; the revision 5 export (`capture/out/upic/final-20261206-rc10/export-crt`) is 4 h 27 min 26 s.
-- Tree lamps: 2 x 2 pixel bulbs, whiter peak, fade exponent 0.6, fade cycle 5.1 s, dark amber when unlit
-  (`art/upic_build.py`, `native/upic/effects.s`, `art/upic_scene.py` `LAMP_OFF`). The committed scene outputs
+- Tree lights (1.0.1): 56 single-pixel LEDs on two channels, four colours, 10.2 s glow per channel, colour
+  switched while a channel is dark (`art/upic_build.py` `place_leds`/`led_string`, `native/upic/effects.s`
+  `led_switch`). Palette grade: `source_grade` (spruce-green needles, half the orange cast taken out of the
+  dark room) and `grade` (OKLab chroma x1.15, mid-tone lift 0.06). Song skip: `native/upic/keys.s`, `skip.s`. The committed scene outputs
   in `art/out/upic/` must be rebuilt with the final cycle.
 - Revision 5 is rendered (a full render of `build/cycle.reu` was running when this was written; check
   `build/cycle-stats.json`: `windowsVerified` true, 0 discrepancies, and note `frames`).

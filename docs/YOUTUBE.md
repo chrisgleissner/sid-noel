@@ -86,8 +86,9 @@ commodore 64,c64,christmas music,christmas carols,fireplace,cozy christmas,chris
   - **CRT edition** (the upload): every frame passed through C64 Stream 1.2.1's C64 Stream Effects filter in
     OBS Studio (`capture/crt_render.py`). Preset "Classic CRT" with one adjustment: wide scanlines
     (`scan_line_distance` 1.0, against the preset's 0.5), so each C64 pixel row shows as 4 bright rows and one
-    contiguous 4-row gap at 2048 lines. The other values are the preset's: scanline strength 0.6, pixel width
-    and height 1.0, blur 0.5, bloom 0.4, no afterglow, no tint. The picture is point-scaled to 2048 lines with
+    contiguous 4-row gap at 2048 lines. Scanline strength 0.2 and blur 0.25 (the preset's 0.6 and 0.5 left
+    the picture at 66 % of the C64U's brightness and flattened the pixel art). The other values are the
+    preset's: pixel width and height 1.0, bloom 0.4, no afterglow, no tint. The picture is point-scaled to 2048 lines with
     the PAL aspect ratio and centred on the 4K frame. Every frame is matched back to its captured frame, and
     the scanline pattern is measured on samples of the output.
   - **Exact edition**: each C64 pixel as a sharp 8x8 block (3072x2048), centred with black bars. Use it where
