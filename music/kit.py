@@ -35,11 +35,9 @@ for role in ROLES:
     else:
         S.voice_opts(role, instrument="plain", level=LEVELS.get(role, 10))
 for i in (1, 2, 3):  # optional socket SID 9: detuned doubling of SID 8
-    S.voice_opts(f"padR{i}", unison={"voice": ROLES[f"padL{i}"], "detune": 7 if i != 2 else -6})
-S.voice_opts("echo", echo={"voice": ROLES["lead2"], "delay": 33, "volume": 0.3, "detune": 5})
-# Ping-pong echoes of the centre lead on SID 1 (left) and SID 5 (right), filtered there, behind the lead.
-S.voice_opts("keysL2", echo={"voice": ROLES["lead"], "delay": 22, "volume": 0.4, "detune": -4})
-S.voice_opts("keysR2", echo={"voice": ROLES["lead"], "delay": 44, "volume": 0.3, "detune": 4})
+    S.voice_opts(f"padR{i}", unison={"voice": ROLES[f"padL{i}"], "detune": 3 if i != 2 else -3})
+# No automatic echo voices (2026-12-05, docs/reviews/timbre-lab.md): delayed, detuned copies of a vibrato lead beat
+# against it. Regions write echoes as ordinary delayed lines where they want them (kit.delayed).
 
 P = Piece(FPB, seed=1225)
 st = {}
@@ -374,7 +372,7 @@ def emit(out_name="master.yaml"):
     doc = S.document()
     lint_instruments(doc)
     out.write_text(yaml.safe_dump(doc, sort_keys=False, width=200, allow_unicode=True))
-    seconds = sum(float(b.beats) * b.fpb for b in P.blocks) / (985248 / 19656)
+    seconds = sum(float(b.frames) for b in P.blocks) / (985248 / 19656)
     delays = {ROLES[r]: d for r, d in VOICE_DELAY.items()}
     (out.parent / "voice-delay.txt").write_text(",".join(f"{v}:{d}" for v, d in sorted(delays.items())) + "\n")
     print(f"{out}: {len(S.timeline)} sections, ~{seconds:.0f} s")

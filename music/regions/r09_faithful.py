@@ -14,8 +14,11 @@ octave lower (a canon). In the refrain the three "O come, let us adore Him" grow
 first on the tonic, the second on F minor, the third falls onto F-flat major (the flat sixth; the moment to look
 up) and climbs through G-flat back to A-flat, with both choirs together and their sopranos and altos crossing.
 The second verse adds a reed descant. Then Away in a Manger, in 3/4 at 62.5 BPM, as a quiet organ trio: an
-8-foot flute has the tune, a 4-foot flute moves against it, and the 16-foot pedal walks; a D natural (Lydian)
-once. The region ends on A-flat 7, the dominant of Region 10's D-flat. See NOTES-r09.md."""
+8-foot flute has the tune, a 4-foot flute moves against it, and the 16-foot pedal walks. The region ends on A-flat 7, the dominant of Region 10's D-flat. See NOTES-r09.md.
+
+Revision 5 (docs/briefs/recompose-traditional.md): plain hymnal harmony throughout (triads and sevenths; the
+F-flat of the refrain is the one colour chord), and Away in a Manger harmonised as in a hymnal.
+"""
 from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, place, octave, with_inst, delayed, split_at, inner_voices, held_arp  # noqa: F401
 from instruments import inst, pwm, fenv, vib, breath
@@ -44,8 +47,8 @@ MANGER = ("r:2 Eb4:1 "
           "Ab4:1 Ab4:1 Bb4:0.5 C5:0.5 Ab4:1 Ab4:1 C5:0.5 Db5:0.5 Eb5:1 Eb5:1 F5:1 Db5:2 Bb4:0.5 C5:0.5 "
           "Db5:1 Db5:1 Eb5:1 C5:1 C5:1 Ab4:0.5 C5:0.5 Bb4:1 F4:1 G4:1 Ab4:3")          # 51 beats
 
-PRELUDE = "Abadd9:8 Db69/Ab:8 Eb9sus4/Ab:8 Abadd9:8"
-VERSE = ("Abadd9:4 Ab:2 Db/Ab:2 Eb:4 Ab/C:2 Db:2 Ab/Eb:2 Eb7:2 Fm:2 C7/E:2 Eb/G:2 Ab:2 Eb/Bb:2 Bb7:2 Eb:4 "
+PRELUDE = "Ab:8 Db/Ab:8 Eb7/Ab:8 Ab:8"
+VERSE = ("Ab:4 Ab:2 Db/Ab:2 Eb:4 Ab/C:2 Db:2 Ab/Eb:2 Eb7:2 Fm:2 C7/E:2 Eb/G:2 Ab:2 Eb/Bb:2 Bb7:2 Eb:4 "
          "Ab/Eb:2 Eb7:2 Db:2 Ab/C:2 Bbm7:2 Fm7:2 Eb:2 Eb7:2")
 VERSE2 = ("Ab:4 Fm7:2 Db/Ab:2 Eb/G:4 Ab/C:2 Dbmaj7:2 Ab/Eb:2 Eb7:2 Fm:2 Db/F:2 Eb/G:2 Fm7/Ab:2 Eb/Bb:2 Bb7:2 "
           "Eb:4 Cm7/Eb:2 Eb7:2 Bbm7/Db:2 Ab/C:2 Bbm7:2 Fm7:2 Eb:2 Eb7:2")
@@ -54,11 +57,12 @@ REFRAIN = ("Ab:2 Db/Ab:1 Ab:1 Ab:2 Eb/G:1 Ab/C:1 "
            "Fm:1 Bbm7:1 Fm:1 Dbmaj7:1 Fm/C:2 Eb/G:1 Fm/Ab:1 "
            "Dbmaj7:1 Ab/C:1 Bbm7:1 Fm7/Ab:1 Eb:2 Fb:2 "
            "Gbmaj7#11:2 Gb6:1.5 Ab:4.5")
-INTERLUDE = "Ab:4 Fb:4 Gbadd9:4 Ab:4 Db69:4 Eb7sus4:4"
-LULL = ("Abadd9:3 Abadd9:3 Bbm7:3 Eb7:3 Abadd9:3 Abadd9/C:3 Db69:3 Eb7/Db:3 Abadd9/C:3 Bb7:3 Eb7:3 "
-        "Abadd9:3 Fm7:3 Abadd9/Eb:3 Db69:3 Eb7/Db:3 Abadd9/C:3 Bbm7:2 Eb7:1 Abadd9:3")
-LULL2 = ("Bbm9/Eb:3 Fm9:3 Dbmaj9:3 Bbm9:1.5 Eb9sus4:1.5 Gbmaj9#11:3 Db69/F:3 Fm9:3 Bbm9:1.5 Eb9sus4:1.5 Eb13:3 "
-         "Dbmaj9/Ab:3 Dbmaj9:3 Gbmaj9#11:3 Eb13sus4:3 Gbmaj9:3 Fm9:3 Bbm9:1.5 Eb13:1.5 Fm9:3 Db69:3")
+INTERLUDE = "Ab:4 Db:4 Bbm7:4 Ab/Eb:4 Db:4 Eb7sus4:2 Eb7:2"
+LULL = ("Ab:3 Eb7:3 Eb7:3 "
+        "Ab:3 Ab:3 Ab/Eb:2 Db:1 Db:3 Db:2 Eb7:1 Ab:3 Bbm:2 Eb7sus4:1 Eb:3 "
+        "Ab:3 Ab:3 Ab/Eb:2 Db:1 Db:3 Db:2 Eb7:1 Ab:3 Bbm:1 Eb7:2 Ab:3")
+LULL2 = ("Eb7:3 Ab:3 Fm:3 Ab/Eb:2 Db/F:1 Bbm7:3 Db:2 Eb7:1 Fm:3 Bbm:2 Eb7sus4:1 Eb7:3 "
+         "Ab:3 Fm:3 Ab/Eb:2 Db/F:1 Bbm7:3 Bbm:2 Eb7:1 Fm:3 Bbm:2 Eb7:1 Ab:3")
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Instruments (this region only)
@@ -202,7 +206,7 @@ def build():
     # against it (SID 1), and a 16-foot pedal that walks (two notes to the bar) instead of holding. The organ
     # stays present to the end of the region.
     lul = [("f-cradle1", 19, "r:6 " + MANGER, LULL, 57),
-           ("f-cradle2", 21, MANGER + " F5:3 D5:3 Eb5:6", LULL2 + " Bb/Ab:3 Ab7sus4:3 Ab7:3", 63)]
+           ("f-cradle2", 21, MANGER + " F5:3 Db5:3 Eb5:6", LULL2 + " Db:3 Bbm7:3 Ab7sus4:3 Ab7:3", 63)]
     for nm, bars, tune, prog, total in lul:
         b = P.block(nm, bars, meter="3/4", seg=2, fpb=FPB9_TRIO)
         b.line("lead", with_inst(tune, "r09_flute8"))
