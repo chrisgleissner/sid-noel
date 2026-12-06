@@ -1,4 +1,35 @@
-# Composition roadmap (45-minute cycle), revision 4
+# Composition roadmap (about 44.6-minute cycle), revision 5
+
+## Revision 5: traditional recomposition (2026-12-06)
+
+The user heard the 1.0.0 video and found the music "too weird" and "trying too hard". The wish: a quiet Christmas
+evening with traditional, singable songs, each different in style from the previous one. Brief:
+`docs/briefs/recompose-traditional.md`. Measured causes of the faults: `docs/reviews/timbre-lab.md`.
+
+What changed:
+
+- Regions 1, 2, 5, 6, 8 and 10 were rewritten. Region 7 keeps its composition and got timbre fixes (no echoes on the
+  aria, harp below the aria, narrower vibrato). Region 9 keeps its form with plain hymnal harmony. Regions 3 and 4
+  are unchanged (the user liked the canons and the 5/4 hocket).
+- Toolkit: per-bar tempo changes (`Block.tempo` in `music/expr.py`), accompaniment helpers in `music/trad.py`,
+  automatic echo voices removed from `music/kit.py`, SID 9 unison detune narrowed to 3 cents,
+  `tools/sid_lab.py` and `tools/lab_compare.py` (isolated hardware timbre lab), `tools/beating_check.py`.
+- Cycle length: 44 min 36.8 s (134,172 frames).
+
+| Region | Start | Style | Carols | Tempo (BPM) | Key |
+| --- | --- | --- | --- | --- | --- |
+| 1 Embers | 0:00 | music box, flute, harp | Jingle Bells, Deck the Halls | 94, 4/4 | Db |
+| 2 Hearth | 3:19 | harmonium chorale; Ländler | Good King Wenceslas, O Tannenbaum | 75, 4/4; 107, 3/4 | Ab |
+| 3 Noel | 8:03 | consort of canons (unchanged) | The First Noel, Hark! | 75, 3/4 | F, D Dorian |
+| 4 Window | 13:14 | 5/4 hocket (unchanged) | We Wish You, Jolly Old St Nicholas | 94, 5/4 | Bb |
+| 5 Bells | 18:08 | carillon; recorder consort | Carol of the Bells, Ding Dong Merrily | 107, 3/4; 94, 4/4 | Gm, Bb |
+| 6 Wassail | 22:54 | march over a very deep bass; jig | God Rest Ye, I Saw Three Ships | 94, 107, 125 (march); 6/8 jig | Cm, Eb |
+| 7 Holy Night | 27:33 | aria to massed choir | O Holy Night | 68, 6/8 | C, Ab, Db |
+| 8 Gloria | 32:33 | trumpet; antiphonal violins | Angels We Have Heard on High | 83, then 94, 4/4 | F |
+| 9 Faithful | 37:18 | organ hymn; organ trio | Adeste Fideles, Away in a Manger | 75, 4/4; 62.5, 3/4 | Ab |
+| 10 Return | 42:12 | guitar lullaby; music-box goodnight | Silent Night, Joy to the World | 6/8, 2.4 s per bar | Db |
+
+The revision 4 table below is kept for reference. It no longer describes the music.
 
 ## Revision 4: recomposition (2026-12-05)
 

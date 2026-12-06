@@ -1,5 +1,11 @@
 # Region 3 "Noel" (F major)
 
+> Status 2026-12-06: this file describes an earlier orchestral version of the region. The current region (the
+> Renaissance canon consort, unchanged by revision 5) is described by the docstring of `r03_noel.py`. Current form:
+> 390 beats, 311.2 s (5:11), 75 BPM (40 frames per beat), blocks `n-solo` (9 bars of 3/4), `n-canon1` (27),
+> `n-canon2` (29), `n-dorian` (29), `n-stretto` (24 bars) and `n-hark` (9 bars of 4/4). The rest of this file is
+> not current.
+
 Module: `music/regions/r03_noel.py`. Build: `.venv/bin/python music/cycle.py 3`.
 Character (ROADMAP): orchestral, with string, brass and woodwind choirs, antiphonal left and right. Rewritten for
 the refinement pass (docs/briefs/refine.md). Length: 334 beats (293 s). Render and measurements: see "Result".

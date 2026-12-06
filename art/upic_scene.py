@@ -24,6 +24,7 @@ W, H = 384, 256
 # Palette roles (indices are fixed; the engine animates them).
 BLACK = 0
 ROOM = [1, 2, 3, 4, 5, 6]        # static room tones (needle green and chair grey among them)
+LAMP_OFF = 4                     # an unlit bulb: dark amber, so a lamp fades to warm dark, not to a blue hole
 GLOW = 7                         # firelight on the room
 FIRE = [8, 9, 10, 11]            # deep red, orange, yellow, white-hot
 LAMPS = [12, 13]                 # tree lamps, faded in antiphase
