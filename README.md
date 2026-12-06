@@ -74,6 +74,21 @@ sets up the sound, and checks that all ten SIDs answer. Then the room appears an
 
 Now sit back. When you are ready to say goodnight, simply reset the machine.
 
+### ⏭️ Skip to another part
+
+While the picture plays, the C64 keyboard moves between the ten parts of the music (listed below). The loading
+screen shows the keys too.
+
+| Go to | Keys |
+| --- | --- |
+| The next part | <kbd>SPACE</kbd>, <kbd>F7</kbd> or <kbd>CRSR ⇔</kbd> (cursor right) |
+| The previous part | <kbd>F1</kbd>, <kbd>←</kbd> (the arrow key at the top left) or <kbd>SHIFT</kbd> + <kbd>CRSR ⇔</kbd> (cursor left) |
+
+The music fades out briefly and the chosen part starts from its beginning. After the last part comes the first,
+and before the first comes the last. Each press moves one part; holding a key down does not repeat. The snow
+changes its weather to suit the new part. Leave the joysticks alone while you press the keys: a moved joystick
+makes the program ignore the keyboard for that moment.
+
 ### 💡 If the fire will not light
 
 The program tells you on screen when a check fails. Check your firmware version and the settings in Step 2, and make sure that all
