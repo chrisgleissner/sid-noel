@@ -129,7 +129,10 @@ The dim haze snowflakes use entry 3, a dusky blue-grey of the room, which never 
 
 Each entry has one role, and each part of the picture may use only the entries that belong there: the flame
 entries appear only in the fire, the candle flames and the glints on the baubles; the firelight entry only on
-the surfaces near the fire; the needle green only on the needles; the cool grey 3 only in the snow. The flame entries are
+the surfaces near the fire; the needle green only on the needles; the cool grey 3 only in the snow. The tree's whole
+silhouette draws from black, the warm mid tone and the needle green, so the shade between the boughs is deep green, not
+the brown wall. The left chair takes no firelight entry and no LEDs, and single static pixels much lighter than all their
+neighbours are removed in the far room, the chair and the tree. The flame entries are
 points on the fire simulation's own colour ramp, and the fire level moves them along it, so a low fire is dimmer
 and redder and a high fire brighter and whiter.
 

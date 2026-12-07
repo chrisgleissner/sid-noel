@@ -145,8 +145,13 @@ def scene_masks(lin):
     green = fabric & (hue > 90) & (hue < 220) & (np.hypot(a, b) > 0.008)
     green = ndimage.binary_closing(green, iterations=2) & fabric
     # the foliage inside the tree box (the box also holds wall and a rafter, which must not turn green)
-    foliage = tree & (hue > 85) & (hue < 220) & (np.hypot(a, b) > 0.01) & (L > 0.1)
-    foliage = ndimage.binary_dilation(ndimage.binary_opening(foliage), iterations=3) & tree
+    # The tree's whole silhouette, the dark shade between the boughs included: the needles (green hue) closed
+    # and filled, so the inner shade is drawn from the tree's tones and does not turn into the wall behind.
+    foliage = tree & (hue > 85) & (hue < 220) & (np.hypot(a, b) > 0.008) & (L > 0.06)
+    foliage = ndimage.binary_fill_holes(ndimage.binary_closing(ndimage.binary_opening(foliage), iterations=2))
+    lab, n = ndimage.label(foliage)
+    sizes = ndimage.sum(foliage, lab, range(1, n + 1))
+    foliage = np.isin(lab, 1 + np.flatnonzero(sizes >= 40)) & tree     # no stray specks of the wall
     foliage &= ~(rect_mask(THROW) | rect_mask(CHAIRS[0]))         # the green throw is not needles
     ornaments = np.zeros((H, W), bool)
     for ox, oy in BAUBLES + STARS:
@@ -366,15 +371,18 @@ def allowed_sets(masks):
         # firebox (fire frames replace it): no green, no light neutral and no firelight, so the flames
         # are mixed from flame colours only and do not turn peach
         3: [e for e in ROOM_SET if e not in (NEEDLES, LIGHT, GLOW, GREY)] + FIRE,
-        # needles (lamps are drawn by the effect): no dark brown and no light neutral, so the shade is
-        # deep green, not murky, and the needles do not turn sage grey
-        4: [BLACK, 1, LAMP_OFF, NEEDLES],
+        # needles (lamps are drawn by the effect): no dark brown and no light neutral, so the shade between
+        # the boughs is needle green mixed with black (deep green, not the brown wall) and the needles do
+        # not turn sage grey; the warm mid tone lights the tips on the fire side
+        4: [BLACK, LAMP_OFF, NEEDLES],
         # the candle flame patches: no firelight entry, which follows the fire, not the candle
         5: [e for e in ROOM_SET if e not in (GREY, GLOW)] + FIRE,
     }
     region = np.ones((H, W), np.int8)
     region[masks["near"]] = 0
     region[candle_bodies().reshape(H, W)] = 1                        # wax: the same static tones on every candle
+    r = CHAIRS[0]
+    region[r[1]:r[3], r[0]:r[2]] = 1        # left chair, far from the fire: no flickering firelight entry
     region[masks["foliage"]] = 4
     region[masks["glass"]] = 2
     region[masks["firebox"]] = 3
@@ -507,7 +515,12 @@ def build_still(contrast=0.9, grade=None, fixed=None, room_contrast=ROOM_CONTRAS
     # them for tones of the warm-lit wood, which covers far more pixels
     free = [r for r in ROOM[2:] + [GLOW] + ROOM[:2] + FIRE + OUTDOOR
             if r not in (GREY, NEEDLES, LIGHT, GLOW) and r not in fixed]
-    pal, cost = refine_palette(pal, lin, region, sets, wmap, free, contrast)
+    # The darks are fitted with the tree shade allowed the dark brown, as before the tree drew its shade from
+    # needle green and black only: the room keeps its dark tones, and the fire frames above the flames do not
+    # start to flicker between two darks that a darker fit puts on either side of the back wall's tone.
+    fit_sets = dict(sets)
+    fit_sets[4] = sorted(set(sets[4]) | {DARKS[0]})
+    pal, cost = refine_palette(pal, lin, region, fit_sets, wmap, free, contrast)
     dith = PairDither(pal, contrast, room_contrast=room_contrast)
     idx = dith.apply(lin, region, sets, threshold_map())
     return dict(lin=lin, masks=masks, palette=pal, region=region, sets=sets, dither=dith, indices=idx)

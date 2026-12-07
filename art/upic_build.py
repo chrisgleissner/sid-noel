@@ -270,7 +270,7 @@ def place_leds(lin, masks, lights, rng):
     return sorted(chosen)
 
 
-LEFT_CHAIR = (0, 160, 60, 256)       # x0, y0, x1, y1: no tree lamps on the chair
+LEFT_CHAIR = (0, 140, 60, 256)       # x0, y0, x1, y1: no tree lamps on the chair (its back starts at row 140)
 BAUBLES = sc.BAUBLES
 STARS = sc.STARS
 # fire reflection on a bauble (dx, dy, palette entry), on the side facing the fire: a hot point, a yellow
@@ -293,6 +293,24 @@ def no_black_off_glass(idx, glass):
         near = near[near != sc.BLACK]
         idx[y, x] = np.bincount(near).argmax()
     return idx
+
+
+SPECKLE_DL = 0.10           # OKLab lightness above every neighbour that makes a static room pixel a speckle
+
+
+def despeckle(idx, pal_lin, where):
+    """Single dither pixels much lighter than all eight neighbours read as bright dots on dark fabric and wood;
+    within `where` each takes the most common colour of its neighbours."""
+    L = sc.oklab(np.asarray(pal_lin))[:, 0][idx]
+    ring = np.ones((3, 3), bool)
+    ring[1, 1] = False
+    brighter = (L - ndimage.maximum_filter(L, footprint=ring, mode="nearest") > SPECKLE_DL) & where
+    out = idx.copy()
+    for y, x in zip(*np.nonzero(brighter)):
+        near = idx[max(0, y - 1):y + 2, max(0, x - 1):x + 2].ravel()
+        near = near[near != idx[y, x]]
+        out[y, x] = np.bincount(near).argmax()
+    return out
 
 
 def warm_window_frame(lin, glass):
@@ -656,6 +674,7 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     thresh = sc.threshold_map()
     idx = dith.apply(lin, region, sets, thresh)
     idx = no_black_off_glass(idx, masks["glass"])
+    idx = despeckle(idx, pal, np.isin(region, [1, 4]))        # far room, chair and needles
 
     # fire
     bx0 = fx0 & ~1

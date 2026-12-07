@@ -20,6 +20,48 @@ The 1.0.2 fixes stay:
 
 The window is the only cool element.
 
+Iteration 4 (this commit) changes only the tree and the left chair, after the user's verdict on iteration 3: the
+tree had become spindly and had lost its dark areas, and the left chair showed spurious bright dots. Every other
+material is within 0.002 L and 0.001 C of iteration 3 (see "Iteration 4" below).
+
+### Iteration 4: tree depth and left-chair dots
+
+**Tree, cause.** The foliage mask (region 4, which may use needle green) was built from green-hued source pixels
+dilated by 3 px. The dark shade between the boughs has almost no hue, so it fell outside the mask, into the far
+room region, and was drawn in the wall's dark brown (entry 1). Inside the mask entry 1 was also allowed. The
+needles therefore kept only their lit green sprigs on a brown background, which reads as a thin tree. 4,000 of
+the 6,400 tree pixels used entry 1.
+
+**Tree, change.** The foliage mask is now the tree's whole silhouette: the green-hued pixels (chroma > 0.008,
+L > 0.06), opened, closed by 2 px and hole-filled, keeping components of at least 40 px. Region 4 now allows
+black, the warm mid tone (4) and the needle green (5) only, so the shade between the boughs is needle green
+dithered with black and the tips facing the fire take the warm mid tone. The palette refinement still fits the
+darks with the dark brown allowed in the tree, as in iteration 3. Without that, the darks moved darker
+(entry 1 from (33, 22, 11) to (28, 18, 11)) and the firebox's upper back wall started to dither between entries 1
+and 2 from frame to frame, which grew the fire frames from 4,632 to 6,544 bytes and the graphics by 1.9 MB.
+
+**Left chair, cause.** Three sources, found by rendering every fire level and every 4th LED phase:
+
+- two tree LEDs on the chair back (rows 140-160; the LED exclusion rectangle started at row 160);
+- the firelight entry 7 and flame entries left on the chair edge facing the fire (part of the near-fire region),
+  which flicker with the fire level;
+- single pixels of the light colour 6 and the mid tone 4 dithered into the dark fabric and the throw.
+
+**Left chair, change.** The LED exclusion `LEFT_CHAIR` starts at row 140. The left chair rectangle is in the far
+room region, which has no firelight entry. A despeckle pass (`despeckle` in `art/upic_build.py`) replaces a
+single static pixel that is more than 0.10 OKLab L lighter than all eight neighbours by the most common
+neighbouring colour, in the far room, the chair and the needles. It runs before the LEDs are placed.
+
+**Check.** `leaks.py` now also counts bright isolated pixels on the furniture (both chairs, the throw and the
+cushion, without the foliage and the window glass): pixels more than 0.08 L above all eight neighbours in any of
+the 64 fire levels x 128 LED phases. Iteration 3 → iteration 4: 54 → 19 on all furniture, and on the left chair
+(x < 60) 25 → 6. The 6 that remain are entry 2 on entry 1 (0.09 L apart), the fabric's own dither texture, not
+bright dots. The two remaining non-texture pixels (entries 4 and 6) are on the fire-lit right chair.
+
+**Tree numbers** (foliage mask, mid fire): mean hue 103 → 120 degrees (1.0.1: 117), mean L 0.274 → 0.262,
+C 0.046 → 0.047. `tree-versions.png` shows the tree at 1.0.0, 1.0.1, iteration 2, iteration 3 and iteration 4
+side by side; `left-chair-versions.png` shows the left chair the same way (mid fire, level 29, LED phase 200).
+
 ### Root causes of the 1.0.1 orange cast
 
 None of these was a single global setting:
@@ -55,7 +97,8 @@ The changes are in `art/upic_build.py` and `art/upic_scene.py`.
   script asserts that the fire levels are identical).
 - **One palette entry per material role:**
   - 1, 2 and 4: shadow, dark and mid tones of wood and stone (k-means);
-  - 5: the needle green, fitted on the upper 35 % of the needles' lightness;
+  - 5: the needle green, fitted on the upper 35 % of the needles' lightness (the shade between the boughs is
+    this green dithered with black);
   - 6: the light colour of the fabrics and the wax;
   - 7: the firelight, fitted on the brightest warm surfaces near the fire, with its chroma capped at 0.13 so it
     stays amber-gold reflected light and never becomes flame orange.
@@ -71,8 +114,8 @@ The changes are in `art/upic_build.py` and `art/upic_scene.py`.
   - Candle region: exactly the stored candle flame patches. In iteration 2 it was wider, so static pixels around
     the patches used flame entries. The candle bodies use the far-room tones, so the middle candle (inside the
     near-fire zone) no longer takes the flickering firelight entry.
-  - The needles mix with black, the deep warm dark and the mid brown only, so they do not turn sage grey or
-    murky.
+  - The needles mix with black and the warm mid tone only, so the shade stays deep green (not the brown wall)
+    and the needles do not turn sage grey.
   - The fixed cool grey (3) is now used only by the snow haze, not in the room.
 - **Flames on the simulation's own ramp.** The flame entries are points 0.24, 0.50, 0.90 and 1.22 on
   `upic_fire.flame_colour`: orange-red embers, orange, amber and a yellow-white core. The fire level moves these
@@ -121,8 +164,8 @@ the wall between the branches.
 
 Palette leaks in the still, counted by `leaks.py` (in this folder; run it on `art/out/upic`) (1.0.1 → iteration 2 → iteration 3):
 
-- Needle green on the throw and left chair area (x < 60, y >= 150): 149 → 85 → 20. The remaining 20 are the
-  tree's own lowest branches at x 56-59, y 150-163, beside the chair.
+- Needle green on the throw and left chair area (x < 60, y >= 150): 149 → 85 → 20 (iteration 4: 32). All of
+  them are the tree's own lowest branches at x 56-59, y 150-163, right of the chair rectangle (x < 56).
 - Needle green outside the tree box: 2 → 0 → 0.
 - Flame entries outside the fire, the candle patches and the bauble glints: 4,162 → 65 → 0.
 - Snow grey (3) in the room: 551 → 0 → 0.
@@ -137,7 +180,8 @@ the still, the fire frame, then palette entries 7-11, 12-13 and 14-15 from the t
 - `low-fire.png`, `mid-fire.png`, `high-fire.png`: fire levels 0, 29 and 63.
 - `dusk-window.png`, `night-window.png`: outdoor steps 0 and 128 at mid fire.
 - `zoom-fireplace.png`, `zoom-tree.png`, `zoom-window-night.png`: 3x crops.
-- `crt-model-mid-fire.png`: the CRT model at the export settings, at the filter's 4x size.
+- `crt-model-mid-fire.png`: the CRT model at the export settings, at half the filter's 4x size.
+- `tree-versions.png`, `left-chair-versions.png`: 1.0.0, 1.0.1, iterations 2, 3 and 4.
 
 What I inspected visually (low, mid and high fire, both window states, and zooms of the throw and candles):
 
@@ -146,7 +190,9 @@ What I inspected visually (low, mid and high fire, both window states, and zooms
   warm brown.
 - The three candles are the same warm ivory and distinct from their flames. The chairs are warm-lit fabric,
   the stone warm grey-brown, and the throw warm brown with no green pixels.
-- The tree is a warm-lit evergreen with lighter tips and visible baubles, stars and LEDs.
+- The tree (iteration 4) is a dense evergreen: dark shade between the boughs, mid-green boughs, lighter tips,
+  visible baubles, stars and LEDs. There are no isolated sprigs on a brown background.
+- The left chair shows no bright or flickering dots at any fire level or LED phase.
 - The flames have yellow-white cores, amber bodies and orange embers. At low fire they are dimmer and redder.
 - The window is the only cool area.
 
@@ -182,6 +228,9 @@ rendered again.
 
 - The CRT figures come from a model of the shader, not an OBS recording. Check them with
   `capture/crt_render.py` on the next capture.
-- A few single mid-brown dither speckles remain in dark lit areas (the basket under the tree).
+- A few single mid-brown dither speckles remain in dark lit areas near the fire (the basket under the tree);
+  the despeckle pass leaves the near-fire region alone.
+- The tree's shade is a dither of needle green and black (half the foliage pixels are black). It reads as
+  dense dark green at 1x; check it on the CRT capture.
 - The firebox's upper back wall dithers between two dark tones. Check it on hardware for shimmer.
 - The candle halos come from the painting and are still slightly blotchy.
