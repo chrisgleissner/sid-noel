@@ -58,6 +58,8 @@ class Machine:
         self.base = int.from_bytes(self.reu[12:15], "little")
         last_page = (self.base + length - 1) >> 8
         ram[sym["vars"]:sym["vars"] + 0xC0] = bytes(0xC0)
+        n = sym["sampler_size"]                                                  # resident_init copies the sampler code
+        ram[sym["sampler_code"]:sym["sampler_code"] + n] = ram[sym["sampler_image"]:sym["sampler_image"] + n]
         ram[sym["res_end_mid"]], ram[sym["res_end_bank"]] = last_page & 0xFF, last_page >> 8
         self.ram = ram
         self.mem = mem = ObservableMemory(subject=ram)
