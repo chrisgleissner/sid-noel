@@ -119,3 +119,36 @@ def test_preview_mixes_the_sampler(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["preview", str(reu), "-o", str(wav), "--seconds", "1.5", "--bank", str(tmp_path / "none")])
     preview.main()
     assert "no sample bank" in capsys.readouterr().err
+
+
+def test_preview_reproduces_the_measured_hardware_levels(tmp_path, monkeypatch):
+    """The calibration scene (tools/digi_calibrate.py) through tools/preview.py with the calibrated constants gives the
+    rms of the C64U capture (docs/STATE.md "Calibration"): UltiSID 1 triangle, and a full-scale 16 bit sine at volume 63,
+    pan 8, at the shipped mixer setting. Changing a constant of sampler_model.CALIBRATION makes this fail."""
+    import json
+    import sys
+    import wave
+
+    import digi_calibrate as cal
+    import preview
+    from fixtures import synth
+
+    template = tmp_path / "t.reu"
+    template.write_bytes(synth.make_image([[(i, 0) for i in range(250)]] + [[] for _ in range(50)]))
+    cal.build(template, tmp_path / "cal", full=False)
+    segs = {s["name"]: s for s in json.loads((tmp_path / "cal/segments.json").read_text())["segments"]}
+
+    def render(name):
+        out = tmp_path / f"{name}.wav"
+        start = (segs[name]["frame"] + 15) / 50.125
+        monkeypatch.setattr(sys, "argv", ["preview", str(tmp_path / "cal/music.reu"), "-o", str(out), "--bank", str(tmp_path / "cal"),
+                                          "--start", f"{start:.4f}", "--seconds", "1.2", "--absolute"])
+        preview.main()
+        with wave.open(str(out)) as w:
+            x = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, 2) / 32768.0
+        return x.std(axis=0)
+
+    tri = render("ultisid1-triangle")
+    assert tri == pytest.approx([0.0872, 0.0281], rel=0.06)           # hardware: 0.08716, 0.02815
+    sine = render("cal_sine16-v63-p8-voice0")
+    assert sine == pytest.approx([0.1879, 0.1879], rel=0.03)          # hardware: 0.18785

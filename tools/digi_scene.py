@@ -147,7 +147,7 @@ def build_scene(scene, music, out, start=12000):
     return doc
 
 
-def build_full_scene(music, out):
+def build_full_scene(music, out, total=TOTAL):
     """Build a complete scene with art/upic_build.py around the excerpt (scene products, tables and seek record in
     OUT; the repository's art/out is not touched). Slow: it renders the fire video."""
     import os
@@ -158,7 +158,7 @@ def build_full_scene(music, out):
     import upic_scene
 
     upic_scene.OUT = out / "art"
-    seek_table.region_starts = lambda out_dir=None: ([0], TOTAL)       # one song: the excerpt
+    seek_table.region_starts = lambda out_dir=None: ([0], total)       # one song: the excerpt
     previous = os.environ.get("SIDNOEL_BUILD_DIR")
     os.environ["SIDNOEL_BUILD_DIR"] = str(out)                         # art/upic.py reads digi-bank.* here
     try:

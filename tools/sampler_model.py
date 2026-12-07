@@ -10,9 +10,9 @@ read in source; the measured C64U facts are marked):
 - Per voice gain: PCM * volume / 32 (sampler_accu.vhd: sample * volume >> 5). Pan 0-15: pan < 8 gives left 7 and
   right = pan, else left = 7 - (pan - 8) and right 7, each divided by 8 (sampler_accu.vhd, a linear law).
 - Repeat: when the position reaches repeat B the voice continues at repeat A (control bit 1), positions are bytes.
-ASSUMED, not documented: the mixer scale between the sampler's L/R output and a SID. `level` (default 1.0) is
-the amplitude of the sampler's left/right output relative to a SID at full scale; the C64U mixer (Vol/Pan Sampler
-L/R) then applies the same kind of gain and pan as for a SID. The value is calibrated on hardware (docs/STATE.md).
+The mixer level between the sampler and the SIDs is measured on the C64U: CALIBRATION (below) holds the SID path gains
+and the sampler matrix for the shipped and a neutral mixer setting. `level` (default 1.0) scales the sampler output
+before the matrix and is only for experiments.
 """
 from __future__ import annotations
 
@@ -20,6 +20,37 @@ import numpy as np
 
 CLOCK = 6_250_000
 VOICES = 7
+
+# Mixer calibration measured on a C64U (firmware 1.2.1, FPGA 126, 2026-12-07; docs/STATE.md "Calibration"), in capture
+# units (1.0 = digital full scale of the audio stream):
+# - sid_gain: capture rms of a SID divided by the rms of the same tone in tools/preview.py's reSIDfp 8580, as (left,
+#   right), for UltiSID 1 (SIDs 1-4), UltiSID 2 (SIDs 5-8) and the socket SIDs (mean of triangle, sawtooth, pulse; the
+#   three agree within 1 %).
+# - matrix: capture amplitude of one unit of the sampler's left (L) or right (R) channel value on the left (L) or
+#   right (R) output, e.g. "RL" = sampler left channel to the right output. The channel value of one voice is
+#   s * volume / 32 * pan gain, s the PCM value (8 bit int8 / 128, 16 bit int16 / 32768), which `SamplerModel.render`
+#   returns as (left, right) at level 1.0.
+CALIBRATION = {
+    "shipped": {   # native/sidnoel.cfg: UltiSIDs -2 dB Left 3 / Right 3, sampler -6 dB Left 3 / Right 3
+        "sid_gain": {"ultisid1": (1.3431, 0.4344), "ultisid2": (0.4336, 1.3428), "socket": (1.6755, 1.6755)},
+        "matrix": {"LL": 0.11714, "RL": 0.03709, "LR": 0.03709, "RR": 0.11714},
+    },
+    "neutral": {   # every SID and sampler channel 0 dB, Center
+        "sid_gain": {"ultisid1": (1.2593, 1.2593), "ultisid2": (1.2589, 1.2589), "socket": (2.0944, 2.0944)},
+        "matrix": {"LL": 0.1757, "RL": 0.1757, "LR": 0.1757, "RR": 0.1757},
+    },
+}
+
+
+def sid_gains(mixer, sid):
+    """(left, right) gain of the 0-based stream SID index `sid` (0-3 UltiSID 1, 4-7 UltiSID 2, 8-9 sockets)."""
+    return CALIBRATION[mixer]["sid_gain"]["ultisid1" if sid < 4 else "ultisid2" if sid < 8 else "socket"]
+
+
+def mix_sampler(mixer, left, right):
+    """Sampler channel values (left, right) to the (left, right) outputs through the measured mixer matrix."""
+    m = CALIBRATION[mixer]["matrix"]
+    return left * m["LL"] + right * m["LR"], left * m["RL"] + right * m["RR"]
 
 
 def period(divider, bits):

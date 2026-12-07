@@ -112,9 +112,7 @@ about 129 cycles when skipped and 15 more when executed, so a 19-write hit adds 
 
 Mixer (`native/sidnoel.cfg`, applied in RAM by the loader): `Pan Sampler L = Left 3`, `Pan Sampler R = Right 3`
 (the sampler is a stereo pair, panned like the UltiSIDs), `Vol Sampler L/R = -6 dB`, and the mapping enabled. At
-`-6 dB` a test noise hit at volume 32 measures rms 0.039 per channel against 0.089 for the full SID mix of the
-excerpt, about 7 dB below the whole SID mix. Provisional: the composer chooses hit volumes (`digi(..., vol=)`);
-the mixer value stays unless the composition review asks otherwise.
+`-6 dB` the measured levels are in "Calibration" below. The composer chooses hit volumes (`digi(..., vol=)`).
 
 Hardware-verified (80 s capture of an excerpt plus a silent-SID lab, 28 hits, `tools/digi_scene.py`):
 - All 16 lab hits sound; onset errors 0.74 to 2.07 ms against the 50.12 Hz frame grid fitted from the capture (limit
@@ -144,10 +142,173 @@ Hardware-verified (80 s capture of an excerpt plus a silent-SID lab, 28 hits, `t
   stayed usable afterwards (the next uploads and the loader's USB reads worked). Do not rely on voice 5 on older
   firmware.
 
-Level calibration for SIDWave: at the chosen mixer, a one-shot of the test noise (peak 0.9 of full scale) at volume 32
-and pan 8 measures rms 0.039 per channel, volume 63 rms 0.077. The SID music of the excerpt measures rms 0.089 per
-channel over 20 s. So volume 32 is about 7 dB below the full SID mix and volume 63 about 1.2 dB below it.
-Volume is linear (rms proportional to the register) and pan 8 gives equal channels.
+### Calibration
+
+Measured 2026-12-07 on the C64U (firmware 1.2.1, FPGA 126, UltiSID filter curve 8580 Lo, CPU 64 MHz), replacing the
+earlier excerpt-based estimate. Scene: `tools/digi_calibrate.py` (28 segments of 2 s, 0.7 s apart, leading silence
+of 9 s because the capture starts about 5.5 s after the stream); measurement: `tools/calibrate_levels.py` on the
+audio stream (47983 Hz, 16 bit); SID reference render: `tools/sid_reference_render.mjs` (libsidplayfp-wasm reSIDfp,
+the engine of SIDWave's `render`) and pyresidfp (`tools/preview.py`). Every capture ran the whole scene; shipped three
+times, neutral twice (a third neutral run failed with a REST timeout before the engine started). The mixer settings
+are applied in RAM by `capture/upic_play.py --cfg ... --temporary-baseline` and restored afterwards (verified).
+
+Settings. shipped = `native/sidnoel.cfg` (Vol UltiSid 1/2 and Socket 1/2 -2 dB, Vol Sampler L/R -6 dB, Pan UltiSID 1 and
+Pan Sampler L = Left 3, Pan UltiSID 2 and Pan Sampler R = Right 3, sockets Center). neutral = every SID and sampler
+channel 0 dB and Center. Mixer indexes (SIDWave `SamplerMixerSetting`): volume 0 = OFF, 1 = -42 dB, ... 18 = -6 dB,
+24 = 0 dB, 30 = +6 dB; pan 0 = Left 5, 2 = Left 3, 5 = Center, 8 = Right 3, 10 = Right 5. The C64U names a one-digit dB
+value with a leading space (" 0 dB"); `capture/prove.py` now adds it (regression test).
+
+Stimuli. SID: one voice at 440 Hz (PAL register 7493), `$18` = 15, filter off, attack 0, sustain 15, triangle,
+sawtooth and pulse 50 %, on UltiSID 1 (`$D400`), UltiSID 2 (`$D420`) and the first socket SID (`$D440`, a real chip in
+the socket). Sampler: 8 and 16 bit sine (exact peak 127 and 32767, 440 Hz at divider 280) and square, volume 63, 32,
+16, pan 0, 4, 8, 12, 15, voices 0 and 3. Measure: rms (mean removed) per channel over frames 10-90 of each 100 frame
+segment; idle = the gaps and the 9 s before the first segment.
+
+Raw numbers (rms per channel, left / right, mean of the repeats; the spread over repeats is at most 2e-5, 0.02 %):
+
+| Segment | shipped | neutral |
+| --- | --- | --- |
+| UltiSID 1 triangle / sawtooth / pulse | 0.0872 / 0.0281, 0.0868 / 0.0282, 0.1504 / 0.0486 | 0.0817, 0.0814, 0.1410 (both channels) |
+| UltiSID 2 triangle | 0.0281 / 0.0872 | 0.0817 |
+| socket SID 1 triangle / sawtooth / pulse | 0.1096, 0.1076, 0.1875 | 0.1370, 0.1345, 0.2344 |
+| sine 16 bit, volume 63, pan 8 | 0.1879 / 0.1879 | 0.4280 |
+| sine 8 bit, volume 63, pan 8 | 0.1864 / 0.1864 | 0.4247 |
+| sine 16 bit, volume 63, pan 0 / 4 / 12 / 15 | 0.1427 / 0.0452, 0.1685 / 0.1267, 0.1063 / 0.1620, 0.0452 / 0.1427 | 0.2140, 0.3363, 0.3057, 0.2140 |
+| sine 16 bit, volume 32 / 16, pan 8 | 0.0954, 0.0477 | 0.2174, 0.1087 |
+| square over sine, rms | 1.409 (both widths; the ideal is 1.414) | 1.409 |
+| idle voices, mean level and rms | mean at most 1.2e-4, rms 1.4e-4 | mean at most 1.8e-4, rms 1.8e-4 |
+
+Reference SID tone in the host engines (rms, 1.0 = 16-bit full scale): libsidplayfp-wasm reSIDfp 8580 0.0627
+triangle, 0.0618 sawtooth, 0.1076 pulse (6581: 0.0833, 0.0821, 0.1440); pyresidfp (`tools/preview.py`) 8580 0.0652,
+0.0643, 0.1119. The two engines differ by 4 % (the 6581 render is 33 % louder than the 8580 render).
+
+Findings.
+- SID path gain, hardware capture rms over emulated rms (pyresidfp 8580): UltiSID 1 shipped 1.343 left, 0.434 right;
+  UltiSID 2 mirrored; socket 1.676; neutral 1.259 (UltiSIDs), 2.094 (socket). The three waveforms agree within 1 %,
+  so the reSIDfp level is consistent with the UltiSID for these tones (sawtooth over triangle 0.996 on hardware, 0.986
+  emulated; pulse over triangle 1.726 and 1.716). The shipped left/right ratio 3.09 is the firmware pan law
+  (`pan_ctrl[8] / pan_ctrl[2]` = 3.08).
+- Sampler matrix (capture amplitude per unit of the sampler channel value, s * volume / 32 * pan gain): shipped left to
+  left and right to right 0.1171, crosstalk 0.0371 (ratio 3.16, firmware 3.08); neutral all four 0.1757. The neutral/
+  shipped ratio 0.667 equals the firmware model (-6 dB at Left 3 against 0 dB at Center: 0.671).
+- Volume law is linear: rms ratio to volume 32 is 0.5000 (volume 16) and 1.9687 (volume 63, 63/32 = 1.96875), within
+  1e-4. Voice 3 equals voice 0 (ratio 1.000001). 16 bit against 8 bit: 1.0078, exactly the peak ratio of the two
+  reference samples (32767 / 32768 over 127 / 128), so `sixteenBitDb` is -0.001 dB.
+- Pan law: pan 0 plays only the sampler's left channel, pan 15 only the right; at neutral pan 0 and pan 15 give half the
+  level of pan 8 on both outputs. The shipped crosstalk is the mixer's Left 3 / Right 3 pan, not the register.
+- DC: an idle or stopped voice adds no measurable level (mean below 2e-4, the noise floor of the capture); the
+  one-shot samples end on a zero tail.
+- Relative level: a full-scale 16 bit sine at volume 63 and pan 8 against the UltiSID 1 triangle of the same mixer
+  setting is 2.155 times (left, +6.7 dB) and 6.67 times (right) shipped, 5.24 times (+14.4 dB) neutral. At volume 32
+  (unity) it is half of that: 2.66 times (+8.5 dB) neutral. The socket SID is louder than an UltiSID on hardware
+  (neutral triangle 0.137 against 0.082).
+
+Constants for a renderer. Sampler contribution at output channel o: `sum over voices of s * volume / 32 * pan gain` for the
+sampler's left and right channel values (pan gain: pan < 8: left 7/8, right pan/8; else left (7 - (pan - 8))/8, right
+7/8) multiplied by the matrix above, in capture units. In the units of SIDWave's render, where 1.0 is the full
+scale of the libsidplayfp-wasm SID render, divide by kappa = capture rms of a SID triangle (rms over both channels of
+UltiSID 1 and 2) divided by the render rms of the same tone: kappa 1.0333 shipped, 1.3037 neutral (reSIDfp 8580;
+for the 6581 render multiply the matrix by 0.752, the ratio of the renders; kappa assumes the UltiSID plays like the
+engine's 8580, filter curve 8580 Lo). Uncertainty: repeats 0.02 %; the engine difference between the two reSIDfp builds
+4 %; the 8580 against 6581 reference 33 %; the capture and the C64U mixer are digital, so no analogue error.
+SIDWave calibration entries (mixer indexes as above, matrix in render units, `volumeLaw` points `[register volume, gain
+relative to volume 32]`, the point at volume 0 is source-derived):
+
+```json
+{
+ "calibrations": [
+  {
+   "id": "c64u-shipped",
+   "target": "c64u",
+   "evidence": "measured",
+   "mixer": {
+    "volume": 18,
+    "panLeft": 2,
+    "panRight": 8
+   },
+   "matrix": {
+    "leftToLeft": 0.11336,
+    "leftToRight": 0.035896,
+    "rightToLeft": 0.035897,
+    "rightToRight": 0.11336
+   },
+   "volumeLaw": [
+    [
+     0,
+     0.0
+    ],
+    [
+     16,
+     0.50001
+    ],
+    [
+     32,
+     1.0
+    ],
+    [
+     63,
+     1.9687
+    ]
+   ],
+   "sixteenBitDb": -0.00059443,
+   "provenance": {
+    "device": "C64 Ultimate",
+    "firmware": "1.2.1, FPGA 126",
+    "date": "2026-12-07",
+    "method": "tools/digi_calibrate.py scene: 440 Hz full-scale sine samples (8 and 16 bit) at volume 63, 32, 16 and pan 0, 4, 8, 12, 15 against a one-voice triangle on UltiSID 1 and 2 ($18 = 15, filter off, sustain 15), captured from the audio stream (tools/calibrate_levels.py), 2 or more repeats per setting; SID render reference: libsidplayfp-wasm reSIDfp 8580, same tone, left channel rms",
+    "conditions": "UltiSID filter curve 8580 Lo, CPU 64 MHz turbo; shipped = Vol UltiSid/Socket -2 dB, Vol Sampler -6 dB, Pan UltiSID 1 / Sampler L = Left 3, UltiSID 2 / Sampler R = Right 3; neutral = all 0 dB, Center",
+    "kappa": 1.0333
+   }
+  },
+  {
+   "id": "c64u-neutral",
+   "target": "c64u",
+   "evidence": "measured",
+   "mixer": {
+    "volume": 24,
+    "panLeft": 5,
+    "panRight": 5
+   },
+   "matrix": {
+    "leftToLeft": 0.13476,
+    "leftToRight": 0.13476,
+    "rightToLeft": 0.13477,
+    "rightToRight": 0.13477
+   },
+   "volumeLaw": [
+    [
+     0,
+     0.0
+    ],
+    [
+     16,
+     0.50001
+    ],
+    [
+     32,
+     1.0
+    ],
+    [
+     63,
+     1.9687
+    ]
+   ],
+   "sixteenBitDb": -0.00067833,
+   "provenance": {
+    "device": "C64 Ultimate",
+    "firmware": "1.2.1, FPGA 126",
+    "date": "2026-12-07",
+    "method": "tools/digi_calibrate.py scene: 440 Hz full-scale sine samples (8 and 16 bit) at volume 63, 32, 16 and pan 0, 4, 8, 12, 15 against a one-voice triangle on UltiSID 1 and 2 ($18 = 15, filter off, sustain 15), captured from the audio stream (tools/calibrate_levels.py), 2 or more repeats per setting; SID render reference: libsidplayfp-wasm reSIDfp 8580, same tone, left channel rms",
+    "conditions": "UltiSID filter curve 8580 Lo, CPU 64 MHz turbo; shipped = Vol UltiSid/Socket -2 dB, Vol Sampler -6 dB, Pan UltiSID 1 / Sampler L = Left 3, UltiSID 2 / Sampler R = Right 3; neutral = all 0 dB, Center",
+    "kappa": 1.3037
+   }
+  }
+ ]
+}
+```
+
+`tools/preview.py` uses these measured constants (`tools/sampler_model.py` `CALIBRATION`, `--mixer shipped|neutral`,
+output in capture units) and a test checks that it reproduces the measured rms.
 
 Not verified: song skip while a hit sounds (the frame-8 gate-off calls `sampler_off`; the cut can click, accepted),
 all 7 voices at once, loops (`repeat` registers are written as documented), sample rates above the divider

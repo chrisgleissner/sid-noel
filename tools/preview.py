@@ -8,8 +8,10 @@ Version 2 streams carry `$FD offset value` sampler records; they drive a model o
 (tools/sampler_model.py) whose PCM comes from --bank DIR (build/digi-bank.json and .bin, default: the image itself
 when it is a scene image that holds the bank at $C00000, else the build directory). --sampler-level scales the
 sampler against the SIDs (an assumption until calibrated on hardware, docs/STATE.md); --no-sampler leaves it out.
-The sampler's left and right outputs are placed like the C64U mixer's Pan Sampler L = Left 3, R = Right 3.
-Pan follows the planned mixer: SIDs 1-4 (UltiSID 1) left 3, SIDs 5-8 (UltiSID 2) right 3, SIDs 9-10 centre.
+The output is in the units of a C64U capture (1.0 = digital full scale) through the measured mixer constants of
+tools/sampler_model.py CALIBRATION: --mixer shipped (native/sidnoel.cfg, default) or neutral (all channels 0 dB,
+Center). The SIDs go through the measured path gains (UltiSIDs 1-4 and 5-8, sockets 9-10) and the sampler through
+the measured matrix. The wav is normalised to a peak of 0.89 unless --absolute.
 Writes before --start are applied without rendering so the state is correct.
 """
 import argparse, struct, sys, wave
@@ -24,9 +26,6 @@ from pyresidfp._pyresidfp import ChipModel
 PAL_CLOCK = 985248
 CYCLES_PER_FRAME = 19656
 RATE = 48000
-# Ultimate pan steps: Left 5 .. Right 5; Left 3 approximated as gain (L, R)
-PAN = {"L3": (1.0, 0.4), "R3": (0.4, 1.0), "C": (0.75, 0.75)}
-SID_PAN = ["L3"] * 4 + ["R3"] * 4 + ["C", "C"]
 
 
 def frames_with_sampler(stream):
@@ -72,7 +71,9 @@ def main():
     ap.add_argument("--solo", default="")
     ap.add_argument("--loop", action="store_true", help="continue through the stream wrap")
     ap.add_argument("--bank", help="directory with digi-bank.json/.bin (sample bank for $FD records)")
-    ap.add_argument("--sampler-level", type=float, default=1.0, help="sampler amplitude relative to a full-scale SID")
+    ap.add_argument("--sampler-level", type=float, default=1.0, help="extra factor on the sampler channel values (experiments)")
+    ap.add_argument("--mixer", choices=sorted(sampler_model.CALIBRATION), default="shipped")
+    ap.add_argument("--absolute", action="store_true", help="write the wav in capture units instead of normalising the peak")
     ap.add_argument("--no-sampler", action="store_true")
     args = ap.parse_args()
 
@@ -113,18 +114,18 @@ def main():
             out = np.asarray(s.clock(_td(CYCLES_PER_FRAME)), dtype=np.float32) / 32768.0
             if solo and k not in solo:
                 continue
-            gl, gr = PAN[SID_PAN[k]]
+            gl, gr = sampler_model.sid_gains(args.mixer, k)
             L = out * gl if L is None else L[:len(out)] + out[:len(L)] * gl
             R = out * gr if R is None else R[:len(out)] + out[:len(R)] * gr
         if model:
             sl, sr = model.render(len(L))
-            (gl_l, gl_r), (gr_l, gr_r) = PAN["L3"], PAN["R3"]    # Pan Sampler L = Left 3, R = Right 3
-            L = L + (sl * gl_l + sr * gr_l).astype(np.float32)
-            R = R + (sl * gl_r + sr * gr_r).astype(np.float32)
+            ml, mr = sampler_model.mix_sampler(args.mixer, sl, sr)
+            L = L + ml.astype(np.float32)
+            R = R + mr.astype(np.float32)
         left.append(L); right.append(R)
     L = np.concatenate(left); R = np.concatenate(right)
     peak = max(1e-9, float(np.max(np.abs(np.concatenate([L, R])))))
-    gain = min(1.0, 0.89 / peak)
+    gain = 1.0 if args.absolute else min(1.0, 0.89 / peak)
     st = (np.stack([L, R], axis=1) * gain * 32767).astype(np.int16)
     with wave.open(args.out, "wb") as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(RATE); w.writeframes(st.tobytes())
