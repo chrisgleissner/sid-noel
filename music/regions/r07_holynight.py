@@ -15,7 +15,12 @@ three choirs (left SIDs 2-3, right SIDs 6-7, centre SID 8) pass the tune between
 enter in canon over an organ pedal. Refrain 2 in D-flat: everything, with 32- and 16-foot pedal ranks. Just
 before the top, every voice stops and one plain triangle sings "born" alone; then the whole ensemble returns on
 IV -> iv(add6) -> I6/4 over a dominant pedal. Coda: the choirs fade in canon, D-flat -> C7b9 (V of F, Region 8).
-See NOTES-r07.md."""
+See NOTES-r07.md.
+
+Release 1.0.2 (docs/reviews/reference-1.0.2.md) keeps this form and rebalances it for the new SID layout: the
+32-foot pedal moves to the right (SID 5), the right halo arpeggio runs at 8 frames against the left one's 11, and
+refrain 2 replaces its octave doublings with two counter-melodies (left lead 2, then left pluck and right vibraphone)
+that move against the tune. The socket SIDs (optional) add a triangle obbligato and an organ mixture arpeggio."""
 from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, place, transpose, octave, counter_line, inner_voices, arp_line, bass_line  # noqa: F401
 from instruments import inst, pwm, fenv, vib, strike

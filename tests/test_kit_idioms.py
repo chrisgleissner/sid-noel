@@ -166,6 +166,8 @@ def test_lint_skips_filtered_voices_quiet_sids_and_gentle_instruments():
 def test_emit_writes_score_and_voice_delay(tmp_path, monkeypatch):
     monkeypatch.setenv("SIDNOEL_BUILD_DIR", str(tmp_path / "b"))
     monkeypatch.setattr(kit.P, "blocks", [])
+    import digi
+    digi.reset()          # sampler hits scheduled by region modules imported in earlier tests belong to their blocks
     kit.emit("t.yaml")
     assert (tmp_path / "b" / "t.yaml").read_text().startswith("sidwave:")
     assert (tmp_path / "b" / "voice-delay.txt").read_text().strip().endswith(":1")

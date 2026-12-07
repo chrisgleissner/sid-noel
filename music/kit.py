@@ -15,6 +15,7 @@ Idiom helpers (all return note strings or event lists that Block.line accepts):
 - augment(), sequence(), transpose(), octave(), place(), pedal(), split_at().
 """
 import os
+import re
 import sys
 from fractions import Fraction as F
 from pathlib import Path
@@ -371,12 +372,25 @@ def lint_instruments(doc):
         raise ValueError(f"harsh attack on an unfiltered voice: {sorted(bad)}")
 
 
+def _instruments_in_region_order(instruments: dict) -> dict:
+    """Shared instruments first, then each region's own ("rNN_...") in region order, each group in definition order.
+
+    Region modules register their instruments when they are imported, so the plain dictionary order depended on which
+    module a process imported first (a test that reads a melody constant imports Region 10 before Region 2). The
+    score must not depend on that."""
+    def region(key):
+        m = re.match(r"r(\d\d)_", key)
+        return int(m.group(1)) if m else 0
+    return dict(sorted(instruments.items(), key=lambda kv: region(kv[0])))
+
+
 def emit(out_name="master.yaml"):
     P.emit(S)
     build_dir = os.environ.get("SIDNOEL_BUILD_DIR") or Path(__file__).resolve().parent.parent / "build"
     out = Path(build_dir) / out_name
     out.parent.mkdir(exist_ok=True)
     doc = S.document()
+    doc["instruments"] = _instruments_in_region_order(doc["instruments"])
     lint_instruments(doc)
     out.write_text(yaml.safe_dump(doc, sort_keys=False, width=200, allow_unicode=True))
     seconds = sum(float(b.frames) for b in P.blocks) / (985248 / 19656)
