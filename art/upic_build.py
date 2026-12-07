@@ -447,16 +447,19 @@ GRADE_LIFT = 0.06          # lightness lift, largest at L = 0.525, none below 0.
 # warm everywhere; only the brightness, which the painting already has, falls off with distance.
 Y709 = np.array([0.2126, 0.7152, 0.0722])
 SRC_LIGHT = np.array([1.0, 0.74, 0.50])      # the painting's light
-FIRE_LIGHT = np.array([1.0, 0.68, 0.40])     # firelight: amber, as a camera balanced for the room sees it
-ROOM_LIGHT = np.array([1.0, 0.78, 0.56])     # the firelight further from the fire: still warm, less amber
+FIRE_LIGHT = np.array([1.0, 0.66, 0.37])     # firelight: amber, as a camera balanced for the room sees it
+ROOM_LIGHT = np.array([1.0, 0.75, 0.51])     # the firelight further from the fire: the painting's own warm light
 FIRE_REACH = 60.0                            # pixels from the fire opening at which firelight is half
 MANTEL_SHADE = 0.30                          # firelight left on the wall above the mantel
 WAX_CHROMA = 0.6                             # candle wax: warm ivory, not the yellow of the painting
-STONE_CHROMA = 0.7                           # masonry away from the fire: warm grey stone, not brown
+STONE_CHROMA = 0.85                          # masonry away from the fire: warm grey stone, not brown
 TREE_HUE = 2.5                               # needle hue (OKLab radians, about 143 degrees: evergreen)
 TREE_PULL = 0.85                             # how far the needles' hue moves towards TREE_HUE
 TREE_DEPTH = 0.6                             # local lightness contrast of the needles (tonal depth)
 TREE_CHROMA = 1.3                            # needle chroma: a deep evergreen, not sage grey
+ROOM_CHROMA = 1.2                            # room surfaces (not needles, wax, window, fire): warm amber-brown,
+ROOM_HUE = 0.873                             # at about 1.0.1's hue (50 degrees) and 80 % of its chroma
+ROOM_HUE_PULL = 0.5
 LIT_DETAIL = 0.6                             # local lightness contrast of surfaces, scaled by their firelight
 
 
@@ -513,6 +516,10 @@ def source_grade(lin):
     C, h = np.hypot(a, b), np.arctan2(b, a)
     h = h + TREE_PULL * tree * (TREE_HUE - h)
     C = C * (1 + (TREE_CHROMA - 1) * tree)
+    room = ndimage.gaussian_filter((~(masks["firebox"] | masks["window"] | masks["green"] | masks["foliage"]
+                                      | candle_wax_mask(lin))).astype(float), 1.5) * (1 - tree)
+    h = h + ROOM_HUE_PULL * room * (ROOM_HUE - h) * (C > 0.01)
+    C = C * (1 + (ROOM_CHROMA - 1) * room)
     a, b = C * np.cos(h), C * np.sin(h)
     detail = L - ndimage.gaussian_filter(L, 3)
     lit = fire * ~masks["firebox"] * (1 - tree)
@@ -708,6 +715,7 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     candle_rects, candle_blob, candle_all = [], bytearray(), []
     for c, centre in enumerate(CANDLE_CENTRES):
         rect, frames = candle_frames(lin, dith, region, thresh, centre, rng)
+        assert rect == sc.CANDLE_PATCHES[c], "the candle region of upic_scene must be the stored patch"
         candle_rects.append(rect)
         candle_all.append(np.stack(frames))
         x0, y0, x1, y1 = rect

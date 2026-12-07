@@ -30,7 +30,7 @@ LAMP_OFF = 4                     # an unlit bulb: dark amber, so a lamp fades to
 DARKS = [1, 2, 4]                # shadow, dark and mid tones of wood and stone
 NEEDLES = 5                      # the tree's lit needles: evergreen
 LIGHT = 6                        # light neutral: fabrics, candle wax, lit stone
-GLOW_CHROMA = 1.25               # the firelight entry: the amber-gold of reflected firelight, more than the mean
+GLOW_MAX_CHROMA = 0.13           # the firelight entry: amber-gold reflected light, never flame orange
 GLOW = 7                         # firelight on the room
 FIRE = [8, 9, 10, 11]            # deep red, orange, yellow, white-hot
 LAMPS = [12, 13]                 # tree lamps, faded in antiphase
@@ -42,6 +42,9 @@ FIREBOX = (112, 97, 277, 177)   # inner opening; the hearth lip starts at row 17
 WINDOW = (318, 12, 384, 160)
 TREE = (0, 4, 96, 176)
 CANDLES = [(129, 34, 139, 54), (190, 33, 199, 53), (251, 36, 260, 56)]
+# the candle flame images the engine swaps in (art/upic_build.py candle_frames): only these pixels flicker
+# with the candle, so only they may use the flame entries
+CANDLE_PATCHES = [(128, 32, 136, 51), (190, 31, 198, 50), (250, 34, 258, 53)]
 MANTEL = (76, 68, 308, 98)
 CHAIRS = [(0, 140, 56, 232), (332, 140, 384, 236)]
 STONE = [(80, 95, 112, 182), (277, 95, 305, 182), (80, 178, 315, 206)]
@@ -144,6 +147,7 @@ def scene_masks(lin):
     # the foliage inside the tree box (the box also holds wall and a rafter, which must not turn green)
     foliage = tree & (hue > 85) & (hue < 220) & (np.hypot(a, b) > 0.01) & (L > 0.1)
     foliage = ndimage.binary_dilation(ndimage.binary_opening(foliage), iterations=3) & tree
+    foliage &= ~(rect_mask(THROW) | rect_mask(CHAIRS[0]))         # the green throw is not needles
     ornaments = np.zeros((H, W), bool)
     for ox, oy in BAUBLES + STARS:
         ornaments |= np.hypot(xx - ox, yy - oy) <= 5.5
@@ -271,7 +275,9 @@ def fit_palette(lin, masks):
     np_ = lab[near]
     warm = np_[:, 1] + np_[:, 2]
     pick = (np_[:, 0] >= np.quantile(np_[:, 0], 0.85)) & (warm >= np.quantile(warm, 0.7))
-    pal[GLOW] = np_[pick].mean(0) * np.array([1.0, GLOW_CHROMA, GLOW_CHROMA])
+    glow = np_[pick].mean(0)
+    glow[1:] *= min(1.0, GLOW_MAX_CHROMA / max(np.hypot(*glow[1:]), 1e-6))
+    pal[GLOW] = glow
     dark = room & ~needles & ~m["firebox"] & (lab[:, 0] < 0.45)
     rl, rw = lab[dark], w[dark]
     c = kmeans(rl, rw, 3, extremes(rl, rw, 3, 0.15, 0.9))
@@ -363,15 +369,17 @@ def allowed_sets(masks):
         # needles (lamps are drawn by the effect): no dark brown and no light neutral, so the shade is
         # deep green, not murky, and the needles do not turn sage grey
         4: [BLACK, 1, LAMP_OFF, NEEDLES],
-        5: [e for e in ROOM_SET if e != GREY] + FIRE,   # candle flames and their halo, down to the wick
+        # the candle flame patches: no firelight entry, which follows the fire, not the candle
+        5: [e for e in ROOM_SET if e not in (GREY, GLOW)] + FIRE,
     }
     region = np.ones((H, W), np.int8)
     region[masks["near"]] = 0
+    region[candle_bodies().reshape(H, W)] = 1                        # wax: the same static tones on every candle
     region[masks["foliage"]] = 4
     region[masks["glass"]] = 2
     region[masks["firebox"]] = 3
-    for r in CANDLES:
-        region[r[1] - 6:r[3] - 2, r[0] - 4:r[2] + 4] = 5          # the wax below the wick is room
+    for x0, y0, x1, y1 in CANDLE_PATCHES:
+        region[y0:y1, x0:x1] = 5
     return region, sets
 
 
@@ -495,10 +503,10 @@ def build_still(contrast=0.9, grade=None, fixed=None, room_contrast=ROOM_CONTRAS
     for r in CHAIRS + CANDLES:
         wmap[r[1]:r[3], r[0]:r[2]] *= 3.0
     wmap[candle_bodies().reshape(H, W)] *= 3.0
-    # the material colours (needles, light neutral) keep their fitted colour: the refinement would trade
+    # the material colours (needles, light colour, firelight) keep their fitted colour: the refinement would trade
     # them for tones of the warm-lit wood, which covers far more pixels
     free = [r for r in ROOM[2:] + [GLOW] + ROOM[:2] + FIRE + OUTDOOR
-            if r not in (GREY, NEEDLES, LIGHT) and r not in fixed]
+            if r not in (GREY, NEEDLES, LIGHT, GLOW) and r not in fixed]
     pal, cost = refine_palette(pal, lin, region, sets, wmap, free, contrast)
     dith = PairDither(pal, contrast, room_contrast=room_contrast)
     idx = dith.apply(lin, region, sets, threshold_map())
