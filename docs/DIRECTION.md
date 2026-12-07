@@ -143,6 +143,11 @@ Direction for 1.0.2, which supersedes earlier items where they conflict:
   and possibly sparse fireplace crackle, through the Ultimate Audio sampler from the REU. Samples add warmth and
   transients that synthesis cannot; they never carry an essential part, and some carols use none. No MOD/tracker
   aesthetic. All audio comes from the C64 Ultimate; nothing is added on the host.
+- **SIDWave carries the samples (user, 2026-12-07):** "I would like SIDWave to be used for the songs that you create.
+  So it should be extended with truly exhaustive digisample support, including what the Ultimate sound gives us."
+  SIDWave gains full Ultimate Audio sampler support (branch `ultimate-sampler` in the sidwave repository); the
+  score's sample hits go through SIDWave's compiler and trace. `music/digi.py` with `build/digi.json` is only a
+  temporary bridge until then.
 - **Picture:** warmth from local illumination and natural material colours, not a global orange cast; preserved
   tree visibility; subtle CRT look without darkening.
 
