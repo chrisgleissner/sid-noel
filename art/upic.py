@@ -8,13 +8,19 @@ REU layout (UPC1):
   $01D000  palette animation and effect data (scene builds)
   $020000  fire frames (scene builds)
   music    stream copied byte for byte from a SIDNOEL1 music image
+  $C00000  sample bank of the Ultimate Audio sampler (tools/digi_bank.py; only when the music is a version 2 image)
 """
 
 import argparse
+import os
+import sys
 from pathlib import Path
 from zlib import crc32
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import digi_bank  # noqa: E402
 
 W, H = 384, 256
 ART_BASE = 0x010000
@@ -62,8 +68,22 @@ def read_music(path):
     return header, stream
 
 
-def write_image(music_path, output, picture, low, data=b"", fire=b"", music_base=None):
+def read_bank(header, bank_dir=None):
+    """(manifest, bytes) of the sample bank next to the music, or (None, b""). The bank (build/digi-bank.json and
+    .bin, written by music/digi.py) belongs to a version 2 music image and to nothing else: a version 2 stream
+    without a bank, or a bank beside a version 1 stream, is an error."""
+    bank_dir = Path(bank_dir or os.environ.get("SIDNOEL_BUILD_DIR") or Path(__file__).resolve().parents[1] / "build")
+    manifest, blob = digi_bank.read(bank_dir)
+    if header[8] == 2 and manifest is None:
+        raise ValueError(f"the music stream has sampler records (version 2) but {bank_dir} has no digi-bank.json")
+    if header[8] == 1 and manifest is not None:
+        raise ValueError(f"{bank_dir}/digi-bank.json exists but the music stream is version 1: remove the stale bank")
+    return manifest, blob
+
+
+def write_image(music_path, output, picture, low, data=b"", fire=b"", music_base=None, bank_dir=None):
     header, stream = read_music(music_path)
+    bank, bank_data = read_bank(header, bank_dir)
     graphics = padded(picture, LOW_OFFSET) + padded(low, LOW_SIZE)
     if data or fire:
         graphics = padded(graphics, DATA_OFFSET) + data
@@ -73,18 +93,24 @@ def write_image(music_path, output, picture, low, data=b"", fire=b"", music_base
     end = ART_BASE + len(graphics)
     if music_base is None:
         music_base = max(0x100000, (end + 0xFFFF) // 0x10000 * 0x10000)
+    if bank:
+        digi_bank.check(bank, bank_data, music_end=music_base + len(stream))
     if end > music_base or music_base + len(stream) > 16 * 1024 ** 2:
         raise ValueError(f"REU layout overflow: graphics end at ${end:06x}, music base ${music_base:06x}, "
                          f"music {len(stream)} bytes, limit {16 * 1024 ** 2} bytes")
     for start, value in ((12, music_base), (18, ART_BASE), (21, len(graphics))):
         header[start:start + 3] = value.to_bytes(3, "little")
-    header[29:37] = b"UPC1" + crc32(graphics).to_bytes(4, "little")
+    # the identity covers the sample bank too, so a changed bank reloads the REU image although the stream CRC is equal
+    header[29:37] = b"UPC1" + crc32(bank_data, crc32(graphics)).to_bytes(4, "little")
     with Path(output).open("wb") as release:
         release.write(padded(header, ART_BASE))
         release.write(padded(graphics, music_base - ART_BASE))
         release.write(stream)
+        if bank:
+            release.write(bytes(bank["base"] - music_base - len(stream)))
+            release.write(bank_data)
     return dict(graphics=len(graphics), music_base=music_base, stream=len(stream),
-                total=music_base + len(stream))
+                total=music_base + len(stream), bank=len(bank_data), bank_base=bank["base"] if bank else None)
 
 
 def test_picture():
