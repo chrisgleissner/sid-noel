@@ -1,0 +1,121 @@
+"""Host sampler model (tools/sampler_model.py) and its use in the preview (tools/preview.py)."""
+import sys
+
+import digi as D
+import digi_bank as bank
+import digi_merge as dm
+import numpy as np
+import pytest
+import sampler_model as sm
+from fixtures import synth
+
+RATE = 48000
+
+
+def model_for(sample, **kw):
+    """A model whose bank holds `sample`'s PCM at the bank base, plus a hit schedule helper."""
+    data = D.pcm(sample)
+    return sm.SamplerModel(sm.bank_reader(data), rate=RATE, **kw), len(data)
+
+
+def play(model, length, bits, vol=32, pan=8, divider=283, voice=0, repeat=None):
+    sched = D.Schedule(D.TEST_SAMPLES)
+    h = D.Hit(0, voice, "x", vol, pan, divider, length, bits, repeat, None)
+    for off, val in D.start_writes(h, bank.SAMPLER_REU_BASE + bank.BANK_BASE):
+        model.write(off, val)
+    assert sched
+
+
+def test_pan_law_is_the_sampler_accu_law():
+    assert sm.pan_gains(0) == (7 / 8, 0) and sm.pan_gains(15) == (0, 7 / 8)
+    assert sm.pan_gains(7) == (7 / 8, 7 / 8) and sm.pan_gains(8) == (7 / 8, 7 / 8)
+    assert sm.pan_gains(4)[1] == pytest.approx(0.5)
+
+
+def test_playback_rate_follows_the_divider():
+    sample = D.TEST_SAMPLES["test_tone"]
+    model, n = model_for(sample)
+    play(model, n, 8, divider=283)
+    left, right = model.render(RATE)
+    zc = np.nonzero(np.diff((left[:2000] > 0).astype(int)) > 0)[0]
+    freq = RATE / np.mean(np.diff(zc))
+    want = 441.0 * D.rate(283, 8) / 22050.0                 # the 441 Hz tone, stored for 22050 Hz
+    assert freq == pytest.approx(want, rel=0.01)
+
+
+def test_volume_and_pan_scale_the_outputs():
+    sample = D.TEST_SAMPLES["test_noise"]
+    model, n = model_for(sample)
+    play(model, n, 8, vol=32, pan=15)
+    left, right = model.render(2000)
+    ref, _ = model_for(sample)
+    play(ref, n, 8, vol=16, pan=15)
+    _, r2 = ref.render(2000)
+    assert np.abs(left).max() == 0 and np.abs(right).max() > 0.1
+    assert np.abs(r2).max() == pytest.approx(np.abs(right).max() / 2, rel=0.02)
+
+
+def test_a_stopped_voice_holds_its_level_and_volume_zero_silences_it():
+    sample = D.TEST_SAMPLES["test_tone"]
+    model, n = model_for(sample)
+    play(model, n, 8)
+    model.render(300)
+    level = model.voices[0].level
+    model.write(0, 0)
+    held, _ = model.render(50)
+    assert level != 0 and np.allclose(held, held[0]) and abs(held[0]) > 0
+    model.write(1, 0)
+    silent, _ = model.render(50)
+    assert not silent.any()
+
+
+def test_a_sample_ends_at_level_zero_with_the_zero_tail():
+    model, n = model_for(D.TEST_SAMPLES["test_noise"])
+    play(model, n, 8)
+    left, _ = model.render(RATE)
+    assert left[-1000:].max() == 0 and left[:3000].any()
+
+
+def test_a_loop_keeps_playing_past_the_sample_length():
+    sample = D.TEST_SAMPLES["test_tone"]
+    model, n = model_for(sample)
+    play(model, n, 8, repeat=(0, 2204))
+    left, _ = model.render(RATE)                              # the tone is 0.1 s long
+    assert np.abs(left[-2000:]).max() > 0.1
+    model.write(0, 0)
+    assert abs(model.voices[0].level) <= 1
+
+
+def test_writes_to_unreachable_voices_are_ignored():
+    model, _ = model_for(D.TEST_SAMPLES["test_noise"])
+    model.write(7 * 32, 1)
+    assert not model.voices[0].playing
+
+
+def test_preview_mixes_the_sampler(tmp_path, monkeypatch, capsys):
+    pytest.importorskip("pyresidfp")
+    import audio_checks as ac
+    import preview
+
+    sample = D.TEST_SAMPLES["test_bell"]
+    pcm = D.pcm(sample)
+    entries, data = bank.pack([("test_bell", pcm)])
+    h = D.Hit(0, 0, "test_bell", 40, 15, D.divider_for_rate(sample.rate, 16), len(pcm), 16, None, None)
+    events = {"2": [list(w) for w in D.start_writes(h, bank.SAMPLER_REU_BASE + entries["test_bell"]["offset"])]}
+    img = dm.merge(synth.make_image([[(i, 0) for i in range(250) if i % 25 != 24]] + [[] for _ in range(99)]), events)
+    reu, wav = tmp_path / "v2.reu", tmp_path / "v2.wav"
+    reu.write_bytes(img)
+    bank.write(tmp_path, {"test_bell": entries["test_bell"]}, data)
+    argv = ["preview", str(reu), "-o", str(wav), "--seconds", "1.5", "--bank", str(tmp_path), "--sampler-level", "4"]
+    monkeypatch.setattr(sys, "argv", argv)
+    preview.main()
+    rate, x = ac.read_wav(wav)
+    window = slice(int(0.3 * rate), int(0.8 * rate))
+    with_sampler = np.abs(x[window]).max()
+    monkeypatch.setattr(sys, "argv", [*argv, "--no-sampler"])
+    preview.main()
+    without = np.abs(ac.read_wav(wav)[1][window]).max()
+    assert with_sampler > 1.5 * without
+    monkeypatch.setattr(sys, "argv", ["preview", str(reu), "-o", str(wav), "--seconds", "1.5", "--bank", str(tmp_path / "none")])
+    preview.main()
+    assert "no sample bank" in capsys.readouterr().err

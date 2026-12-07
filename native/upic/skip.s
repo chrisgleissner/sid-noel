@@ -154,6 +154,7 @@ skip_fade:
     sta (write_count),y
     dex
     bpl -
+    jsr sampler_off                  ; every sampler voice: control 0, volume 0 (sampler.s)
     inc skip_phase
 skip_out:
     rts

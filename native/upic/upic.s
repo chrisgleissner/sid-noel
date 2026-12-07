@@ -997,6 +997,13 @@ draw_start:
 draw_size = * - draw_start
     .cerror * > ring, "Snow drawing A too large: ", *
     .here
+sampler_image:
+    .logical sampler_code
+sampler_start:
+    .include "sampler.s"
+sampler_size = * - sampler_start
+    .cerror * > vars+$b0, "Sampler code overlaps the skip variables: ", *
+    .here
 keys_image:
     .logical $0100
 keys_start:
