@@ -179,7 +179,7 @@ Read first: `docs/DIRECTION.md` ("Revision 5"), `docs/briefs/recompose-tradition
 - Tree lights (1.0.1): 56 single-pixel LEDs on two channels, four colours, 10.2 s glow per channel, colour
   switched while a channel is dark (`art/upic_build.py` `place_leds`/`led_string`, `native/upic/effects.s`
   `led_switch`). Palette grade (1.0.2): `source_grade` relights the painting (its warm light divided out, firelight
-  falling off with distance from the fire, neutral ambient elsewhere; ivory wax, grey stone, evergreen needles),
+  the only light: amber near it, the same warm light further away; warm ivory wax, warm grey stone, evergreen needles),
   one palette entry per material role (`upic_scene.fit_palette`), flame entries 8-11 on the fire ramp, and
   `grade` (no chroma gain, mid-tone lift 0.06). Review: `docs/reviews/picture-1.0.2/`. Song skip: `native/upic/keys.s`, `skip.s`. The committed scene outputs
   in `art/out/upic/` must be rebuilt with the final cycle.

@@ -118,7 +118,7 @@ this way, without touching a single pixel.
 
 | Palette entry | Used for | Changes per frame? |
 | --- | --- | --- |
-| 0-6 | Black; shadow, dark and mid tones of wood and stone (1, 2, 4); needle green (5); light neutral of fabrics, wax and stone (6) | No |
+| 0-6 | Black; shadow, dark and mid tones of wood and stone (1, 2, 4); needle green (5); light colour of fabrics and wax (6) | No |
 | 7 | Firelight on the surfaces near the fire | Yes: fire level and slow burn |
 | 8-11 | Flames: dark red, orange, amber, yellow-white core | Yes: fire level and slow burn |
 | 12-13 | Tree LED string (two channels fading in turn, two colours each) | Yes |
@@ -129,7 +129,7 @@ The dim haze snowflakes use entry 3, a dusky blue-grey of the room, which never 
 
 Each entry has one role, and each part of the picture may use only the entries that belong there: the flame
 entries appear only in the fire, the candle flames and the glints on the baubles; the firelight entry only on
-the surfaces near the fire; the needle green only on the tree, the throw and the cushion. The flame entries are
+the surfaces near the fire; the needle green only on the needles; the cool grey 3 only in the snow. The flame entries are
 points on the fire simulation's own colour ramp, and the fire level moves them along it, so a low fire is dimmer
 and redder and a high fire brighter and whiter.
 

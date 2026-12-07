@@ -271,8 +271,8 @@ def place_leds(lin, masks, lights, rng):
 
 
 LEFT_CHAIR = (0, 160, 60, 256)       # x0, y0, x1, y1: no tree lamps on the chair
-BAUBLES = [(57, 65), (52, 109), (49, 143)]      # round tree ornaments (centre x, y)
-STARS = [(34, 85), (69, 133)]
+BAUBLES = sc.BAUBLES
+STARS = sc.STARS
 # fire reflection on a bauble (dx, dy, palette entry), on the side facing the fire: a hot point, a yellow
 # neighbour, an orange rim
 BAUBLE_GLINT = [(2, -2, sc.FIRE[3]), (3, -1, sc.FIRE[2]), (1, -2, sc.FIRE[1]), (3, 0, sc.FIRE[1]), (2, -1, sc.FIRE[0])]                    # straw stars (centre x, y)
@@ -394,7 +394,7 @@ def burn_table(seed=20261204):
 # the points along the ramp, so a low fire is dimmer and redder and a high fire brighter and whiter,
 # and no channel ever clips. The firelight on the room (entry 7) is a lit surface colour whose
 # brightness follows the fire level, without changing its hue.
-FLAME_POINTS = [0.30, 0.56, 0.84, 1.12]
+FLAME_POINTS = [0.24, 0.50, 0.90, 1.22]
 FLAME_SPAN = (0.86, 1.10)            # ramp scale at fire level 0 and 63 (1.0 near the middle)
 GLOW_SPAN = (0.74, 1.22)             # firelight gain at fire level 0 and 63
 
@@ -440,21 +440,24 @@ GRADE_CHROMA = 1.0         # chroma gain (1.0.1 used 1.15 on every entry, which 
 GRADE_BLUE = 1.0           # extra chroma gain for blue hues (the window)
 GRADE_LIFT = 0.06          # lightness lift, largest at L = 0.525, none below 0.30 or above 0.75
 
-# Source grade: a relighting. The painting is lit by one warm light everywhere, so every material carries
-# the same orange cast. The grade divides that light out and lights each pixel again with a mix of
-# firelight and the room's neutral, slightly cool ambient light, by its distance from the fire opening
-# (linear RGB, luminance of every pixel kept). Warmth then falls off with distance from the fire.
+# Source grade: a relighting. The painting is lit by one saturated orange light everywhere, so every material
+# carries the same orange cast. The grade divides that light out and lights each pixel again with the fire,
+# the room's only light (user, 1.0.2): amber near the opening, and further away the same warm light as a camera
+# with a slightly warm white balance records it (linear RGB, luminance of every pixel kept). The hue stays
+# warm everywhere; only the brightness, which the painting already has, falls off with distance.
 Y709 = np.array([0.2126, 0.7152, 0.0722])
 SRC_LIGHT = np.array([1.0, 0.74, 0.50])      # the painting's light
-FIRE_LIGHT = np.array([1.0, 0.77, 0.53])     # firelight, as a camera balanced for the room sees it
-AMBIENT_LIGHT = np.array([0.93, 0.96, 1.0])  # the room away from the fire, with the winter twilight
+FIRE_LIGHT = np.array([1.0, 0.68, 0.40])     # firelight: amber, as a camera balanced for the room sees it
+ROOM_LIGHT = np.array([1.0, 0.78, 0.56])     # the firelight further from the fire: still warm, less amber
 FIRE_REACH = 60.0                            # pixels from the fire opening at which firelight is half
 MANTEL_SHADE = 0.30                          # firelight left on the wall above the mantel
-WAX_CHROMA = 0.45                            # candle wax: ivory, not the yellow of the painting
-STONE_CHROMA = 0.45                          # masonry away from the fire: grey stone, not brown
+WAX_CHROMA = 0.6                             # candle wax: warm ivory, not the yellow of the painting
+STONE_CHROMA = 0.7                           # masonry away from the fire: warm grey stone, not brown
 TREE_HUE = 2.5                               # needle hue (OKLab radians, about 143 degrees: evergreen)
 TREE_PULL = 0.85                             # how far the needles' hue moves towards TREE_HUE
-TREE_DEPTH = 0.35                            # local lightness contrast of the needles (tonal depth)
+TREE_DEPTH = 0.6                             # local lightness contrast of the needles (tonal depth)
+TREE_CHROMA = 1.3                            # needle chroma: a deep evergreen, not sage grey
+LIT_DETAIL = 0.6                             # local lightness contrast of surfaces, scaled by their firelight
 
 
 def firelight_map(shape=(sc.H, sc.W)):
@@ -470,9 +473,9 @@ def firelight_map(shape=(sc.H, sc.W)):
 
 
 def relight(lin, fire):
-    """Divide out SRC_LIGHT and light each pixel with fire * FIRE_LIGHT + (1 - fire) * AMBIENT_LIGHT,
+    """Divide out SRC_LIGHT and light each pixel with fire * FIRE_LIGHT + (1 - fire) * ROOM_LIGHT,
     keeping its luminance."""
-    light = AMBIENT_LIGHT * (1 - fire[..., None]) + FIRE_LIGHT * fire[..., None]
+    light = ROOM_LIGHT * (1 - fire[..., None]) + FIRE_LIGHT * fire[..., None]
     out = lin * (light / SRC_LIGHT)
     out *= ((lin @ Y709) / np.maximum(out @ Y709, 1e-6))[..., None]
     return np.clip(out, 0, 1)
@@ -509,8 +512,11 @@ def source_grade(lin):
     tree = ndimage.gaussian_filter(needles.astype(float), 0.8)
     C, h = np.hypot(a, b), np.arctan2(b, a)
     h = h + TREE_PULL * tree * (TREE_HUE - h)
+    C = C * (1 + (TREE_CHROMA - 1) * tree)
     a, b = C * np.cos(h), C * np.sin(h)
-    L = L + TREE_DEPTH * tree * (L - ndimage.gaussian_filter(L, 3))
+    detail = L - ndimage.gaussian_filter(L, 3)
+    lit = fire * ~masks["firebox"] * (1 - tree)
+    L = L + TREE_DEPTH * tree * detail + LIT_DETAIL * lit * detail
     return np.clip(sc.oklab_to_linear(np.stack([L, a, b], -1)), 0, 1)
 
 
