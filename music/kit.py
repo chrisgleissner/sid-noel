@@ -41,6 +41,13 @@ for i in (1, 2, 3):  # optional socket SID 9: detuned doubling of SID 8
 
 P = Piece(FPB, seed=1225)
 st = {}
+SONG_BLOCKS = []   # index (in P.blocks) of the first block of every song; the cycle loop marks it (mark_song)
+
+
+def mark_song():
+    """Called before a region (song) adds its blocks: its first block is a song start, which sampler hits may
+    not sound across (music/digi.py) and the song skip seeks to (tools/seek_table.py)."""
+    SONG_BLOCKS.append(len(P.blocks))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -376,3 +383,5 @@ def emit(out_name="master.yaml"):
     delays = {ROLES[r]: d for r, d in VOICE_DELAY.items()}
     (out.parent / "voice-delay.txt").write_text(",".join(f"{v}:{d}" for v, d in sorted(delays.items())) + "\n")
     print(f"{out}: {len(S.timeline)} sections, ~{seconds:.0f} s")
+    import digi
+    digi.emit(out.parent, out_name, P, SONG_BLOCKS)

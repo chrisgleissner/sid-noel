@@ -65,6 +65,7 @@ def build_cycle(out_dir) -> list:
 
         regions, start = [], 0.0
         for module in cycle.REGIONS:
+            kit.mark_song()
             before = len(kit.P.blocks)
             importlib.import_module(module).build()
             blocks = kit.P.blocks[before:]

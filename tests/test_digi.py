@@ -1,0 +1,308 @@
+"""Score interface of the Ultimate Audio sampler (music/digi.py) and the bank layout (tools/digi_bank.py)."""
+import json
+from fractions import Fraction as F
+
+import digi as D
+import digi_bank as bank
+import expr
+import pytest
+
+
+@pytest.fixture
+def sched():
+    return D.Schedule(D.TEST_SAMPLES)
+
+
+def piece_with_blocks():
+    piece = expr.Piece(44)
+    a = piece.block("a", 4)
+    b = piece.block("b", 4).tempo((1, 48))
+    return piece, a, b
+
+
+# --- rate math ---------------------------------------------------------------------------------------------------
+
+def test_period_follows_the_c64u_formula():
+    assert D.period(391, 8) == 392.5          # issue 265: 392.5 ticks at divider 391, 8-bit
+    assert D.period(128, 16) == 130.0          # 130 ticks at divider 128, 16-bit
+    assert D.rate(283, 8) == pytest.approx(21968, abs=1)   # c64bridge streaming.md table, C64U 8-bit
+    assert D.rate(283, 16) == pytest.approx(21930, abs=1)
+    assert D.rate(141, 8) == pytest.approx(43860, abs=1)
+
+
+@pytest.mark.parametrize("bits", [8, 16])
+@pytest.mark.parametrize("divider", [100, 141, 283, 1000, 4000])
+def test_divider_for_rate_inverts_rate(divider, bits):
+    assert D.divider_for_rate(D.rate(divider, bits), bits) == divider
+
+
+def test_divider_range_is_enforced():
+    with pytest.raises(ValueError, match="outside"):
+        D.divider_for_rate(200_000, 8)
+    with pytest.raises(ValueError, match="outside"):
+        D.divider_for_rate(10, 16)
+    with pytest.raises(ValueError, match="bits"):
+        D.fetch_ticks(12)
+
+
+def test_note_repitches_through_the_divider(sched):
+    unity = sched.add(0, "test_bell")
+    up = sched.add(0, "test_bell", note=81)            # one octave above the root (69)
+    assert D.rate(up.divider, 16) / D.rate(unity.divider, 16) == pytest.approx(2.0, rel=0.005)     # the divider is an integer: at most 0.5/140 off
+    with pytest.raises(ValueError, match="root"):
+        sched.add(0, "test_noise", note=60)
+
+
+# --- register sequences ------------------------------------------------------------------------------------------
+
+def test_a_hit_writes_every_register_then_control_last(sched):
+    h = sched.add(10, "test_bell", vol=40, pan=3, voice=2)
+    offsets = [o for o, _ in D.start_writes(h, 0x1C00000)]
+    assert offsets[-1] == 2 * 32 + D.CONTROL and offsets.count(2 * 32 + D.CONTROL) == 1
+    values = dict(D.start_writes(h, 0x1C12345))
+    b = 2 * 32
+    assert values[b + D.VOLUME] == 40 and values[b + D.PAN] == 3
+    assert [values[b + D.START + i] for i in range(4)] == [0x01, 0xC1, 0x23, 0x45]        # 25-24, 23-16, 15-8, 7-0
+    assert [values[b + D.LENGTH + i] for i in range(3)] == list(h.length.to_bytes(3, "big"))
+    assert [values[b + D.DIVIDER + i] for i in range(2)] == list(h.divider.to_bytes(2, "big"))
+    assert values[b + D.CONTROL] == 0x11                           # enable, 16-bit
+
+
+def test_8bit_control_and_loop_registers(sched):
+    h = sched.add(0, "test_tone", fade=20, voice=1)
+    values = dict(D.start_writes(h, 0x1C00000))
+    assert values[32 + D.CONTROL] == 0x03                           # enable + repeat, 8-bit
+    assert [values[32 + D.REPEAT_B + i] for i in range(3)] == list((2205 - 1).to_bytes(3, "big"))
+    assert [values[32 + D.REPEAT_A + i] for i in range(3)] == [0, 0, 0]
+
+
+def test_stop_is_control_zero_and_volume_zero():
+    assert D.stop_writes(3) == [(96 + D.CONTROL, 0), (96 + D.VOLUME, 0)]
+
+
+def test_a_looped_sample_needs_a_fade(sched):
+    with pytest.raises(ValueError, match="loops"):
+        sched.add(0, "test_tone")
+
+
+def test_argument_ranges(sched):
+    for kw in ({"vol": 0}, {"vol": 64}, {"pan": 16}, {"voice": 7}, {"fade": 0}):
+        with pytest.raises(ValueError):
+            sched.add(0, "test_noise", **kw)
+    with pytest.raises(ValueError):
+        sched.add(-1, "test_noise")
+    with pytest.raises(KeyError, match="unknown"):
+        sched.add(0, "nope")
+
+
+def test_fade_ramps_the_volume_to_zero_then_stops(sched):
+    sched.add(100, "test_bell", vol=40, fade=10)
+    ev = sched.events({"test_bell": 0x1C00000})
+    vols = [dict(ev[f]).get(D.VOLUME) for f in range(101, 110)]
+    assert vols[0] == 36 and all(a >= b for a, b in zip(vols, vols[1:])) and vols[-1] > 0
+    assert (D.CONTROL, 0) in ev[110] and (D.VOLUME, 0) in ev[110]
+
+
+def test_in_one_frame_stops_come_before_starts(sched):
+    first = sched.add(0, "test_noise", voice=0)
+    sched.add(first.end, "test_noise", voice=0)
+    ev = sched.events({"test_noise": 0x1C00000})[first.end]
+    assert ev[0] == (D.CONTROL, 0) and ev[-1] == (D.CONTROL, 1)
+
+
+# --- allocation --------------------------------------------------------------------------------------------------
+
+def test_round_robin_over_the_voices(sched):
+    hits = [sched.add(100 * k, "test_noise") for k in range(9)]
+    assert [h.voice for h in sched.finalize()] == [0, 1, 2, 3, 4, 5, 6, 0, 1]
+    assert [h.frame for h in hits] == sorted(h.frame for h in hits)
+
+
+def test_calling_order_does_not_change_allocation(sched):
+    late = sched.add(500, "test_noise")
+    early = sched.add(0, "test_noise")
+    sched.finalize()
+    assert (early.voice, late.voice) == (0, 1)
+
+
+def test_a_sounding_voice_is_not_stolen(sched):
+    long = [sched.add(0, "test_bell") for _ in range(7)]
+    sched.finalize()
+    assert sorted(h.voice for h in long) == list(range(7))
+    sched.add(1, "test_bell")
+    with pytest.raises(ValueError, match="all 7 sampler voices"):
+        sched.finalize()
+
+
+def test_a_free_voice_is_reused_after_its_hit_ends(sched):
+    first = sched.add(0, "test_noise", voice=0)
+    second = sched.add(first.end, "test_noise")
+    sched.finalize()
+    assert second.voice == 1 or second.voice == 0       # round robin continues; voice 0 is free again
+    third = [sched.add(first.end + 1, "test_noise") for _ in range(6)]
+    sched.finalize()
+    assert len({h.voice for h in third + [second]}) == 7
+
+
+def test_a_pinned_hit_cuts_the_one_still_sounding(sched):
+    a = sched.add(0, "test_bell", voice=3)
+    b = sched.add(10, "test_noise", voice=3)
+    sched.finalize()
+    assert a.end == 10 and b.voice == 3
+    ev = sched.events({"test_bell": 0x1C00000, "test_noise": 0x1C10000})
+    assert (96 + D.CONTROL, 0) in ev[10]
+
+
+# --- time --------------------------------------------------------------------------------------------------------
+
+def test_frame_of_a_beat_follows_block_start_and_tempo_changes():
+    piece, a, b = piece_with_blocks()
+    assert D.block_start_frame(a) == 0
+    assert D.block_start_frame(b) == 4 * 4 * 44
+    assert D.frame_in_block(b, 0) == 0
+    assert D.frame_in_block(b, 4) == 4 * 44            # bar 0 at 44 frames per beat, bar 1 at 48
+    assert D.frame_in_block(b, F(1, 2)) == 22
+    with pytest.raises(ValueError, match="outside"):
+        D.frame_in_block(b, 16)
+
+
+def test_tempo_change_in_bar_one_is_used_for_beats_in_that_bar():
+    piece, a, b = piece_with_blocks()
+    # block b: bar 0 at 44 frames per beat (4 beats = 176 frames), bar 1 at 48
+    assert D.frame_in_block(b, 4) == 176
+    assert D.frame_in_block(b, 5) == 176 + 48
+    assert D.frame_in_block(b, 8) == 176 + 4 * 48
+
+
+def test_digi_uses_the_block_start():
+    piece, a, b = piece_with_blocks()
+    D.reset()
+    D.SCHEDULE.library = D.TEST_SAMPLES
+    try:
+        h = D.digi(b, 4, "test_noise", vol=20, pan=15)
+        assert h.frame == D.block_start_frame(b) + 176 and h.vol == 20 and h.pan == 15
+    finally:
+        D.reset()
+        D.SCHEDULE.library = None
+
+
+# --- song boundaries and emit ------------------------------------------------------------------------------------
+
+def test_a_hit_sounding_across_a_song_start_is_refused(sched):
+    h = sched.add(90, "test_bell")                     # about 35 frames long
+    sched.finalize()
+    with pytest.raises(ValueError, match="song boundary at frame 100"):
+        D.check_boundaries(sched.hits, [0, 100], 1000)
+    D.check_boundaries(sched.hits, [0, 200], 1000)
+    assert h.end >= 100
+
+
+def test_the_wrap_counts_as_a_boundary(sched):
+    sched.add(990, "test_bell")
+    sched.finalize()
+    with pytest.raises(ValueError, match="song boundary at frame 1000"):
+        D.check_boundaries(sched.hits, [0], 1000)
+
+
+def test_song_starts_come_from_the_block_indices():
+    piece, a, b = piece_with_blocks()
+    total = 704 + 4 * 44 + 3 * 4 * 44 + 0 * 48           # block b: bars 0, 2, 3 at 44 and bar 1 at 48
+    total = 704 + 3 * 176 + 4 * 48
+    assert D.song_starts(piece, [1]) == ([0, 704], total)
+    assert D.song_starts(piece, []) == ([0], total)
+
+
+def test_emit_writes_events_hits_and_the_bank(tmp_path, sched):
+    piece, a, b = piece_with_blocks()
+    sched.add(D.block_start_frame(a) + 10, "test_noise", pan=1)
+    sched.add(D.block_start_frame(b) + 5, "test_bell", note=72)
+    doc = D.emit(tmp_path, "master.yaml", piece, [0, 1], sched)
+    saved = json.loads((tmp_path / "digi.json").read_text())
+    assert saved == json.loads(json.dumps(doc))
+    assert saved["songs"] == [0, 704] and set(saved["samples"]) == {"test_bell", "test_noise"}
+    manifest, data = bank.read(tmp_path)
+    assert manifest["base"] == bank.BANK_BASE and len(data) == manifest["size"]
+    first = saved["hits"][0]
+    assert first["address"] == bank.SAMPLER_REU_BASE + saved["samples"][first["sample"]]["offset"]
+    # the events carry exactly the start writes of the hit at its frame
+    assert saved["events"]["10"][-1] == [0, 0x01] and [4, 1] in saved["events"]["10"]
+
+
+def test_emit_refuses_a_hit_across_a_song_start(tmp_path, sched):
+    piece, a, b = piece_with_blocks()
+    sched.add(704 - 5, "test_bell")
+    with pytest.raises(ValueError, match="song boundary"):
+        D.emit(tmp_path, "master.yaml", piece, [0, 1], sched)
+
+
+def test_emit_without_hits_removes_stale_files(tmp_path, sched):
+    piece, a, b = piece_with_blocks()
+    for name in ("digi.json", "digi-bank.json", "digi-bank.bin"):
+        (tmp_path / name).write_text("old")
+    assert D.emit(tmp_path, "master.yaml", piece, [0], sched) is None
+    assert not list(tmp_path.iterdir())
+
+
+def test_a_region_audition_writes_its_own_file(tmp_path, sched):
+    piece, a, b = piece_with_blocks()
+    sched.add(0, "test_noise")
+    D.emit(tmp_path, "region-03.yaml", piece, [0], sched)
+    assert (tmp_path / "region-03.digi.json").exists()
+
+
+# --- sample data -------------------------------------------------------------------------------------------------
+
+def test_pcm_formats_and_zero_tail():
+    eight = D.pcm(D.TEST_SAMPLES["test_noise"])
+    sixteen = D.pcm(D.TEST_SAMPLES["test_bell"])
+    assert len(eight) == 5512 + 64 and eight[-64:] == bytes(64)
+    assert len(sixteen) == 2 * (17640 + 64) and sixteen[-128:] == bytes(128)
+    assert max(abs(v - 256 if v > 127 else v) for v in eight) <= 127
+
+
+def test_gain_that_clips_is_refused():
+    with pytest.raises(ValueError, match="clips"):
+        D.pcm(D.Sample(None, synth="bell", gain=1.5))
+
+
+def test_a_wav_file_is_loaded_resampled_and_quantised(tmp_path, monkeypatch):
+    import wave
+
+    import numpy as np
+    t = np.arange(4410) / 44100.0
+    with wave.open(str(tmp_path / "tone.wav"), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(44100)
+        mono = (np.sin(2 * np.pi * 441 * t) * 16000).astype("<i2")
+        w.writeframes(np.stack([mono, mono], axis=1).tobytes())
+    monkeypatch.setattr(D, "SAMPLES_DIR", tmp_path)
+    sample = D.Sample("tone.wav", bits=8, rate=22050.0)
+    data = D.pcm(sample)
+    assert abs(len(data) - (2205 + 64)) <= 2 and max(data[:2205]) > 50
+
+
+def test_bank_layout_pages_and_bounds():
+    entries, end = bank.layout([("a", 100), ("b", 256), ("c", 257)])
+    assert entries == {"a": 0xC00000, "b": 0xC00100, "c": 0xC00200} and end == 0xC00400
+    with pytest.raises(ValueError, match="fit between"):
+        bank.layout([("big", 0x400001)])
+    assert bank.layout([("fits", 0x400000)])[1] == bank.BANK_END
+
+
+def test_bank_check_and_place(tmp_path):
+    entries, data = bank.pack([("a", b"\x01" * 300)])
+    samples = {"a": {**entries["a"], "bits": 8}}
+    bank.write(tmp_path, samples, data)
+    manifest, read = bank.read(tmp_path)
+    assert read == data and manifest["samples"]["a"]["offset"] == 0xC00000
+    image = bank.place(b"x" * 1000, manifest, data, music_end=0x97_0000)
+    assert len(image) == 0xC00000 + len(data) and image[0xC00000] == 1
+    with pytest.raises(ValueError, match="past the sample bank"):
+        bank.place(b"", manifest, data, music_end=0xC00001)
+    with pytest.raises(ValueError, match="longer than"):
+        bank.place(bytes(0xC00001), manifest, data, music_end=0)
+    bad = dict(manifest, base=0xC10000)
+    with pytest.raises(ValueError, match="is not"):
+        bank.check(bad, data)
+    assert bank.read(tmp_path / "missing") == (None, b"")
