@@ -1,0 +1,487 @@
+[
+ {
+  "file": "bell_f3.wav",
+  "bits": 16,
+  "rate": 16000,
+  "base_note": "F3",
+  "loop": null,
+  "gain_db": -6.3,
+  "tags": [
+   "bell",
+   "low",
+   "church",
+   "pitched"
+  ],
+  "frames": 56000,
+  "duration_s": 3.5,
+  "pitch_hz": 174.3,
+  "tuning_cents": -3
+ },
+ {
+  "file": "celesta_gs5.wav",
+  "bits": 16,
+  "rate": 22050,
+  "base_note": "G#5",
+  "loop": null,
+  "gain_db": -13.0,
+  "tags": [
+   "bell",
+   "celesta",
+   "pitched"
+  ],
+  "frames": 48510,
+  "duration_s": 2.2,
+  "pitch_hz": 835.4,
+  "tuning_cents": 10
+ },
+ {
+  "file": "chime_b2.wav",
+  "bits": 16,
+  "rate": 22050,
+  "base_note": "B2",
+  "loop": null,
+  "gain_db": -7.5,
+  "tags": [
+   "bell",
+   "tubular",
+   "chime",
+   "pitched"
+  ],
+  "frames": 83790,
+  "duration_s": 3.8,
+  "pitch_hz": 124.0,
+  "tuning_cents": 7
+ },
+ {
+  "file": "choir_ooh.wav",
+  "bits": 16,
+  "rate": 16000,
+  "base_note": "F3",
+  "loop": [
+   33687,
+   78282
+  ],
+  "gain_db": -8.3,
+  "tags": [
+   "vocal",
+   "choir",
+   "ooh",
+   "sustained",
+   "pitched"
+  ],
+  "frames": 108800,
+  "duration_s": 6.8,
+  "pitch_hz": 172.1,
+  "tuning_cents": -25
+ },
+ {
+  "file": "crackle.wav",
+  "bits": 8,
+  "rate": 16000,
+  "base_note": null,
+  "loop": null,
+  "gain_db": -8.0,
+  "tags": [
+   "fire",
+   "crackle",
+   "noise",
+   "pops"
+  ],
+  "frames": 112000,
+  "duration_s": 7.0,
+  "pitch_hz": null,
+  "tuning_cents": null
+ },
+ {
+  "file": "crotale_c6.wav",
+  "bits": 16,
+  "rate": 32000,
+  "base_note": "C6",
+  "loop": null,
+  "gain_db": -0.3,
+  "tags": [
+   "bell",
+   "crotale",
+   "pitched"
+  ],
+  "frames": 83200,
+  "duration_s": 2.6,
+  "pitch_hz": 1055.4,
+  "tuning_cents": 15
+ },
+ {
+  "file": "crotale_g6.wav",
+  "bits": 16,
+  "rate": 32000,
+  "base_note": "G6",
+  "loop": null,
+  "gain_db": -0.6,
+  "tags": [
+   "bell",
+   "crotale",
+   "pitched"
+  ],
+  "frames": 70400,
+  "duration_s": 2.2,
+  "pitch_hz": 1592.8,
+  "tuning_cents": 27
+ },
+ {
+  "file": "framedrum_lo.wav",
+  "bits": 8,
+  "rate": 16000,
+  "base_note": null,
+  "loop": null,
+  "gain_db": -5.7,
+  "tags": [
+   "drum",
+   "frame",
+   "low"
+  ],
+  "frames": 20800,
+  "duration_s": 1.3,
+  "pitch_hz": 62.3,
+  "tuning_cents": null
+ },
+ {
+  "file": "ghanta_b5.wav",
+  "bits": 16,
+  "rate": 32000,
+  "base_note": "B5",
+  "loop": null,
+  "gain_db": -12.0,
+  "tags": [
+   "bell",
+   "temple",
+   "resonant",
+   "pitched"
+  ],
+  "frames": 96000,
+  "duration_s": 3.0,
+  "pitch_hz": 1014.4,
+  "tuning_cents": 46
+ },
+ {
+  "file": "glock_c6.wav",
+  "bits": 16,
+  "rate": 32000,
+  "base_note": "C6",
+  "loop": null,
+  "gain_db": -1.2,
+  "tags": [
+   "bell",
+   "glockenspiel",
+   "pitched"
+  ],
+  "frames": 64000,
+  "duration_s": 2.0,
+  "pitch_hz": 1055.2,
+  "tuning_cents": 14
+ },
+ {
+  "file": "glock_g6.wav",
+  "bits": 16,
+  "rate": 32000,
+  "base_note": "G6",
+  "loop": null,
+  "gain_db": -0.8,
+  "tags": [
+   "bell",
+   "glockenspiel",
+   "pitched"
+  ],
+  "frames": 64000,
+  "duration_s": 2.0,
+  "pitch_hz": 1581.3,
+  "tuning_cents": 15
+ },
+ {
+  "file": "guitar_g3.wav",
+  "bits": 16,
+  "rate": 22050,
+  "base_note": "G3",
+  "loop": null,
+  "gain_db": -9.5,
+  "tags": [
+   "plucked",
+   "guitar",
+   "pizzicato",
+   "pitched"
+  ],
+  "frames": 55125,
+  "duration_s": 2.5,
+  "pitch_hz": 193.1,
+  "tuning_cents": -26
+ },
+ {
+  "file": "handbell_g6.wav",
+  "bits": 16,
+  "rate": 32000,
+  "base_note": "G6",
+  "loop": null,
+  "gain_db": -8.3,
+  "tags": [
+   "bell",
+   "handbell",
+   "pitched"
+  ],
+  "frames": 76800,
+  "duration_s": 2.4,
+  "pitch_hz": 1568.8,
+  "tuning_cents": 1
+ },
+ {
+  "file": "harp_ds2.wav",
+  "bits": 16,
+  "rate": 16000,
+  "base_note": "D#2",
+  "loop": null,
+  "gain_db": -8.2,
+  "tags": [
+   "plucked",
+   "harp",
+   "bass",
+   "pitched"
+  ],
+  "frames": 35200,
+  "duration_s": 2.2,
+  "pitch_hz": 78.1,
+  "tuning_cents": 8
+ },
+ {
+  "file": "harp_ds4.wav",
+  "bits": 16,
+  "rate": 22050,
+  "base_note": "D#4",
+  "loop": null,
+  "gain_db": -7.5,
+  "tags": [
+   "plucked",
+   "harp",
+   "pitched"
+  ],
+  "frames": 31973,
+  "duration_s": 1.45,
+  "pitch_hz": 311.6,
+  "tuning_cents": 2
+ },
+ {
+  "file": "musicbox_fs6.wav",
+  "bits": 16,
+  "rate": 22050,
+  "base_note": "F#6",
+  "loop": null,
+  "gain_db": -10.4,
+  "tags": [
+   "bell",
+   "musicbox",
+   "pitched"
+  ],
+  "frames": 48510,
+  "duration_s": 2.2,
+  "pitch_hz": 1486.3,
+  "tuning_cents": 7
+ },
+ {
+  "file": "musicbox_g5.wav",
+  "bits": 16,
+  "rate": 22050,
+  "base_note": "G5",
+  "loop": null,
+  "gain_db": -5.9,
+  "tags": [
+   "bell",
+   "musicbox",
+   "pitched"
+  ],
+  "frames": 48510,
+  "duration_s": 2.2,
+  "pitch_hz": 796.6,
+  "tuning_cents": 28
+ },
+ {
+  "file": "piano_c4.wav",
+  "bits": 16,
+  "rate": 22050,
+  "base_note": "C4",
+  "loop": null,
+  "gain_db": -9.1,
+  "tags": [
+   "piano",
+   "pitched"
+  ],
+  "frames": 77175,
+  "duration_s": 3.5,
+  "pitch_hz": 262.1,
+  "tuning_cents": 3
+ },
+ {
+  "file": "sleigh_hit.wav",
+  "bits": 8,
+  "rate": 32000,
+  "base_note": null,
+  "loop": null,
+  "gain_db": -1.8,
+  "tags": [
+   "sleigh",
+   "hit",
+   "bright"
+  ],
+  "frames": 28134,
+  "duration_s": 0.879,
+  "pitch_hz": null,
+  "tuning_cents": null
+ },
+ {
+  "file": "sleigh_shake1.wav",
+  "bits": 8,
+  "rate": 32000,
+  "base_note": null,
+  "loop": null,
+  "gain_db": 0.0,
+  "tags": [
+   "sleigh",
+   "shaker",
+   "bright"
+  ],
+  "frames": 35200,
+  "duration_s": 1.1,
+  "pitch_hz": null,
+  "tuning_cents": null
+ },
+ {
+  "file": "sleigh_shake2.wav",
+  "bits": 8,
+  "rate": 32000,
+  "base_note": null,
+  "loop": null,
+  "gain_db": -0.9,
+  "tags": [
+   "sleigh",
+   "shaker",
+   "bright"
+  ],
+  "frames": 46400,
+  "duration_s": 1.45,
+  "pitch_hz": null,
+  "tuning_cents": null
+ },
+ {
+  "file": "sleigh_tick.wav",
+  "bits": 8,
+  "rate": 32000,
+  "base_note": null,
+  "loop": null,
+  "gain_db": -0.0,
+  "tags": [
+   "sleigh",
+   "tick",
+   "bright"
+  ],
+  "frames": 6848,
+  "duration_s": 0.214,
+  "pitch_hz": null,
+  "tuning_cents": null
+ },
+ {
+  "file": "snare_brush.wav",
+  "bits": 8,
+  "rate": 22050,
+  "base_note": null,
+  "loop": null,
+  "gain_db": 0.0,
+  "tags": [
+   "snare",
+   "brush",
+   "noise"
+  ],
+  "frames": 10068,
+  "duration_s": 0.457,
+  "pitch_hz": null,
+  "tuning_cents": null
+ },
+ {
+  "file": "tambourine.wav",
+  "bits": 8,
+  "rate": 32000,
+  "base_note": null,
+  "loop": null,
+  "gain_db": 0.0,
+  "tags": [
+   "tambourine",
+   "shaker",
+   "bright"
+  ],
+  "frames": 41600,
+  "duration_s": 1.3,
+  "pitch_hz": null,
+  "tuning_cents": null
+ },
+ {
+  "file": "triangle.wav",
+  "bits": 16,
+  "rate": 32000,
+  "base_note": null,
+  "loop": null,
+  "gain_db": -2.9,
+  "tags": [
+   "triangle",
+   "bright",
+   "resonant"
+  ],
+  "frames": 80000,
+  "duration_s": 2.5,
+  "pitch_hz": 1927.0,
+  "tuning_cents": null
+ },
+ {
+  "file": "vibes_c5.wav",
+  "bits": 16,
+  "rate": 22050,
+  "base_note": "C5",
+  "loop": null,
+  "gain_db": -13.9,
+  "tags": [
+   "mallet",
+   "vibraphone",
+   "pitched"
+  ],
+  "frames": 70560,
+  "duration_s": 3.2,
+  "pitch_hz": 526.4,
+  "tuning_cents": 10
+ },
+ {
+  "file": "vibes_g4.wav",
+  "bits": 16,
+  "rate": 22050,
+  "base_note": "G4",
+  "loop": null,
+  "gain_db": -13.6,
+  "tags": [
+   "mallet",
+   "vibraphone",
+   "pitched"
+  ],
+  "frames": 70560,
+  "duration_s": 3.2,
+  "pitch_hz": 394.2,
+  "tuning_cents": 10
+ },
+ {
+  "file": "woodblock.wav",
+  "bits": 8,
+  "rate": 22050,
+  "base_note": null,
+  "loop": null,
+  "gain_db": 0.0,
+  "tags": [
+   "woodblock",
+   "click"
+  ],
+  "frames": 16833,
+  "duration_s": 0.763,
+  "pitch_hz": 777.6,
+  "tuning_cents": null
+ }
+]
