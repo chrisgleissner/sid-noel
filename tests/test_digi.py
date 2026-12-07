@@ -306,3 +306,24 @@ def test_bank_check_and_place(tmp_path):
     with pytest.raises(ValueError, match="is not"):
         bank.check(bad, data)
     assert bank.read(tmp_path / "missing") == (None, b"")
+
+
+def test_the_real_library_loads_and_fits_the_bank():
+    assert len(D.SAMPLES) >= 28 and "piano_c4" in D.SAMPLES and not set(D.SAMPLES) & set(D.TEST_SAMPLES)
+    assert D.note_number("C4") == 60 and D.note_number("G#5") == 80 and D.note_number("F3") == 53
+    assert D.SAMPLES["piano_c4"].root == pytest.approx(60.03)
+    assert D.SAMPLES["choir_ooh"].loop == (33687, 78282) and D.SAMPLES["crackle"].root is None
+    blocks = [(n, D.pcm(s)) for n, s in D.SAMPLES.items()]
+    entries, data = bank.pack(blocks)
+    assert len(data) < 4 * 1024 * 1024
+    for n, s in D.SAMPLES.items():
+        b = D.pcm(s)
+        assert len(b) == (s.bits // 8) * D.sample_count(s) and b[-8:] == bytes(8)
+
+
+def test_library_samples_play_through_the_score_interface():
+    sched = D.Schedule()
+    h = sched.add(0, "piano_c4", vol=30, pan=4, note=64)
+    assert D.rate(h.divider, 16) > D.rate(D.divider_for_rate(22050, 16), 16)
+    sched.add(0, "choir_ooh", fade=100)
+    sched.finalize()

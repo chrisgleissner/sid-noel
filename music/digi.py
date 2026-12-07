@@ -101,7 +101,32 @@ class Sample:
     synth: str | None = None     # test samples: generator name
 
 
-SAMPLES: dict[str, Sample] = {}   # real library: entries load from music/samples/*.wav (PROVENANCE.md lists sources)
+SAMPLES: dict[str, Sample] = {}   # the library: music/samples/library.json, one entry per WAV (PROVENANCE.md lists sources)
+
+_NOTE = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+
+
+def note_number(name):
+    """MIDI number of a note name such as 'F3' or 'G#5' (C4 = 60)."""
+    n = _NOTE[name[0]] + (1 if "#" in name else -1 if name[1:2] == "b" else 0)
+    return n + 12 * (int(name.lstrip("ABCDEFG#b")) + 1)
+
+
+def load_library(path=None):
+    """Read library.json into Sample entries keyed by file name without extension. The root is base_note plus
+    tuning_cents; gain_db becomes the pack-time gain (WAV 8-bit data is unsigned, 16-bit signed)."""
+    path = Path(path or SAMPLES_DIR / "library.json")
+    out = {}
+    for e in json.loads(path.read_text()):
+        root = None if e.get("base_note") is None else note_number(e["base_note"]) + (e.get("tuning_cents") or 0) / 100
+        out[Path(e["file"]).stem] = Sample(e["file"], bits=e["bits"], rate=float(e["rate"]), loop=tuple(e["loop"]) if e.get("loop") else None,
+                                           root=root, gain=10 ** ((e.get("gain_db") or 0) / 20))
+    return out
+
+
+def _init_library():
+    if (SAMPLES_DIR / "library.json").exists():
+        SAMPLES.update(load_library())
 
 
 def _bell():
@@ -132,6 +157,9 @@ TEST_SAMPLES: dict[str, Sample] = {
     "test_noise": Sample(None, bits=8, rate=22050.0, gain=0.9, synth="noise"),
     "test_tone": Sample(None, bits=8, rate=22050.0, loop=(0, 2205 - 1), root=69, gain=0.8, synth="tone"),
 }
+
+
+_init_library()
 
 
 def load_wav(path):
