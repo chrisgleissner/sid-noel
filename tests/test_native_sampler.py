@@ -203,7 +203,7 @@ def mapped(addr):
 def test_detection_finds_the_mapped_sampler_and_silences_the_voices(built):
     m = run_detect(built, mapped)
     assert m.var("sampler_ok") == 0x80
-    assert m.sampler_log == [(32 * v + r, 0) for v in range(7) for r in (0, 1)]
+    assert m.sampler_log == [(32 * v + r, 0) for v in range(7) for r in (0, 1)] + [(0x1F, 0xFF)]   # then clear the IRQs
     assert len([a for a in m.sampler_reads if a == 0xDF21]) == 256 and len([a for a in m.sampler_reads if a == 0xDF23]) == 256
 
 
@@ -237,7 +237,7 @@ def test_off_does_nothing_without_a_sampler_and_silences_everything_with_one(bui
     assert m.sampler_log == []
     m.ram[m.sym["sampler_ok"]] = 0x80
     m.call(m.sym["sampler_off"])
-    assert m.sampler_log == [(32 * v + r, 0) for v in range(7) for r in (0, 1)]
+    assert m.sampler_log == [(32 * v + r, 0) for v in range(7) for r in (0, 1)] + [(0x1F, 0xFF)]   # then clear the IRQs
 
 
 @pytest.mark.parametrize("version, accepted", [(1, True), (2, True), (0, False), (3, False)])

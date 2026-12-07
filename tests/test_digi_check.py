@@ -22,7 +22,7 @@ def capture(hits, seconds=20.0, t0=2.0, silence=0.0002, tone=None):
 
 
 def doc(frames):
-    return {"hits": [{"frame": f, "end": f + 15, "sample": "bell", "vol": 32, "pan": 8, "divider": 140, "length": 100, "bits": 16}
+    return {"hits": [{"frame": f, "end": f + 15, "sample": "bell", "vol": 32, "pan": 8, "divider": 140, "length": 26400, "bits": 16}
                      for f in frames]}
 
 
@@ -75,3 +75,13 @@ def test_analyse_flags_an_onset_more_than_a_frame_off_the_grid():
     shifted["hits"][1]["frame"] = 201.5                     # one hit scheduled 1.5 frames after its sound
     res = dc.analyse(cap, shifted, 0, RATE)
     assert any("from its schedule" in p for p in res["problems"])
+
+
+def test_analyse_flags_a_one_shot_that_runs_past_its_sample_and_unequal_repeats():
+    cap = capture([(100, 440, 1, 1)])
+    short = doc([100])
+    short["hits"][0]["length"] = 4000                       # the sample is 45 ms, the capture sounds for 300 ms
+    assert any("the sample is" in p for p in dc.analyse(cap, short, 0, RATE)["problems"])
+    two = doc([100, 200])
+    cap = capture([(100, 440, 1, 1), (200, 440, 0.3, 0.3)])
+    assert any("differ in level" in p for p in dc.analyse(cap, two, 0, RATE)["problems"])

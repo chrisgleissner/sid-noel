@@ -133,6 +133,19 @@ def analyse(capture, doc, lab_at, rate, tones=None):
         seg = capture[int(o * rate):int((o + 0.1) * rate)]
         row["left_rms"], row["right_rms"] = rms(seg[:, 0]), rms(seg[:, 1])
         row["peak"] = float(np.abs(seg).max())
+        row["rms"] = rms(seg.mean(axis=1))
+        later = [g["frame"] / FPS for g in hits if g["frame"] > h["frame"] + 0.5]
+        window = min([1.5] + [t0 + x - o - 0.02 for x in later])                  # up to the next hit
+        env = np.abs(capture[int(o * rate):int((o + window) * rate)]).max(axis=1)
+        sm = np.convolve(env, np.ones(max(1, int(0.004 * rate))) / max(1, int(0.004 * rate)), mode="same")
+        loud = np.nonzero(sm > BURST_FLOOR)[0]
+        gaps = np.nonzero(np.diff(loud) > int(0.1 * rate))[0]            # a gap of 100 ms ends the hit; later bursts are others
+        row["duration_ms"] = float(loud[gaps[0] if len(gaps) else -1]) / rate * 1000 if len(loud) else 0.0
+        if not h.get("fade") and h["frame"] + 1 < h["end"] and sum(1 for g in hits if abs(g["frame"] - h["frame"]) < 25) == 1:
+            natural = h["length"] / (h["bits"] // 8) / played_rate(h["divider"], h["bits"])
+            row["natural_ms"] = natural * 1000
+            if row["duration_ms"] > natural * 1000 + 40:
+                bad(f"hit at frame {h['frame']}: sounds {row['duration_ms']:.0f} ms, the sample is {natural * 1000:.0f} ms")
         end = t0 + h["end"] / FPS
         alone = sum(1 for g in hits if abs(g["frame"] - h["frame"]) < 25) == 1
         if tones and h["sample"] in tones and alone:
@@ -147,6 +160,13 @@ def analyse(capture, doc, lab_at, rate, tones=None):
         row["dc_before"], row["dc_after"] = float(before), None if after is None else float(after)
         rows.append(row)
     out["hits"] = rows
+    groups = {}
+    for r in rows:
+        if "rms" in r:
+            groups.setdefault((r["sample"], r["vol"], r["pan"], r["divider"]), []).append(r)
+    for key, g in groups.items():
+        if len({r["frame"] for r in g}) > 1 and min(r["rms"] for r in g) < 0.8 * max(r["rms"] for r in g):
+            bad(f"identical hits {key} differ in level: {[round(r['rms'], 4) for r in g]}")
     last = t0 + max(h["end"] for h in doc["hits"]) / FPS + 0.3
     tail = capture[int(last * rate):int((last + 3.0) * rate)]          # before the music wraps and restarts
     out["silence_rms"] = rms(tail) if len(tail) > rate // 4 else None

@@ -64,3 +64,18 @@ def test_build_scene_places_music_and_bank(tmp_path):
     bad.write_bytes(image)
     with pytest.raises(ValueError, match="version 1"):
         ds.build_scene(bad, music, tmp_path / "out2", start=100)
+
+
+def test_the_reuse_section_has_no_stops_except_after_the_last_hit(tmp_path):
+    sched = ds.schedule(D.Schedule(D.TEST_SAMPLES))
+    doc = D.emit(tmp_path, "master.yaml", ds._Piece(ds.TOTAL), [0], sched)
+    before = {f: [list(w) for w in ws] for f, ws in doc["events"].items()}
+    ds.strip_stops(doc)
+    reuse = [h for h in doc["hits"] if h["frame"] >= ds.REUSE_AT]
+    assert len(reuse) == 5 and {h["voice"] for h in reuse} == {0}
+    for h in reuse[:-1]:                                            # the stop pair is gone from the end frame
+        assert [0, 0] in before[str(h["end"])] and [1, 0] in before[str(h["end"])]
+        assert [[0, 0], [1, 0]] != doc["events"].get(str(h["end"]), [])[:2]
+    last = reuse[-1]
+    assert [0, 0] in doc["events"][str(last["end"])] and [1, 0] in doc["events"][str(last["end"])]
+    assert [0, 0] in doc["events"][str(reuse[1]["frame"])]           # every start still begins with control 0

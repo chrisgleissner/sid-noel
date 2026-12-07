@@ -65,21 +65,35 @@ aligned to 256 bytes with a zero tail of 64 bytes per sample. The sampler addres
 `$1000000 + REU offset` (source-derived, hardware-verified: a hit at address `$1C00000` plays the bank). The bank
 is part of the image identity (CRC of graphics and bank).
 
-Register write sequence of one hit (`music/digi.py: start_writes`), all in one frame, control last:
+Register write sequence of one hit (`music/digi.py: start_writes`), all in one frame, in this order. The order follows
+the FPGA source (`sampler_regs.vhd`, `sampler.vhd`; source-derived) and was verified on the C64U:
+
+1. Control 0, unconditionally. A finished one-shot stays `finished` with enable set; its position only resets on the
+   idle to enable transition, so without this write a re-trigger of the same voice is silent.
+2. Start address, length, divider, and repeat A and B. Repeat A and B are always written: `$FFFFFF` for a one-shot (a
+   stale repeat B equal to the new length would play past the sample end); for a loop the loop bounds, asserted
+   `a <= b < length` (`start_writes` raises otherwise).
+3. Control with enable (and repeat for loops, 16 bit).
+4. Volume, then pan, after control (a volume written before the enable multiplies the held last sample and ticks).
 
 | Offset in voice | Register | Value |
 | --- | --- | --- |
+| +0 | control | bit 0 enable, bit 1 repeat, bits 5-4 `01` for 16 bit |
 | +1 | volume | 0-63 (32 = unity) |
 | +2 | pan | 0 left .. 15 right |
-| +4..+7 | start address, 26 bit, little endian | `$1000000 + REU offset` |
+| +4..+7 | start address, 26 bit, big endian byte order in the record list | `$1000000 + REU offset` |
 | +9..+B | length in bytes | |
 | +E, +F | divider | rate = 6.25 MHz / (divider + 1.5) for 8 bit, `(divider + 2)` for 16 bit |
-| +$11..+$13, +$15..+$17 | repeat A and B (bytes), loops only | |
-| +0 | control | bit 0 enable, bit 1 repeat, bits 5-4 `01` for 16 bit |
+| +$11..+$13, +$15..+$17 | repeat A and B (bytes) | `$FFFFFF` for a one-shot |
+| +$1F | clear IRQ | `$FF` clears every voice's end-of-sample IRQ |
 
 Stop (`stop_writes`): control 0, then volume 0 (a stopped or finished voice holds its last level: documented, so
 the volume write is part of the stop). A fade is a series of volume writes. A hit never sounds across a song start
 (seek table region start) or the stream wrap; its stop is written before.
+
+Initialise, seek and stop (`sampler_off` in the native player): control 0 and volume 0 on all 7 voices, then `$FF` to
+`$DF3F` (+$1F) to clear pending IRQs. Detection can miss when an earlier program left an end-of-sample IRQ pending
+(the even offsets read non-zero), so nothing writes the sampler before detection; this case is not verified.
 
 Detection (documented in the c64bridge notes, hardware-verified): 256 reads of `$DF21` and `$DF23` must all return `$10`
 and `$DF20`, `$DF22` must read `$00`. The pattern was read from the CPU at 1 MHz and, with the turbo set, through
@@ -111,6 +125,12 @@ Hardware-verified (80 s capture of an excerpt plus a silent-SID lab, 28 hits, `t
 - Pan 0 / 4 / 8 / 12 / 15: left rms 0.0372 / 0.0440 / 0.0490 / 0.0278 / 0.0118 against right 0.0118 / 0.0331 /
   0.0490 / 0.0423 / 0.0373. Monotone and symmetric; the mixer's pan setting leaks about a third into the other
   channel, so the pan law cannot be read off ideal ratios.
+- Voice reuse without a stop between hits (frames 3300-3600, voice 0, final stop kept): a looped hit (440.1 Hz tone,
+  faded out over 40 frames), then three one-shots of the same noise sample at volume 40, pan 8, then a 16 bit bell
+  between them. The one-shots measure rms 0.0490, 0.0491 and 0.0491 (equal, so the re-trigger after a finished
+  one-shot works), last 245 ms against 253 ms of sample (no run past the end after the loop), the 16 bit bell after
+  the 8 bit noise has the right pitch (440.696 Hz). No separate tick was measured before the onsets of the
+  re-triggers; the old order (volume before control) was not measured, so its tick is source-derived only.
 - Four voices in one frame (chord): all four sound (peak 0.34, no missing records).
 - After the last hit the capture is silent (rms 0.0002, the capture noise floor) and no voice holds a DC level
   (mean level after each hit within 0.0005 of the level before it).
@@ -123,6 +143,11 @@ Hardware-verified (80 s capture of an excerpt plus a silent-SID lab, 28 hits, `t
   firmware up to 1.1.0 and FPGA 122). The test schedule uses all seven voices, voice 5 included; the USB stick
   stayed usable afterwards (the next uploads and the loader's USB reads worked). Do not rely on voice 5 on older
   firmware.
+
+Level calibration for SIDWave: at the chosen mixer, a one-shot of the test noise (peak 0.9 of full scale) at volume 32
+and pan 8 measures rms 0.039 per channel, volume 63 rms 0.077. The SID music of the excerpt measures rms 0.089 per
+channel over 20 s. So volume 32 is about 7 dB below the full SID mix and volume 63 about 1.2 dB below it.
+Volume is linear (rms proportional to the register) and pan 8 gives equal channels.
 
 Not verified: song skip while a hit sounds (the frame-8 gate-off calls `sampler_off`; the cut can click, accepted),
 all 7 voices at once, loops (`repeat` registers are written as documented), sample rates above the divider

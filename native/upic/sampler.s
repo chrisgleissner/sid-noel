@@ -27,6 +27,8 @@ ds_read:
     ; stop every voice
 
 ; Control 0 and volume 0 on voices 0-6 ($df20 + 32 n): a voice that is only stopped keeps its last level.
+; Then $FF to $df3f clears the IRQ status. Do not write the sampler before detection: an end-of-sample IRQ left
+; pending by an earlier program makes the even offsets read non-zero and detection can miss it.
 sampler_off:
     bit sampler_ok
     bpl ds_absent
@@ -41,5 +43,7 @@ sampler_off:
     lda #0
     cpx #$e0
     bne -
+    lda #$ff
+    sta $df3f                        ; $FF to +$1F clears every pending end-of-sample IRQ (sampler_regs.vhd)
 ds_absent:
     rts

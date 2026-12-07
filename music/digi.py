@@ -280,19 +280,30 @@ def split(value, n):
     return list(value.to_bytes(n, "big"))
 
 
+ONE_SHOT_REPEAT = 0xFFFFFF   # repeat A and B of a one-shot: a stale repeat B equal to the new length would play past the end
+
+
 def start_writes(hit, address):
-    """Register writes of one hit: every register first, control last."""
+    """Register writes of one hit. FPGA behaviour (sampler_regs.vhd, sampler.vhd, verified on the C64U):
+    a finished one-shot stays `finished` with enable set and its position only resets on idle -> enable, so control 0
+    is written first, unconditionally; every register is written, repeat A and B included; control follows them;
+    volume and pan come after control (a volume written before the enable multiplies the held last sample)."""
     b = hit.voice * VOICE_STRIDE
-    w = [(b + VOLUME, hit.vol), (b + PAN, hit.pan)]
+    w = [(b + CONTROL, 0)]
     w += [(b + START + i, v) for i, v in enumerate(split(address, 4))]
     w += [(b + LENGTH + i, v) for i, v in enumerate(split(hit.length, 3))]
     w += [(b + DIVIDER + i, v) for i, v in enumerate(split(hit.divider, 2))]
     control = 0x01 | (0x10 if hit.bits == 16 else 0)
     if hit.loop:
-        w += [(b + REPEAT_A + i, v) for i, v in enumerate(split(hit.loop[0], 3))]
-        w += [(b + REPEAT_B + i, v) for i, v in enumerate(split(hit.loop[1], 3))]
+        if not hit.loop[0] <= hit.loop[1] < hit.length:
+            raise ValueError(f"loop {hit.loop} must satisfy a <= b < length {hit.length}")
+        rep_a, rep_b = hit.loop
         control |= 0x02
-    return w + [(b + CONTROL, control)]
+    else:
+        rep_a = rep_b = ONE_SHOT_REPEAT
+    w += [(b + REPEAT_A + i, v) for i, v in enumerate(split(rep_a, 3))]
+    w += [(b + REPEAT_B + i, v) for i, v in enumerate(split(rep_b, 3))]
+    return w + [(b + CONTROL, control), (b + VOLUME, hit.vol), (b + PAN, hit.pan)]
 
 
 def stop_writes(voice):

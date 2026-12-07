@@ -55,12 +55,15 @@ def test_note_repitches_through_the_divider(sched):
 
 # --- register sequences ------------------------------------------------------------------------------------------
 
-def test_a_hit_writes_every_register_then_control_last(sched):
+def test_a_hit_writes_control_zero_every_register_control_then_volume_and_pan(sched):
     h = sched.add(10, "test_bell", vol=40, pan=3, voice=2)
-    offsets = [o for o, _ in D.start_writes(h, 0x1C00000)]
-    assert offsets[-1] == 2 * 32 + D.CONTROL and offsets.count(2 * 32 + D.CONTROL) == 1
-    values = dict(D.start_writes(h, 0x1C12345))
+    writes = D.start_writes(h, 0x1C00000)
     b = 2 * 32
+    assert writes[0] == (b + D.CONTROL, 0)                          # a finished one-shot only restarts after idle
+    assert [o for o, _ in writes].count(b + D.CONTROL) == 2
+    assert writes[-3] == (b + D.CONTROL, 0x11) and writes[-2] == (b + D.VOLUME, 40) and writes[-1] == (b + D.PAN, 3)
+    values = dict(D.start_writes(h, 0x1C12345))
+    assert [values[b + D.REPEAT_A + i] for i in range(3)] == [0xFF] * 3 and [values[b + D.REPEAT_B + i] for i in range(3)] == [0xFF] * 3
     assert values[b + D.VOLUME] == 40 and values[b + D.PAN] == 3
     assert [values[b + D.START + i] for i in range(4)] == [0x01, 0xC1, 0x23, 0x45]        # 25-24, 23-16, 15-8, 7-0
     assert [values[b + D.LENGTH + i] for i in range(3)] == list(h.length.to_bytes(3, "big"))
@@ -107,7 +110,7 @@ def test_in_one_frame_stops_come_before_starts(sched):
     first = sched.add(0, "test_noise", voice=0)
     sched.add(first.end, "test_noise", voice=0)
     ev = sched.events({"test_noise": 0x1C00000})[first.end]
-    assert ev[0] == (D.CONTROL, 0) and ev[-1] == (D.CONTROL, 1)
+    assert ev[:2] == [(D.CONTROL, 0), (D.VOLUME, 0)] and (D.CONTROL, 1) in ev   # the old hit stops, then the new one starts
 
 
 # --- allocation --------------------------------------------------------------------------------------------------
@@ -225,7 +228,7 @@ def test_emit_writes_events_hits_and_the_bank(tmp_path, sched):
     first = saved["hits"][0]
     assert first["address"] == bank.SAMPLER_REU_BASE + saved["samples"][first["sample"]]["offset"]
     # the events carry exactly the start writes of the hit at its frame
-    assert saved["events"]["10"][-1] == [0, 0x01] and [4, 1] in saved["events"]["10"]
+    assert [0, 0x01] in saved["events"]["10"] and [4, 1] in saved["events"]["10"]
 
 
 def test_emit_refuses_a_hit_across_a_song_start(tmp_path, sched):
@@ -327,3 +330,10 @@ def test_library_samples_play_through_the_score_interface():
     assert D.rate(h.divider, 16) > D.rate(D.divider_for_rate(22050, 16), 16)
     sched.add(0, "choir_ooh", fade=100)
     sched.finalize()
+
+
+def test_a_loop_must_end_inside_the_sample(sched):
+    h = sched.add(0, "test_tone", fade=20, voice=1)
+    h.loop = (0, h.length)                                           # repeat B equal to the length plays past the end
+    with pytest.raises(ValueError, match="loop"):
+        D.start_writes(h, 0x1C00000)

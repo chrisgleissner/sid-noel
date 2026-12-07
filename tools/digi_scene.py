@@ -28,6 +28,7 @@ import digi_merge  # noqa: E402
 NREG = 250
 LAB_AT = 1850          # frame at which the SID voices are released
 LAB_START = 1950       # first lab hit
+REUSE_AT = 3300        # first frame of the voice reuse section
 TOTAL = 3800           # frames of the excerpt (about 76 s)
 FPS = 985248 / 19656
 
@@ -88,7 +89,30 @@ def schedule(sched, total=TOTAL):
     sched.add(3000, "test_bell", vol=63, pan=8, fade=30)      # fade
     for n in (57, 61, 64, 69):                                # four voices at once
         sched.add(3150, "test_bell", vol=20, pan=8, note=n)
+    # voice reuse on voice 0 without a stop between hits (see strip_stops): a looped hit, then one-shots of both widths
+    sched.add(REUSE_AT, "test_tone", vol=40, pan=8, fade=40, voice=0)
+    sched.add(REUSE_AT + 60, "test_noise", vol=40, pan=8, voice=0)
+    sched.add(REUSE_AT + 120, "test_noise", vol=40, pan=8, voice=0)       # re-trigger after the one-shot finished
+    sched.add(REUSE_AT + 180, "test_bell", vol=40, pan=8, voice=0)        # 16 bit after 8 bit
+    sched.add(REUSE_AT + 300, "test_noise", vol=40, pan=8, voice=0)
     return sched
+
+
+def strip_stops(doc, from_frame=REUSE_AT):
+    """Remove the stop writes (control 0 and volume 0 on the hit's voice) at the end of every hit from `from_frame`
+    on, so that the next start on the voice meets a finished one-shot or a looped voice still enabled."""
+    last = max(h["frame"] for h in doc["hits"])                     # the last hit keeps its stop: nothing may sound at the wrap
+    for h in doc["hits"]:
+        if h["frame"] < from_frame or h["frame"] == last:
+            continue
+        key = str(h["end"])
+        b = h["voice"] * 32
+        ev = doc["events"].get(key, [])
+        for i in range(len(ev) - 1):
+            if ev[i] == [b, 0] and ev[i + 1] == [b + 1, 0]:
+                del ev[i:i + 2]
+                break
+    return doc
 
 
 class _Piece:
@@ -100,7 +124,7 @@ def build_scene(scene, music, out, start=12000):
     out.mkdir(parents=True, exist_ok=True)
     sched = schedule(D.Schedule(D.TEST_SAMPLES))
     short = excerpt(Path(music).read_bytes(), start, TOTAL, release_at=LAB_AT)
-    doc = D.emit(out, "master.yaml", _Piece(TOTAL), [0], sched)
+    doc = strip_stops(D.emit(out, "master.yaml", _Piece(TOTAL), [0], sched))
     merged = digi_merge.merge(short, doc["events"])
     (out / "music.reu").write_bytes(merged)
     manifest, bank = digi_bank.read(out)
@@ -157,7 +181,7 @@ def main(argv=None):
     if args.full_build:
         args.out.mkdir(parents=True, exist_ok=True)
         sched = schedule(D.Schedule(D.TEST_SAMPLES))
-        doc = D.emit(args.out, "master.yaml", _Piece(TOTAL), [0], sched)
+        doc = strip_stops(D.emit(args.out, "master.yaml", _Piece(TOTAL), [0], sched))
         short = excerpt(args.music.read_bytes(), args.start, TOTAL, release_at=LAB_AT)
         (args.out / "music.reu").write_bytes(digi_merge.merge(short, doc["events"]))
         build_full_scene(args.out / "music.reu", args.out)
