@@ -90,8 +90,9 @@ def test_grid_check_flags_an_off_grid_duration():
 
 
 def test_grid_check_accepts_written_swing_and_nothing_between():
-    """Swung eighths (4/7 + 3/7 beat, idiom.swing) are on the fourteenth grid; a fifth of a beat is not."""
-    assert sc.check_grid([_note(0, 4 / 7, 60), _note(4 / 7, 1.0, 62), _note(1.0, 1 + 11 / 14, 64)]) == []
+    """Swung eighths (18 + 10 frames at 28 frames per beat, idiom.swing) are on the frame grid; a fifth of a beat is
+    not."""
+    assert sc.check_grid([_note(0, 9 / 14, 60), _note(9 / 14, 1.0, 62), _note(1.0, 1 + 9 / 28, 64)]) == []
     assert sc.check_grid([_note(0, 0.2, 60)])
 
 

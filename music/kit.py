@@ -92,6 +92,9 @@ def split_at(line, beats):
 def _map_notes(line, fn):
     out = []
     for tok in line.split():
+        if ":" not in tok:              # slur marks "(" and ")" (resolved by idiom.slur)
+            out.append(tok)
+            continue
         n, d = tok.rsplit(":", 1)
         if n in ("r", "~", "-"):
             out.append(tok)

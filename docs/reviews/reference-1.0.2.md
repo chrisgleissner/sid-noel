@@ -1,27 +1,31 @@
-# Reference carols, release 1.0.2 (phase 1)
+# Reference carols, release 1.0.2 (phase 1, revision 2)
 
 ## Summary
 
 Four carols were rewritten as the reference for the 1.0.2 sound: Jingle Bells (Region 1), Carol of the Bells
-(Region 5), O Holy Night (Region 7, rebalanced, form kept) and Silent Night (Region 10). They use a new SID
-layout: all eight UltiSIDs play at chip volume 15 for the whole cycle, each has its own filter, SIDs 1-4 are
-panned left and SIDs 5-8 right, and the socket SIDs 9-10 carry only optional lines.
+(Region 5), O Holy Night (Region 7, form kept) and Silent Night (Region 10). They use a new SID layout. All eight
+UltiSIDs play at chip volume 15 for the whole cycle, and each has its own filter. SIDs 1-4 are panned left and
+SIDs 5-8 right. The socket SIDs 9-10 carry only optional lines.
 
-- Every rendered region verifies against the score: 0 unallowed discrepancies, 0 harsh note starts and 0
-  beating episodes, except for six short octave-vibrato flags in Region 7 (about 0.3 s each).
-- The loudest-SID share of each carol fell from 34-61% to 33-43%. The effective number of SIDs rose from
-  2.0-4.1 to 3.4-5.2 in the measured excerpts. The left/right balance moved from +2.0 to +6.6 dB (left-heavy)
-  to between -1.8 and +2.1 dB.
-- Jingle Bells and Carol of the Bells each have two candidate arrangements, switchable by a module constant
-  or environment variable. Candidate A is chosen for both; reasons below.
-- Samples are used in two places only: sleigh-bell shakes in Jingle Bells and one retuned bell in Carol of the
-  Bells. They are marked `SAMPLE HOOK` and carry no part. Silent Night and O Holy Night use none. The previews
-  cannot play sampler hits yet, so the WAVs are SID-only.
+Revision 2 applies the independent review in `docs/reviews/reference-1.0.2-review.md` (saved verbatim). The
+section "Response to the review" lists each point, what changed, and the two points handled differently.
+
+- Every rendered region verifies against the score: 0 unallowed discrepancies, 0 routing problems and 0 harsh
+  note starts. Regions 1, 5 and 10 have 0 beating episodes. Region 7 has six short vibrato flags; the longest is
+  0.9 s, between the aria and counter B in refrain 2.
+- The loudest SID's share of the measured excerpts is 28-54%, against 34-61% in 1.0.1. The effective number of SIDs
+  is 2.8-5.1, against 2.0-4.1. The left/right difference is -2.2 to +0.6 dB, against +2.0 to +6.6 dB (left-heavy).
+  The excerpts are chorus 1, the upper-bell section, refrain 2 and Silent Night verse 2.
+- Jingle Bells and Carol of the Bells each keep two candidate arrangements, switchable by a module constant or
+  an environment variable. Candidate A is chosen for both; the reasons are given below.
+- Samples are used only in exposed moments: two sleigh-bell shakes in Jingle Bells and three retuned bell hits in
+  Carol of the Bells, at volume 30-36. On the shipped mixer, volume 32 is about 7 dB below the full SID mix. The hits
+  are marked `SAMPLE HOOK` and carry no part. O Holy Night and Silent Night use none. The previews cannot play
+  sampler hits yet, so the WAVs are SID-only.
 - Nobody has listened to these renders. Every statement about sound below comes from the score, the render
   oracle and the metrics, not from hearing.
 
-Open questions for a human listener are at the end. Phase-2 notes cover the regions not rewritten yet, whose
-balance changed with the new layout.
+Open questions for a human listener are at the end.
 
 Preview WAVs (SID-only, model gains Left 3 / Right 3):
 
@@ -32,246 +36,298 @@ Preview WAVs (SID-only, model gains Left 3 / Right 3):
 
 ## SID layout and levels (music/instruments.py)
 
-| SID | Side | Filter owner, routing | Main roles |
+| SID | Side | Filter owner, routing | Main use in the reference carols |
 |---|---|---|---|
-| 1 | L | voice 1, channels 1-3 | left pads, arpeggio shimmer |
-| 2 | L | voice 6, channel 3 | wind (left counter-lines) |
-| 3 | L | voice 7, channel 1 (new) | pluckL2 (left bells, harp) |
-| 4 | L | voice 10, channel 1 | lead, lead 2 |
-| 5 | R | voice 13, channels 1-3 | right pads, pedal |
-| 6 | R | voice 18, channel 3 | brass (right lines) |
-| 7 | R | voice 19, channel 1 (new) | pluckR2 (right bells) |
-| 8 | R | voice 22, channels 1-3 | bass, right keys |
+| 1 | L | voice 1, channels 1-3 | left arpeggios and chord glow |
+| 2 | L | voice 6, channel 3 | wind: left counter-melodies |
+| 3 | L | voice 7, channel 1 (new) | pluckL2: left bell, xylophone |
+| 4 | L | voice 10, channel 1 | lead, bass |
+| 5 | R | voice 13, channels 1-3 | right arpeggios, stabs, harp, 32-foot pedal |
+| 6 | R | voice 18, channel 3 | brass: right tune or counter-melody |
+| 7 | R | voice 19, channel 1 (new) | pluckR2: right bell, choir chord |
+| 8 | R | voice 22, channels 1-3 | bass, harp, 16-foot pedal |
 | 9, 10 | socket | none | optional independent lines only |
 
-Previous behaviour: SID volumes differed by region (SID 1 and SID 5 at 5, SID 8 at 10) and the loudest SID
-carried most of the signal. The chip volume now stays at 15 for the whole cycle, so the DC step of a volume
-change never happens. Balance is set by voice levels (`LEVELS`: 13 for most roles, 14 for bass and leads,
-10 for atmosphere) and by filters. The padR unison copy on SID 9 (kit.py) was removed; SID 9 now plays its
-own lines.
+In 1.0.1 the SID volumes differed by region (SID 1 and SID 5 at 5, SID 8 at 10). The chip volume now stays at 15
+for the whole cycle, so the DC step of a volume change never happens. Balance is set by voice levels (`LEVELS`)
+and by filters. The SID 9 unison copy of the right pad (kit.py) was removed.
 
 ## Jingle Bells (Region 1, music/regions/r01_embers.py)
 
-**Form.** Intro (4 bars), verse 1, chorus 1, Deck the Halls (16 bars, the 1.0.1 arrangement), verse 2,
-chorus 2, coda with "jingle all the way" twice, the second time slower (32/36/40 frames per beat), and a
-suspended E-flat dominant that Region 2's A-flat resolves. D-flat major, 208 s (1.0.1: 201 s).
+**Form.** The region runs 208 s (1.0.1: 201 s) in D-flat major:
 
-**Harmony.** Verse 1 and chorus 1 use plain I-IV-V with added sixths. Verse 2 is reharmonised with Bb7 and
-the ii-V chain Ebm7-Ab7. Chorus 2 has a falling bass (Db C Bb Ab, Gb Gbm6).
+- intro (4 bars), verse 1, chorus 1;
+- Deck the Halls (16 bars, the 1.0.1 arrangement);
+- verse 2, chorus 2;
+- a coda with "jingle all the way" twice, the second time slower, ending on a suspended E-flat dominant that
+  Region 2's A-flat resolves.
 
-**Layers (candidate A, swing band, 28 frames per beat, eighths swung 16 + 12 frames):**
+**Harmony.** Verse 1 stays on I for three bars and reaches IV on "sleigh" (bar 4) in both halves. Verse 2 is
+reharmonised: Gbmaj7, Bb7 and the ii-V chain Ebm7-Ab7. Chorus 2 has a falling bass (Db C Bb Ab, Gb Gbm6).
 
-- Tune, always on the right. Verse 1 uses a breathing pulse lead with a one-frame noise onset (SID 6).
-  The choruses use a bell lead with an octave strike. Verse 2 uses a new voice, a sawtooth frame and then a
-  pulse. The tune is never ornamented.
-- Answers, always on the left. In verse 1 a xylophone answers in each bar where the tune holds a note. In
-  chorus 1 a filtered sawtooth counter-melody answers and then moves in guide tones (Bb A Ab Gb F). Verse 2
-  has a long-note descant, then a four-bar canon at the octave one bar behind the tune. Chorus 2 has its own
-  counter-melody and broken sixteenth runs.
-- Bass: a walking bass with chromatic approach notes and octave leaps. The first note of each chord starts
-  with one frame of noise, so the kick lives on the bass voice, as in 1980s SID drivers. A test-bit hard
-  restart keeps every attack clean.
-- Rhythm: brushes on two and four, and off-beat chord stabs as two-frame arpeggios. SID sleigh bells (noise,
-  irregular, accented) play in the choruses.
-- Chorus 2 colour: two chord arpeggios interlock across the sides at different speeds. On the sockets,
-  SID 9 plays glockenspiel answers and SID 10 a high held line.
+**Layers (candidate A, swing band, 28 frames per beat, eighths swung 18 + 10 frames):**
 
-**Expressive purpose.** The swing and the walking bass give the warmth, and the left/right dialogue gives
-the happiness. Each verse and chorus adds one new idea (answers, counter-melody, reharmonisation, canon,
-interlocking arpeggios), so no repeat sounds the same.
+- **Bass:** in verse 1 it plays in two (half notes, root and fifth). Later it walks in quarters (root, third, fifth,
+  sixth, octave) with a chromatic approach to each chord. The notes on beats 1 and 3 start with one frame of noise,
+  so the kick lives on the bass voice and follows the metre. A test-bit hard restart keeps every attack clean.
+- **Comp:** brushes on two and four. Off-beat stabs are one-frame chords through a resonant high-pass that rises,
+  so they bite but leave the low end to the bass. The coda's stabs use a closing low-pass.
+- **Tune, always on the right:**
+  - verse 1: a narrow pulse that opens on every note (a "wah" of pulse width) after a breath of noise;
+  - choruses: a three-step wave sequence on every attack (noise, sawtooth an octave up, then a square that narrows);
+  - verse 2: slurred, with glides into the leaps, on a pulse whose breath runs across the notes.
+- **Answers, always on the left:**
+  - verse 1: a woodblock xylophone (noise click, then a narrowing pulse) in the bars where the tune holds;
+  - chorus 1: a slide-trombone counter-melody;
+  - verse 2: a descant four levels under the tune, then the trombone imitating the tune a bar later, an octave
+    below;
+  - chorus 2: a hand-written counter-melody built from the tune's repeated-note motif, with rests, slurs (legato)
+    and a glide.
+- **Chord glow (left):** a triangle chord at two frames per tone, quiet. In chorus 2 it becomes a one-frame chord.
+- **Entries before the chorus:** the sleigh bells and a trombone walk-up arrive in the last two bars of verse 1.
 
-**Candidates.**
+**Candidates.** A, the swing band, is chosen over B, the chip-pop band: 125 BPM, straight eighths, an
+octave-bouncing resonant bass, kick and snare on one voice, hi-hats. The brief asks for a gentle swing, and B reads
+as generic chip-pop at this tempo. To hear B, set `SIDNOEL_JINGLE=B` or change `JINGLE`.
 
-- A, swing band (chosen): 107 BPM with written swing, walking bass, brushes, stabs.
-- B, chip-pop band: 125 BPM, straight eighths, an octave-bouncing resonant bass, a kick/snare program on one
-  voice, hi-hats, and a sustained one-frame chord with a filter sweep.
-
-A was chosen for three reasons. The brief asks for a gentle swing. B reads as generic chip-pop at this
-tempo. A measured more effective SIDs in the choruses. Select B with `SIDNOEL_JINGLE=B` or by changing
-`JINGLE`.
-
-**Samples.** Real sleigh shakes (`sleigh_shake1/2`) on chorus-2 bars 1 and 9 and in the coda.
+**Samples.** Real sleigh shakes on the intro's pickup into verse 1 and on the final D-flat, at volume 30.
 
 ## Carol of the Bells (Region 5, music/regions/r05_bells.py)
 
-**Form.** 60 bars of 3/4, about 86 s at 125 BPM (24 frames per beat), followed by Ding Dong Merrily on High
-(the 1.0.1 arrangement, kept for phase 1). The region lasts 289 s (1.0.1: 290 s) and still ends on G7 for
-Region 6's C minor.
+**Form.** 60 bars of 3/4, about 86 s at 125 BPM, then Ding Dong Merrily on High (the 1.0.1 arrangement, kept for
+phase 1). The region lasts 289 s and still ends on G7 for Region 6's C minor.
 
-1. The cell alone (4 bars), on one SID on the left.
-2. The descending bass G F Eb D and the cell thrown between left and right note by note (a hocket), 8 bars.
-3. The upper bell D C D Bb (right), the tenor (left) and an arpeggio shimmer (right), 8 bars.
-4. A canon of the cell, left and right a beat and a half apart. The two bells cross in a hemiola against the
-   bar and never meet a semitone apart. The left adds the "ding, dong" in octaves. 8 bars.
-5. "Gaily they ring", 8 bars: a singing pulse lead (left), a rising counter-line (right), interlocking chord
-   arpeggios at two speeds (left 2 frames, right 3 frames), a tom on every downbeat, and an articulate
-   root-octave-fifth bass.
-6. The line low and dark on a filtered sawtooth (left), under the cell an octave up on a darker band-pass
-   bell (right), 8 bars.
-7. The line in canon a bar apart (left lead, right SID brass), reharmonised as Gm - Bb/F - Cm/Eb - D7sus4 -
-   D7, 8 bars.
-8. The cell walks around four SIDs, fades and slows into Ding Dong Merrily, 8 bars.
+The eight sections last 4, 6, 10, 8, 8, 6, 10 and 8 bars. The 4-bar descending bass loop runs on across the
+section edges, so the harmony does not restart with each section. Entries overlap the edges: the upper bell enters
+two bars early, and the tom rolls into the climax. The levels rise in one crescendo, dip once in the low verse,
+reach their top in the second climax, and fall in the last section.
 
-**Harmony.** The classic descending bass (Gm Gm/F Ebmaj7 D7) is used in the first half. The climax uses
-Cm/Eb and a suspended dominant. The canon uses the brighter Bb/F.
+1. The cell alone on one SID (left); the band-pass opens bar by bar.
+2. The descending bass; the cell rung by whole bars, left then right.
+3. The cell rung by pairs of bars (two left, one right), so it changes sides against the bass loop. The upper bell
+   (right), the tenor (left) and glass arpeggios (right) join.
+4. A canon of the cell. The answer comes a beat and a half later, an octave up, on a darker and quieter bell, in a
+   hemiola against the bar. The "ding, dong" plays on the left.
+5. "Gaily they ring": a wave-sequenced lead (triangle, square and sawtooth in a loop) with a rising counter-line.
+   Two arpeggios interlock: a one-frame chord on the left and three frames per tone on the right. A tom plays on
+   every downbeat, over an articulate root-octave-fifth bass.
+6. The line low and dark on the tenor sawtooth, under the cell an octave up.
+7. The line in canon a bar apart (left lead, right brass), reharmonised (Gm Bb/F Cm/Eb D7sus4). The bells fall
+   silent for the first time at the cadence (D7sus4 - D7 - Gm).
+8. The cell walks around four SIDs note by note, fades and slows into Ding Dong Merrily.
 
-**SID techniques per layer (candidate A, bell tower):**
+**Sounds.**
 
-- The bell is a square wave through a resonant band-pass filter that closes on every stroke. The filter
-  belongs to SIDs 3 and 7, whose cutoff curves open the tower over each section. This is a struck bell made
-  from plain SID features, with no ring modulation.
-- The upper bell is a triangle struck with its own octave.
-- The tenor and counter-lines are sawtooths whose filter swells on every note, with delayed vibrato.
-- The arpeggios are pulse chords with breathing pulse width and an opening resonant low-pass. They run at
-  2 and 3 frames per step, so the left and right arpeggios interlock at different speeds.
-- The bass is a resonant pulse with a test-bit hard restart.
-- The tom is one frame of noise and then a triangle that falls an octave onto the note.
+- **Bell:** a square through a resonant band-pass that closes slowly after every stroke. The sustain is 6 under a
+  long release, so the stroke is followed by a hum rather than a knock. No ring modulation is used.
+- **Upper bell:** a triangle struck with its twelfth (+19), not the octave the other carols use.
+- **Tenor:** a sawtooth through a resonant band-pass that sweeps up and down in a loop, like a slow vowel.
+- **Arpeggios:** a square chord through a fixed resonant band-pass, which sounds glassy.
+- **Bass:** a sawtooth through a closing resonant low-pass, with a test-bit hard restart.
 
-**Expressive purpose.** The ostinato never stops. What evolves is how many SIDs ring it and where they
-stand: one bell, then a hocket, then a canon, then a walk around the room. The climax adds song and drive,
-and the low verse adds darkness, before the bells recede.
+**Candidates.** A, the bell tower, is chosen over B, the arpeggio machine: 150 BPM, the cell and its upper third
+as one-frame two-tone arpeggios, a hi-hat drive. In revision 1, B measured slightly more effective SIDs. A was
+chosen because its ostinato evolves in space and counterpoint while B stays one timbre throughout. B's hi-hat drive
+also pulls the carol towards dance music. To hear B, set `SIDNOEL_BELLS=B` or change `BELLS`.
 
-**Candidates.**
-
-- A, bell tower (chosen): described above.
-- B, arpeggio machine: 150 BPM (20 frames per beat). The cell and its upper third are one voice playing a
-  one-frame two-tone arpeggio per note. It is driven by an octave-bouncing bass, noise hi-hats, a sustained
-  one-frame chord with a filter sweep and a running sixteenth arpeggio.
-
-Both verify cleanly. B measured slightly more effective SIDs (4.5-5.8 against 4.4-5.2). A was chosen
-because the brief asks for resonant bells and evolving ostinati, and A's ostinato evolves in space and
-counterpoint while B's stays one timbre throughout. A also keeps the tempo of the carol's tradition, and B's
-hi-hat drive pulls it towards dance music. Select B with `SIDNOEL_BELLS=B` or by changing `BELLS`.
-
-**Samples.** One `bell_f3` hit retuned to G3 on the first downbeat of each canon phrase in section 7.
+**Samples.** A real bell (`bell_f3` retuned to G3) plays at three exposed places: the last bar of the lone cell
+(volume 36), the downbeat of the low verse (34) and the fading walk (30).
 
 ## O Holy Night (Region 7, music/regions/r07_holynight.py)
 
-The compositional structure the user liked is unchanged: aria on one SID in verse 1, the a cappella choirs
-of verse 2, the full ensemble in refrain 2, and the solo "born" before the top. C major, A-flat, D-flat;
-304 s. Changes for the new layout:
+The structure the user liked is unchanged: aria and accompaniment in verse 1, the a cappella choirs of verse 2, the
+full sound in refrain 2, and the solo "born" before the top. The keys are C major, A-flat, then D-flat; the region
+lasts 304 s.
 
-- The 32-foot pedal rank moved to the right (SID 5), so the cathedral pedal is no longer all on the left.
-- The right halo arpeggio runs at 8 frames per step and the left at 11. They are now two speeds that
-  interlock rather than one doubled shimmer. The halo is a triangle with a looping filter at 1700 Hz.
-- Refrain 2 no longer doubles the tune and bass in octaves. Two counter-melodies move against the tune:
-  lead 2 (left) in bars 1-8 and 17-24, then pluck (left) and vibraphone (right). This is the main source of
-  the higher line count and the lower top-SID share.
-- On the sockets, a triangle obbligato (SID 9) and an organ mixture arpeggio (SID 10) are optional.
+- **Verse 1:** the harp answers from SID 8 (right) while the aria sings on SID 4 (left). In 1.0.1, 89% of the signal
+  was on SID 4; it is now 52%.
+- **Refrain 1 and 2 choir:** one SID voice, a one-frame sawtooth chord whose resonant filter swells over each chord
+  (SID 7), instead of three held sawtooth voices.
+- **Halo:** sixteenths on the left (11 frames per tone, rising and falling) against eighths on the right (22 frames
+  per tone, falling). The two speeds are commensurate with the 22-frame eighth, so they do not drift against each
+  other.
+- **Refrain 2 has six lines** instead of eleven:
+  1. the tune, on top;
+  2. counter A (right): a brass whose narrow pulse opens on every note and glides into it;
+  3. counter B (left, from bar 9): a bowed sawtooth with slurred groups;
+  4. the choir chord;
+  5. the halo;
+  6. the pedal: 16-foot rank on SID 8, 32-foot rank on SID 5.
 
-Verse 1 remains 89% SID 4 by design: one SID singing alone.
+  The two counter-melodies are hand-written from the tune's own motifs, with rests. Counter A uses the turn of
+  "fall on your knees" (G F# G, E D) and the rising fourth. Counter B uses the D-C sigh of "divine", repeated in
+  bars 17-18. Timpani mark the cadences. Everything except the halo stays below the tune. The optional SID 10 organ
+  mixture stays 6 or more levels under the tune.
 
 ## Silent Night (Region 10, music/regions/r10_return.py)
 
-**Form.** 6/8, D-flat, 40 frames per beat; 155 s (1.0.1: 147 s). Intro, four verses and a goodnight. The
-tune stays in Gruber's rhythm and is never decorated. Rubato at phrase ends uses `Block.tempo`.
+6/8 in D-flat, 40 frames per beat; 155 s. Intro, four verses and a goodnight. The tune is never decorated, and
+rubato at phrase ends uses `Block.tempo`.
 
-**Harmony and development.**
+- **Harp:** every string is plucked. Each eighth is a new gate, and the square's filter closes after each pluck.
+  Previously one gate covered a whole chord, so the later notes had no attack.
+- **Slurs:** the tune's dotted turns ("Si-i-lent", "ho-o-ly") are sung legato in every verse. The later notes of
+  each group are played by a legato twin of the instrument, which holds the gate.
+- **Verse 1:** a pulse voice (left) that thins slowly on held notes, over the harp (right) and one inner voice.
+- **Verse 2:** the tune on the right, on a pulse through a resonant low-pass. The filter opens over the phrase and
+  does not restart with each note. The level is capped at 12. A cello answers in contrary motion. The bass walks
+  down under inversions and two secondary dominants.
+- **Verse 3:** the tenor tune (left). The harp plays below it (Gb2-Eb3, right) and the bass is also on the right. A
+  descant floats above, four or more levels under the tune. The harmony borrows Abm7 - Db7b9 and Gbm6. A one-frame
+  chord through a high-pass glows under the last line.
+- **Verse 4:** verse 2's cello returns in the second half, and the verse closes on verse 3's Gbm6 over the tonic
+  pedal. Then "sleep in heavenly peace" once more, slower.
+- **Goodnight:** a music box (a two-octave pulse tine, then a triangle) plays Joy to the World's falling scale. The
+  stars end in a closing low-pass.
 
-- Verse 1: I-V7-IV with added sixths and ninths. A singing pulse voice (left) over a harp (right) and one
-  held inner voice that moves by step.
-- Verse 2: the tune crosses to a SID brass on the right whose filter swells on each note. A cello line
-  answers in contrary motion on the left. The bass walks down by step (Db C Bb Ab Gb) under inversions and
-  two secondary dominants (Bb7/D to E-flat minor, F7/A to B-flat minor).
-- Verse 3: the tune sinks to the tenor (left). A descant two octaves above (right) rises to the high D-flat.
-  The harmony borrows Abm7 - Db7b9 (ii-V of IV) and Gbm6 over the tonic pedal. A two-frame chord shimmer
-  glows under the last line. SID 9 adds an optional falling-fourth bell figure.
-- Verse 4: voice and harp again, then "sleep in heavenly peace" once more, slower, with the descant's last
-  high D-flat.
-- Goodnight: a music box plays the falling scale of Joy to the World and the right side answers a bar later
-  an octave lower. The last chord dies away and a short silence releases every voice before Region 1.
+## Response to the review
 
-**SID techniques.** The harp is one voice per chord: the wavetable breaks the chord in eighths and the
-filter closes over the bar (`idiom.harp`). The bass uses a test-bit hard restart. The horn and cello use
-filter swells and delayed vibrato, and the stars use a two-frame arpeggio shimmer.
+Each item from `docs/reviews/reference-1.0.2-review.md`:
 
-**Expressive purpose.** Warmth and intimacy come from the side changes of the tune and the counter-line, and
-from the harmony, not from added volume. No samples.
+**Jingle Bells**
+
+1. Done: `V_PROG1` is now Db:12 Gb:4 in both halves. Verse 2 keeps its Gbmaj7 colour.
+2. Done: a quarter-note walk with passing and approach tones, a two-feel in verse 1, and the kick on beats 1 and 3.
+3. Done: the canon moved an octave below the tune, on the trombone.
+4. Done, and both layers were dropped instead of one. The sixteenth runs sat in the tune's register. The SID 10
+   line was `counter_line()` filler, which the review's third principle rules out. Chorus 2 has a hand-written
+   counter-melody instead. The swing is now 18 + 10 frames.
+5. Done: the samples moved to the intro pickup and the final D-flat, at volume 30.
+
+**Carol of the Bells**
+
+1. Done: sections of 4/6/10/8/8/6/10/8 bars, the bass loop running across the edges, overlapping entries and one
+   crescendo.
+2. Done: the cell is rung by whole bars, then by pairs of bars. Note-by-note hocket is kept only for the last
+   section.
+3. Done: the canon answers on the darker bell, an octave up, at level 8.
+4. Done: sustain 6, a long release and a slower band-pass closure. The upper bell has a +19 strike.
+5. Done: the bell samples moved to three exposed places.
+
+**O Holy Night**
+
+1. Done: refrain 2 has six lines and two hand-written counter-melodies.
+2. Done: the soprano counter-line and the obbligato were removed. Everything except the halo is below the tune.
+3. Done in both refrains: the choir is one voice, a one-frame arpeggio with a filter swell. Verse 2's three-voice
+   centre choir is kept, because that verse is an a cappella choir by design and the review did not cite it.
+4. Done: the halos run at 11 and 22 frames per tone, in contrary shapes.
+5. Done: the harp moved to SID 8.
+
+**Silent Night**
+
+1. Done: verse 4 brings back the cello and the Gbm6 colour.
+2. Done: the brass level is capped at 12. Its filter is not reset on each note, and its slurs are legato.
+3. Done: the harp plays below the tenor, and the descant is at level 8 or lower.
+4. Done by re-gating every note, as the review suggested, rather than writing a deliberately slow wavetable
+   arpeggio.
+5. Done: slurs (legato) are used in all four verses.
+
+**Principles**
+
+1. Each carol now has its own palette:
+   - Region 1: pulse-width "wah" lead, wave-sequenced bells, woodblock xylophone, slide trombone, high-pass "chick"
+     stabs, triangle chord glow.
+   - Region 5: humming band-pass bell, twelfth-struck bell, band-pass vowel tenor, looping wave-sequence lead,
+     glass arpeggios, sawtooth bass.
+   - Region 7: opening-pulse brass with glide, bowed sawtooth, one-frame sawtooth choir.
+   - Region 10: plucked harp, thinning voice, non-resetting filter brass, high-pass glitter, pulse-tine music box.
+
+   The octave-strike triangle and the sawtooth filter swell no longer appear in more than one of these carols. The
+   octave strike remains only in Deck the Halls, Ding Dong Merrily and the R1 glockenspiel (pulse first frame).
+2. SID techniques now in the foreground:
+   - one-frame chords: Region 1 stabs and chorus-2 glow, Region 5 climax, Region 7 choir, Region 10 stars;
+   - high-pass: Region 1 stabs, Region 10 stars;
+   - pulse-width sweeps: Region 1 lead, xylophone, trombone and bells; Region 7 brass; Region 10 voice;
+   - legato: Region 1 chorus-2 counter, Region 7 counter B, Region 10 tunes;
+   - multi-step wave sequences: Region 1 bells, Region 5 lead;
+   - portamento: Region 1 glides, Region 7 brass and aria.
+3. Done: the counter-melodies of Region 1 chorus 2 and Region 7 refrain 2 are hand-written. `counter_line()`
+   remains for the inner answering lines: Region 1 chorus 1, Region 7 refrain 1 and verse 2, the Region 10 cello.
+4. Done: the tune is the top prominent line at the climaxes of all four carols.
+5. Done in Region 5 (section lengths, loop across edges) and Region 1 (early entries, samples at exposed moments).
+   Regions 7 and 10 keep the hymn's verse and refrain blocks: the forms are the songs' own, and O Holy Night's form
+   is fixed by the user.
 
 ## Metrics against 1.0.1
 
-Measured with `tools/multisid_report.py` on the rendered REU (30 s excerpts unless stated). "Top SID" is
-the loudest SID's share of the signal. "Eff SIDs" is 1/sum(share^2). "L-R" is in dB under the model gains,
-and a positive value means the left side is louder. "Lines" is the median/p90 number of independent lines.
+Measured with `tools/multisid_report.py` on the rendered REU (30 s excerpts). "Top SID" is the loudest SID's share
+of the signal. "Eff" is the effective number of SIDs, 1/sum(share^2). "L-R" is the left/right difference in dB
+under the model gains; a positive value means the left side is louder. "Lines" is the median/p90 number of
+independent lines over the whole carol.
 
 | Carol | Excerpt | Lines 1.0.1 | Lines 1.0.2 | Top SID 1.0.1 | Top SID 1.0.2 | Eff 1.0.1 | Eff 1.0.2 | L-R 1.0.1 | L-R 1.0.2 |
 |---|---|---|---|---|---|---|---|---|---|
-| Jingle Bells | chorus 1 | 3.0/5 | 4.0/7 | SID4 61% | SID7 43% | 2.0 | 3.4 | +5.9 | +0.1 |
-| Carol of the Bells | upper bell | 3.0/7 | 4.0/8 | SID4 34% | SID8 33% | 4.1 | 5.2 | +2.0 | -1.8 |
-| O Holy Night | refrain 2 | 6.0/8 | 6.0/10 | SID4 59% | SID4 39% | 2.6 | 4.4 | +4.8 | +2.1 |
-| Silent Night | verse 2 | 4.0/6 | 3.0/4 | SID4 61% | SID6 36% | 2.1 | 3.8 | +6.6 | -0.5 |
+| Jingle Bells | chorus 1 | 3.0/5 | 4.0/6 | SID4 61% | SID7 44% | 2.0 | 3.3 | +5.9 | +0.6 |
+| Carol of the Bells | upper bell | 3.0/7 | 4.0/8 | SID4 34% | SID7 28% | 4.1 | 5.1 | +2.0 | -2.2 |
+| O Holy Night | refrain 2 | 6.0/8 | 6.0/8 | SID4 59% | SID4 31% | 2.6 | 4.6 | +4.8 | -1.6 |
+| Silent Night | verse 2 | 4.0/6 | 3.0/5 | SID4 61% | SID6 54% | 2.1 | 2.8 | +6.6 | -1.9 |
 
-Other measurements:
+Other excerpts (1.0.2):
 
-- The plain-instrument share (instruments with no filter, PWM, wavetable or vibrato) fell in Jingle Bells
-  from 59% to 27% and in Carol of the Bells from 43% to 36%.
-- In O Holy Night refrain 2, the number of near-silent level cells fell from 60/234 to 19/247 and the peak
-  rose from 0.71 to 0.81.
-- The median line count of Silent Night fell from 4 to 3. The 1.0.1 count included octave doublings, and
-  verses 1 and 4 are now deliberately sparse. Verse 3 is the densest.
-- Carol of the Bells candidate B: upper bell 5.4 effective SIDs, climax 5.8, canon 4.5.
+- **Jingle Bells:** verse 1 has SID 6 (the tune) at 66% and 2.1 effective SIDs, a sparse two-feel by design.
+  Verse 2 has 3.0 effective SIDs and chorus 2 has 3.4.
+- **Carol of the Bells:** the canon has 5.0 effective SIDs, climax 1 has 4.0 and climax 2 has 3.8. The lead holds
+  about 40% in both climaxes.
+- **O Holy Night:** verse 1 has 2.4 effective SIDs (SID 4 at 52%, 1.0.1: 89%). Refrain 1 has 3.0.
+- **Silent Night:** verse 1 has 2.5 effective SIDs, verse 3 has 2.4 (SID 4, the tenor, at 59%) and verse 4 has 2.9.
 
-## Verification
+The plain-instrument share (notes on instruments with no filter, pulse-width modulation, wavetable or vibrato) is
+35% in Jingle Bells, 39% in Carol of the Bells, 11% in O Holy Night and 20% in Silent Night. In 1.0.1 it was 59%,
+43%, 7% and 78%. The remaining plain notes are mostly the SID drums, the Deck the Halls and Ding Dong arrangements,
+the descant and the cello.
 
-Each region was rendered with `tools/render_stream.mjs` (4-bar windows): verified, 0 retries, 0 unallowed
-discrepancies. `tools/check_attacks.py` reported 0 harsh starts. `tools/beating_check.py` reported 0
-episodes, except for the six short flags in Region 7.
+Harmony clashes (minor seconds or ninths of half a beat or more) per region: 28 in Region 1, 23 in Region 5, 12 in
+Region 7 and 10 in Region 10. The budget is 32. The Region 1 clashes are mostly the walking bass's chromatic
+approach notes against the tune.
 
-Three tool changes were needed:
+## Verification and tool changes
 
-- `tools/render_fidelity.py` read pattern lengths written as floats (1/7 beat in the swung grid) as slightly
-  short, so a pattern repeated one extra entry and the oracle reported a wrong ADSR at the next section.
-  Lengths are now converted with `limit_denominator(4096)`. A new test,
-  `test_oracle_seventh_beat_grid_fills_the_section_exactly`, fails without the fix.
-- `tools/score_checks.check_grid` accepted only quarter-beat onsets. Written swing places notes on fourteenths
-  of a beat (two frames at 28 frames per beat), so the check now also accepts that grid. A test checks that
-  4/7 and 3/7 eighths pass and a fifth of a beat still fails.
-- `tools/analyze_score.silent_instruments` now also leaves out unpitched drums: noise without a wavetable,
-  or a wavetable whose every step is noise or a fixed pitch. Their written note is only a trigger, so a brush
-  written as C3 is not a minor ninth against a D-flat. Without this, Region 1 counted 157 harmony clashes, all
-  between drums and pitched voices. A test checks that a pitched instrument with the same written note still
-  counts as a clash.
+Each region was rendered with `tools/render_stream.mjs` (4-bar windows) and passed: windows verified, 0
+discrepancies, 0 routing problems. `tools/check_attacks.py` reported 0 harsh starts and `tools/beating_check.py`
+reported the counts in the summary. The music and tool tests pass: lint, plus test_carols, test_score,
+test_kit_idioms, test_instrument_builders, test_region_metrics, test_legato_levels, test_tempo_blocks, test_expr,
+test_render_fidelity, test_analysis_tools and test_digi. The full `./build.sh ci` hangs in
+`tests/test_song_skip.py`, which belongs to another agent's area. `test_seek_table` fails against the stale
+`build/cycle.reu` until the next full render.
 
-Three test and build fixes came out of the CI run:
+Tool and test changes in this phase:
 
-- `tests/fixtures/carols.json`: the Jingle Bells golden melody now reads `r01_embers.CHORUS`. The old
-  constant `JB` no longer exists. The chorus has exactly the same intervals and durations as the old golden
-  entry, because swing is applied when the line is placed, not in the constant. The verse ("Dashing through the
-  snow", `r01_embers.VERSE`) is a new golden entry, and `test_known_melodic_facts` checks its opening.
-- `music/kit.emit` writes instruments grouped by region (shared first, then `r01_` to `r10_`), each group in
-  definition order. Region modules register their instruments on import, so a test that imported Region 10
-  before the cycle fixture changed the instrument order and failed `test_cycle_build_is_deterministic`.
-- `tests/test_kit_idioms.py::test_emit_writes_score_and_voice_delay` resets the sampler schedule first.
-  Sampler hits scheduled by region modules imported in earlier tests otherwise outlived their blocks.
-
-Test state: lint passes, and the music and tool tests (test_carols, test_score, test_kit_idioms,
-test_instrument_builders, test_region_metrics, test_legato_levels, test_tempo_blocks, test_expr,
-test_render_fidelity, test_analysis_tools, test_digi) pass: 182 tests. The full `./build.sh ci` run was
-stopped because `tests/test_song_skip.py` hung (another agent's area). `test_seek_table` fails against the
-stale `build/cycle.reu` until the next full render.
+- `tools/render_fidelity.py`: pattern lengths written as floats, such as 1/7 beat, are converted exactly with
+  `limit_denominator(4096)`. Before this change, a pattern looked slightly short and repeated one extra entry. A
+  test covers it.
+- `tools/score_checks.check_grid`: notes on whole frames at 28 frames per beat (a 28th of a beat) are accepted,
+  which covers written swing. A test checks that 18 + 10 frame eighths pass and that a fifth of a beat still fails.
+- `tools/analyze_score`: unpitched drums no longer take part in the harmony-clash check, because their written
+  note is only a trigger. A test covers it.
+- `music/kit.emit`: instruments are written in region order, so the score does not depend on which module a
+  process imported first. `test_cycle_build_is_deterministic` had failed when a test imported Region 10 first.
+- `music/kit._map_notes`, `idiom.tag` and `idiom.swing`: slur marks are passed through.
+- `idiom.slur`: a new helper that resolves "( ... )" groups into legato twins `<inst>_lg`. `Block.line` drops the
+  paren marks, so they must be resolved before the line reaches it. A test covers it.
+- `tests/fixtures/carols.json`: the Jingle Bells golden melody reads `r01_embers.CHORUS`, which has the same notes
+  as the old golden entry. The verse is a new golden entry.
+- `tests/test_kit_idioms.py`: the emit test resets the sampler schedule first.
 
 ## Phase-2 notes
 
-- SIDs 1, 5 and 8 used to play at reduced volume. Regions 2-4, 6, 8 and 9 are not rewritten yet, so their
-  balance changed with the new layout and needs checking when they are rewritten.
-- The filter owners of SIDs 3 and 7 are new. A filter holds its last cutoff while its owner is silent, so a
-  region inherits the previous region's cutoff on these SIDs until its own owner plays. Region 5 gives the
-  Ding Dong parts on these SIDs an open low-pass for this reason.
-- Swing must be written into the score (`idiom.swing`) because SIDWave's swing ignores the frame-grid tempo.
-  Swung blocks need 28 or 56 frames per beat, and a ritardando inside a swung block breaks the frame grid, so
-  the Jingle Bells tag is straight.
+- Regions 2-4, 6, 8 and 9 are not rewritten yet. Their balance changed with the new layout, because SIDs 1, 5 and 8
+  are louder.
+- A filter holds its last setting while its owner voice is silent. A region therefore inherits the previous
+  region's filter type and cutoff until its own owner plays. A region render's lead-in expects low-pass, so
+  Regions 1 and 10 end their high-pass parts with a closing low-pass instrument (`r01_stab_end`, `r10_stars_end`).
+- Noise and strike pitches in wavetables must stay at or below Bb7. Relative noise pitches on high notes fail, so
+  noise clicks use fixed pitches.
+- Swing must be written into the score (`idiom.swing`) and needs 28 or 56 frames per beat. A ritardando inside a
+  swung block breaks the frame grid, so the Jingle Bells tag is straight.
 
 ## Open questions for a human listener
 
-1. Jingle Bells: does the 16 + 12 frame swing feel gentle or lopsided? Is the walking bass's one-frame noise
-   kick audible as a kick or only as a click?
-2. Jingle Bells: with the tune always on the right and the answers on the left, does the dialogue read as
-   conversation, or does the right side feel like the "main" speaker?
-3. Carol of the Bells: does the band-pass square read as a bell? It may sound like a wood block if the
-   resonance is too low or the filter closes too fast.
-4. Carol of the Bells: in the canon a beat and a half apart, is the cell still recognisable, or does it blur?
-5. O Holy Night: do the refrain-2 counter-melodies add grandeur, or do they compete with the tune at the top?
-6. Silent Night: is verse 1 warm enough with only voice, harp and one inner line? Is the descant's high
-   D-flat in verse 3 too bright for "intimate"?
-7. All carols: with every SID at volume 15, is anything too loud on the C64U, and is the SID 9-10 material
-   audible enough to be worth its place?
+1. Jingle Bells: does the 18 + 10 frame swing feel gentle? Are the noise kicks on 1 and 3 heard as a kick or
+   as a click? Does the high-pass "chick" sound like a comp, or is it too thin?
+2. Carol of the Bells: does the humming band-pass square read as a bell now, or still as a wood block? Is the
+   pause of the bells at the second cadence effective?
+3. O Holy Night: with six lines instead of eleven, does refrain 2 still have the grandeur the user liked? Is the
+   aria's 0.9 s of vibrato beating against counter B audible?
+4. Silent Night: do the legato turns sound sung or smeared? Is the plucked harp too busy for "intimate"?
+5. All: are the sleigh and bell samples at volume 30-36 audible without standing out? Is anything too loud with
+   every SID at volume 15?

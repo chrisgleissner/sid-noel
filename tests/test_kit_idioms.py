@@ -171,3 +171,14 @@ def test_emit_writes_score_and_voice_delay(tmp_path, monkeypatch):
     kit.emit("t.yaml")
     assert (tmp_path / "b" / "t.yaml").read_text().startswith("sidwave:")
     assert (tmp_path / "b" / "voice-delay.txt").read_text().strip().endswith(":1")
+
+
+def test_slur_plays_later_notes_of_a_group_on_a_legato_twin():
+    """idiom.slur: the first note of "( ... )" keeps its attack; the rest use "<inst>_lg" (gate held); marks vanish."""
+    import idiom
+
+    kit.INSTRUMENTS["t_slur"] = {"waveform": "pulse", "adsr": [2, 6, 10, 8]}
+    out = idiom.slur("C4:1 ( D4:0.5 E4:0.5 ) F4@other:1", "t_slur")
+    assert out == "C4@t_slur:1 D4@t_slur:0.5 E4@t_slur_lg:0.5 F4@other:1"
+    assert kit.INSTRUMENTS["t_slur_lg"]["legato"] is True and kit.INSTRUMENTS["t_slur"].get("legato") is None
+    del kit.INSTRUMENTS["t_slur"], kit.INSTRUMENTS["t_slur_lg"]

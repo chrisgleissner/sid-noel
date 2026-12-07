@@ -22,9 +22,9 @@ CYCLES_PER_FRAME = 19_656
 FRAMES_PER_BEAT = 44  # music/kit.py FPB
 FPS = PAL_CLOCK / CYCLES_PER_FRAME
 GRID = 0.25  # beats
-# Written swing (music/regions/idiom.py swing(): eighths of 4/7 + 3/7 beat at 28 frames per beat) puts notes on a
-# fourteenth of a beat, which is two frames at that tempo. A note fits when it fits either grid.
-SWING_GRID = 1 / 14
+# Written swing (music/regions/idiom.py swing(), e.g. eighths of 18 + 10 frames at 28 frames per beat) puts notes on
+# whole frames of that tempo, a 28th of a beat. A note fits when it fits either grid.
+SWING_GRID = 1 / 28
 MIN_MIDI, MAX_MIDI = 12, 106  # C0 .. Bb7; word 65535 at the PAL clock is 3848 Hz, just above Bb7 (3729 Hz)
 CYCLE_MINUTES = (44.0, 46.0)
 MAX_CLASHES_PER_REGION = 32  # observed 0-27
@@ -92,7 +92,7 @@ def load_score(path) -> dict:
 
 
 def check_grid(ev, grid: float = GRID, alt: float = SWING_GRID) -> list:
-    """Every note starts and ends on the grid (multiples of a quarter beat), or on the swing grid (fourteenths)."""
+    """Every note starts and ends on the grid (multiples of a quarter beat), or on the swing grid (28ths)."""
     def on(e, g):
         return abs(e[0] / g - round(e[0] / g)) <= 1e-6 and abs(e[1] / g - round(e[1] / g)) <= 1e-6
     bad = [e for e in ev if not on(e, grid) and not (alt and on(e, alt))]

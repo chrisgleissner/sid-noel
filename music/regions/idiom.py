@@ -7,7 +7,7 @@ arpeggios, drum programs written as notes.
 """
 from fractions import Fraction as F
 
-from kit import voiced, arp_token, bass_of, parse_chord, progression, name, midi
+from kit import voiced, arp_token, bass_of, parse_chord, progression, name, midi, INSTRUMENTS
 
 # Broken-chord shapes by chord length in steps: -1 is the chord's bass an octave below the voicing (C2-B2 + 12k).
 HARP_SHAPES = {1: (1,), 2: (-1, 2), 3: (-1, 1, 2), 4: (-1, 0, 1, 2), 6: (-1, 0, 1, 2, 1, 0), 8: (-1, 0, 1, 2, 3, 2, 1, 0)}
@@ -47,6 +47,9 @@ def swing(line, ratio=F(4, 7), beat=F(1)):
         return (k + g) * beat
     out, pos = [], F(0)
     for tok in line.split():
+        if ":" not in tok:            # slur marks "(" and ")"
+            out.append(tok)
+            continue
         n, d = tok.rsplit(":", 1)
         a, e = w(pos), w(pos + F(d))
         pos += F(d)
@@ -144,6 +147,9 @@ def tag(line, inst):
     """Name an instrument on every note of a line that has none."""
     out = []
     for t in line.split():
+        if ":" not in t:              # slur marks "(" and ")"
+            out.append(t)
+            continue
         n, d = t.rsplit(":", 1)
         out.append(t if n in ("r", "~") or "@" in n else f"{n}@{inst}:{d}")
     return " ".join(out)
@@ -154,3 +160,39 @@ def beats(line):
 
 
 __all__ = ["harp", "swing", "walking", "stabs", "chord_arp", "tag", "beats", "midi", "name"]
+
+
+def slur(line, inst=None):
+    """Slurs as SID legato: inside a "( ... )" group every note after the first is played by the legato twin of its
+    instrument (same sound, gate held, no hard restart), so the pitch changes without a new attack ("Si-i-lent").
+    The twin "<inst>_lg" is registered on first use. Block.line drops the paren marks, so they are resolved here."""
+    out, depth, first = [], 0, False
+    for t in line.split():
+        if t == "(":
+            depth, first = depth + 1, True
+            continue
+        if t == ")":
+            depth = max(0, depth - 1)
+            continue
+        if ":" not in t:
+            out.append(t)
+            continue
+        n, d = t.rsplit(":", 1)
+        base, _, own = n.partition("@")
+        if base in ("r", "~", "-"):
+            out.append(t)
+            continue
+        ins = own or inst
+        if depth and not first and ins:
+            twin = ins + "_lg"
+            if twin not in INSTRUMENTS:
+                tw = dict(INSTRUMENTS[ins])
+                tw["legato"] = True
+                tw["hard_restart"] = {"frames": 0}
+                INSTRUMENTS[twin] = tw
+            n = f"{base}@{twin}"
+        elif ins and not own:
+            n = f"{base}@{ins}"
+        first = False
+        out.append(f"{n}:{d}")
+    return " ".join(out)
