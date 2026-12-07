@@ -85,3 +85,18 @@ def test_analyse_flags_a_one_shot_that_runs_past_its_sample_and_unequal_repeats(
     two = doc([100, 200])
     cap = capture([(100, 440, 1, 1), (200, 440, 0.3, 0.3)])
     assert any("differ in level" in p for p in dc.analyse(cap, two, 0, RATE)["problems"])
+
+
+def test_main_reads_a_capture_directory(tmp_path, capsys):
+    import json
+    import wave
+
+    cap = capture([(100, 440, 1, 1)], seconds=8)
+    with wave.open(str(tmp_path / "audio.wav"), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes((np.clip(cap, -1, 1) * 32767).astype("<i2").tobytes())
+    (tmp_path / "digi.json").write_text(json.dumps(doc([100])))
+    assert dc.main([str(tmp_path), str(tmp_path), "--lab-at", "0", "--json"]) in (0, 1)
+    assert '"problems"' in capsys.readouterr().out

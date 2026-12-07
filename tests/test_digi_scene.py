@@ -79,3 +79,33 @@ def test_the_reuse_section_has_no_stops_except_after_the_last_hit(tmp_path):
     last = reuse[-1]
     assert [0, 0] in doc["events"][str(last["end"])] and [1, 0] in doc["events"][str(last["end"])]
     assert [0, 0] in doc["events"][str(reuse[1]["frame"])]           # every start still begins with control 0
+
+
+def _scene_inputs(tmp_path):
+    scene = tmp_path / "scene.reu"
+    header = bytearray(256)
+    header[:9] = b"SIDNOEL1\x01"
+    for off, v in ((12, 0x100000), (15, 5000), (18, 0x10000), (21, 0x1000)):
+        header[off:off + 3] = v.to_bytes(3, "little")
+    header[29:33] = b"UPC1"
+    scene.write_bytes(bytes(header) + bytes(0x100000 - 256) + bytes(5000))
+    music = tmp_path / "cycle.reu"
+    music.write_bytes(source(ds.TOTAL + 200))
+    return scene, music
+
+
+def test_main_builds_the_scene_and_reports(tmp_path, capsys):
+    scene, music = _scene_inputs(tmp_path)
+    assert ds.main(["--scene", str(scene), "--music", str(music), "--out", str(tmp_path / "o"), "--start", "100"]) == 0
+    assert '"hits"' in capsys.readouterr().out and (tmp_path / "o/scene.reu").exists()
+    with pytest.raises(SystemExit):
+        ds.main(["--music", str(music), "--out", str(tmp_path / "o2")])          # neither --scene nor --full-build
+
+
+def test_main_full_build_hands_the_excerpt_to_the_scene_builder(tmp_path, monkeypatch, capsys):
+    _, music = _scene_inputs(tmp_path)
+    calls = []
+    monkeypatch.setattr(ds, "build_full_scene", lambda m, out: calls.append((m, out)))
+    assert ds.main(["--full-build", "--music", str(music), "--out", str(tmp_path / "f"), "--start", "100"]) == 0
+    assert calls and calls[0][0].name == "music.reu" and calls[0][0].exists()
+    assert (tmp_path / "f/digi.json").exists() and '"lab_at"' in capsys.readouterr().out
