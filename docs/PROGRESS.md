@@ -2,7 +2,7 @@
 
 Updated after every completed step. Legend: [x] done and verified, [~] in progress, [ ] open, [!] blocked or decision needed.
 
-Last update: 2026-12-07 (Claude)
+Last update: 2026-12-07 (Claude, release 1.0.2)
 
 ## Phase A: capability proof
 
@@ -71,6 +71,13 @@ user's listening when available. I cannot hear the music: verdicts on mood and b
 and are labelled as such.
 
 ## Log
+
+- 2026-12-07: Release 1.0.2 started on branch `release-1.0.2` (brief docs/briefs/release-1.0.2.md, DIRECTION
+  "Release 1.0.2"). Diagnostics (docs/reviews/multisid-1.0.1.md): median 3.5 independent lines per carol, the
+  loudest SID holds 50% of the power (SID 4 in 12 of 18 carols), SID 10 never gated, SID 9 a detuned copy of SID 8,
+  stereo pan is per UltiSID mixer channel (SIDs 1-4 left, 5-8 right), 49% of notes on static instruments, no looping
+  wavetables, low-pass only. Running: sampler engine (Sonnet), sample library (Sonnet), picture regrade (Opus),
+  reference carols Jingle Bells, Carol of the Bells, O Holy Night, Silent Night (Opus).
 
 - 2026-12-07: Release 1.0.1 prepared (PR #2): 56-LED tree string in four colours, fire glints on the baubles,
   natural colour grade, CRT export at scanline strength 0.2 / blur 0.25, song skip (SPACE/F7/CRSR RIGHT next,
