@@ -72,6 +72,13 @@ and are labelled as such.
 
 ## Log
 
+- 2026-12-07: Ultimate Audio sampler proven on the C64U (fw 1.2.1, FPGA 126): stream `$FD` records, sampler
+  detection, REU bank at `$C00000`; 21 lab hits on the frame grid, pitch within 3 ppm of the divider formula,
+  linear volume, pan, re-trigger and voice reuse verified, 0 late IRQs, 0 overruns; mapping disabled plays the SID
+  music unchanged. Mixer: sampler -6 dB, Left 3 / Right 3; volume 63 sits 1.2 dB under the full SID mix. Details in
+  docs/STATE.md "Ultimate Audio sampler". SIDWave 0.12.0 with full sampler support is being implemented (user
+  request) after an independent design review. Note: the hardware runs replaced /USB2/sid-noel/ on the C64U.
+
 - 2026-12-07: Ultimate Audio sampler (release 1.0.2): score API `digi()`, stream version 2 with `$FD` records, REU bank
   at `$C00000`, native detection/records/silencing, host preview and tests done. Hardware proof on the C64U
   (firmware 1.2.1): 16 lab hits on the 50.12 Hz frame grid within 2.1 ms, pitch within 3 ppm, volume linear, pan
