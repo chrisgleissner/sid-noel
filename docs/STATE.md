@@ -33,7 +33,7 @@ running natively from the REU on a C64 Ultimate. Phase A (capability proof) in p
 4. **Graphics**: JPEG-derived art converted to a native VIC-II mode (to be chosen after the art exists);
    animation frames stored in the REU and copied into place by DMA.
 
-## Register stream format (REU image, version 1)
+## Register stream format (REU image, versions 1 and 2)
 
 | REU offset | Content |
 | --- | --- |
@@ -47,6 +47,86 @@ redundant writes (same value as the SID's current register) removed. The first f
 that writes every register in a safe order. After the last frame comes `$FE`: the player resets its
 pointer to the stream start and reads frame 0 in the same tick. All REU fetches use 256-byte pages
 aligned to 256 bytes, so no transfer crosses a 512 KB boundary.
+
+## Ultimate Audio sampler (release 1.0.2)
+
+Status labels: **documented** = stated by Ultimate documentation or firmware sources, **source-derived** = read from
+the FPGA or firmware source, **hardware-verified** = measured on the C64U (192.168.1.146, firmware 1.2.1, FPGA 126,
+2026-12-07) with `capture/upic_play.py` and `tools/digi_check.py`.
+
+Stream format version 2 adds the record `$FD offset value` in a frame, anywhere among the `(index, value)` pairs.
+It writes `value` to `$DF20 + offset` (voice n at offset `32 n`, voices 0-6). Index `$FD` was unused: SID indices are
+0-249 and `$FE`/`$FF` end a frame or the stream. Tools: `tools/digi_merge.py` (`sampler_records`, `encode_stream` are the
+only places that know the record), `tools/stream_checks.py`, `tools/decode_stream.py`, `tools/seek_table.py`. Players
+that do not know version 2 must reject it; the native loader accepts 1 and 2.
+
+Sample bank: signed PCM (8 bit, or 16 bit little endian) packed by `tools/digi_bank.py` into the REU at `$C00000`,
+aligned to 256 bytes with a zero tail of 64 bytes per sample. The sampler addresses the REU memory at
+`$1000000 + REU offset` (source-derived, hardware-verified: a hit at address `$1C00000` plays the bank). The bank
+is part of the image identity (CRC of graphics and bank).
+
+Register write sequence of one hit (`music/digi.py: start_writes`), all in one frame, control last:
+
+| Offset in voice | Register | Value |
+| --- | --- | --- |
+| +1 | volume | 0-63 (32 = unity) |
+| +2 | pan | 0 left .. 15 right |
+| +4..+7 | start address, 26 bit, little endian | `$1000000 + REU offset` |
+| +9..+B | length in bytes | |
+| +E, +F | divider | rate = 6.25 MHz / (divider + 1.5) for 8 bit, `(divider + 2)` for 16 bit |
+| +$11..+$13, +$15..+$17 | repeat A and B (bytes), loops only | |
+| +0 | control | bit 0 enable, bit 1 repeat, bits 5-4 `01` for 16 bit |
+
+Stop (`stop_writes`): control 0, then volume 0 (a stopped or finished voice holds its last level: documented, so
+the volume write is part of the stop). A fade is a series of volume writes. A hit never sounds across a song start
+(seek table region start) or the stream wrap; its stop is written before.
+
+Detection (documented in the c64bridge notes, hardware-verified): 256 reads of `$DF21` and `$DF23` must all return `$10`
+and `$DF20`, `$DF22` must read `$00`. The pattern was read from the CPU at 1 MHz and, with the turbo set, through
+REST. With the mapping disabled (`Map Ultimate Audio $DF20-DFFF=Disabled`) the player reports `sampler_ok = 0`,
+skips every `$FD` record and the SID music is unchanged (envelope correlation 0.89 between the two runs, music rms
+0.0887 and 0.0894; the real SIDs differ from run to run at sample level).
+
+Native player (`native/upic/sampler.s`, `sampler_record` in `resident.s`): detection runs in `resident_init`
+before the turbo wait; `sampler_off` (control 0 and volume 0 on voices 0-6) runs after detection, in `res_mute`
+(start, stop and every mute) and at the frame-8 gate-off of a song skip. Telemetry `$02A0` is `sampler_ok` ($80 found)
+and `$02A1` the number of executed records. The sampler variables and the 63-byte code live at `$02A0-$02E2`; the
+range `$0280-$029F` belongs to the effects telemetry that `effects_init` clears (the first version put them there
+and detection silently failed on hardware; regression tests in `tests/test_native_sampler.py`). Cost per record:
+about 129 cycles when skipped and 15 more when executed, so a 19-write hit adds under 100 us at 64 MHz
+(py65 count); on hardware `late_irq 0`, `overruns 0`, `music_peak 425` PHI2 ticks with 484 records in 80 s.
+
+Mixer (`native/sidnoel.cfg`, applied in RAM by the loader): `Pan Sampler L = Left 3`, `Pan Sampler R = Right 3`
+(the sampler is a stereo pair, panned like the UltiSIDs), `Vol Sampler L/R = -6 dB`, and the mapping enabled. At
+`-6 dB` a test noise hit at volume 32 measures rms 0.039 per channel against 0.089 for the full SID mix of the
+excerpt, about 7 dB below the whole SID mix. Provisional: the composer chooses hit volumes (`digi(..., vol=)`);
+the mixer value stays unless the composition review asks otherwise.
+
+Hardware-verified (80 s capture of an excerpt plus a silent-SID lab, 28 hits, `tools/digi_scene.py`):
+- All 16 lab hits sound; onset errors 0.74 to 2.07 ms against the 50.12 Hz frame grid fitted from the capture (limit
+  one frame, 19.95 ms). One frame later or earlier would be visible; none occurred.
+- Pitch of the test bell at three dividers (564, 281, 140): measured 220.348, 440.696, 878.288 Hz against 220.347,
+  440.695, 878.286 Hz predicted from `6.25 MHz / (divider + 2)` (under 3 ppm).
+- Volume 16, 32, 63 give rms 0.0196, 0.0392, 0.0773 (linear in the volume register: 1 : 2.0 : 3.94).
+- Pan 0 / 4 / 8 / 12 / 15: left rms 0.0372 / 0.0440 / 0.0490 / 0.0278 / 0.0118 against right 0.0118 / 0.0331 /
+  0.0490 / 0.0423 / 0.0373. Monotone and symmetric; the mixer's pan setting leaks about a third into the other
+  channel, so the pan law cannot be read off ideal ratios.
+- Four voices in one frame (chord): all four sound (peak 0.34, no missing records).
+- After the last hit the capture is silent (rms 0.0002, the capture noise floor) and no voice holds a DC level
+  (mean level after each hit within 0.0005 of the level before it).
+- Stop during a sounding hit (`stop` requested at 54.6 s, a bell at volume 63): sound ends within 0.3 s with
+  nothing after. The 10 ms click at the stop (peak 1.0) is also present when no sample is playing, so it comes
+  from the engine's existing mute and not from the sampler.
+- `$FD` records on a 12.6 MB image: loader and engine start (the loader compared the version byte with 1; fixed to
+  accept 1 and 2, regression test).
+- Firmware 1.2.1 contains the fix for GideonZ/1541ultimate issue #1032 (writes to voice 5, `$DFC0`, broke USB on
+  firmware up to 1.1.0 and FPGA 122). The test schedule uses all seven voices, voice 5 included; the USB stick
+  stayed usable afterwards (the next uploads and the loader's USB reads worked). Do not rely on voice 5 on older
+  firmware.
+
+Not verified: song skip while a hit sounds (the frame-8 gate-off calls `sampler_off`; the cut can click, accepted),
+all 7 voices at once, loops (`repeat` registers are written as documented), sample rates above the divider
+limit `MIN_DIVIDER = 100` (a conservative choice from the DMA bandwidth, not measured).
 
 ## Musical vocabulary
 

@@ -698,13 +698,19 @@ read_header:
     ldy #>header
     jsr loader_dma_page
     plp
-    ldx #8
+    ldx #7
 compare_magic:
     lda header,x
     cmp magic,x
     bne magic_done
     dex
     bpl compare_magic
+    lda header+8                      ; stream version 1, or 2 with $FD sampler records
+    cmp #1
+    beq magic_ok
+    cmp #2
+    bne magic_done
+magic_ok:
     lda #0
 magic_done:
     rts
@@ -931,7 +937,7 @@ not_pal_msg:    .null "UPIC NEEDS PAL"
 no_turbo_msg:   .null "SELECT C64U TURBO REGISTERS"
 keys_next_msg:  .null "NEXT SONG:     SPACE  F7  CRSR RIGHT"
 keys_prev_msg:  .null "PREVIOUS SONG: F1  ", $5f, "  SHIFT+CRSR LEFT"   ; $5f: the left-arrow key
-magic:          .text "SIDNOEL1", 1
+magic:          .text "SIDNOEL1"
 usb_digits: .text "0123"
 usb_dir:    .text "/USB0/sid-noel/"
 sd_dir:     .text "/SD/sid-noel/"

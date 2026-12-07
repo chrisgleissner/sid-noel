@@ -72,6 +72,13 @@ and are labelled as such.
 
 ## Log
 
+- 2026-12-07: Ultimate Audio sampler (release 1.0.2): score API `digi()`, stream version 2 with `$FD` records, REU bank
+  at `$C00000`, native detection/records/silencing, host preview and tests done. Hardware proof on the C64U
+  (firmware 1.2.1): 16 lab hits on the 50.12 Hz frame grid within 2.1 ms, pitch within 3 ppm, volume linear, pan
+  monotone, silence after the last hit, music unchanged with the mapping disabled. Two bugs found on hardware and
+  fixed with regression tests: the loader rejected version 2 headers, and the sampler variables sat inside the effects
+  telemetry that `effects_init` clears. Details: `docs/STATE.md` "Ultimate Audio sampler".
+
 - 2026-12-07: Release 1.0.2 started on branch `release-1.0.2` (brief docs/briefs/release-1.0.2.md, DIRECTION
   "Release 1.0.2"). Diagnostics (docs/reviews/multisid-1.0.1.md): median 3.5 independent lines per carol, the
   loudest SID holds 50% of the power (SID 4 in 12 of 18 carols), SID 10 never gated, SID 9 a detuned copy of SID 8,

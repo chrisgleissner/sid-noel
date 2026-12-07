@@ -67,8 +67,9 @@ without physical SID chips.
    joins are inaudible. The first window starts with the end of the cycle, so the loop from the end back to the
    start is ordinary musical continuation.
 4. **Stream format.** Per frame: pairs of (register index 0-249, value), ended by `$FF`. `$FE` means "restart at
-   frame 0". The REU image starts with a 256-byte header (magic, frame count, offsets, checksum, build id).
-   Details: `docs/STATE.md`.
+   frame 0". Version 2 adds the record `$FD offset value`, which writes `value` to the Ultimate Audio sampler
+   register `$DF20 + offset`. The REU image starts with a 256-byte header (magic, frame count, offsets, checksum,
+   build id). The sample bank sits in the REU at `$C00000`. Details: `docs/STATE.md`, section "Ultimate Audio sampler".
 5. **Playback.** Once per frame, after the picture is drawn, the player reads the next frame of writes from a
    512-byte ring buffer in RAM and writes them to the ten SIDs. The ring is refilled from the REU one page
    (256 bytes) at a time.
@@ -257,6 +258,7 @@ about 24,000 CPU cycles per frame in typical weather and 39,000 at most in dense
 | `$0900-$0951` | 82 | LED column bytes (56, copied from the REU at start), candle state, palette request flag |
 | `$0952-$0965` | 20 | Snow wind, eddies and weather |
 | `$0966-$09FF` | 154 | Snow drawing code, part B (far and mid flakes) and per-layer tables |
+| `$02A0-$02E2` | 67 | Sampler: detection flag (`$02A0`), executed-record count, 63 bytes of detection and silencing code (`sampler.s`) |
 | `$0A00-$0BFF` | 512 | Snow helper code: new flakes, weather, near-flake drawing |
 | `$0C00-$0FFF` | 1 KB | "Low block" loaded from the REU: base palette, UCI command buffers, sine table (`$0D00`), music mood (`$0E00`), flake ranks (`$0E90`), landing rows (`$0F00`, set at run time), fire burn table (`$0F80`) |
 | `$1000-$CFFF` | 48 KB | The picture: byte column c (two pixels) at `$1000 + 256 c`, one byte per row |

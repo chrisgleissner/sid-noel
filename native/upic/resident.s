@@ -51,9 +51,9 @@ vol_target   = vars+$32          ; 10
 warmed       = vars+$3c
 fire_frame   = vars+$3d          ; 2
 render_late  = vars+$50          ; 24-bit count of unexpected final raster lines
-sampler_ok   = vars+$53          ; $80 when the Ultimate Audio sampler was detected at start, else 0
-sampler_n    = vars+$54          ; 16-bit count of $FD records executed (telemetry)
-sampler_code = vars+$56          ; detect_sampler and sampler_off (sampler.s), copied here by resident_init;
+sampler_ok   = vars+$60          ; $80 when the Ultimate Audio sampler was detected at start, else 0 ($0280-$029f is effects.s telemetry)
+sampler_n    = vars+$61          ; 16-bit count of $FD records executed (telemetry)
+sampler_code = vars+$63          ; detect_sampler and sampler_off (sampler.s), copied here by resident_init;
                                  ; free up to skip_dir (vars+$b0)
 skip_dir     = vars+$b0          ; song skip (keys.s, skip.s): $08 next, $10 previous, 0 none running
 skip_phase   = vars+$b2

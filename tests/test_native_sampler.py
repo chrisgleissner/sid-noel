@@ -238,3 +238,41 @@ def test_off_does_nothing_without_a_sampler_and_silences_everything_with_one(bui
     m.ram[m.sym["sampler_ok"]] = 0x80
     m.call(m.sym["sampler_off"])
     assert m.sampler_log == [(32 * v + r, 0) for v in range(7) for r in (0, 1)]
+
+
+@pytest.mark.parametrize("version, accepted", [(1, True), (2, True), (0, False), (3, False)])
+def test_the_loader_accepts_stream_versions_1_and_2_only(built, version, accepted):
+    """Regression: the loader compared the version byte with 1, so the first version 2 image was rejected as
+    "INVALID OR WRONG SIDNOEL.REU" on hardware."""
+    m = Machine(built, make_stream([([], [])]))
+    m.reu[8] = version
+    m.call(m.sym["read_header"])
+    assert bool(m.mpu.p & 2) is accepted                          # Z set: the header is a SID Noel image
+    m.reu[0] ^= 1                                                 # a wrong magic is refused for every version
+    m.call(m.sym["read_header"])
+    assert not m.mpu.p & 2
+
+
+def test_effects_init_leaves_the_sampler_variables_and_code_alone(built):
+    """Regression: the sampler variables and code first sat at $0293-$02d5, inside the effects telemetry that
+    effects_init clears ($0280-$029f). On hardware detection then never found the sampler (sampler_ok read 0)
+    and the first ten bytes of detect_sampler were zero."""
+    m = Machine(built, make_stream([([], [])]))
+    sym = m.sym
+    m.ram[sym["sampler_ok"]] = 0x80
+    m.ram[sym["sampler_n"]:sym["sampler_n"] + 2] = b"\x34\x12"
+    code = bytes(m.ram[sym["sampler_code"]:sym["sampler_code"] + sym["sampler_size"]])
+    assert code == bytes(m.ram[sym["sampler_image"]:sym["sampler_image"] + sym["sampler_size"]])
+    m.call(sym["effects_init"])
+    assert m.ram[sym["sampler_ok"]] == 0x80 and m.var("sampler_n", 2) == 0x1234
+    assert bytes(m.ram[sym["sampler_code"]:sym["sampler_code"] + sym["sampler_size"]]) == code
+
+
+def test_the_sampler_variables_do_not_overlap_other_variable_users(built):
+    sym = built[1]
+    used = {range(0x0280, 0x02a0): "effects telemetry", range(sym["vars"], sym["vars"] + 0x50): "engine variables"}
+    mine = [sym["sampler_ok"], sym["sampler_n"], sym["sampler_n"] + 1, sym["sampler_code"], sym["sampler_code"] + sym["sampler_size"] - 1]
+    for address in mine:
+        for area, name in used.items():
+            assert address not in area, f"{address:#06x} is in the {name}"
+    assert sym["sampler_code"] + sym["sampler_size"] <= sym["skip_dir"]
