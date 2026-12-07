@@ -148,6 +148,11 @@ Direction for 1.0.2, which supersedes earlier items where they conflict:
   SIDWave gains full Ultimate Audio sampler support (branch `ultimate-sampler` in the sidwave repository); the
   score's sample hits go through SIDWave's compiler and trace. `music/digi.py` with `build/digi.json` is only a
   temporary bridge until then.
+- **Picture, user verdict on the first 1.0.2 regrade (2026-12-07):** "you appear to have overcompensated towards
+  neutral tones. I want the scene to be warm. The only source of illumination is the fireplace." The whole room is
+  firelit: brightness falls off with distance from the fire while the light stays warm; shadows are deep warm
+  darks, not grey or blue. The window view is the only cool element. Materials stay distinguishable under the warm
+  light, without a monochrome orange cast.
 - **Picture:** warmth from local illumination and natural material colours, not a global orange cast; preserved
   tree visibility; subtle CRT look without darkening.
 
