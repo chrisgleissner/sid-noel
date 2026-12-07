@@ -153,6 +153,9 @@ Direction for 1.0.2, which supersedes earlier items where they conflict:
   firelit: brightness falls off with distance from the fire while the light stays warm; shadows are deep warm
   darks, not grey or blue. The window view is the only cool element. Materials stay distinguishable under the warm
   light, without a monochrome orange cast.
+- **Picture, user verdict on regrade iteration 3 (2026-12-07):** the tree "seems to be quite spindly, lacking color
+  depth, whereas in earlier iterations the tree had some nice darker areas"; "various spurious bright dots in the
+  left chair". Keep the tree dense with dark inner shadows and tonal depth; no stray bright pixels in furniture.
 - **Picture:** warmth from local illumination and natural material colours, not a global orange cast; preserved
   tree visibility; subtle CRT look without darkening.
 
