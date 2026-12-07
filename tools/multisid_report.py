@@ -593,8 +593,8 @@ def registers(regs, secs):
         for nm, bit in (("tri", 1), ("saw", 2), ("pulse", 4), ("noise", 8)):
             row["wave_" + nm] = float((gate & ((w & bit) != 0)).sum() / tot)
         m = va["midi"][:, a:b][gate & ((w & 8) == 0)]
-        row["midi_p05"] = float(np.percentile(m, 5)); row["midi_p50"] = float(np.percentile(m, 50))
-        row["midi_p95"] = float(np.percentile(m, 95))
+        row["midi_p05"] = pct(m, 5); row["midi_p50"] = pct(m, 50)
+        row["midi_p95"] = pct(m, 95)
         mov = {}
         for nm, offs in (("pw", (2, 3)), ("pitch", (0, 1))):
             hit = 0
