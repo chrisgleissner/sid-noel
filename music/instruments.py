@@ -11,20 +11,21 @@ Harsh starts (2026-12-05): an attack of 0 with a sawtooth, noise or a pulse narr
 voice of a loud SID chirps. `harsh()` finds such instruments; `music/kit.py` refuses them at emit time.
 """
 
-# Essential parts live on the eight UltiSIDs (SIDs 1-8), so the music is complete without socket SIDs.
-# SIDs 4 and 8 are centre-panned UltiSIDs; the socket SIDs 9-10 only add optional width and echo.
+# Essential parts live on the eight UltiSIDs (SIDs 1-8), so the music is complete without socket SIDs. The C64U mixer
+# pans per UltiSID, not per SID (docs/reviews/multisid-1.0.1.md): SIDs 1-4 are UltiSID 1 (Left 3), SIDs 5-8 are
+# UltiSID 2 (Right 3); the socket SIDs 9-10 sit in the centre and only add optional, independent lines.
 # The role names are historical labels for the 30 voices; every region assigns its own instruments to them.
 ROLES = {
-    "keysL1": 1, "keysL2": 2, "keysL3": 3,          # sid1 L  filter (owner keysL1, all channels), volume 5
+    "keysL1": 1, "keysL2": 2, "keysL3": 3,          # sid1 L  filter (owner keysL1, all channels)
     "pluckL1": 4, "bellL": 5, "wind": 6,            # sid2 L  filter on channel 3 (wind)
-    "pluckL2": 7, "percL": 8, "lead2": 9,           # sid3 L  no filter
-    "bass": 10, "kick": 11, "lead": 12,             # sid4 C  filter on channel 1 (bass)
-    "keysR1": 13, "keysR2": 14, "keysR3": 15,       # sid5 R  filter (owner keysR1, all channels), volume 5
+    "pluckL2": 7, "percL": 8, "lead2": 9,           # sid3 L  filter on channel 1 (pluckL2)
+    "bass": 10, "kick": 11, "lead": 12,             # sid4 L  filter on channel 1 (bass)
+    "keysR1": 13, "keysR2": 14, "keysR3": 15,       # sid5 R  filter (owner keysR1, all channels)
     "pluckR1": 16, "bellR": 17, "brass": 18,        # sid6 R  filter on channel 3 (brass)
-    "pluckR2": 19, "percR": 20, "vib": 21,          # sid7 R  no filter
-    "padL1": 22, "padL2": 23, "padL3": 24,          # sid8 C  filter (owner padL1, all channels), volume 10
-    "padR1": 25, "padR2": 26, "padR3": 27,          # sid9 socket, optional: detuned unison of SID 8
-    "echo": 28, "atmos": 29, "spare": 30,           # sid10 socket, optional: echo of lead2, free voices
+    "pluckR2": 19, "percR": 20, "vib": 21,          # sid7 R  filter on channel 1 (pluckR2)
+    "padL1": 22, "padL2": 23, "padL3": 24,          # sid8 R  filter (owner padL1, all channels)
+    "padR1": 25, "padR2": 26, "padR3": 27,          # sid9 socket, optional, no filter
+    "echo": 28, "atmos": 29, "spare": 30,           # sid10 socket, optional, no filter
 }
 ESSENTIAL_SIDS = 8
 
@@ -36,35 +37,37 @@ def _sid(pan, owner=None, route=None, volume=15):
     return s
 
 
+# Release 1.0.2: every UltiSID runs at volume 15 for the whole cycle (1.0.1 had SIDs 1 and 5 at 5 and SID 8 at 10,
+# which made their content inaudible). The volume nibble also moves a DC offset on the UltiSID, so it never changes
+# during the cycle; balance comes from waveforms, filters and score levels. Every UltiSID has a filter.
 SIDS = {
     "layout": "ultisid8+sockets",
     "overrides": {
-        "sid1": _sid("Left 3", "v1", [1, 2, 3], volume=5),
+        "sid1": _sid("Left 3", "v1", [1, 2, 3]),
         "sid2": _sid("Left 3", "v6", [3]),
-        "sid3": _sid("Left 3"),
-        "sid4": _sid("Center", "v10", [1]),
-        "sid5": _sid("Right 3", "v13", [1, 2, 3], volume=5),
+        "sid3": _sid("Left 3", "v7", [1]),
+        "sid4": _sid("Left 3", "v10", [1]),
+        "sid5": _sid("Right 3", "v13", [1, 2, 3]),
         "sid6": _sid("Right 3", "v18", [3]),
-        "sid7": _sid("Right 3"),
-        "sid8": _sid("Center", "v22", [1, 2, 3], volume=10),
-        "sid9": _sid("Center", volume=10),
-        "sid10": _sid("Center"),
+        "sid7": _sid("Right 3", "v19", [1]),
+        "sid8": _sid("Right 3", "v22", [1, 2, 3]),
+        "sid9": _sid("Center", volume=12),
+        "sid10": _sid("Center", volume=12),
     },
 }
 
-# Voices whose SID filter routes them, and the loud SIDs (volume >= 8) where an unfiltered bright attack chirps.
-FILTERED_VOICES = {1, 2, 3, 6, 10, 13, 14, 15, 18, 22, 23, 24}
-QUIET_SIDS = {0, 4}          # SID 1 and SID 5 run at volume 5
+# Voices whose SID filter routes them, and the quiet SIDs (volume < 8) where an unfiltered bright attack is harmless.
+FILTERED_VOICES = {1, 2, 3, 6, 7, 10, 13, 14, 15, 18, 19, 22, 23, 24}
+QUIET_SIDS = set()
 
 # A neutral default for every role. Regions name an instrument on every note; this one only fills gaps.
 INSTRUMENTS = {"plain": {"waveform": "triangle", "adsr": [2, 8, 8, 8]}}
 
 LEVELS = {
-    "keysL1": 9, "keysL2": 9, "keysL3": 9, "keysR1": 9, "keysR2": 9, "keysR3": 9,
-    "padL1": 7, "padL2": 7, "padL3": 7,
-    "pluckL1": 10, "pluckL2": 10, "pluckR1": 10, "pluckR2": 10,
-    "wind": 12, "brass": 11, "percL": 7, "percR": 7, "bellL": 9, "bellR": 9, "vib": 10,
-    "bass": 14, "kick": 10, "lead2": 10, "lead": 15, "atmos": 6, "spare": 8,
+    # Voice levels multiply every section level (sustain x voice/15 x section/15). 1.0.2 regions write their balance
+    # with Block.dyn, so the voice levels are near neutral.
+    **{role: 13 for role in ROLES},
+    "bass": 14, "lead": 14, "lead2": 14, "atmos": 10, "spare": 12,
 }
 
 

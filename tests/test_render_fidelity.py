@@ -62,6 +62,18 @@ def test_oracle_groove_semantics():
     assert round(total) == 352
 
 
+def test_oracle_seventh_beat_grid_fills_the_section_exactly():
+    """A groove on a 1/7-beat grid (swung eighths at 28 frames per beat) is written with a float length; the oracle
+    must not see the pattern as a hair short and repeat its first entry at the section end."""
+    groove = "C4 ~ ~ ~ D4 ~ ~ " * 4                      # 28 entries of 1/7 beat = one 4/4 bar
+    d = {"tempo": 60 * R.PAL_FPS / 28, "meter": 4, "voices": [{"id": 1, "instrument": "x", "patterns": {
+        "a": {"length": float(1 / 7), "groove": groove.strip()}}}],
+        "timeline": [{"section": "s", "bars": 1, "layers": {"v1": "a"}}]}
+    notes, _, total, _ = R.expected_notes(d)
+    assert len(notes[1]) == 8 and all(n.end > n.start for n in notes[1])
+    assert round(total) == 112
+
+
 def test_oracle_chord_arp():
     d = {"tempo": 60 * R.PAL_FPS / 44, "meter": 4, "voices": [{"id": 1, "instrument": "x", "patterns": {
         "a": {"length": 4.0, "groove": [{"chord": "Bb", "arp": "0,3,7,10", "speed": 2}]}}}],

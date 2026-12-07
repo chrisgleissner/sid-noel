@@ -39,6 +39,7 @@ OHN_REFRAIN = (
     "E5:2 D5:1.75 G4:0.25 C5:3 B4:0.75 A4:0.25 G4:3 A4:0.75 G4:0.25 G4:3.75 C5:0.25 "
     "D5:3.75 G4:0.25 E5:3 D5:0.75 D5:0.25 C5:2 B4:0.75 B4:0.25 C5:0.75 D5:0.25 C5:4")
 
+HALO_R = 8   # the right halo runs at 8 frames per tone against the left halo's sixteenths (11): interlocking
 M = "6/8"   # one bar = two dotted-quarter pulses = three beats
 
 
@@ -101,8 +102,9 @@ INSTRUMENTS.update({
     # The 12/8 accompaniment: one arpeggio per bar on the filtered centre channel; the filter closes over the bar,
     # so each bar is struck bright and dies away, as a harp would.
     "r07_harp": inst("pulse", [0, 10, 9, 9], pw=0.45, filt=fenv("1900Hz", 7, "lowpass", (-5, 110))),
-    # Sixteenth-note arpeggios on the quiet side SIDs (volume 5), filtered: a halo, never a lead.
-    "r07_halo": inst("triangle", [1, 9, 10, 9], filt=fenv("2600Hz", 3, "lowpass", (-3, 120), (2, 120), loop=1)),
+    # Sixteenth-note arpeggios on SIDs 1 (left) and 5 (right), filtered: a halo, never a lead. Since 1.0.2 these
+    # SIDs run at volume 15 (they were at 5), so the halo is softer by its filter and envelope instead.
+    "r07_halo": inst("triangle", [2, 9, 9, 9], filt=fenv("1700Hz", 2, "lowpass", (-3, 120), (2, 120), loop=1)),
     # Left choir: square-ish pulses whose width breathes (never narrow), a slow swell, a late shallow vibrato.
     "r07_choirL": inst("pulse", [7, 6, 11, 9], pulse=pwm(0.40, 0.58, 90), vibrato=vib(0.12, 4.8, 30, 40)),
     # Right choir: a thinner, reedier pulse breathing on its own slower cycle across notes.
@@ -119,10 +121,15 @@ INSTRUMENTS.update({
     "r07_pedal16": inst("pulse", [7, 0, 15, 10], pw=0.5, filt=fenv("260Hz", 3, "lowpass")),
     # Timpani: a noise frame, the octave, then the triangle at pitch, phase reset by the test bit.
     "r07_timp": inst("triangle", [1, 9, 0, 9], table=strike("tri", 12, first="noise"), hr=("test", 2)),
+    # Optional socket SID 9: a high obbligato, a triangle with a late vibrato.
+    "r07_obbl": inst("triangle", [6, 6, 12, 9], vibrato=vib(0.08, 5.0, 36, 40)),
+    # Optional socket SID 10: an organ mixture, the chord as a one-frame arpeggio on a soft triangle.
+    "r07_mixture": inst("triangle", [8, 6, 10, 10]),
     # The room above the quiet side SIDs: a soft open fifth that also sets their filters for the lead's echoes.
     "r07_room": inst("triangle", [11, 0, 12, 11], filt=fenv("2200Hz", 2, "lowpass")),
 })
 
+PEDAL32 = "keysR2"   # the 32-foot rank: SID 5 (right), so SID 4 (left) does not carry aria, bass and pedal
 CHOIR_L = ("pluckL1", "bellL", "pluckL2", "lead2")
 CHOIR_R = ("pluckR1", "bellR", "pluckR2", "vib")
 CHOIR_C = ("padL1", "padL2", "padL3")
@@ -163,7 +170,7 @@ def build():
                             pattern=(-1, 0, 1, 2, 1, 0), key="harp", avoid=_avoid(REFRAIN_PROG, [REFRAIN])))
     b.line("keysL1", arp_line(REFRAIN_PROG, n=3, lo="C6", hi="C7", speed=11, inst="r07_halo",
                               shape="updown", key="haloL", avoid=_avoid(REFRAIN_PROG, [REFRAIN])))
-    b.line("keysR1", arp_line(REFRAIN_PROG, n=3, lo="C6", hi="C7", speed=11, inst="r07_halo",
+    b.line("keysR1", arp_line(REFRAIN_PROG, n=3, lo="C6", hi="C7", speed=HALO_R, inst="r07_halo",
                               shape="down", key="haloR", avoid=_avoid(REFRAIN_PROG, [REFRAIN])))
     inner = inner_voices(REFRAIN_PROG, 3, "C4", "A4", against=[REFRAIN], key="choirC")
     # the 4-3: A (the fourth of E) held from "on your" into "knees", resolving to G
@@ -207,18 +214,18 @@ def build():
     _put(b, "bellR", place(84, (3, _cut_span(ans, 3, 33)), (36, _cut_span(alt, 36, 57))), "r07_choirR")
     _put(b, "pluckL2", place(84, (36, _cut_span(low, 36, 57)), (63, _cut_span(ten_l, 63, 84))), "r07_choirL")
     _put(b, "pluckR2", place(84, (12, _cut_span(low, 12, 33))), "r07_choirR")
-    _put(b, "kick", bass_line(VERSE2_PROG, 24), "r07_pedal32")
+    _put(b, PEDAL32, bass_line(VERSE2_PROG, 24), "r07_pedal32")
     _put(b, "bass", bass16, "r07_pedal16")
     b.dyn(["pluckL1", "pluckR1"], (0, 10), (11, 11), (19, 11), (28, 13))
     b.dyn(["bellL", "bellR", "pluckL2", "pluckR2"], (0, 8), (28, 11))
-    b.dyn(list(CHOIR_C), (0, 6), (19, 7), (28, 10)).dyn("kick", (0, 9), (19, 11), (28, 12))
+    b.dyn(list(CHOIR_C), (0, 6), (19, 7), (28, 10)).dyn(PEDAL32, (0, 9), (19, 11), (28, 12))
     b.dyn("bass", (0, 7), (28, 10))
     b.fcurve("sid8", (0, -50), (11, 100), (19, 0), (28, 250))
 
     # -----------------------------------------------------------------------------------------------------------------
     # Refrain 2, 24 bars, D-flat: everything. Every line is written against all lines before it. Sopranos and
     # altos swap sides every eight bars (the voices cross the stereo field), the tenors pass from left to right,
-    # the horns call and answer, the tune is doubled an octave below on the left, then on the right. Bars 15-16
+    # the horns call and answer, two tenor counter-lines move under the tune (1.0.2: they replace its octave doubling). Bars 15-16
     # ("born"): every voice stops but one triangle.
     b = P.block("hn-refrain2", 24, meter=M, seg=2)
     mel = _even_repeats(transpose(REFRAIN, 1))
@@ -226,11 +233,10 @@ def build():
     b.line("lead", _hole_inst(mel, hole, "r07_aria", "r07_solo"))
     b.line("keysL1", _gap(arp_line(REFRAIN2_PROG, n=3, lo="Db6", hi="Db7", speed=11, inst="r07_halo",
                                    shape="updown", key="haloL", avoid=_avoid(REFRAIN2_PROG, [mel])), hole))
-    b.line("keysR1", _gap(arp_line(REFRAIN2_PROG, n=3, lo="Db6", hi="Db7", speed=11, inst="r07_halo",
+    b.line("keysR1", _gap(arp_line(REFRAIN2_PROG, n=3, lo="Db6", hi="Db7", speed=HALO_R, inst="r07_halo",
                                    shape="outside", key="haloR", avoid=_avoid(REFRAIN2_PROG, [mel])), hole))
     bass16 = bass_line(REFRAIN2_PROG, 37)
-    dbl = octave(mel, -1)
-    lines = [mel, bass16, dbl]
+    lines = [mel, bass16]
     choir = inner_voices(REFRAIN2_PROG, 3, "Db4", "Bb4", against=lines, key="choirC3")
     choir[1] = _splice(choir[1], 4.5, "Bb4:3 Ab4:1.5")
     lines += choir
@@ -250,19 +256,31 @@ def build():
     _put(b, "pluckR1", spans((0, 24, alt), (24, 48, sop), (48, 72, alt)), "r07_choirR")
     _put(b, "bellL", spans((0, 36, ten)), "r07_choirL")
     _put(b, "pluckR2", spans((36, 72, ten)), "r07_choirR")
-    dbl2 = _tie_repeats(dbl)              # lead2 is followed by the SID 10 echo (33 frames), which drops quick repeats
-    _put(b, "lead2", spans((0, 24, dbl2), (48, 72, dbl2)), "r07_choirL")
-    _put(b, "vib", spans((24, 48, dbl), (48, 72, dbl)), "r07_choirR")
-    _put(b, "pluckL2", spans((12, 72, octave(bass16, 1))), "r07_choirL")
+    # 1.0.2: two tenor counter-lines replace the octave doublings of the tune and the bass; cB crosses from left to
+    # right at bar 9. The socket SIDs (optional) add a high obbligato (SID 9) and an organ mixture (SID 10).
+    lines.append(horn)
+    cA = counter_line(REFRAIN2_PROG, "Ab3", "F4", against=lines, rhythm=[[F(3)], [F(3, 2), F(3, 2)]], start="Db4")
+    lines.append(cA)
+    cB = counter_line(REFRAIN2_PROG, "F3", "Db4", against=lines, rhythm=[[F(3, 2), F(1), F(1, 2)]], start="Ab3")
+    lines.append(cB)
+    obl = counter_line(REFRAIN2_PROG, "Ab5", "Eb6", against=lines, rhythm=[[F(3)], [F(3)], [F(3, 2), F(3, 2)]],
+                       start="Bb5")
+    _put(b, "lead2", spans((0, 24, cA), (48, 72, cA)), "r07_choirL")
+    _put(b, "pluckL2", spans((0, 24, cB)), "r07_choirL")
+    _put(b, "vib", spans((24, 72, cB)), "r07_choirR")
+    _put(b, "padR1", spans((6, 72, obl)), "r07_obbl")
+    b.line("echo", _gap(arp_line(REFRAIN2_PROG, n=3, lo="Db4", hi="Db5", speed=1, inst="r07_mixture",
+                                 key="mixture"), hole))
     _put(b, "wind", spans((0, 12, horn), (24, 36, horn), (48, 72, horn)), "r07_horn")
     _put(b, "brass", spans((12, 24, horn), (36, 42, horn), (54, 72, horn)), "r07_horn")
     _put(b, "bass", _gap(bass16, hole), "r07_pedal16")
-    _put(b, "kick", _gap(bass_line(REFRAIN2_PROG, 25), hole), "r07_pedal32")
+    _put(b, PEDAL32, _gap(bass_line(REFRAIN2_PROG, 25), hole), "r07_pedal32")
     _put(b, "percL", "Db2:3 r:9 Ab1:3 r:21 Db2:1.5 Db2:1.5 r:15 Ab1:1.5 Ab1:1.5 Ab1:3 r:12", "r07_timp")
     b.dyn("lead", (0, 13), (14, 15), (15, 11), (16, 11), (17, 15), (24, 13))
     b.dyn(list(CHOIR_L + CHOIR_R), (0, 9), (14, 12), (17, 13), (24, 10)).dyn(list(CHOIR_C), (0, 8), (14, 11), (17, 13), (24, 9))
     b.dyn(["wind", "brass"], (0, 8), (14, 12), (17, 13), (24, 9)).dyn(["keysL1", "keysR1"], (0, 6), (24, 8))
-    b.dyn("bass", (0, 9), (17, 12), (24, 10)).dyn("kick", (0, 11), (17, 14), (24, 12)).dyn("percL", (0, 9), (24, 11))
+    b.dyn("padR1", (2, 6), (14, 9), (17, 10), (24, 7)).dyn("echo", (0, 4), (17, 7), (24, 5))
+    b.dyn("bass", (0, 9), (17, 12), (24, 10)).dyn(PEDAL32, (0, 11), (17, 14), (24, 12)).dyn("percL", (0, 9), (24, 11))
     b.fcurve("sid8", (0, 0), (14, 250), (17, 350), (24, 100)).fcurve("sid2", (0, 0), (17, 200), (24, 0))
     b.fcurve("sid6", (0, 0), (17, 200), (24, 0))
 
@@ -277,10 +295,10 @@ def build():
     for role, ln in zip(CHOIR_C, c):
         _put(b, role, ln, "r07_choirC")
     _put(b, "bass", bass_line(CODA_PROG, 37), "r07_pedal16")
-    _put(b, "kick", "Db1:12 C1:6", "r07_pedal32")
+    _put(b, PEDAL32, "Db1:12 C1:6", "r07_pedal32")
     b.line("keysL1", arp_line(CODA_PROG, n=3, lo="Db6", hi="Db7", speed=3, inst="r07_halo", key="haloL"))
     b.dyn(["pluckL1", "pluckR1", "lead2"], (0, 10), (6, 6)).dyn(list(CHOIR_C), (0, 9), (6, 5))
-    b.dyn("bass", (0, 9), (6, 7)).dyn("kick", (0, 11), (6, 8)).dyn("keysL1", (0, 6), (6, 4))
+    b.dyn("bass", (0, 9), (6, 7)).dyn(PEDAL32, (0, 11), (6, 8)).dyn("keysL1", (0, 6), (6, 4))
     b.fcurve("sid8", (0, 100), (6, -150))
 
 

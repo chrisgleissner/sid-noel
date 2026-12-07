@@ -34,8 +34,8 @@ for role in ROLES:
         S.voice_opts(role, instrument="plain", level=LEVELS[role], role="drums")
     else:
         S.voice_opts(role, instrument="plain", level=LEVELS.get(role, 10))
-for i in (1, 2, 3):  # optional socket SID 9: detuned doubling of SID 8
-    S.voice_opts(f"padR{i}", unison={"voice": ROLES[f"padL{i}"], "detune": 3 if i != 2 else -3})
+# Socket SID 9 (padR1-3) is no longer a detuned unison of SID 8 (release 1.0.2, docs/reviews/multisid-1.0.1.md: it
+# added nothing independent); regions score it with optional lines of its own.
 # No automatic echo voices (2026-12-05, docs/reviews/timbre-lab.md): delayed, detuned copies of a vibrato lead beat
 # against it. Regions write echoes as ordinary delayed lines where they want them (kit.delayed).
 

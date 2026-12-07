@@ -50,7 +50,9 @@ def beats_per_bar(meter) -> F:
 
 def parse_entries(p: dict):
     """Yield (kind, payload, beats) for each entry of a pattern; kind in note/arp/tie/rest."""
-    length = F(str(p.get("length", 1)))
+    # Grid lengths such as 1/7 beat (swung eighths at 28 frames per beat) are written as floats: recover the exact
+    # fraction, or a pattern that fills its section exactly looks a hair short and repeats one extra entry.
+    length = F(str(p.get("length", 1))).limit_denominator(4096)
     g = p["groove"]
     toks = g.split() if isinstance(g, str) else g
     out = []
@@ -61,7 +63,7 @@ def parse_entries(p: dict):
                 root = ROOT[t["chord"]]
                 out.append(("arp", (tuple(48 + root + o for o in offs), int(t.get("speed", 1)), t.get("inst")), length))
             else:
-                ln = F(str(t["len"])) if "len" in t else length
+                ln = F(str(t["len"])).limit_denominator(4096) if "len" in t else length
                 out.append(("note", (midi(t["note"]), t.get("inst")), ln))
             continue
         t = str(t)
