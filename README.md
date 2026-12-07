@@ -74,6 +74,21 @@ sets up the sound, and checks that all ten SIDs answer. Then the room appears an
 
 Now sit back. When you are ready to say goodnight, simply reset the machine.
 
+### ⏭️ Skip to another part
+
+While the picture plays, the C64 keyboard moves between the ten parts of the music (listed below). The loading
+screen shows the keys too.
+
+| Go to | Keys |
+| --- | --- |
+| The next part | <kbd>SPACE</kbd>, <kbd>F7</kbd> or <kbd>CRSR ⇔</kbd> (cursor right) |
+| The previous part | <kbd>F1</kbd>, <kbd>←</kbd> (the arrow key at the top left) or <kbd>SHIFT</kbd> + <kbd>CRSR ⇔</kbd> (cursor left) |
+
+The music fades out briefly and the chosen part starts from its beginning. After the last part comes the first,
+and before the first comes the last. Each press moves one part; holding a key down does not repeat. The snow
+changes its weather to suit the new part. Leave the joysticks alone while you press the keys: a moved joystick
+makes the program ignore the keyboard for that moment.
+
 ### 💡 If the fire will not light
 
 The program tells you on screen when a check fails. Check your firmware version and the settings in Step 2, and make sure that all
@@ -109,8 +124,9 @@ How can a Commodore 64 do all of this at once? Let us peek behind the curtain.
   entry to the SID chips. Every sound you hear is made by the C64.
 - 🖼️ **The picture** is 384 x 256 pixels in 16 colours, drawn with Aleksi Eeben's *uPic* technique. The normal
   display is switched off, and the processor, running at 64 MHz, changes the border colour once for every pixel,
-  in step with the TV beam. Changing the palette makes the firelight and tree lamps glow without redrawing
-  anything. Each lamp is a 2 x 2 pixel bulb that fades in and out every 5.1 seconds.
+  in step with the TV beam. Changing the palette makes the firelight and the tree's lights glow without
+  redrawing anything. The tree carries a string of 56 single-pixel LEDs in four colours (red, warm white,
+  yellow and orange) that fade slowly in and out, two colours at a time, and its baubles mirror the fire.
 - 🔥 **The fire** is streamed from the REU in short pieces, chosen at random, so it never falls into a fixed loop.
 - ❄️ **The snow** is a little weather system: 104 flakes at four distances, carried by wind and eddies. Showers
   come and go, and grow a touch heavier when the music is full.

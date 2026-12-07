@@ -3,12 +3,12 @@
 ; This file is an independent implementation of the published timing.
 ;
 ; Memory while the picture is shown ($01 = $35, KERNAL and BASIC banked out):
-;   $0002-$00ff zero page        $0100 stack
+;   $0002-$00ff zero page        $0100 stack ($0100-$01bf: song skip keys, keys.s; SP starts at $ff)
 ;   $0200-$023f header copy  $0240-$02ff engine variables  $0340-$03ff telemetry (REST)
 ;   (the loader runs with the KERNAL: only $0334-$03ff may be cleared before the switch)
 ;   $0400-$0fff effect tables and state (loaded from the REU)
 ;   $1000-$cfff picture, byte column c at $1000 + c*256, rows 0-255
-;   $e000-$e9ff generated line renderer   $ea00-$ebff music ring
+;   $e000-$e9ff generated line renderer   $ea00-$ebff music ring (song skip code and record during a skip)
 ;   $ec00 nybble table                    $ed00/$ee00 register tables
 ;   The ring must start on an even page: next_page flips pages with EOR #1.
 ;   $ef00-$fff9 resident code             $0200 header copy, $0300 variables
@@ -103,6 +103,15 @@ clear_screen:
     dex
     bne clear_screen
     .print title, screen
+.if upic_test == 0
+    .print keys_next_msg, screen+160
+    .print keys_prev_msg, screen+200
+    ldx #79
+    lda #1
+-   sta $d800+160,x
+    dex
+    bpl -
+.endif
 
     lda #0
     sta probe_bank
@@ -260,6 +269,39 @@ copy_header:
     sta res_end_mid
     lda end_bank
     sta res_end_bank
+.if upic_test == 0
+    lda #$ff                         ; song skip: CIA1 port A drives the keyboard columns, port B reads rows
+    sta $dc02
+    lda #0
+    sta $dc03
+    ldx #0                           ; song skip: keys into the stack page, the skip code into the REU
+keys_copy:
+-   lda keys_image,x                 ; (counts up: keys_size is above 128, so a DEX/BPL loop would stop at once)
+    sta keys_start,x
+    inx
+    cpx #keys_size
+    bne -
+keys_copied:
+    lda #<skip_image
+    sta $df02
+    lda #>skip_image
+    sta $df03
+    lda #0
+    sta $df04
+    sta $df07
+    sta $df09
+    sta $df0a
+    lda #skip_stash_mid
+    sta $df05
+    lda #skip_stash_bank
+    sta $df06
+    lda #2                           ; two pages
+    sta $df08
+    lda #$90                         ; C64 -> REU, now
+    sta $df01
+    nop
+    nop
+.endif
     ; copy the resident block to $ef00
     lda #<resident_image
     sta zp_a
@@ -271,6 +313,8 @@ copy_header:
     sta zp_b+1
     ldx #>(resident_size+255)
     jsr copy_pages
+    ldx #$ff                         ; the stack from the top: keys.s lives at the bottom of the page
+    txs
     jmp resident_init
 
 copy_pages:                          ; zp_a source, zp_b destination, X pages
@@ -885,6 +929,8 @@ bad_map_msg:    .null "ENV3 FAILED - CHECK SID MAP AND SOCKETS"
 no_palette_msg: .null "FIRMWARE WITHOUT PALETTE CONTROL"
 not_pal_msg:    .null "UPIC NEEDS PAL"
 no_turbo_msg:   .null "SELECT C64U TURBO REGISTERS"
+keys_next_msg:  .null "NEXT SONG:     SPACE  F7  CRSR RIGHT"
+keys_prev_msg:  .null "PREVIOUS SONG: F1  ", $5f, "  SHIFT+CRSR LEFT"   ; $5f: the left-arrow key
 magic:          .text "SIDNOEL1", 1
 usb_digits: .text "0123"
 usb_dir:    .text "/USB0/sid-noel/"
@@ -934,6 +980,7 @@ resident_start:
     .include "resident.s"
 resident_size = * - resident_start
     .cerror * > $fff8, "Resident code too large: ", *
+    .cerror * < resident_start, "Resident code wraps past $ffff: ", *
     .here
 .if upic_test == 0
 low_image:
@@ -950,6 +997,25 @@ draw_start:
 draw_size = * - draw_start
     .cerror * > ring, "Snow drawing A too large: ", *
     .here
+keys_image:
+    .logical $0100
+keys_start:
+    .include "keys.s"
+keys_size = * - keys_start
+    .cerror * > $01c0, "Song skip keys too large for the stack page: ", *
+    .here
+skip_image:
+    .logical ring
+skip_start:
+    .include "skip.s"
+skip_size = * - skip_start
+    .cerror * > ring+$200, "Song skip code larger than the ring: ", *
+    .here
+key_settle = 64
+.weak
+key_inject_test = 0                  ; build.sh SIDNOEL_KEY_INJECT=1: hardware test variant (keys.s)
+.endweak
+skip_weather = 12                    ; snow steps from a skip request to new weather targets (keys.s)
 drawb_image:
     .logical wtimer+2
 drawb_start:

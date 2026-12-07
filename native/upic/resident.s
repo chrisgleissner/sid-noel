@@ -51,6 +51,15 @@ vol_target   = vars+$32          ; 10
 warmed       = vars+$3c
 fire_frame   = vars+$3d          ; 2
 render_late  = vars+$50          ; 24-bit count of unexpected final raster lines
+skip_dir     = vars+$b0          ; song skip (keys.s, skip.s): $08 next, $10 previous, 0 none running
+skip_phase   = vars+$b2
+skip_level   = vars+$b3
+skip_target  = vars+$b4
+key_rows     = vars+$b5          ; 5
+key_now      = vars+$ba
+key_prev     = vars+$bb
+key_armed    = vars+$bc
+key_inject   = vars+$bd          ; hardware test build only (build.sh SIDNOEL_KEY_INJECT=1)
 base_palette = $0c00             ; 48 bytes initial palette (REU low block, 1 KiB at $0c00)
 sm_cmd       = $0c80             ; 64-byte UCI command buffer (palette updates)
 blk_cmd      = $0cc0             ; 64-byte UCI command buffer (blocking)
@@ -191,14 +200,18 @@ main_loop:
     lda work_start+1
     sbc t_tmp+1
     ldx warmed
-    beq check_stop
+    beq work_done
     cmp work_peak+1
-    bcc check_stop
+    bcc work_done
     bne +
     cpy work_peak
-    bcc check_stop
+    bcc work_done
 +   sty work_peak
     sta work_peak+1
+work_done:
+.if upic_test == 0
+    jsr keys                         ; song skip keys, after the measured work (keys.s)
+.endif
 check_stop:
     lda stop
     beq main_loop
@@ -452,7 +465,8 @@ picture_done:
     jsr read_timer
     sta t_render
     stx t_render+1
-    jsr music_frame
+music_call:
+    jsr music_frame                  ; skip_entry while a song skip runs (keys.s, skip.s)
     jsr read_timer
     sta t_tmp
     stx t_tmp+1

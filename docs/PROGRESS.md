@@ -2,7 +2,7 @@
 
 Updated after every completed step. Legend: [x] done and verified, [~] in progress, [ ] open, [!] blocked or decision needed.
 
-Last update: 2026-12-05 (Claude)
+Last update: 2026-12-07 (Claude)
 
 ## Phase A: capability proof
 
@@ -71,6 +71,15 @@ user's listening when available. I cannot hear the music: verdicts on mood and b
 and are labelled as such.
 
 ## Log
+
+- 2026-12-07: Release 1.0.1 prepared (PR #2): 56-LED tree string in four colours, fire glints on the baubles,
+  natural colour grade, CRT export at scanline strength 0.2 / blur 0.25, song skip (SPACE/F7/CRSR RIGHT next,
+  F1/<-/SHIFT+CRSR previous). Hardware fixes found on the C64U: the loader copied only one byte of the key scan
+  (DEX/BPL from 185), and the UltiSID volume fade moved a DC offset instead of fading (now an envelope fade).
+  All seven keys pressed through `machine:input` on the release build land on the right song. Full recording
+  `capture/out/upic/final-20261206-v101`: every check passed, 0 bad frames, 134,052/134,052 CRT frames matched;
+  exports 804,312 (6x) and 134,052 (single) frames. Spot check of the MP4 stills and the LED close-ups passed.
+  Note: after the user's power cycle the C64U answered `streams:start` with "Network Host Resolve Error".
 
 - 2026-12-06: The user watched the revision 5 video and approved it. PR #1 merged (f368d99); tag `1.0.0` pushed.
   The drafts 1.0.0-rc1 and rc2 on GitHub are obsolete. A GitHub release and package were not made.

@@ -7,8 +7,11 @@ palette tables, the UPC1 REU image and the engine's generated tables.
 REU layout (UPC1, see art/upic.py):
   $010000  picture (49152)            $01C000  low block -> $0C00 (base palette, 1 KiB)
   $01D000  fire palette table: 64 levels x 16 bytes (entries 7-11, 15 bytes)
-  $01D400  lamp palette table: 256 phases x 8 bytes (entries 12-13)
-  $01DC00  outdoor palette table: 256 steps x 8 bytes (entries 14-15)
+  $01D400  LED palette table: 512 phases x 8 bytes (entries 12-13)
+  $01E400  outdoor palette table: 256 steps x 8 bytes (entries 14-15)
+  $01EC00  song skip: one 256-byte seek record per region (tools/seek_table.py), up to $01F5FF
+  $01F800  song skip: the loader stores the skip code here, two pages (native/upic/skip.s)
+  $01FA00  LED column/colour bytes, copied to $0900 at start (effects.s)
   $020000  fire frames, $2000 bytes each: level, jump lo, jump hi, 0, column data
   CANDLE   candle frames, 128 bytes each, candle c frame j at CANDLE + (c*32+j)*128
   music    after the graphics, 64 KiB aligned
@@ -16,6 +19,7 @@ REU layout (UPC1, see art/upic.py):
 
 import argparse
 import json
+import sys
 from pathlib import Path
 from zlib import crc32
 
@@ -27,7 +31,12 @@ import upic_fire as uf
 import upic_scene as sc
 import snow_model
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import seek_table  # noqa: E402
+
 FIRE_BASE = 0x020000
+SEEK_BASE = 0x01EC00                # song skip records (tools/seek_table.py), after the palette tables
+SKIP_STASH = 0x01F800               # two pages: the skip code, stored there by the loader (native/upic/upic.s)
 REU_SIZE = 16 * 1024 ** 2
 
 
@@ -147,28 +156,127 @@ def remove_painted_snow(lin, glass):
     return out
 
 
-def pick_lamps(lin, masks, limit=28):
+def pick_lamps(lin, masks, min_peak=0.40, min_level=0.78, bauble_clear=7.0, star_clear=8.0):
+    """The fairy lights of the source picture: bright warm blobs on the tree, not the highlights of the
+    round baubles or the points of the straw stars. Returns sorted [(y, x, size)], size 0-2 from the
+    area of the light's glow in the source (small, medium, large)."""
     lab = sc.oklab(lin)
     L = lab[..., 0]
-    bg = ndimage.uniform_filter(L, 7)
+    bg = ndimage.uniform_filter(L, 9)
     yy, xx = np.mgrid[0:L.shape[0], 0:L.shape[1]]
-    chair = (xx < LEFT_CHAIR[2]) & (yy >= LEFT_CHAIR[1])       # the tree rectangle overlaps the left chair
-    peak = masks["tree"] & ~chair & (L - bg > 0.14) & (lab[..., 2] > 0.04) & (ndimage.maximum_filter(L, 3) == L)
-    ys, xs = np.nonzero(peak)
-    order = np.argsort(-(L - bg)[ys, xs])
-    chosen = []
-    for k in order:
+    chair = (xx < LEFT_CHAIR[2]) & (yy >= LEFT_CHAIR[1])
+    glow = masks["tree"] & ~chair & (L - bg > 0.08) & (lab[..., 2] > 0.03)
+    labels, n = ndimage.label(glow)
+    lamps = []
+    for i in range(1, n + 1):
+        ys, xs = np.nonzero(labels == i)
+        k = int(np.argmax(L[ys, xs]))
         y, x = int(ys[k]), int(xs[k])
-        if all(abs(y - cy) + abs(x - cx) > 4 for cy, cx in chosen):
-            chosen.append((y, x))
-        if len(chosen) == limit:
+        if L[y, x] - bg[y, x] < min_peak or L[y, x] < min_level:
+            continue
+        if any(np.hypot(x - bx, y - by) < bauble_clear for bx, by in BAUBLES):
+            continue
+        if any(np.hypot(x - sx, y - sy) < star_clear for sx, sy in STARS):
+            continue
+        size = 0 if len(ys) <= 5 else (1 if len(ys) <= 8 else 2)
+        lamps.append((y, x, size))
+    return sorted(lamps)
+
+
+LED_SPACING = 5.0          # least distance between two LEDs (pixels)
+LED_COUNT = 56             # LEDs on the tree, the source's own lights included
+
+
+# The LED string: two channels (palette entries 12 and 13) fade in and out in antiphase, the slowest
+# "slo-glo" pattern of a two-channel controller, and each channel carries LEDs of two colours. While a
+# channel is fully dark the engine switches it to its other colour (native/upic/effects.s led_switch), so
+# the four colours glow in turn, two at a time: red, yellow, white, orange. One step every second frame,
+# 256 steps per glow (10.2 s), 512 steps for all four colours.
+LED_SRGB = [[(232, 62, 30), (255, 236, 190)],     # channel A (entry 12): red, warm white
+            [(255, 196, 64), (255, 140, 20)]]     # channel B (entry 13): yellow, orange
+LED_PHASES = 512
+LED_ROWS = 0x30            # offset in the low block ($0c00): $0c30-$0c67, between the base palette and sm_cmd
+LED_BITS_DATA = 0x2A00     # offset in the data area ($01d000): $01fa00, after the seek records and skip stash
+LED_BITS_RAM = 0x0900      # where the engine keeps them (free since the lamp state table went)
+
+
+def led_channel(p, ch):
+    """(level 0-1, colour 0/1) of channel ch at phase p. Channel B is dark at p = 0 and 256, channel A at
+    128 and 384; a channel changes colour exactly there."""
+    shift = 128 if ch == 0 else 0
+    level = 0.5 - 0.5 * np.cos(2 * np.pi * ((p - shift) % 256) / 256)
+    return level, ((p + 256 - shift) // 256) % 2 if ch == 0 else (p // 256) % 2
+
+
+def led_string(lamps):
+    """Order the LEDs along a wire that zig-zags down the tree in bands, and give each its channel and
+    colour in the string's repeating order red, yellow, white, orange: [(y, x, channel, colour)]."""
+    band = 10
+    rows = sorted(lamps, key=lambda p: (p[0] // band, p[1] if (p[0] // band) % 2 == 0 else -p[1]))
+    return [(y, x, k & 1, (k >> 1) & 1) for k, (y, x) in enumerate(rows)]
+
+
+def foliage_mask(lin):
+    """Lit needles of the tree: in this warm picture the foliage is the part with little blue against its red
+    and a fair share of green; the wall behind it has more blue. Opened once to drop single pixels."""
+    rgb = sc.to_rgb8(lin).astype(float)
+    r, g, b = (ndimage.uniform_filter(rgb[..., c], 3) for c in range(3))
+    mask = (b < 0.27 * r) & (g > 0.6 * r) & (r > 12)
+    x0, y0, x1, y1 = sc.TREE
+    box = np.zeros_like(mask)
+    box[y0:y1, x0:x1] = True
+    return ndimage.binary_opening(mask & box)
+
+
+def paint_out_lights(lin, masks, lights):
+    """Remove the source's own glowing lights (core and glow) so that only the LEDs light the tree:
+    each glow pixel takes the colour of the nearest pixel outside the glows."""
+    lab = sc.oklab(lin)
+    L = lab[..., 0]
+    glow = masks["tree"] & (L - ndimage.uniform_filter(L, 9) > 0.04)
+    labels, _ = ndimage.label(glow)
+    remove = np.zeros_like(glow)
+    for y, x, _ in lights:
+        if labels[y, x]:
+            remove |= labels == labels[y, x]
+        remove[max(0, y - 1):y + 2, max(0, x - 1):x + 2] = True
+    remove = ndimage.binary_dilation(remove)
+    _, (iy, ix) = ndimage.distance_transform_edt(remove, return_indices=True)
+    return lin[iy, ix]
+
+
+def place_leds(lin, masks, lights, rng):
+    """Single-pixel LEDs: the source's lights, then more on the foliage, spread by dart throwing with
+    LED_SPACING, clear of the baubles, the stars and the chair. Sorted [(y, x)]."""
+    lab = sc.oklab(lin)
+    L = lab[..., 0]
+    yy, xx = np.mgrid[0:L.shape[0], 0:L.shape[1]]
+    chair = (xx < LEFT_CHAIR[2]) & (yy >= LEFT_CHAIR[1])
+    tree = ndimage.binary_erosion(masks["tree"], iterations=2) & ~chair
+    clear = np.ones_like(tree)
+    for bx, by in BAUBLES:
+        clear &= np.hypot(xx - bx, yy - by) >= 7
+    for sx, sy in STARS:
+        clear &= np.hypot(xx - sx, yy - sy) >= 9
+    foliage = tree & clear & foliage_mask(lin)
+    chosen = [(y, x) for y, x, _ in lights]
+    ys, xs = np.nonzero(foliage)
+    for k in rng.permutation(len(ys)):
+        if len(chosen) >= LED_COUNT:
             break
+        y, x = int(ys[k]), int(xs[k])
+        if all(np.hypot(y - cy, x - cx) >= LED_SPACING for cy, cx in chosen):
+            chosen.append((y, x))
     return sorted(chosen)
 
 
 LEFT_CHAIR = (0, 160, 60, 256)       # x0, y0, x1, y1: no tree lamps on the chair
 CORE_SRGB = (255, 236, 178)
 BAUBLES = [(57, 65), (52, 109), (49, 143)]      # round tree ornaments (centre x, y)
+STARS = [(34, 85), (69, 133)]
+# fire reflection on a bauble (dx, dy, palette entry), on the side facing the fire: a hot point, a yellow
+# neighbour, an orange rim
+BAUBLE_GLINT = [(2, -2, sc.FIRE[3]), (3, -1, sc.FIRE[2]), (1, -2, sc.FIRE[1]), (3, 0, sc.FIRE[1]), (2, -1, sc.FIRE[0])]                    # straw stars (centre x, y)
 SNOW_MOOD = Path(__file__).resolve().parent / "out/upic/snow-mood.bin"   # art/snow_weather.py
 OUTDOOR_SRGB = [(14, 22, 52), (78, 92, 128)]   # blue-hour sky / moonlit silver
 
@@ -294,14 +402,13 @@ def palette_tables(base_lin):
             # entries 8-9 also light the hearth stone: they follow the fire level more strongly
             gain = 0.80 + 0.36 * u if k < 2 else (f if k < 3 else 0.97 + 0.03 * u)
             fire[lv, 1 + k] = np.clip(base_lin[e] * gain, 0, 1)
-    dim = base_lin[sc.LAMP_OFF]                      # lamp "off": an unlit amber bulb
-    bright = np.clip(0.75 * base_lin[sc.LAMPS[0]] + 0.25 * sc.srgb_to_linear(np.array(CORE_SRGB) / 255.0), 0, 1)
-    lamps = np.zeros((256, 2, 3))
-    for p in range(256):
-        for k in range(2):
-            b = 0.5 + 0.5 * np.cos(2 * np.pi * ((p + 128 * k) % 256) / 256)
-            b = b ** 0.6                             # bright for most of the cycle, dark only near the minimum
-            lamps[p, k] = dim + (bright - dim) * b
+    dim = base_lin[sc.LAMP_OFF]                      # an unlit LED: the dark amber of the room
+    lamps = np.zeros((LED_PHASES, 2, 3))
+    for p in range(LED_PHASES):
+        for ch in range(2):
+            level, colour = led_channel(p, ch)
+            lit = sc.srgb_to_linear(np.array(LED_SRGB[ch][colour]) / 255.0)
+            lamps[p, ch] = dim + (lit - dim) * level
     # late blue hour outside: entry 14 = sky and shadowed snow, entry 15 = sky-lit snow and
     # flakes. One slow cosine over the 256 steps moves towards night and back (seamless).
     outdoor = np.zeros((256, 2, 3))
@@ -313,8 +420,56 @@ def palette_tables(base_lin):
     return fire, lamps, outdoor, dim
 
 
+# Colour grade of every palette the engine sends (static, fire, LEDs, outdoor): more saturated colours and
+# brighter mid-tones, with the night shadows and the bright fire colours unchanged (OKLab, gamut-mapped).
+GRADE_CHROMA = 1.15        # chroma gain
+GRADE_BLUE = 1.0           # extra chroma gain for blue hues (the window)
+GRADE_LIFT = 0.06          # lightness lift, largest at L = 0.525, none below 0.30 or above 0.75
+SPRUCE_GREEN = 2.2         # source grade: how far the lit needles move towards spruce green
+DARK_NEUTRAL = 0.5         # source grade: how far the dark room's chroma moves towards neutral
+
+
+def source_grade(lin):
+    """Grade of the source picture before the palette is fitted, towards a natural firelit room: the
+    source is lit orange throughout, so the needles of the tree move towards spruce green (more in their
+    shadows) and the dark parts of the room lose half their orange cast. The fire, the candles and the
+    lit wood keep their colour."""
+    masks = sc.scene_masks(lin)
+    lab = sc.oklab(lin)
+    L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]
+    rgb = sc.to_rgb8(lin).astype(float)
+    r, g, bl = (ndimage.uniform_filter(rgb[..., c], 3) for c in range(3))
+    needles = ndimage.binary_opening((bl < 0.30 * r) & (g > 0.55 * r) & (r > 8) & masks["tree"])
+    tree = ndimage.gaussian_filter(needles.astype(float), 0.8)
+    a = a - SPRUCE_GREEN * tree * np.clip(0.5 - L, 0, 0.5) * 0.1
+    b = b + SPRUCE_GREEN * tree * 0.004
+    k = 1 - DARK_NEUTRAL * np.clip((0.45 - L) / 0.3, 0, 1) * (1 - tree)
+    return np.clip(sc.oklab_to_linear(np.stack([L, a * k, b * k], -1)), 0, 1)
+
+
+def grade(lin):
+    """Graded linear-light colours, same shape as lin."""
+    lin = np.asarray(lin, float)
+    out = []
+    for L, a, b in sc.oklab(lin.reshape(-1, 3)):
+        if 0.30 < L < 0.75:
+            L = L + GRADE_LIFT * np.sin(np.pi * (L - 0.30) / 0.45) ** 2
+        k = GRADE_CHROMA * (GRADE_BLUE if b < -0.02 else 1.0)
+        for _ in range(40):                          # reduce the chroma gain until the colour is in gamut
+            c = sc.oklab_to_linear(np.array([L, a * k, b * k]))
+            if (c >= -1e-4).all() and (c <= 1 + 1e-4).all():
+                break
+            k *= 0.97
+        out.append(np.clip(c, 0, 1))
+    return np.array(out).reshape(lin.shape)
+
+
+def graded_rgb8(lin):
+    return sc.to_rgb8(grade(lin))
+
+
 def palette_bytes(lin):
-    return sc.to_rgb8(np.asarray(lin)).reshape(-1).tobytes()
+    return graded_rgb8(np.asarray(lin)).reshape(-1).tobytes()
 
 
 def candle_frames(lin, dith, region, thresh, centre, rng):
@@ -393,7 +548,7 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
         print(json.dumps(dict(fire_frames_reduced=dict(requested=requested, used=n_frames, music=music_len))))
     out_dir = sc.OUT
     out_dir.mkdir(parents=True, exist_ok=True)
-    s = sc.build_still()
+    s = sc.build_still(grade=source_grade)
     lin, masks, pal, region, sets, dith = (s[k] for k in ("lin", "masks", "palette", "region", "sets", "dither"))
     dith_sets = sets
     # entry 7 becomes the pale near-white flame core (it was a cream used by ~40 room pixels)
@@ -408,6 +563,9 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     dith.tables = {}
     lin = blue_hour_window(lin, masks["glass"])
     lin = warm_window_frame(lin, masks["glass"])
+    # the source's lights become LEDs (below): paint their glows out of the picture first
+    lights = pick_lamps(lin, masks)
+    lin = paint_out_lights(lin, masks, lights)
     thresh = sc.threshold_map()
     idx = dith.apply(lin, region, sets, thresh)
     idx = no_black_off_glass(idx, masks["glass"])
@@ -483,8 +641,9 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
 
     # firelight glints on the three round baubles: a few pixels on the side facing the
     # fire, in palette entries 8-9, which follow the fire level like the hearth glow
+    # each bauble mirrors the fire as a small bright point with a warm edge (entries 8-11 follow the fire)
     for bx, by in BAUBLES:
-        for dx, dy, entry in ((2, -1, sc.FIRE[1]), (3, 0, sc.FIRE[0]), (1, -2, sc.FIRE[0])):
+        for dx, dy, entry in BAUBLE_GLINT:
             idx[by + dy, bx + dx] = entry
 
     # entry 7 is the firelight on the room and follows the fire level; a stray pixel of it elsewhere
@@ -504,11 +663,14 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
         idx[y, x] = np.bincount(win).argmax()
 
     # lamps
-    # each lamp is a 2 x 2 bulb on a whole byte (two pixels) and two rows, so it reads at 4K
-    lamps = [(y, x & ~1) for y, x in pick_lamps(lin, masks)]
-    for k, (y, x) in enumerate(lamps):
-        idx[y:y + 2, x:x + 2] = sc.LAMPS[k & 1]
-    lamp_pixels = [(y + dy, x + dx) for y, x in lamps for dy in (0, 1) for dx in (0, 1)]
+    # LEDs: single pixels on a two-channel string (led_string); at phase 0 channel A shows its first colour
+    # and channel B is dark, so every LED of another colour starts in the off colour
+    leds = led_string(place_leds(lin, masks, lights, np.random.default_rng(11)))
+    assert len(leds) <= 56, "the LED tables hold 56 LEDs"
+    for y, x, ch, colour in leds:
+        idx[y, x] = sc.LAMPS[ch] if colour == led_channel(0, ch)[1] else sc.LAMP_OFF
+    lamps = [(y, x) for y, x, _, _ in leds]
+    lamp_pixels = list(lamps)
 
     # palettes
     fire_t, lamp_t, out_t, dim = palette_tables(pal)
@@ -521,20 +683,38 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     for lv in range(LEVELS):
         data += pk.padded(palette_bytes(fire_t[lv]), 16)
     data = pk.padded(data, 0x400)
-    for p in range(256):
+    for p in range(LED_PHASES):
         data += pk.padded(palette_bytes(lamp_t[p]), 8)
     for q in range(256):
         data += pk.padded(palette_bytes(out_t[q]), 8)
     candle_base = fire_end_page * 256
     graphics_tail = bytes(fire_blob) + bytes(candle_blob)
+    # song skip: the music base write_image chooses, then one seek record per region behind the palettes
+    music_base = max(0x100000, align64k(pk.ART_BASE + pk.FIRE_OFFSET + (len(graphics_tail) + 255) // 256 * 256))
+    seek_offset = SEEK_BASE - pk.ART_BASE - pk.DATA_OFFSET
+    seek_data, seek_left = seek_table.build(music, base=music_base)
+    if len(data) > seek_offset or SEEK_BASE + len(seek_data) > SKIP_STASH:
+        raise SystemExit(f"palette tables ({len(data)} bytes) or seek records ({len(seek_data)}) overflow")
+    data = pk.padded(data, seek_offset) + seek_data
+    # LED column/colour bytes behind the skip code's stash (two pages the loader fills at $01f800)
+    assert pk.DATA_OFFSET + len(data) <= LED_BITS_DATA + pk.DATA_OFFSET and SKIP_STASH + 0x200 <= 0x01d000 + LED_BITS_DATA
+    data = pk.padded(data, LED_BITS_DATA)
+    data += bytes((x >> 1) | ((x & 1) << 6) | (colour << 7) for _, x, _, colour in leds)
     low = bytearray(pk.padded(base_rgb, 0x400))
     # the snow's tables: sine, music mood, flake ranks, draw modes (art/snow_model.py, art/snow_weather.py)
     for offset, table in snow_model.low_tables(SNOW_MOOD.read_bytes()).items():
         low[offset:offset + len(table)] = table
     burn = burn_table()
     low[0x380:0x380 + BURN_STEPS] = bytes(burn)
+    # LED tables (native/upic/effects.s led_switch): the rows at $0c30 (low block); one byte per LED in the
+    # data area (copied to led_bits at $0900 at start; $0cc0 is the blocking UCI command buffer): bits 0-5
+    # byte column, bit 6 odd pixel (high nybble), bit 7 colour; the channel is the index parity
+    for k, (y, x, ch, colour) in enumerate(leds):
+        assert ch == k & 1 and x < 96
+        low[LED_ROWS + k] = y
     low = bytes(low)
-    info = pk.write_image(music, output, pk.pack_picture(idx), low, data=bytes(data), fire=graphics_tail)
+    info = pk.write_image(music, output, pk.pack_picture(idx), low, data=bytes(data), fire=graphics_tail,
+                          music_base=music_base)
 
     # generated engine tables
     rows = []
@@ -546,10 +726,14 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     rows.append(f"fire_columns = {len(columns)}")
     rows.append(f"candle_base_bank = ${candle_base >> 16:02x}")
     rows.append(f"candle_base_mid = ${(candle_base >> 8) & 0xFF:02x}")
-    rows.append(f"lamp_count = {len(lamps)}")
-    rows.append(f"lamp_dim = {sc.LAMP_OFF}")
     rows.append(f"glint_colour = {sc.FIRE[3]}")
     rows.append(f"jump_mask = {JUMP_MASK}")
+    rows.append(f"seek_base_mid = ${(SEEK_BASE >> 8) & 0xFF:02x}")
+    rows.append(f"seek_base_bank = ${SEEK_BASE >> 16:02x}")
+    rows.append(f"skip_stash_mid = ${(SKIP_STASH >> 8) & 0xFF:02x}")
+    rows.append(f"skip_stash_bank = ${SKIP_STASH >> 16:02x}")
+    rows.append(f"seek_regions = {len(seek_left)}")
+    rows.append("seek_frames_left = [" + ", ".join(str(v) for v in seek_left) + "]")
     rows.append("fire_col_page: .byte " + ",".join(f"${0x10 + c:02x}" for c, _, _ in columns))
     rows.append("fire_col_row:  .byte " + ",".join(str(y) for _, y, _ in columns))
     rows.append("fire_col_len:  .byte " + ",".join(str(n) for _, _, n in columns))
@@ -557,8 +741,11 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     rows.append("candle_row:    .byte " + ",".join(str(r[1]) for r in candle_rects))
     rows.append(f"candle_rows = {candle_rects[0][3] - candle_rects[0][1]}")
     rows.append(f"candle_cols = {(candle_rects[0][2] - candle_rects[0][0]) // 2}")
-    rows.append("lamp_page:     .byte " + ",".join(f"${0x10 + (x >> 1):02x}" for _, x in lamps))
-    rows.append("lamp_row:      .byte " + ",".join(str(y) for y, _ in lamps))
+    rows.append(f"led_count = {len(leds)}")
+    rows.append(f"led_off = {sc.LAMP_OFF}")
+    rows.append(f"led_rows = ${0x0c00 + LED_ROWS:04x}")
+    rows.append(f"led_bits = ${LED_BITS_RAM:04x}")
+    rows.append(f"led_bits_reu = ${0x01d000 + LED_BITS_DATA:06x}")
     tables = "\n".join(rows) + "\n"
     if tables_path:
         Path(tables_path).write_text(tables)
@@ -570,15 +757,15 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
                 music_capacity=music_capacity(n_frames, stride_pages), fire_columns=columns, fire_bytes_per_frame=fire_bytes, levels=levels.tolist(),
                 jumps=jumps, jump_links=sum(1 for j in jumps if j), typical_step=typical,
                 junction_step_ratio=junction_ratio,
-                candle_rects=candle_rects, lamps=lamp_pixels, lamp_bulbs=lamps, firebox=[bx0, fy0, bx1, fy1],
-                base_palette=sc.to_rgb8(base).tolist(), palette=sc.to_rgb8(pal).tolist(),
-                fire_palette=[sc.to_rgb8(fire_t[lv]).tolist() for lv in range(LEVELS)],
-                lamp_palette=[sc.to_rgb8(lamp_t[p]).tolist() for p in range(256)],
-                outdoor_palette=[sc.to_rgb8(out_t[q]).tolist() for q in range(256)],
+                candle_rects=candle_rects, lamps=lamp_pixels, lamp_bulbs=[list(p) for p in lamps], firebox=[bx0, fy0, bx1, fy1],
+                base_palette=graded_rgb8(base).tolist(), palette=graded_rgb8(pal).tolist(),
+                fire_palette=[graded_rgb8(fire_t[lv]).tolist() for lv in range(LEVELS)],
+                lamp_palette=[graded_rgb8(lamp_t[p]).tolist() for p in range(LED_PHASES)],
+                outdoor_palette=[graded_rgb8(out_t[q]).tolist() for q in range(256)],
                 fire_burn=burn, fire_burn_span=BURN_SPAN,
-                window=sc.WINDOW, dim=sc.to_rgb8(dim).tolist())
+                window=sc.WINDOW, dim=graded_rgb8(dim).tolist())
     (out_dir / "scene.json").write_text(json.dumps(meta) + "\n")
-    sc.save_preview(idx, base, out_dir / "scene-still-x4.png")
+    sc.save_preview(idx, grade(base), out_dir / "scene-still-x4.png")
     metrics = sc.display_metrics(idx, base, lin)
     (out_dir / "scene-metrics.json").write_text(json.dumps(metrics, indent=1) + "\n")
     print(json.dumps(dict(info=info, columns=len(columns), fire_bytes=fire_bytes,

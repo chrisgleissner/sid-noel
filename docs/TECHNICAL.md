@@ -120,7 +120,7 @@ this way, without touching a single pixel.
 | 0-6 | Black, room tones, wood | No |
 | 7 | Firelight on the room | Yes: fire level and slow burn |
 | 8-11 | Flames: deep red to white-hot | Yes: fire level and slow burn |
-| 12-13 | Tree lamps (two groups fading in turn) | Yes |
+| 12-13 | Tree LED string (two channels fading in turn, two colours each) | Yes |
 | 14 | Sky and shadowed snow outside | Slow drift towards night and back |
 | 15 | Moonlit snow and falling flakes | Slow drift |
 
@@ -143,7 +143,8 @@ flowchart LR
    - choose the next fire frame and send the 16-colour palette to the UCI;
    - copy the changed columns of the fire frame and the candle images from the REU into the picture;
    - snow: put back the pixels under last frame's flakes, move every flake, draw them again;
-   - update the tree lamps; collect the UCI's reply.
+   - switch the colour of the tree's LEDs when a channel is dark; collect the UCI's reply;
+   - scan the keyboard for the song-skip keys.
 4. Work must end at line `$0C`, before the next picture. If too little time is left when the fire or the snow is
    due, that part is skipped for one frame and counted; work still running when the picture starts is counted as
    an overrun. The previous master recording (4.5 hours) had no skipped snow.
@@ -171,12 +172,30 @@ and stored in the REU as a "video texture". Only the 83 picture columns that cha
 - **Slow burn.** On top of the flicker, a 128-step table shifts the fire level by up to 12 steps over periods of
   7 to 22 minutes, so the fire settles and revives as a real fire does. It is independent of the music.
 
-### Candles, tree lamps, outside light
+### Candles, tree lights, outside light
 
 - Three candle flames are small images in the REU. Two random walks (sway and height) choose the image each frame.
-- The 28 tree lamps use two palette entries that fade slowly in turn (a 6.8 s cycle). Lamps change group, go dark
-  or come back only at moments when the change cannot be seen, so nothing blinks or flashes.
+- The tree carries a string of 56 single-pixel LEDs, at least 5 pixels apart on the lit needles and clear of
+  the baubles and straw stars. They form two channels, as on a real controller's slow-fade mode: palette
+  entries 12 and 13 fade in turn, one step every second frame (a 10.2 s glow per channel). Each channel holds
+  LEDs of two colours. While a channel is fully dark, the engine (`effects.s` `led_switch`) gives the channel's
+  palette entry to its LEDs of the other colour and the unlit colour to the rest, so red, yellow, warm white and
+  orange glow in turn, two at a time, and no change is ever visible as a jump.
+- The three baubles mirror the fire: five pixels each in the flame palette entries (a hot point, a yellow and an
+  orange rim), so the reflection flickers with the fire.
 - The light outside the window drifts very slowly towards deep night and back.
+
+### Song skip
+
+- Keys: SPACE, F7 or CRSR RIGHT for the next song; F1, the left arrow or SHIFT + CRSR for the previous one. The
+  main loop scans five keyboard columns after the frame work (`native/upic/keys.s`, kept in the stack page at
+  `$0100`). A key acts once per press, on the second frame that reads it; a joystick signal blocks the frame.
+- A skip fetches its code (`native/upic/skip.s`) from the REU into the music ring and runs in place of the music
+  for nine frames. The first frame sets every voice to decay and release 3 with sustain 0; at the eighth the gates
+  go off. The volume registers are left alone: on the UltiSID they shift a DC offset more than they scale the
+  voices, so a volume fade would thump. The ninth frame writes the new song's register snapshot (a seek record
+  built by `tools/seek_table.py`), its stream position and frame count, and hands back to the music.
+- The snow takes new weather targets 12 snow steps after the key press, from the new song's mood.
 
 ### Snow
 
@@ -235,7 +254,7 @@ about 24,000 CPU cycles per frame in typical weather and 39,000 at most in dense
 | `$0340-$03FF` | 192 | Telemetry, read by the host before and after a recording |
 | `$0400-$061B` | 540 | Snow save list: row, column page and old byte of every pixel drawn (up to 180) |
 | `$061C-$08F3` | 728 | Snow flakes: x, y, fall speed, flutter phase and step (104 each) |
-| `$0900-$0951` | 82 | Tree lamps, candle state, palette request flag |
+| `$0900-$0951` | 82 | LED column bytes (56, copied from the REU at start), candle state, palette request flag |
 | `$0952-$0965` | 20 | Snow wind, eddies and weather |
 | `$0966-$09FF` | 154 | Snow drawing code, part B (far and mid flakes) and per-layer tables |
 | `$0A00-$0BFF` | 512 | Snow helper code: new flakes, weather, near-flake drawing |
@@ -263,8 +282,11 @@ these areas would overlap.
 | `$010000` | The still picture (48 KB), loaded to `$1000` |
 | `$01C000` | Low block (1 KB), loaded to `$0C00` |
 | `$01D000` | Fire palette table: 64 levels x 16 bytes (entries 7-11) |
-| `$01D400` | Tree lamp palette table: 256 phases x 8 bytes (entries 12-13) |
-| `$01DC00` | Outdoor palette table: 256 steps x 8 bytes (entries 14-15) |
+| `$01D400` | LED palette table: 512 phases x 8 bytes (entries 12-13) |
+| `$01E400` | Outdoor palette table: 256 steps x 8 bytes (entries 14-15) |
+| `$01EC00` | Song skip: one 256-byte seek record per song (`tools/seek_table.py`) |
+| `$01F800` | Song skip: the skip code, two pages, fetched into the music ring during a skip |
+| `$01FA00` | LED column and colour bytes, copied to `$0900` at start |
 | `$020000` | Fire frames, `$2000` bytes each: level, next-segment links, changed columns |
 | after the fire | Candle frames, 128 bytes each |
 | after the graphics | Music stream, 64 KB aligned |

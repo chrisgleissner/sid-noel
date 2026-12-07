@@ -41,6 +41,7 @@ class Region:
     beats: float
     start: float  # beat offset of the region within the cycle
     seconds: float = 0.0  # duration, from each block's own frames per beat
+    frames: int = 0  # duration in engine frames (the sum of the blocks' frames)
 
     @property
     def end(self):
@@ -68,8 +69,10 @@ def build_cycle(out_dir) -> list:
             importlib.import_module(module).build()
             blocks = kit.P.blocks[before:]
             beats = float(sum(b.beats for b in blocks))
-            seconds = float(sum(b.frames for b in blocks)) / FPS
-            regions.append(Region(module, beats, start, seconds))
+            frames = sum(b.frames for b in blocks)
+            if frames != int(frames):
+                raise ValueError(f"{module}: {frames} frames is not a whole number")
+            regions.append(Region(module, beats, start, float(frames) / FPS, int(frames)))
             start += beats
         kit.emit("master.yaml")
     finally:

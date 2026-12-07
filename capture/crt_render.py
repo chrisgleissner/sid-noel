@@ -512,8 +512,9 @@ def normalise(s):
 
 
 def head_luma(rgb):
-    """Full-resolution luma of a source frame, for the intro head check."""
-    return (rgb[..., 0] * 0.2126 + rgb[..., 1] * 0.7152 + rgb[..., 2] * 0.0722).astype(np.uint8)
+    """Full-resolution luma of a source frame, for the intro head check, with the BT.601 weights that
+    ffmpeg's rgb-to-gray conversion applies to the recording (head_check), so saturated colours agree."""
+    return np.round(rgb[..., 0] * 0.299 + rgb[..., 1] * 0.587 + rgb[..., 2] * 0.114).astype(np.uint8)
 
 
 def head_alignment(rec, src, win=25, tol=1e-3):
