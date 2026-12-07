@@ -137,6 +137,11 @@ do_render() {
     TRACE_TIMEOUT_MS="${TRACE_TIMEOUT_MS:-15000}" run_cmd node tools/render_stream.mjs build/master.yaml \
         -o build/cycle.reu --window-bars 4 --pre-bars 2 --post-bars 2 --voice-delay "$delay" \
         --stats build/cycle-stats.json
+    if [[ -f build/digi.json ]]; then
+        # sampler records ($FD) go in after rendering and splicing; the stream becomes version 2
+        run_cmd "$py" tools/digi_merge.py build/cycle.reu build/digi.json
+        run_cmd "$py" tools/stream_checks.py build/cycle.reu --stats build/cycle-stats.json
+    fi
     log "rendered build/cycle.reu"
 }
 

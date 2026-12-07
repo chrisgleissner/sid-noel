@@ -22,18 +22,22 @@ import sys
 import tempfile
 from pathlib import Path
 
+import digi_merge
+
 ROOT = Path(__file__).resolve().parents[1]
 NREG = 250
 RECORD = 256
 FPS = 985248 / 19656
+SAMPLER = 0xFD
+SAMPLER_VOICES = 7
 RAMP_FRAMES = 16          # native/upic/resident.s: volume writes go to vol_target while volume_limit < 16
 
 
 def read_image(path_or_bytes):
     """(stream bytes, frame count, music base) of a SIDNOEL1 image."""
     raw = Path(path_or_bytes).read_bytes() if not isinstance(path_or_bytes, (bytes, bytearray)) else bytes(path_or_bytes)
-    if raw[:9] != b"SIDNOEL1\x01":
-        raise ValueError("expected a SIDNOEL1 v1 image")
+    if raw[:8] != b"SIDNOEL1" or raw[8] not in (1, 2):
+        raise ValueError("expected a SIDNOEL1 v1 or v2 image")
     nframes = int.from_bytes(raw[9:12], "little")
     base = int.from_bytes(raw[12:15], "little")
     length = int.from_bytes(raw[15:18], "little")
@@ -63,6 +67,9 @@ def walk(stream: bytes, nframes: int, wanted):
             if f in wanted:
                 offsets[f], snapshots[f] = i, bytes(regs)
             continue
+        if c == SAMPLER:                     # version 2: $FD offset value, a sampler write (not part of the snapshot)
+            i += 3
+            continue
         if c >= NREG or i + 1 >= n:
             raise ValueError(f"bad token {c} at offset {i} (frame {f})")
         regs[c] = stream[i + 1]
@@ -72,6 +79,28 @@ def walk(stream: bytes, nframes: int, wanted):
     if f != nframes:
         raise ValueError(f"stream holds {f} frames, header says {nframes}")
     return offsets, snapshots, volume_frames
+
+
+def sampler_sounding(stream: bytes, boundaries):
+    """{frame: [voices]} of the sampler voices that are not silent (control 0 and volume 0) before each boundary
+    frame, i.e. after the writes of the frame ahead of it. A boundary may be the frame count (the wrap)."""
+    frames, _ = digi_merge.parse_stream(stream)
+    wanted = set(boundaries)
+    control, volume, out = {}, {}, {}
+    for f in range(len(frames) + 1):
+        if f in wanted:
+            out[f] = sorted(v for v in range(SAMPLER_VOICES) if control.get(v, 0) or volume.get(v, 0))
+        if f == len(frames):
+            break
+        for rec in frames[f]:
+            if rec[0] == SAMPLER:
+                _, offset, value = rec
+                voice, reg = divmod(offset, 32)
+                if reg == 0:
+                    control[voice] = value
+                elif reg == 1:
+                    volume[voice] = value
+    return out
 
 
 def records(stream: bytes, nframes: int, base: int, starts) -> bytes:
@@ -85,6 +114,12 @@ def records(stream: bytes, nframes: int, base: int, starts) -> bytes:
         # The fade-out reads the current volume from vol_target, which only follows the stream during the ramp.
         raise ValueError(f"volume register written after the start ramp (frames {late[:5]}): the skip fade needs "
                          "vol_target to hold the current volume")
+    # The record holds SID registers only. A song entered by a skip (or by the wrap) starts with every sampler
+    # voice silent: control 0 and volume 0 before its first frame. native/upic/skip.s silences the live voices.
+    loud = {f: v for f, v in sampler_sounding(stream, [*starts[1:], nframes]).items() if v}
+    if loud:
+        raise ValueError("sampler voices sound across a song start or the wrap (frame: voices): " +
+                         ", ".join(f"{f}: {v}" for f, v in sorted(loud.items())))
     out = bytearray()
     for f in starts:
         page, offset = divmod(base + offsets[f], 256)
@@ -117,6 +152,9 @@ def replay(image: bytes, record: bytes):
             frames_left -= 1
             played += 1
             i += 1
+            continue
+        if c == SAMPLER:
+            i += 3
             continue
         regs[c] = stream[i + 1]
         i += 2

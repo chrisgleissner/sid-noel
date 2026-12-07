@@ -31,7 +31,7 @@ path = Path(sys.argv[1])
 with path.open("rb") as f:
     h = f.read(256)
 size = path.stat().st_size
-if len(h) == 256 and h[:9] == b"SIDNOEL1\x01":
+if len(h) == 256 and h[:8] == b"SIDNOEL1" and h[8] in (1, 2):
     frames = int.from_bytes(h[9:12], "little")
     seconds = frames / 50.124542
     print(f"ok {size} {frames} {seconds:.0f} {int.from_bytes(h[25:29], 'little'):08x}")
@@ -44,7 +44,7 @@ if [ "$status" = ok ]; then
     duration=$(printf '%d min %02d s' $((seconds / 60)) $((seconds % 60)))
     image_line="This REU image holds $frames music frames ($duration at 50.125 Hz). Build id: $build_id."
 else
-    echo "warning: REU has no SIDNOEL1 v1 header; packaging anyway" >&2
+    echo "warning: REU has no SIDNOEL1 v1/v2 header; packaging anyway" >&2
     duration="unknown"
     image_line="This REU image has no valid SIDNOEL1 header (dummy or damaged file); it will not play."
 fi

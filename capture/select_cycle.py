@@ -23,7 +23,7 @@ PAL_FPS = 50.124542
 def reu_frames(path):
     with Path(path).open("rb") as f:
         header = f.read(256)
-    if len(header) < 12 or header[:9] != MAGIC:
+    if len(header) < 12 or header[:9] not in (MAGIC, MAGIC[:8] + b"\x02"):
         raise ValueError(f"{path}: no SIDNOEL1 header")
     return int.from_bytes(header[9:12], "little")
 

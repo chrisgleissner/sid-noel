@@ -16,18 +16,20 @@ import json
 import re
 import sys
 import zlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 MAGIC = b"SIDNOEL1"
 HEADER_SIZE = 256
 FRAME_END = 0xFF
 WRAP = 0xFE
+SAMPLER = 0xFD              # version 2: $FD offset value writes the Ultimate Audio sampler at $DF20 + offset
+SAMPLER_MAX_OFFSET = 0xDF
 SIDS = 10
 REGS_PER_SID = 25
 N_REGS = SIDS * REGS_PER_SID
 CONTROL_REGS = (4, 11, 18)  # voice control registers within a SID; bit 0 is the gate
-MAX_WRITES_PER_FRAME = 511  # player limit (docs/STATE.md)
+MAX_WRITES_PER_FRAME = 511  # player limit (docs/STATE.md); a sampler record counts as one write
 # Render statistics limits. Observed on the full cycle: worstCycles 40001, splice stateDiff 26,
 # wrapStateDiff 40 registers. The limits leave a margin and catch a change of kind, not of degree.
 # SIDWave runs offline. Allow the denser tutti while still rejecting trace
@@ -55,9 +57,10 @@ class Image:
 
 @dataclass
 class Parsed:
-    frames: list  # list of [(index, value), ...]
+    frames: list  # list of [(index, value), ...]; SID writes only
     wraps: int
     problems: list
+    sampler: list = field(default_factory=list)  # per frame, list of (offset, value) sampler writes
 
 
 def le(data, offset, size):
@@ -69,7 +72,7 @@ def parse_image(data: bytes) -> Image:
         raise StreamError("image shorter than the 256-byte header")
     if data[:8] != MAGIC:
         raise StreamError(f"bad magic {data[:8]!r}")
-    if data[8] != 1:
+    if data[8] not in (1, 2):
         raise StreamError(f"unsupported version {data[8]}")
     offset, length = le(data, 12, 3), le(data, 15, 3)
     if offset < HEADER_SIZE or offset + length > len(data):
@@ -80,20 +83,30 @@ def parse_image(data: bytes) -> Image:
 
 def parse_stream(stream: bytes) -> Parsed:
     """Split the stream into frames, collecting structural problems instead of stopping at the first."""
-    frames, problems, wraps = [], [], 0
-    cur, pos, n = [], 0, len(stream)
+    frames, problems, wraps, sampler = [], [], 0, []
+    cur, cur_s, pos, n = [], [], 0, len(stream)
     in_frame = False
     while pos < n:
         b = stream[pos]
         if b == FRAME_END:
             frames.append(cur)
-            cur, in_frame = [], False
+            sampler.append(cur_s)
+            cur, cur_s, in_frame = [], [], False
             pos += 1
         elif b == WRAP and not in_frame:
             wraps += 1
             if frames and pos != n - 1:
                 problems.append(f"wrap marker at byte {pos} is not the last byte of the stream")
             pos += 1
+        elif b == SAMPLER:
+            if pos + 2 >= n:
+                problems.append(f"frame {len(frames)}: stream ends inside a sampler record")
+                break
+            if stream[pos + 1] > SAMPLER_MAX_OFFSET:
+                problems.append(f"frame {len(frames)}: sampler offset ${stream[pos + 1]:02x} outside $00-$DF")
+            cur_s.append((stream[pos + 1], stream[pos + 2]))
+            in_frame = True
+            pos += 3
         elif b >= N_REGS:
             problems.append(f"frame {len(frames)}: register index {b} outside 0-{N_REGS - 1}")
             pos += 1
@@ -107,7 +120,7 @@ def parse_stream(stream: bytes) -> Parsed:
             pos += 2
     if in_frame:
         problems.append(f"frame {len(frames)} has no $FF terminator")
-    return Parsed(frames, wraps, problems)
+    return Parsed(frames, wraps, problems, sampler)
 
 
 def check_image(data: bytes, max_writes: int = MAX_WRITES_PER_FRAME) -> list:
@@ -126,16 +139,18 @@ def check_image(data: bytes, max_writes: int = MAX_WRITES_PER_FRAME) -> list:
         problems.append("header bytes 29-255 are not zero")
     parsed = parse_stream(img.stream)
     problems += parsed.problems[:10]
+    if img.header[8] == 1 and any(parsed.sampler):
+        problems.append("a version 1 stream holds sampler records ($FD)")
     if len(parsed.frames) != img.frames:
         problems.append(f"header declares {img.frames} frames, stream holds {len(parsed.frames)}")
     if parsed.wraps != 1:
         problems.append(f"expected exactly one $FE wrap marker, found {parsed.wraps}")
     elif img.stream[-1:] != bytes([WRAP]):
         problems.append("stream does not end with the $FE wrap marker")
-    heavy = [i for i, f in enumerate(parsed.frames) if len(f) > max_writes]
+    heavy = [i for i, f in enumerate(parsed.frames) if len(f) + len(parsed.sampler[i]) > max_writes]
     if heavy:
         problems.append(f"{len(heavy)} frames exceed {max_writes} writes (first: frame {heavy[0]}, "
-                        f"{len(parsed.frames[heavy[0]])} writes)")
+                        f"{len(parsed.frames[heavy[0]]) + len(parsed.sampler[heavy[0]])} writes)")
     if parsed.frames and not parsed.frames[0]:
         problems.append("the first frame (keyframe) writes nothing")
     raises = sustain_raises(parsed.frames)

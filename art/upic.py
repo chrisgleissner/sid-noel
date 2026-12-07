@@ -2,7 +2,7 @@
 """Package uPic (384x256, 16 colours) REU images for native/upic.
 
 REU layout (UPC1):
-  $000000  SIDNOEL1 v1 header; tag "UPC1" at 29, graphics CRC32 at 33
+  $000000  SIDNOEL1 v1/v2 header (v2: stream has $FD sampler records); tag "UPC1" at 29, graphics CRC32 at 33
   $010000  picture, 192 byte columns x 256 rows, column-major, low nybble = even pixel
   $01C000  low block, 3 KiB, loaded to $0400-$0FFF (palette, effect tables)
   $01D000  palette animation and effect data (scene builds)
@@ -53,8 +53,8 @@ def padded(data, length):
 def read_music(path):
     image = Path(path).read_bytes()
     header = bytearray(image[:256])
-    if len(header) != 256 or header[:9] != b"SIDNOEL1\x01":
-        raise ValueError("expected a SIDNOEL1 v1 music image")
+    if len(header) != 256 or header[:8] != b"SIDNOEL1" or header[8] not in (1, 2):
+        raise ValueError("expected a SIDNOEL1 v1 or v2 music image")
     offset, length = (int.from_bytes(header[i:i + 3], "little") for i in (12, 15))
     stream = image[offset:offset + length]
     if offset < 256 or offset % 256 or len(stream) != length or not length:
