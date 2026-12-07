@@ -126,8 +126,8 @@ loading screen shows the same keys.
 | Next song | SPACE, F7, or CRSR LEFT/RIGHT (cursor right) |
 | Previous song | F1, the left-arrow key at the top left, or SHIFT + CRSR LEFT/RIGHT (cursor left) |
 
-The music fades out over about a sixth of a second and the chosen song starts from its beginning, fading in
-as at start. The cycle wraps: next after the tenth song is the first, previous before the first is the
+The notes fade out within about a tenth of a second, and after a short pause the chosen song starts from its
+beginning. The cycle wraps: next after the tenth song is the first, previous before the first is the
 tenth. Each key press skips once; a held key does not repeat. The snow takes new weather for the new song.
 While a joystick in port 1 or 2 is moved or its button held, the keys are ignored.
 
