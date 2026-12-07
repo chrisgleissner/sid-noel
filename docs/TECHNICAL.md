@@ -118,14 +118,20 @@ this way, without touching a single pixel.
 
 | Palette entry | Used for | Changes per frame? |
 | --- | --- | --- |
-| 0-6 | Black, room tones, wood | No |
-| 7 | Firelight on the room | Yes: fire level and slow burn |
-| 8-11 | Flames: deep red to white-hot | Yes: fire level and slow burn |
+| 0-6 | Black; shadow, dark and mid tones of wood and stone (1, 2, 4); needle green (5); light neutral of fabrics, wax and stone (6) | No |
+| 7 | Firelight on the surfaces near the fire | Yes: fire level and slow burn |
+| 8-11 | Flames: dark red, orange, amber, yellow-white core | Yes: fire level and slow burn |
 | 12-13 | Tree LED string (two channels fading in turn, two colours each) | Yes |
 | 14 | Sky and shadowed snow outside | Slow drift towards night and back |
 | 15 | Moonlit snow and falling flakes | Slow drift |
 
 The dim haze snowflakes use entry 3, a dusky blue-grey of the room, which never changes.
+
+Each entry has one role, and each part of the picture may use only the entries that belong there: the flame
+entries appear only in the fire, the candle flames and the glints on the baubles; the firelight entry only on
+the surfaces near the fire; the needle green only on the tree, the throw and the cushion. The flame entries are
+points on the fire simulation's own colour ramp, and the fire level moves them along it, so a low fire is dimmer
+and redder and a high fire brighter and whiter.
 
 ## 4. One frame: what happens in 1/50 second
 
@@ -252,13 +258,13 @@ about 24,000 CPU cycles per frame in typical weather and 39,000 at most in dense
 | `$0200-$023F` | 64 | Copy of the REU image header |
 | `$0240-$02FF` | 192 | Engine variables (frames left in the cycle, music pointers) |
 | `$0280-$029F` | 32 | Effect counters (late palette, skipped fire/snow, peak work time) |
+| `$02A0-$02E2` | 67 | Sampler: detection flag (`$02A0`), executed-record count, 63 bytes of detection and silencing code (`sampler.s`) |
 | `$0340-$03FF` | 192 | Telemetry, read by the host before and after a recording |
 | `$0400-$061B` | 540 | Snow save list: row, column page and old byte of every pixel drawn (up to 180) |
 | `$061C-$08F3` | 728 | Snow flakes: x, y, fall speed, flutter phase and step (104 each) |
 | `$0900-$0951` | 82 | LED column bytes (56, copied from the REU at start), candle state, palette request flag |
 | `$0952-$0965` | 20 | Snow wind, eddies and weather |
 | `$0966-$09FF` | 154 | Snow drawing code, part B (far and mid flakes) and per-layer tables |
-| `$02A0-$02E2` | 67 | Sampler: detection flag (`$02A0`), executed-record count, 63 bytes of detection and silencing code (`sampler.s`) |
 | `$0A00-$0BFF` | 512 | Snow helper code: new flakes, weather, near-flake drawing |
 | `$0C00-$0FFF` | 1 KB | "Low block" loaded from the REU: base palette, UCI command buffers, sine table (`$0D00`), music mood (`$0E00`), flake ranks (`$0E90`), landing rows (`$0F00`, set at run time), fire burn table (`$0F80`) |
 | `$1000-$CFFF` | 48 KB | The picture: byte column c (two pixels) at `$1000 + 256 c`, one byte per row |

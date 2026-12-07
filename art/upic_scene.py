@@ -27,6 +27,9 @@ ROOM = [1, 2, 3, 4, 5, 6]        # static room tones (needle green and chair gre
 GREY = 3                         # the moonlit chair grey, also the snow haze (fixed, not refined)
 GREY_SRGB = (39, 45, 62)
 LAMP_OFF = 4                     # an unlit bulb: dark amber, so a lamp fades to warm dark, not to a blue hole
+DARKS = [1, 2, 4]                # shadow, dark and mid tones of wood and stone
+NEEDLES = 5                      # the tree's lit needles: evergreen
+LIGHT = 6                        # light neutral: fabrics, candle wax, lit stone
 GLOW = 7                         # firelight on the room
 FIRE = [8, 9, 10, 11]            # deep red, orange, yellow, white-hot
 LAMPS = [12, 13]                 # tree lamps, faded in antiphase
@@ -41,6 +44,8 @@ CANDLES = [(129, 34, 139, 54), (190, 33, 199, 53), (251, 36, 260, 56)]
 MANTEL = (76, 68, 308, 98)
 CHAIRS = [(0, 140, 56, 232), (332, 140, 384, 236)]
 STONE = [(80, 95, 112, 182), (277, 95, 305, 182), (80, 178, 315, 206)]
+THROW = (0, 160, 52, 240)        # the green throw on the left chair
+CUSHION = (350, 130, 384, 185)   # the green cushion on the right chair
 
 
 # ---------------------------------------------------------------- colour
@@ -128,8 +133,16 @@ def scene_masks(lin):
     cx, cy = (FIREBOX[0] + FIREBOX[2]) / 2, FIREBOX[3] - 10
     dist = np.hypot((xx - cx) / 1.3, yy - cy)
     near = (dist < 120) & ~win
+    # green fabrics outside the tree box (the throw on the left chair, the cushion on the right one)
+    hue = np.degrees(np.arctan2(b, a))
+    fabric = rect_mask(THROW) | rect_mask(CUSHION)
+    green = fabric & (hue > 90) & (hue < 220) & (np.hypot(a, b) > 0.008)
+    green = ndimage.binary_closing(green, iterations=2) & fabric
+    # the foliage inside the tree box (the box also holds wall and a rafter, which must not turn green)
+    foliage = tree & (hue > 85) & (hue < 220) & (np.hypot(a, b) > 0.01) & (L > 0.1)
+    green |= ndimage.binary_dilation(ndimage.binary_opening(foliage), iterations=3) & tree
     return dict(glass=glass, window=win, firebox=fire, flames=flames, tree=tree, lamps=lamps,
-                candles=candles, near=near, dist=dist)
+                candles=candles, near=near, dist=dist, green=green)
 
 
 # ---------------------------------------------------------------- blue noise
@@ -208,6 +221,14 @@ def extremes(lab, weights, k, lo, hi):
     return lab[picks]
 
 
+def candle_bodies():
+    """The wax of the three candles, below the flames (CANDLES), as a flat mask."""
+    m = np.zeros((H, W), bool)
+    for r in CANDLES:
+        m[r[3] - 2:r[3] + 16, r[0] - 4:r[2] + 4] = True
+    return m.reshape(-1)
+
+
 def fit_palette(lin, masks):
     lab = oklab(lin).reshape(-1, 3)
     pal = np.zeros((16, 3))
@@ -223,29 +244,31 @@ def fit_palette(lin, masks):
         w[rect_mask(r).reshape(-1)] *= 2.0
     w[m["tree"]] *= 2.5
     w[chairs] *= 3.0
-    # anchors: black, needle green, chair grey; 5 free (4 static + glow)
-    tree_px = lab[m["tree"] & room]
-    greenish = tree_px[(tree_px[:, 1] < -0.004)]
-    green = (greenish[greenish[:, 0] >= np.quantile(greenish[:, 0], 0.6)].mean(0)
-             if len(greenish) > 20 else np.array([0.35, -0.04, 0.03]))
-    chair_px = lab[chairs & room]
-    grey = chair_px[chair_px[:, 0] >= np.quantile(chair_px[:, 0], 0.6)].mean(0)
-    rl, rw = lab[room], w[room]
-    black = oklab(np.array([0.0012, 0.0010, 0.0009]))
-    init = np.vstack([black, green, grey, extremes(rl, rw, 5, 0.15, 0.99)])
-    c = kmeans(rl, rw, 8, init, fixed=(0, 1, 2))
-    c[0] = black
-    free = list(range(3, 8))
-    warmth = c[free, 1] + c[free, 2] - np.abs(c[free, 0] - 0.6) * 0.4
-    glow = free[int(np.argmax(warmth))]
+    # One entry per material role, so that unrelated materials do not share a colour: the needles (5),
+    # the light neutral of the fabrics, the wax and lit stone (6), the firelight on surfaces near the
+    # fire (7), and three dark tones of wood, stone and shadow (1, 2, 4) from k-means over the rest.
+    pal[BLACK] = oklab(np.array([0.0012, 0.0010, 0.0009]))
     # entry 3 is always the chair grey: the snow draws its haze and flake tails with it (effects.s)
-    rest = [i for i in range(1, 8) if i not in (glow, 2)]
-    rest.sort(key=lambda i: c[i, 0])
-    pal[BLACK] = c[0]
     pal[GREY] = oklab(srgb_to_linear(np.array(GREY_SRGB) / 255.0))
-    for slot, i in zip([r for r in ROOM if r != GREY], rest):
+    hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1]))
+    needles = m["tree"] & room & (hue > 100) & (hue < 200) & (lab[:, 0] > 0.15)
+    tp = lab[needles]
+    pal[NEEDLES] = (tp[tp[:, 0] >= np.quantile(tp[:, 0], 0.5)].mean(0) if len(tp) > 20
+                    else np.array([0.38, -0.04, 0.035]))
+    chair_px = lab[chairs & room & ~m["green"]]
+    wax_px = lab[candle_bodies() & room]
+    pal[LIGHT] = np.vstack([chair_px[chair_px[:, 0] >= np.quantile(chair_px[:, 0], 0.8)],
+                            wax_px[wax_px[:, 0] >= np.quantile(wax_px[:, 0], 0.5)]]).mean(0)
+    near = m["near"] & room & ~m["firebox"] & ~m["tree"]
+    np_ = lab[near]
+    warm = np_[:, 1] + np_[:, 2]
+    pick = (np_[:, 0] >= np.quantile(np_[:, 0], 0.85)) & (warm >= np.quantile(warm, 0.5))
+    pal[GLOW] = np_[pick].mean(0)
+    dark = room & ~needles & ~m["firebox"] & (lab[:, 0] < 0.45)
+    rl, rw = lab[dark], w[dark]
+    c = kmeans(rl, rw, 3, extremes(rl, rw, 3, 0.15, 0.9))
+    for slot, i in zip(DARKS, np.argsort(c[:, 0])):
         pal[slot] = c[i]
-    pal[GLOW] = c[glow]
     fl = lab[m["flames"]]
     cf = kmeans(fl, np.ones(len(fl)), 4, extremes(fl, np.ones(len(fl)), 4, 0.03, 0.995))
     pal[FIRE] = cf[np.argsort(cf[:, 0])]
@@ -315,31 +338,38 @@ def refine_palette(pal, lin, region, sets, weight_map, entries, contrast, rounds
 
 def allowed_sets(masks):
     """Region id per pixel and the palette entries each region may use."""
+    # The flame entries (8-11) stay in the flames: the room around the fire is lit through the firelight
+    # entry (7) alone, which is a lit surface colour, not a flame colour. Far from the fire nothing
+    # follows the fire level.
+    # The needle green (5) is only for green things: the tree, the throw and the cushion.
+    plain = [e for e in ROOM_SET if e != NEEDLES]
     sets = {
-        0: ROOM_SET + FIRE[:2],                    # room near the fire
-        1: ROOM_SET,                               # far room
+        0: plain,                                  # room near the fire: static tones and the firelight
+        1: [e for e in plain if e != GLOW],        # far room
         2: [BLACK] + list(OUTDOOR),                # window glass: blue hour, fir silhouettes
-        3: ROOM_SET + FIRE,                        # firebox (fire frames replace it)
-        4: [BLACK] + ROOM,                         # tree (lamps are drawn by the effect)
-        5: ROOM_SET + FIRE,                        # candle flames and halos
+        3: [e for e in ROOM_SET if e not in (NEEDLES, LIGHT)] + FIRE,   # firebox (fire frames replace it)
+        4: [e for e in [BLACK] + ROOM if e != 2],  # tree (lamps are drawn by the effect) and green fabrics:
+                                                   # no dark brown, so the shade between needles is not murky
+        5: ROOM_SET + FIRE,                        # candle flames and their halo, down to the wick
     }
     region = np.ones((H, W), np.int8)
     region[masks["near"]] = 0
-    region[masks["tree"]] = 4
+    region[masks["green"]] = 4
     region[masks["glass"]] = 2
     region[masks["firebox"]] = 3
     for r in CANDLES:
-        region[r[1] - 6:r[3] + 4, r[0] - 6:r[2] + 6] = 5
+        region[r[1] - 6:r[3] - 2, r[0] - 4:r[2] + 4] = 5          # the wax below the wick is room
     return region, sets
 
 
 class PairDither:
     """Best pair + ratio per target colour, via a 64^3 sRGB lookup table per region."""
 
-    def __init__(self, palette_lin, contrast=0.9, n=64):
+    def __init__(self, palette_lin, contrast=0.9, n=64, room_contrast=None):
         self.pal = np.asarray(palette_lin, float)
         self.lab = oklab(self.pal)
         self.contrast = contrast
+        self.room_contrast = contrast if room_contrast is None else room_contrast
         self.n = n
         self.tables = {}
 
@@ -347,6 +377,10 @@ class PairDither:
         contrast = self.contrast
         if set(entries) <= set(OUTDOOR) | {BLACK}:
             contrast = 0.12                         # the window keeps its texture
+        elif not set(FIRE) <= set(entries):
+            # the static room: a finer mix keeps soft light (candle halos, falloff) from posterising;
+            # the fire sets keep the higher contrast, so their dither does not boil as the fire level moves
+            contrast = self.room_contrast
         key = tuple(sorted(entries))
         if key in self.tables:
             return self.tables[key]
@@ -428,21 +462,32 @@ def save_preview(indices, palette_lin, path, scale=4):
     Image.fromarray(rgb).resize((W * scale, H * scale), Image.NEAREST).save(path)
 
 
-def build_still(contrast=0.9, grade=None):
+ROOM_CONTRAST = 0.6
+
+
+def build_still(contrast=0.9, grade=None, fixed=None, room_contrast=ROOM_CONTRAST):
+    """fixed: optional {entry: linear RGB} set after the fit and kept out of the refinement."""
     lin = load_source()
     if grade is not None:
         lin = grade(lin)
     masks = scene_masks(lin)
     pal = fit_palette(lin, masks)
+    fixed = fixed or {}
+    for e, c in fixed.items():
+        pal[e] = c
     region, sets = allowed_sets(masks)
     wmap = np.ones((H, W))
-    for key, f in (("tree", 2.5), ("firebox", 2.0), ("window", 1.5)):
+    for key, f in (("tree", 2.5), ("window", 1.5)):
         wmap[masks[key]] *= f
     for r in CHAIRS + CANDLES:
         wmap[r[1]:r[3], r[0]:r[2]] *= 3.0
-    free = [r for r in ROOM[2:] + [GLOW] + ROOM[:2] + FIRE + OUTDOOR if r != GREY]
+    wmap[candle_bodies().reshape(H, W)] *= 3.0
+    # the material colours (needles, light neutral) keep their fitted colour: the refinement would trade
+    # them for tones of the warm-lit wood, which covers far more pixels
+    free = [r for r in ROOM[2:] + [GLOW] + ROOM[:2] + FIRE + OUTDOOR
+            if r not in (GREY, NEEDLES, LIGHT) and r not in fixed]
     pal, cost = refine_palette(pal, lin, region, sets, wmap, free, contrast)
-    dith = PairDither(pal, contrast)
+    dith = PairDither(pal, contrast, room_contrast=room_contrast)
     idx = dith.apply(lin, region, sets, threshold_map())
     return dict(lin=lin, masks=masks, palette=pal, region=region, sets=sets, dither=dith, indices=idx)
 

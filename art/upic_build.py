@@ -217,7 +217,7 @@ def led_string(lamps):
 
 
 def foliage_mask(lin):
-    """Lit needles of the tree: in this warm picture the foliage is the part with little blue against its red
+    """Lit needles of the tree, found in the ungraded source: in this warm picture the foliage is the part with little blue against its red
     and a fair share of green; the wall behind it has more blue. Opened once to drop single pixels."""
     rgb = sc.to_rgb8(lin).astype(float)
     r, g, b = (ndimage.uniform_filter(rgb[..., c], 3) for c in range(3))
@@ -258,7 +258,7 @@ def place_leds(lin, masks, lights, rng):
         clear &= np.hypot(xx - bx, yy - by) >= 7
     for sx, sy in STARS:
         clear &= np.hypot(xx - sx, yy - sy) >= 9
-    foliage = tree & clear & foliage_mask(lin)
+    foliage = tree & clear & foliage_mask(sc.load_source())     # where the needles are does not depend on the grade
     chosen = [(y, x) for y, x, _ in lights]
     ys, xs = np.nonzero(foliage)
     for k in rng.permutation(len(ys)):
@@ -271,7 +271,6 @@ def place_leds(lin, masks, lights, rng):
 
 
 LEFT_CHAIR = (0, 160, 60, 256)       # x0, y0, x1, y1: no tree lamps on the chair
-CORE_SRGB = (255, 236, 178)
 BAUBLES = [(57, 65), (52, 109), (49, 143)]      # round tree ornaments (centre x, y)
 STARS = [(34, 85), (69, 133)]
 # fire reflection on a bauble (dx, dy, palette entry), on the side facing the fire: a hot point, a yellow
@@ -390,18 +389,33 @@ def burn_table(seed=20261204):
     return [int(round(x * 2 * BURN_SPAN)) for x in v]
 
 
+# The flame entries 8-11 are points on the fire simulation's own colour ramp (art/upic_fire.py
+# flame_colour): dark red tips and embers, orange body, amber, yellow-white core. The fire level moves
+# the points along the ramp, so a low fire is dimmer and redder and a high fire brighter and whiter,
+# and no channel ever clips. The firelight on the room (entry 7) is a lit surface colour whose
+# brightness follows the fire level, without changing its hue.
+FLAME_POINTS = [0.30, 0.56, 0.84, 1.12]
+FLAME_SPAN = (0.86, 1.10)            # ramp scale at fire level 0 and 63 (1.0 near the middle)
+GLOW_SPAN = (0.74, 1.22)             # firelight gain at fire level 0 and 63
+
+
+def flame_entries(scale=1.0):
+    return {e: uf.flame_colour(p * scale) for e, p in zip(sc.FIRE, FLAME_POINTS)}
+
+
+def hue_safe(c):
+    """Scale a linear colour down to the gamut without changing its hue."""
+    return c / max(1.0, float(np.max(c)))
+
+
 def palette_tables(base_lin):
     """Linear-light palettes: fire levels, lamp phases, outdoor drift."""
     fire = np.zeros((LEVELS, 5, 3))
     for lv in range(LEVELS):
         u = lv / (LEVELS - 1)
-        g = 0.78 + 0.44 * u
-        f = 0.92 + 0.12 * u
-        fire[lv, 0] = np.clip(base_lin[sc.GLOW] * (0.90 + 0.10 * u), 0, 1)   # near-white core
-        for k, e in enumerate(sc.FIRE):
-            # entries 8-9 also light the hearth stone: they follow the fire level more strongly
-            gain = 0.80 + 0.36 * u if k < 2 else (f if k < 3 else 0.97 + 0.03 * u)
-            fire[lv, 1 + k] = np.clip(base_lin[e] * gain, 0, 1)
+        fire[lv, 0] = hue_safe(base_lin[sc.GLOW] * (GLOW_SPAN[0] + (GLOW_SPAN[1] - GLOW_SPAN[0]) * u))
+        for k, c in enumerate(flame_entries(FLAME_SPAN[0] + (FLAME_SPAN[1] - FLAME_SPAN[0]) * u).values()):
+            fire[lv, 1 + k] = hue_safe(c)
     dim = base_lin[sc.LAMP_OFF]                      # an unlit LED: the dark amber of the room
     lamps = np.zeros((LED_PHASES, 2, 3))
     for p in range(LED_PHASES):
@@ -422,29 +436,82 @@ def palette_tables(base_lin):
 
 # Colour grade of every palette the engine sends (static, fire, LEDs, outdoor): more saturated colours and
 # brighter mid-tones, with the night shadows and the bright fire colours unchanged (OKLab, gamut-mapped).
-GRADE_CHROMA = 1.15        # chroma gain
+GRADE_CHROMA = 1.0         # chroma gain (1.0.1 used 1.15 on every entry, which strengthened the orange cast)
 GRADE_BLUE = 1.0           # extra chroma gain for blue hues (the window)
 GRADE_LIFT = 0.06          # lightness lift, largest at L = 0.525, none below 0.30 or above 0.75
-SPRUCE_GREEN = 2.2         # source grade: how far the lit needles move towards spruce green
-DARK_NEUTRAL = 0.5         # source grade: how far the dark room's chroma moves towards neutral
+
+# Source grade: a relighting. The painting is lit by one warm light everywhere, so every material carries
+# the same orange cast. The grade divides that light out and lights each pixel again with a mix of
+# firelight and the room's neutral, slightly cool ambient light, by its distance from the fire opening
+# (linear RGB, luminance of every pixel kept). Warmth then falls off with distance from the fire.
+Y709 = np.array([0.2126, 0.7152, 0.0722])
+SRC_LIGHT = np.array([1.0, 0.74, 0.50])      # the painting's light
+FIRE_LIGHT = np.array([1.0, 0.77, 0.53])     # firelight, as a camera balanced for the room sees it
+AMBIENT_LIGHT = np.array([0.93, 0.96, 1.0])  # the room away from the fire, with the winter twilight
+FIRE_REACH = 60.0                            # pixels from the fire opening at which firelight is half
+MANTEL_SHADE = 0.30                          # firelight left on the wall above the mantel
+WAX_CHROMA = 0.45                            # candle wax: ivory, not the yellow of the painting
+STONE_CHROMA = 0.45                          # masonry away from the fire: grey stone, not brown
+TREE_HUE = 2.5                               # needle hue (OKLab radians, about 143 degrees: evergreen)
+TREE_PULL = 0.85                             # how far the needles' hue moves towards TREE_HUE
+TREE_DEPTH = 0.35                            # local lightness contrast of the needles (tonal depth)
+
+
+def firelight_map(shape=(sc.H, sc.W)):
+    """Share of firelight in the light of each pixel, 0-1: 1 at the fire opening, half at FIRE_REACH
+    pixels from it (inverse square), and shaded by the mantel above it."""
+    yy, xx = np.mgrid[0:shape[0], 0:shape[1]].astype(float)
+    x0, y0, x1, y1 = sc.FIREBOX
+    dx = np.maximum(0, np.maximum(x0 + 10 - xx, xx - (x1 - 10)))
+    dy = np.maximum(0, np.maximum(y0 + 25 - yy, yy - (y1 - 5)))
+    f = 1 / (1 + (np.hypot(dx / 1.2, dy) / FIRE_REACH) ** 2)
+    f *= MANTEL_SHADE + (1 - MANTEL_SHADE) * np.clip((yy - 62) / 10, 0, 1)
+    return ndimage.gaussian_filter(f, 4)
+
+
+def relight(lin, fire):
+    """Divide out SRC_LIGHT and light each pixel with fire * FIRE_LIGHT + (1 - fire) * AMBIENT_LIGHT,
+    keeping its luminance."""
+    light = AMBIENT_LIGHT * (1 - fire[..., None]) + FIRE_LIGHT * fire[..., None]
+    out = lin * (light / SRC_LIGHT)
+    out *= ((lin @ Y709) / np.maximum(out @ Y709, 1e-6))[..., None]
+    return np.clip(out, 0, 1)
+
+
+def candle_wax_mask(lin):
+    """The candle bodies below the wicks (the flames stay untouched)."""
+    m = np.zeros(lin.shape[:2], bool)
+    for cx, cy in CANDLE_CENTRES:
+        m[cy + 6:cy + 26, cx - 9:cx + 10] = True
+    return m
 
 
 def source_grade(lin):
-    """Grade of the source picture before the palette is fitted, towards a natural firelit room: the
-    source is lit orange throughout, so the needles of the tree move towards spruce green (more in their
-    shadows) and the dark parts of the room lose half their orange cast. The fire, the candles and the
-    lit wood keep their colour."""
+    """Grade of the source picture before the palette is fitted, towards a photograph of a room lit by a
+    fire, candles and the winter twilight: relit (relight), candle wax ivory, and the needles of the tree
+    an evergreen with light and shade. The flames are left as painted (the fire frames replace them)."""
     masks = sc.scene_masks(lin)
-    lab = sc.oklab(lin)
+    fire = firelight_map(lin.shape[:2])
+    out = relight(lin, fire)
+    out = np.where(masks["firebox"][..., None], lin, out)
+    lab = sc.oklab(out)
     L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]
+    wax = candle_wax_mask(lin) & (L > 0.45)
+    stone = np.zeros_like(wax)
+    for r in sc.STONE:
+        stone |= sc.rect_mask(r)
+    stone = ndimage.gaussian_filter((stone & ~masks["firebox"]).astype(float), 1.5)
+    k = np.where(wax, WAX_CHROMA, 1.0) * (1 - (1 - STONE_CHROMA) * stone * (1 - fire))
+    a, b = a * k, b * k
     rgb = sc.to_rgb8(lin).astype(float)
     r, g, bl = (ndimage.uniform_filter(rgb[..., c], 3) for c in range(3))
     needles = ndimage.binary_opening((bl < 0.30 * r) & (g > 0.55 * r) & (r > 8) & masks["tree"])
     tree = ndimage.gaussian_filter(needles.astype(float), 0.8)
-    a = a - SPRUCE_GREEN * tree * np.clip(0.5 - L, 0, 0.5) * 0.1
-    b = b + SPRUCE_GREEN * tree * 0.004
-    k = 1 - DARK_NEUTRAL * np.clip((0.45 - L) / 0.3, 0, 1) * (1 - tree)
-    return np.clip(sc.oklab_to_linear(np.stack([L, a * k, b * k], -1)), 0, 1)
+    C, h = np.hypot(a, b), np.arctan2(b, a)
+    h = h + TREE_PULL * tree * (TREE_HUE - h)
+    a, b = C * np.cos(h), C * np.sin(h)
+    L = L + TREE_DEPTH * tree * (L - ndimage.gaussian_filter(L, 3))
+    return np.clip(sc.oklab_to_linear(np.stack([L, a, b], -1)), 0, 1)
 
 
 def grade(lin):
@@ -548,15 +615,22 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
         print(json.dumps(dict(fire_frames_reduced=dict(requested=requested, used=n_frames, music=music_len))))
     out_dir = sc.OUT
     out_dir.mkdir(parents=True, exist_ok=True)
-    s = sc.build_still(grade=source_grade)
+    # The palette is fitted to what the screen shows: the firebox holds a simulated fire frame, not the
+    # painted flames. The fire model only reads the firebox, which the grade leaves as painted.
+    graded = source_grade(sc.load_source())
+    fm = uf.HearthFire(graded, sc.scene_masks(graded), n=n_frames)
+    fx0, fy0, fx1, fy1 = sc.FIREBOX
+    shown = fm.frame(uf.SEGMENT // 2)[0]
+
+    def fitting_grade(src):
+        g = source_grade(src)
+        g[fy0:fy1, fx0:fx1] = shown
+        return g
+
+    s = sc.build_still(grade=fitting_grade, fixed=flame_entries())
     lin, masks, pal, region, sets, dith = (s[k] for k in ("lin", "masks", "palette", "region", "sets", "dither"))
     dith_sets = sets
-    # entry 7 becomes the pale near-white flame core (it was a cream used by ~40 room pixels)
     pal = pal.copy()
-    pal[sc.GLOW] = sc.srgb_to_linear(np.array(CORE_SRGB) / 255.0)
-    dith.pal = np.asarray(pal, float)
-    dith.lab = sc.oklab(dith.pal)
-    dith.tables = {}
     pal[sc.OUTDOOR] = sc.srgb_to_linear(np.array(OUTDOOR_SRGB) / 255.0)
     dith.pal = np.asarray(pal, float)
     dith.lab = sc.oklab(dith.pal)
@@ -571,8 +645,6 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     idx = no_black_off_glass(idx, masks["glass"])
 
     # fire
-    fm = uf.HearthFire(lin, masks, n=n_frames)
-    fx0, fy0, fx1, fy1 = sc.FIREBOX
     bx0 = fx0 & ~1
     bx1 = (fx1 + 1) & ~1
     fire_idx = np.zeros((n_frames, fy1 - fy0, bx1 - bx0), np.uint8)
@@ -646,11 +718,11 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
         for dx, dy, entry in BAUBLE_GLINT:
             idx[by + dy, bx + dx] = entry
 
-    # entry 7 is the firelight on the room and follows the fire level; a stray pixel of it elsewhere
-    # flickers on its own, so it takes the most common other colour of its 3x3 neighbourhood
-    fx0, fy0, fx1, fy1 = sc.FIREBOX
+    # entry 7 is the firelight on the room and follows the fire level; a stray pixel of it away from the
+    # fire (outside the regions that may use it) takes the most common other colour of its 3x3 neighbourhood
+    lit = np.isin(region, [r for r, entries in sets.items() if sc.GLOW in entries])
     for y, x in zip(*np.nonzero(idx == sc.GLOW)):
-        if not (fx0 <= x < fx1 and fy0 <= y < fy1):
+        if not lit[y, x]:
             win = idx[max(0, y - 1):y + 2, max(0, x - 1):x + 2].ravel()
             win = win[win != sc.GLOW]
             idx[y, x] = np.bincount(win).argmax()

@@ -178,8 +178,10 @@ Read first: `docs/DIRECTION.md` ("Revision 5"), `docs/briefs/recompose-tradition
   is obsolete; the revision 5 export (`capture/out/upic/final-20261206-rc10/export-crt`) is 4 h 27 min 26 s.
 - Tree lights (1.0.1): 56 single-pixel LEDs on two channels, four colours, 10.2 s glow per channel, colour
   switched while a channel is dark (`art/upic_build.py` `place_leds`/`led_string`, `native/upic/effects.s`
-  `led_switch`). Palette grade: `source_grade` (spruce-green needles, half the orange cast taken out of the
-  dark room) and `grade` (OKLab chroma x1.15, mid-tone lift 0.06). Song skip: `native/upic/keys.s`, `skip.s`. The committed scene outputs
+  `led_switch`). Palette grade (1.0.2): `source_grade` relights the painting (its warm light divided out, firelight
+  falling off with distance from the fire, neutral ambient elsewhere; ivory wax, grey stone, evergreen needles),
+  one palette entry per material role (`upic_scene.fit_palette`), flame entries 8-11 on the fire ramp, and
+  `grade` (no chroma gain, mid-tone lift 0.06). Review: `docs/reviews/picture-1.0.2/`. Song skip: `native/upic/keys.s`, `skip.s`. The committed scene outputs
   in `art/out/upic/` must be rebuilt with the final cycle.
 - Revision 5 is rendered (a full render of `build/cycle.reu` was running when this was written; check
   `build/cycle-stats.json`: `windowsVerified` true, 0 discrepancies, and note `frames`).
