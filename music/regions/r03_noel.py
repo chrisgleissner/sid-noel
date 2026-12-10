@@ -212,7 +212,10 @@ H5 = "Gm:2 Bdim7:1 F/C:1 Gm7:1 F/A:1 Bb:1 Eb9:1 C7/E:1 F:1 Dm7:2 F/C:1 C7:1 F:2"
 H_TAG = "Bbmaj7:1 F/A:1 Dm7:2 Bb/C:1 C7:1 Bb/F:2 F:2 F7:2"
 HARK = " ".join([HARK_1, HARK_2, HARK_3, HARK_3, HARK_4, HARK_5])          # 80 beats
 H_PROG = " ".join([H1, H2, H3, H4, H5])
-H_TAG_TUNE = GLORY + " F4:4"                                              # 12 beats
+H_TAG_TUNE = GLORY + " F4:4"
+# The singer's ad-libs above the backing singers' tune (bars 13-20), in the held notes and the line ends.
+HARK_ADLIB = place(32, (6, "D6:0.5 F6:0.5 D6:1"), (14, "C6:0.5 D6:0.5 C6:1"), (22, "D6:0.5 F6:0.5 D6:1"),
+                   (30, "A5:0.5 C6:0.5 F6:1"))                                              # 12 beats
 
 
 def _sing(line):
@@ -244,22 +247,25 @@ def _hark():
     T = 80
     b = P.block("n-hark", 20, fpb=FPB3_H)
     tune = octave(HARK, 1)
-    lead = place(T, (0, _sing(octave(" ".join([HARK_1, HARK_2, HARK_3]), 1))), (48, _sing(octave(HARK_4 + " " + HARK_5, 1))))
+    # From bar 13 the backing singers take the tune and the singer ad-libs above it in the held notes, four levels
+    # under them (the call-and-response turned round).
+    lead = place(T, (0, _sing(octave(" ".join([HARK_1, HARK_2, HARK_3]), 1))), (48, HARK_ADLIB))
     b.line("brass", lead)
-    # Backing: "join the triumph of the skies" (bars 11-12) in two voices; then thirds under the tune (bars 13-20).
+    # Backing: "join the triumph of the skies" (bars 11-12) in two voices; then the tune with thirds below (13-20).
     resp = octave(HARK_3, 1)
-    b.line("wind", place(T, (40, resp), (48, modal(octave(HARK_4 + " " + HARK_5, 1), -2))), inst="r03_backing")
-    b.line("pluckL1", place(T, (40, modal(resp, -2))), inst="r03_backing2")
+    late = octave(HARK_4 + " " + HARK_5, 1)
+    b.line("wind", place(T, (40, resp), (48, late)), inst="r03_backing")
+    b.line("pluckL1", place(T, (40, modal(resp, -2)), (48, modal(late, -2))), inst="r03_backing2")
     b.line("padL1", chord_arp(H_PROG, "F3", "D4", n=3, speed=1, key="horg", inst="r03_organ",
                               avoid=sounding_per_chord(H_PROG, [parse_line(tune)])))
     b.line("bass", walking(H_PROG, 29, inst="r03_gbass", unit=1, pattern=("R", "3", "5", "6")))
     b.line("keysR1", stabs(H_PROG, (1, 3), "A3", "F4", n=3, speed=1, length=F(1, 2), key="chop", inst="r03_chop",
                            avoid=sounding_per_chord(H_PROG, [parse_line(tune)])))
-    b.line("percR", place(T, (48, drums("..x...x." * 8, 32, note="C3", unit=F(1, 2), inst="r03_clap"))))
-    b.dyn("brass", (0, 11), (8, 12), (10, 12), (11, 8), (12, 12), (16, 13), (20, 12))
-    b.dyn("wind", (10, 11), (12, 11), (13, 8), (20, 9)).dyn("pluckL1", (10, 9), (12, 9))
+    b.line("percR", drums("..x...x." * 20, T, note="C3", unit=F(1, 2), inst="r03_clap"))     # claps from the start
+    b.dyn("brass", (0, 11), (8, 12), (10, 12), (11, 8), (12, 8), (20, 8))
+    b.dyn("wind", (10, 11), (12, 12), (16, 13), (20, 12)).dyn("pluckL1", (10, 9), (12, 9), (16, 10), (20, 9))
     b.dyn("padL1", (0, 7), (12, 8), (16, 9), (20, 8)).dyn("bass", (0, 10), (12, 11))
-    b.dyn("keysR1", (0, 5), (12, 6), (20, 7)).dyn("percR", (12, 4), (20, 5))
+    b.dyn("keysR1", (0, 5), (12, 6), (20, 7)).dyn("percR", (0, 3), (12, 4), (20, 5))
     b.fcurve("sid8", (0, 0), (4, 60), (8, 0), (12, 60), (16, 140), (20, 80))
 
     # Amen, 3 bars: the last "glory to the newborn King" again, slower; plagal Bb/F - F; F7 for Region 4's B-flat.
