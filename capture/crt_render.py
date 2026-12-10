@@ -610,21 +610,47 @@ def match(rec, src, first_src, count, window=3):
     margins = []
     if anchor < 0 or anchor + count > len(rec):
         return dict(first=anchor, problems=[f"recording ends {anchor + count - len(rec)} frames early"],
-                    margin=None, matched=0)
-    for k in range(count):
-        j = first_src + k
-        lo, hi = max(0, j - window), min(len(src), j + window + 1)
-        cand = flat_src[lo:hi] @ flat_rec[anchor + k] / d
+                    margin=None, matched=0, duplicates=[], offset_runs=[])
+    # Walk the recording in order. Each recorded frame is the next source frame (it is mapped), the source
+    # frame before it (a duplicate, listed and skipped), or anything else (a problem: a missing or out of
+    # order frame). `frame_map[k]` is the recorded index of source frame first_src + k.
+    frame_map = [anchor]
+    dups = []
+    cur = first_src
+    for r in range(anchor + 1, len(rec)):
+        if len(frame_map) >= count or len(problems) > 50:
+            break
+        lo, hi = max(0, cur - window), min(len(src), cur + window + 1)
+        cand = flat_src[lo:hi] @ flat_rec[r] / d
         best = lo + int(np.argmax(cand))
-        if best != j:
-            problems.append(dict(position=k, recorded=anchor + k, expected=j, best=best))
-            if len(problems) > 50:
-                break
-            continue
-        others = np.delete(cand, j - lo)
-        margins.append(float(cand[j - lo] - (others.max() if len(others) else -1.0)))
+        if best == cur:
+            dups.append(r)
+        elif best == cur + 1:
+            others = np.delete(cand, best - lo)
+            margins.append(float(cand[best - lo] - (others.max() if len(others) else -1.0)))
+            frame_map.append(r)
+            cur += 1
+        else:
+            problems.append(dict(position=len(frame_map), recorded=r, expected=cur + 1, best=best))
+    if len(frame_map) < count and not problems:
+        problems.append(f"recording ends {count - len(frame_map)} frames early")
+    runs = []
+    for k, r in enumerate(frame_map):
+        if not runs or runs[-1][1] != r - k:
+            runs.append([k, r - k])
     return dict(first=anchor, problems=problems, margin=min(margins) if margins else None,
-                median_margin=float(np.median(margins)) if margins else None, matched=count - len(problems))
+                median_margin=float(np.median(margins)) if margins else None, matched=len(frame_map),
+                duplicates=dups, offset_runs=runs)
+
+
+def recorded_index(match_result, k):
+    """Recorded index of cycle frame k: the offset of the last run that starts at or before k."""
+    off = match_result["first"]
+    for start, offset in match_result.get("offset_runs") or [[0, off]]:
+        if start > k:
+            break
+        off = offset
+    return k + off
 
 
 def order(rec, src, first_src, count, anchor, ahead=4):
@@ -911,6 +937,8 @@ def main(argv=None):
     ap.add_argument("--obs", default="obs", help="OBS binary")
     ap.add_argument("--require-latest-obs", action="store_true", help="fail if OBS is older than the PPA's latest")
     ap.add_argument("--max-problems", type=int, default=0, help="frame mismatches allowed (default 0)")
+    ap.add_argument("--max-duplicates", type=int, default=0,
+                    help="recorded frames that repeat the previous source frame (skipped, listed) allowed (default 0)")
     ap.add_argument("--realtime-tolerant", action="store_true",
                     help="CI with software OpenGL: accept repeated or skipped frames if the recording shows the "
                          "source frames in order to the last one (the exact frame match is still reported)")
@@ -1017,14 +1045,14 @@ def main(argv=None):
         return 1
     filt = info["filter"]
     draws_scanlines = float(filt.get("scan_line_distance", 0)) > 0 and float(filt.get("scan_line_strength", 0)) > 0
-    result["scanline_peak"] = scanline_peak(rec, box, first + nframes // 2)
+    result["scanline_peak"] = scanline_peak(rec, box, recorded_index(m, nframes // 2))
     if draws_scanlines:
         f, bright = scanline_rows(filt["scan_line_distance"])
         per_line = box[3] // H
         k = per_line // f
         checked = failed = 0
         for frac in (0.1, 0.5, 0.9):
-            c, bad = scanline_gaps(picture_frame(rec, box, first + int(nframes * frac)), per_line, bright * k)
+            c, bad = scanline_gaps(picture_frame(rec, box, recorded_index(m, int(nframes * frac))), per_line, bright * k)
             checked, failed = checked + c, failed + bad
         result["scanline_gaps"] = dict(rows_per_line=per_line, bright_rows=bright * k, gap_rows=per_line - bright * k,
                                        lines_checked=checked, lines_failed=failed)
@@ -1052,6 +1080,13 @@ def main(argv=None):
         (out / "crt.json").write_text(json.dumps(result, indent=2) + "\n")
         log(f"order: {o}")
         return 0 if o["in_order"] and o["reached_end"] else 1
+    result["max_duplicates"] = args.max_duplicates
+    log(f"{len(m['duplicates'])} duplicated recorded frames skipped: {m['duplicates'][:20]}")
+    if len(m["duplicates"]) > args.max_duplicates:
+        log(f"more than {args.max_duplicates} duplicated recorded frames")
+        (out / "crt.json").write_text(json.dumps(result, indent=2) + "\n")
+        return 1
+    (out / "crt.json").write_text(json.dumps(result, indent=2) + "\n")
     if len(m["problems"]) + len(result.get("intro_check", {}).get("problems", [])) > args.max_problems:
         log(json.dumps(m["problems"][:10]))
         return 1

@@ -95,7 +95,7 @@ export_video() {  # [crt]
         # up to 1500 of about 13000 sampled lines may miss a contiguous gap.
         # REUSE=<recording.mkv> re-runs only the checks on an earlier OBS recording of out/crt/source.mkv
         # (crt_render.py --reuse-recording), e.g. after the post-render check failed.
-        local crt_look="--set scan_line_strength=0.2 --set blur_strength=0.25 --max-gap-failures 1500"
+        local crt_look="--set scan_line_strength=0.2 --set blur_strength=0.25 --max-gap-failures 1500 --max-duplicates 8"
         # Wide scanlines (2 bright + 2 gap rows per C64 line inside the filter) are drawn x2 at 2048 lines,
         # the height of the pixel-exact master; Normal fits only x2 = 1536 lines on a 4K canvas.
         local reuse=()

@@ -85,7 +85,13 @@ def test_match_reports_a_dropped_or_repeated_frame(edit):
     k = 17 + 100 + 50
     rec = np.delete(rec, k, axis=0) if edit == "drop" else np.insert(rec, k, rec[k], axis=0)
     m = cr.match(rec, src, 100, 120)
-    assert m["problems"] and m["problems"][0]["position"] in (50, 51)
+    if edit == "drop":
+        assert m["problems"] and m["problems"][0]["position"] in (50, 51) and m["matched"] == 50
+    else:                                                 # a repeated recorded frame is skipped and listed
+        assert m["problems"] == [] and m["matched"] == 120 and m["duplicates"] == [k + 1]
+        assert m["offset_runs"] == [[0, 117], [51, 118]]
+        assert [cr.recorded_index(m, j) for j in (0, 50, 51, 119)] == [117, 167, 169, 237]
+        assert all(np.allclose(rec[cr.recorded_index(m, j)], src[100 + j], atol=1e-6) for j in range(120))
 
 
 def test_order_accepts_repeats_and_skips_but_not_going_back():

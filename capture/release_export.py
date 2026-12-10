@@ -34,7 +34,8 @@ never held in memory.
 
 --crt CRT.json: the picture comes from a CRT rendering of the same frames instead (capture/crt_render.py:
 c64stream's C64 Stream Effects in OBS, already 3840x2160, every frame proven to be the capture frame of its
-position). The recording is cut at the first frame of the cycle and re-encoded with the settings above; the
+position; the few duplicated recorded frames OBS can add are skipped through the match's offset runs). The recording
+is cut at the first frame of the cycle and re-encoded with the settings above; the
 audio, its placement and all checks are unchanged. The thumbnail then comes from the CRT rendering too.
 
 --repeat N: the encoded segment is concatenated N times with the ffmpeg concat demuxer and
@@ -353,6 +354,25 @@ def load_crt(path, start, nframes, with_intro=False):
     return crt
 
 
+def crt_frame_runs(crt, lo, hi):
+    """Runs (first, last) of consecutive recorded indices that hold cycle frames lo..hi-1, from the match's
+    offset runs (a run's offset is recorded index minus cycle frame)."""
+    runs = crt.get("match", {}).get("offset_runs") or [[0, crt["recording_first"]]]
+    out = []
+    for i, (k0, off) in enumerate(runs):
+        k1 = runs[i + 1][0] if i + 1 < len(runs) else hi
+        a, b = max(k0, lo), min(k1, hi)
+        if a < b:
+            out.append((a + off, b - 1 + off))
+    return out
+
+
+def crt_recorded_index(crt, k):
+    for a, b in crt_frame_runs(crt, k, k + 1):
+        return a
+    raise SystemExit(f"no recorded frame for cycle frame {k}")
+
+
 def video_input(crt, nframes, with_intro=False):
     """ffmpeg input arguments, whether they read stdin, and the video filter.
 
@@ -362,15 +382,14 @@ def video_input(crt, nframes, with_intro=False):
         vf = (f"scale={W * SCALE}:{H * SCALE}:flags=neighbor:out_color_matrix=bt709:out_range=tv,"
               f"pad={OUT_W}:{OUT_H}:{(OUT_W - W * SCALE) // 2}:{(OUT_H - H * SCALE) // 2}:black,format=yuv420p")
         return ["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", FPS, "-i", "-"], True, vf
-    first = crt["recording_first"]
-    # Frames are selected by number, then given exact PAL timestamps.
+    # Frames are selected by number through crt_frame_runs (duplicated recorded frames are not selected), then
+    # given exact PAL timestamps, so cycle frame k is at k / PAL frame rate like the audio sample positions.
+    lo = intro.INTRO_FRAMES if with_intro else 0
+    parts = [f"between(n,{a},{b})" for a, b in crt_frame_runs(crt, lo, nframes)]
     if with_intro:
         head, n_head = crt["intro_first"], crt["intro_frames"]
-        pick = (f"select='between(n,{head},{head + n_head - 1})+between(n,{first + n_head},"
-                f"{first + nframes - 1})'")
-    else:
-        pick = f"trim=start_frame={first}:end_frame={first + nframes}"
-    vf = f"{pick},setpts=N*{FRAME_CYCLES}/{PAL_CLOCK}/TB,format=yuv420p"
+        parts.insert(0, f"between(n,{head},{head + n_head - 1})")
+    vf = f"select='{'+'.join(parts)}',setpts=N*{FRAME_CYCLES}/{PAL_CLOCK}/TB,format=yuv420p"
     return ["-i", crt["recording"]], False, vf
 
 
@@ -529,7 +548,7 @@ def make_crt_thumbnail(crt, frame, out, crop):
     x0 = min(max(0, crop[0]), W - 320)
     y0 = min(max(0, crop[1]), H - 180)
     cw, ch = int(round(320 * sx)), int(round(180 * sy))
-    t = (crt["recording_first"] + frame) * FRAME_CYCLES / PAL_CLOCK
+    t = crt_recorded_index(crt, frame) * FRAME_CYCLES / PAL_CLOCK
     run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.4f}", "-i", crt["recording"], "-frames:v", "1",
          "-vf", f"crop={cw}:{ch}:{x + int(round(x0 * sx))}:{y + int(round(y0 * sy))},scale=1280:720:flags=lanczos",
          str(out)])
