@@ -14,7 +14,7 @@ Two arrangements share the same tune, harmony, counter-melodies and form (switch
   resonant filter that falls on every note; a kick and snare drum program on one voice and closed hi-hats on another;
   a sustained one-frame chord whose filter sweeps open over every chord.
 
-Form: intro (4 bars), verse 1, chorus 1, Deck the Halls (16 bars, its 1.0.1 dress, kept for now), verse 2,
+Form: intro (4 bars), verse 1, chorus 1, Deck the Halls (22 bars, a Renaissance dance band, see _deck), verse 2,
 chorus 2, tag and an E-flat suspended dominant that Region 2's A-flat resolves. How it develops:
 - Verse 1: the tune on a pulse that opens from narrow on every note (a "wah" of pulse width) after a breath of
   noise; a woodblock-xylophone (noise click, narrowing pulse) answers on the left where the tune holds; the bass in
@@ -38,14 +38,14 @@ import os
 
 from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, cut, place, octave, with_inst, split_at, transpose  # noqa: F401
-from instruments import inst, pwm, pw_sweep, fenv, vib, strike, breath
+from instruments import inst, pwm, pw_sweep, fenv, vib, strike, breath, grace, flip
 from trad import bass_pattern, broken, drums, chorale
-from idiom import swing, walking, stabs, chord_arp, tag, slur
+from idiom import swing, walking, stabs, chord_arp, tag, slur, midi, name
 
 JINGLE = os.environ.get("SIDNOEL_JINGLE", "A")   # "A" swing band (chosen) or "B" chip-pop band
 USE_SAMPLES = True           # sampler hits in chorus 2 and the tag (optional enhancement)
 
-FPB_DECK = 32
+FPB_DECK = 24       # Deck the Halls dances at 125 BPM
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Material: public-domain melodies in D-flat, quarter note = 1 beat.
@@ -93,7 +93,7 @@ DESCANT2 = "Db6:4 Db6:4 Bb5:4 Ab5:4 Bb5:4 Ab5:2 Gb5:2 C6:4 Db6:2 D6:2"
 GLOCK = place(64, (13, "Ab6:0.5 F6:0.5 Db6:1"), (30, "Eb6:0.5 Ab6:1.5"), (45, "Ab6:0.5 F6:0.5 Db6:1"),
               (61, "Db6:0.5 F6:0.5 Ab6:1"))
 
-# Deck the Halls (Welsh traditional), 16 bars: A A B A. Kept from 1.0.1 for phase 1 (re-arranged in phase 2).
+# Deck the Halls (Welsh traditional), 16 bars: A A B A.
 DECK_A = ("Ab4:1.5 Gb4:0.5 F4:1 Eb4:1 Db4:1 Eb4:1 F4:1 Db4:1 Eb4:0.5 F4:0.5 Gb4:0.5 Eb4:0.5 F4:1.5 Eb4:0.5 "
           "Db4:1 C4:1 Db4:2")
 DECK_B = ("Eb4:1.5 F4:0.5 Gb4:1 Eb4:1 F4:1.5 Gb4:0.5 Ab4:1 Eb4:1 F4:0.5 G4:0.5 Ab4:1 Bb4:0.5 C5:0.5 Db5:1 "
@@ -105,7 +105,34 @@ A_PROG = "Db:4 Db:2 Gb:2 Ebm7:2 Db/F:2 Ab7:2 Db:2"
 B_PROG = "Ebm7:2 Ab7:2 Db/F:2 Ab:2 Eb7/G:2 Ab:1 Bbm7:1 Eb7:2 Ab:2"
 A2_PROG = "Db:4 Db:2 Gb:2 Gb:2 Db/F:1 Bbm7:1 Ebm7:1 Ab7:1 Db:2"
 DECK_PROG = " ".join([A_PROG, A_PROG, B_PROG, A2_PROG])
-FALALA = "Eb5:0.5 F5:0.5 Gb5:0.5 Eb5:0.5 F5:1"
+# The recorder's counter-melody under the second A (long notes below the shawm, moving by step).
+DECK_RC = "F4:3 Ab4:1 Bb4:2 Bb4:2 Gb4:2 Ab4:2 Gb4:1 Eb4:1 F4:2"
+# The shawm's counter-melody under the recorder's B (the tune changes sides; the shawm moves to the alto).
+DECK_SC = "Bb4:2 C5:2 Db5:2 C5:2 Bb4:1 Db5:1 Eb5:1 F5:1 Eb5:1 Db5:1 C5:2"
+# "Fa la la": the figure in imitation, recorder (left) and shawm (right) a half bar apart; Db Gb Ebm7 Ab7.
+FALA_PROG = "Db:4 Gb:4 Ebm7:2 Ab7:2 Ab7:4"
+FALA_REC = ("Db5:0.5 Eb5:0.5 F5:0.5 Db5:0.5 Eb5:1.5 Db5:0.5 Gb5:1 F5:0.5 Eb5:0.5 Db5:2 "
+            "Gb5:0.5 Ab5:0.5 Bb5:0.5 Gb5:0.5 Ab5:1 Gb5:1 F5:2 Eb5:2")
+FALA_SHAWM = ("r:2 Ab4:0.5 Bb4:0.5 C5:0.5 Ab4:0.5 Bb4:1.5 Ab4:0.5 Gb4:2 "
+              "Bb4:2 C5:0.5 Db5:0.5 Eb5:0.5 C5:0.5 C5:1 Bb4:1 C5:2")
+DB_MAJOR = [61, 63, 65, 66, 68, 70, 72]       # Db Eb F Gb Ab Bb C
+
+
+def third_below(line, scale=DB_MAJOR):
+    """The line a diatonic third lower (parallel thirds, the faburden of a Renaissance band)."""
+    out = []
+    for tok in line.split():
+        n, d = tok.rsplit(":", 1)
+        if n == "r":
+            out.append(tok)
+            continue
+        m = midi(n)
+        oc, pc = divmod(m - scale[0], 12)
+        deg = min(range(7), key=lambda i: abs((scale[i] - scale[0]) - pc))
+        o2, d2 = divmod(deg - 2, 7)
+        out.append(f"{name(scale[d2] + 12 * (oc + o2))}:{d}")
+    return " ".join(out)
+
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Instruments (this region only)
@@ -182,13 +209,26 @@ INSTRUMENTS.update({
     # One-frame chord whose resonant filter opens over the chord (SID 1).
     "r01_chord": inst("pulse", [3, 8, 10, 8], pulse=pwm(0.30, 0.5, 90),
                       filt=fenv("300Hz", 11, "lowpass", (5, 80), (-2, 80))),
-    # --- Deck the Halls (kept from 1.0.1) ---
-    "r01_celesta": inst("triangle", [0, 9, 0, 9], table=strike("tri", 12, 1)),
-    "r01_harp": inst("triangle", [0, 8, 4, 8]),
-    "r01_dbass": inst("triangle", [2, 8, 10, 8], filt=fenv("700Hz", 2, "lowpass")),
-    "r01_tick": inst("noise", [1, 3, 0, 3], table=[{"wave": "noise", "note": "C7"}]),
-    "r01_flute": inst("triangle", [3, 6, 12, 8], vibrato=vib(0.10, 5.0, 25, 30)),
-    "r01_pad": inst("pulse", [9, 6, 11, 10], pulse=pwm(0.35, 0.5, 120), filt=fenv("900Hz", 3, "lowpass")),
+    # --- Deck the Halls: a Renaissance dance band (shawm, recorder, lute, sackbut, tabor, musette drone) ---
+    # Shawm (right, SID 6 filter on channel 3): a pulse whose width shakes fast (a 10-frame loop, the buzz of a
+    # double reed), a one-semitone lip into every note, a bright resonant low-pass; no vibrato (shawms do not waver).
+    "r01_shawm": inst("pulse", [2, 5, 12, 7], pulse=pwm(0.38, 0.50, 5), table=grace("pulse", -1, 2),
+                      filt=fenv("2600Hz", 5, "lowpass")),
+    # Recorder (left, SID 3 channel 3, unfiltered): a soft triangle; cadence notes trill from the upper note
+    # (a looping wavetable, three frames per note), the Renaissance ornament.
+    "r01_recorder": inst("triangle", [2, 5, 11, 7]),
+    "r01_trill": inst("triangle", [2, 5, 11, 7], table=flip("tri", (2, 0), 3)),
+    # Lute (left, SID 1 filter): a plucked pulse through a resonant low-pass that closes after the pluck.
+    "r01_lute": inst("pulse", [0, 8, 3, 7], pw=0.42, filt=fenv("1500Hz", 8, "lowpass", (-12, 25)), hr=("test", 2)),
+    # Sackbut (bass, SID 4 filter): a sawtooth whose low-pass blats open on the attack and settles.
+    "r01_sackbut": inst("sawtooth", [1, 7, 9, 6], filt=fenv("280Hz", 9, "lowpass", (18, 5), (-5, 20)), hr=("test", 2)),
+    # Musette drone (SID 8 filter): root and fifth alternating every frame, one buzzing timbre, a low resonant
+    # low-pass: the bagpipe under a dance.
+    "r01_drone": inst("pulse", [6, 0, 15, 8], pw=0.5, table=flip("pulse", (0, 7), 1), filt=fenv("650Hz", 6, "lowpass")),
+    # Tabor (right, SID 7 voice 2): a breath of noise, then a fixed triangle falling a fourth in four frames.
+    "r01_tabor": inst("triangle", [1, 7, 0, 6], table=[{"wave": "noise", "note": "E6", "frames": 1},
+                                                      {"wave": "tri", "note": "A3", "slide_to": "E3", "frames": 4},
+                                                      {"wave": "tri", "note": "E3"}]),
 })
 
 A = JINGLE == "A"
@@ -379,22 +419,50 @@ def build():
 
 
 def _deck():
-    """Deck the Halls, 16 bars at 94 BPM: the celesta has the tune, the flute answers the phrase ends, harp, bass,
-    pad and ticks (the 1.0.1 arrangement, phase 1 keeps it)."""
+    """Deck the Halls, a Renaissance dance at 125 BPM (24 frames per beat), 22 bars: the tabor and the drone, the
+    tune on a shawm; in the second A a lute, a sackbut and the recorder's counter-melody join; in B the tune changes
+    sides to the recorder (left) while the shawm takes the alto; in the last A the recorder sings in thirds under the
+    shawm; then "fa la la" in imitation between them, slowing into Jingle Bells' second verse."""
+    # Intro, 2 bars: tabor, drone and the lute; a real tambourine on the downbeat.
+    b = P.block("e-deck-in", 2, fpb=FPB_DECK)
+    b.line("percR", drums("x..xx.x.x..xx.xx", 8, note="C3", unit=F(1, 2), inst="r01_tabor"))
+    b.line("padL1", "Db2:8", inst="r01_drone")
+    b.line("keysL1", broken("Db:4 Ab7/Db:4", [0, 1, 2, 1], "Ab3", "F4", unit=F(1, 2), key="lute", inst="r01_lute"))
+    b.dyn("percR", (0, 6), (2, 7)).dyn("padL1", (0, 4), (2, 6)).dyn("keysL1", (0, 6), (2, 7))
+    # SAMPLE HOOK: a real tambourine on the dance's first downbeat, with only the tabor, drone and lute.
+    if USE_SAMPLES:
+        _sample(b, 0, "tambourine", 30)
+
+    # The tune, 16 bars (A A B A).
+    T = 64
     b = P.block("e-deck", 16, fpb=FPB_DECK)
-    ans = place(64, (12, octave(FALALA, 1)), (28, octave(FALALA, 1)), (60, "Db6:0.5 Eb6:0.5 F6:0.5 Db6:0.5 Ab5:2"))
-    b.line("lead", with_inst(octave(DECK, 1), "r01_celesta"))
-    b.line("pluckR2", with_inst(ans, "r01_flute"))
-    b.line("pluckL1", broken(DECK_PROG, [0, 1, 2, 1], "Ab3", "F4", unit=F(1, 2), key="harp2", inst="r01_harp"))
-    b.line("bass", bass_pattern(DECK_PROG, 37, ("R", "-", "5", "-"), 1, inst="r01_dbass"))
-    pad = chorale(DECK_PROG, 3, "F3", "Db4", key="pad", avoid=[octave(DECK, 1)])
-    for role, ln in zip(("padL1", "padL2", "padL3"), pad):
-        b.line(role, ln, inst="r01_pad")
-    b.line("percR", drums("....x.......x...", 64), inst="r01_tick")
-    b.dyn("lead", (0, 11), (12, 12), (16, 11)).dyn("pluckR2", (0, 9)).dyn("pluckL1", (0, 8)).dyn("bass", (0, 10))
-    b.dyn(["padL1", "padL2", "padL3"], (0, 5), (12, 7), (16, 5)).dyn("percR", (0, 5))
-    b.fcurve("sid8", (0, 0), (12, 60), (16, 0))
-    b.tempo((15, 36))
+    shawm = place(T, (0, octave(DECK_A + " " + DECK_A, 1)), (32, DECK_SC), (48, octave(DECK_A2, 1)))
+    b.line("brass", shawm, inst="r01_shawm")
+    fab = third_below(octave(DECK_A2, 1)).rsplit(" ", 1)[0] + " Ab4:2"
+    rec = place(T, (16, DECK_RC), (32, octave(DECK_B, 1).rsplit(" ", 1)[0] + " Ab5@r01_trill:2"), (48, fab))
+    b.line("lead2", tag(rec, "r01_recorder"))
+    b.line("padL1", "Db2:32 r:16 Db2:16", inst="r01_drone")
+    b.line("keysL1", place(T, (16, broken(" ".join([A_PROG, B_PROG, A2_PROG]), [0, 1, 2, 1], "Ab3", "F4",
+                                          unit=F(1, 2), key="lute", inst="r01_lute"))))
+    b.line("bass", place(T, (16, walking(" ".join([A_PROG, B_PROG, A2_PROG]), 37, inst="r01_sackbut", unit=1, approach=False,
+                                        pattern=("R", "5", "8", "5")))))
+    b.line("percR", drums("x.x.xxx." * 15 + "x.x.x.xx", T, note="C3", unit=F(1, 2), inst="r01_tabor"))
+    b.dyn("brass", (0, 11), (8, 12), (9, 9), (12, 9), (13, 12), (16, 12))
+    b.dyn("lead2", (4, 8), (8, 8), (9, 11), (12, 11), (13, 8), (16, 8))
+    b.dyn("padL1", (0, 6), (8, 5), (12, 5), (16, 6)).dyn("keysL1", (4, 6), (16, 7)).dyn("bass", (4, 10), (16, 11))
+    b.dyn("percR", (0, 6), (16, 7))
+    b.fcurve("sid4", (4, -20), (12, 40), (16, 0))
+
+    # Fa la la, 4 bars: the figure in imitation; the last bar already at Jingle Bells' tempo.
+    b = P.block("e-deck-fa", 4, fpb=FPB_DECK)
+    b.line("lead2", FALA_REC, inst="r01_recorder")
+    b.line("brass", FALA_SHAWM, inst="r01_shawm")
+    b.line("keysL1", broken(FALA_PROG, [0, 1, 2, 1], "Ab3", "F4", unit=F(1, 2), key="lute", inst="r01_lute"))
+    b.line("bass", "Db2:2 Ab1:2 Gb1:2 Bb1:2 Eb2:2 Ab1:1 C2:1 Eb2:3 r:1", inst="r01_sackbut")
+    b.line("percR", drums("x.x.xxx.x.x.xxx.x.x.x.x.x.......", 16, note="C3", unit=F(1, 2), inst="r01_tabor"))
+    b.dyn("lead2", (0, 10), (4, 9)).dyn("brass", (0, 10), (4, 9)).dyn("keysL1", (0, 7), (4, 5))
+    b.dyn("bass", (0, 10), (4, 9)).dyn("percR", (0, 7), (3, 5))
+    b.tempo((3, FPB1))
 
 
 def _span(line, a, e):
