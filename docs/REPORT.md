@@ -1,5 +1,8 @@
 # Christmas After Dark: final report
 
+Release 1.0.2 (music re-arranged, sampler, regraded picture) is described in the last section, "Release 1.0.2". The
+sections before it describe release 1.0.0 and are kept as written.
+
 Status 2026-12-04: done. The full cycle was recorded on the C64U and exported as the 4 h 26 min 20 s 4K UHD
 YouTube master and a single-cycle edition, both verified frame by frame (results under "Measured hardware
 results" and "Video master"). The files are in `capture/out/release/`. The hardware-verified release files are
@@ -335,3 +338,108 @@ archival pixel-exact edition until the new one is verified.
 Hardware verification of the new engine is pending: on 2026-12-04 the C64U's SID addressing and mixer settings
 differed from the playback baseline, so `upic_play.py` refused to start.
 
+
+## Release 1.0.2
+
+Status: host work finished; the C64U recording, the exports and the package are still to come (items marked
+`TODO(1.0.2-final)`). Full notes: `docs/RELEASE-NOTES-1.0.2.md`. Briefs and verdicts: `docs/briefs/release-1.0.2.md`,
+`docs/DIRECTION.md` ("Release 1.0.2"). Branch `release-1.0.2`; the user merges after watching the video.
+
+### Root causes found in 1.0.1
+
+Music (`docs/reviews/multisid-1.0.1.md`, measured on the 1.0.1 build, nobody listened): few independent lines (median
+3.5 per carol); one SID carrying a median 50 % of the mix (SID 4); SID 10 never sounding and SID 9 a detuned copy of SID 8;
+pan applied per UltiSID so the loud SID 4 sat left (left channel median 2.9 dB louder); static timbres (49 % of notes plain,
+no looping wave table in 92 instruments, only low-pass filtering); orchestral imitation and hymn harmony instead of C64
+idiom.
+
+Picture (`docs/reviews/picture-1.0.2/README.md`): flame palette entries usable in the room (4,024 pixels), the firelight
+entry overwritten with the flame core, all room entries on one orange hue line, flame entries fitted to painted flames
+and clipped, and a global chroma gain of 1.15.
+
+### Musical improvements per carol
+
+| Carol | Change |
+| --- | --- |
+| Jingle Bells | Swinging sleigh ride at 107 BPM, quarter-note walking bass, IV on "sleigh", two sleigh-bell samples |
+| Deck the Halls | Renaissance dance band at 125 BPM, PWM shawm, trill wave table, drone flipping a fifth, tambourine sample |
+| Good King Wenceslas | Folk band; verse 2 dialogue in octaves, verse 3 a 19-bar canon; guitar sample |
+| O Tannenbaum | Chamber waltz; written dulcimer tremolo, legato cello with glide |
+| The First Noel | Canons and stretto kept; bow-bite viols, own filters |
+| Hark! The Herald Angels Sing | Gospel-lilt chorale, scooped singer, backing singers, Leslie organ, walking bass |
+| We Wish You a Merry Christmas | 5/4 hocket kept, rebalanced for volume 15 |
+| Jolly Old Saint Nicholas | Toy-shop 4/4, toy piano, whispered lines, bassoon glides; wood block sample |
+| Carol of the Bells | Bell tower with a left-right hocket and one continuous build; bell and handbell samples |
+| Ding Dong Merrily on High | Change ringing (Plain Hunt panned odd and even), slurred clarion Gloria |
+| God Rest Ye Merry, Gentlemen | Deep plucked bass and hard-synced reed kept; noise wind, interlocking off-beat chords; chime sample |
+| I Saw Three Ships | 6/8 jig, PWM accordion, tin whistle, Irish cuts; tambourine sample |
+| O Holy Night | Form kept; harp on SID 8, six lines in refrain 2 |
+| Angels We Have Heard on High | Radiant counterpoint, Gloria canon, timpani following the harmony; crotale sample |
+| O Come, All Ye Faithful | Terraced organ and two choirs, trumpets, choir "ooh" afterglow |
+| Away in a Manger | Chamber trio with harp; voices exchanged in the second half; harp sample |
+| Silent Night | Lullaby with legato turns and plucked harp strings, no decoration of the tune |
+| Joy to the World | New: restrained 2/4 hymn after Silent Night, ends in the music-box goodnight; glockenspiel sample |
+
+### Multi-SID orchestration
+
+All eight UltiSIDs at volume 15 with one filter each; SIDs 1-4 left and 5-8 right; sockets optional. Measured on the
+reference carols (1.0.1 to 1.0.2): loudest SID share 61 % to 44 % (Jingle Bells), 34 % to 28 % (Carol of the Bells), 59 % to
+31 % (O Holy Night), 61 % to 54 % (Silent Night); effective number of SIDs 2.0 to 3.3, 4.1 to 5.1, 2.6 to 4.6 and 2.1 to 2.8; left
+minus right +5.9, +2.0, +4.8, +6.6 dB to +0.6, -2.2, -1.6, -1.9 dB. The other 14 carols were verified per region (0
+discrepancies, 0 routing problems, 0 harsh starts, at most 32 harmony clashes) but not measured with the balance tool.
+TODO(1.0.2-final): balance numbers of all 18 carols from the 1.0.2 recording.
+
+### Samples: provenance and memory
+
+28 recordings are in `music/samples/` (CC0 from Freesound and Wikimedia Commons, and the University of Iowa Musical
+Instrument Samples, whose page allows use "for any projects, without restrictions"); `music/samples/PROVENANCE.md` lists source,
+author, licence, date and edits of each. Excluded: Philharmonia (no redistribution as is) and CC BY-SA. 12
+recordings and 15 hits are used. The bank is 1,262,286 bytes at REU `$C00000`; the music stream is 1,602,890 bytes and ends
+below it (asserted by the build). Hit volumes are 30-36 of 63 with `Vol Sampler L/R = -6 dB`.
+
+### Architecture decisions
+
+- The samples live in the REU, not on the file system and not streamed (the user's first preference), at the fixed offset
+  `$C00000`, so that the music stream's size does not move the bank.
+- Sampler writes are stream records `$FD offset value` in stream version 2, executed by the existing player. A hit
+  costs under 100 us at 64 MHz, and the stream already gives frame-exact timing.
+- The sampler is optional: detection at start, and the player skips the records when it is absent. Every carol is
+  complete on the SIDs alone.
+- SIDWave 0.12 (language 1.7) compiles the sampler hits and the bank, so the score is the single source (user decision,
+  2026-12-07). `music/digi.py` writes hits into the score; the earlier separate merge step was removed from the build.
+- The picture is a relighting of the painting by the fire, with one palette entry per material (`art/upic_build.py`).
+
+### Visual comparison references
+
+`docs/reviews/picture-1.0.2/` holds side-by-side images of 1.0.1 and 1.0.2 at the same fire frame, level, LED phase and
+outdoor step: `low-fire.png`, `mid-fire.png`, `high-fire.png`, `dusk-window.png`, `night-window.png`, the zooms of
+fireplace, tree and window, `crt-model-mid-fire.png`, `tree-versions.png` and `left-chair-versions.png`, with
+`numbers.json` and `leaks.py`. TODO(1.0.2-final): compare them with frames of the C64U recording.
+
+### Regression and hardware results
+
+Host: the render of the whole cycle (137,292 frames, 2,739.02 s) has 0 score discrepancies, 0 routing problems and 0
+sustain retriggers. TODO(1.0.2-final): `./build.sh ci` result, scene and package checksums.
+
+Hardware, test scenes (2026-12-07): all sampler hits sounded; onset errors 0.74-2.07 ms; `late_irq 0`, `overruns 0`
+with 484 records in 80 s; the mixer calibration is in `docs/STATE.md`. TODO(1.0.2-final): the probe run, the full-cycle
+recording and its frame-by-frame check (missed frames, late interrupts, overruns), sampler telemetry (`$02A0`, executed
+records), audio checks and the six-cycle export (duration 4:33:54 expected; size and checksums).
+
+### Artefact locations
+
+TODO(1.0.2-final): recording and export directory, `export-crt/` files, `SHA256SUMS`, package zip, draft release.
+Candidate files so far: `build/final102/` (`scene.reu`, `scene.prg`, `sidnoel.cfg`, `cycle.reu`, `candidate.sha256`).
+
+### Limitations
+
+C64U and PAL only. Freesound samples are lossy previews. Socket SIDs are not level-calibrated against the UltiSIDs.
+Firmware 1.2.1 or later is needed for voice 5 of the sampler. Sampler detection can fail if an earlier program left an
+interrupt pending (not verified). Details in `docs/RELEASE-NOTES-1.0.2.md`.
+
+### Items needing human judgement
+
+Nobody has listened to the 1.0.2 music or seen the 1.0.2 picture on the C64U. The open questions (swing, kicks and
+comping in Jingle Bells; bell character in Carol of the Bells; grandeur of O Holy Night's refrain 2; slurs in Silent
+Night; character and happiness of each carol; audibility of the samples; ten-SID balance; warmth, material separation and
+tree density in the picture; the CRT export; fatigue over 4.5 hours) are listed in `docs/RELEASE-NOTES-1.0.2.md`.

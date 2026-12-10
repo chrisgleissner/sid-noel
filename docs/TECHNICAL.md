@@ -12,7 +12,9 @@ appear, and there is a glossary at the end.
   "UltiSIDs") besides two real SID sockets.
 - **The music** is written as Python scores, rendered offline into a list of SID register writes per video frame
   (50.12 per second), and stored in the REU. On the C64 a small player copies one frame of register writes to the
-  sound chips every frame. Nothing is synthesised on a PC: the C64's own sound chips make every sound.
+  sound chips every frame. Nothing is synthesised on a PC: the C64's own sound chips make every sound. Since
+  release 1.0.2 a few records in the same stream also trigger short recordings that the C64U's Ultimate Audio
+  sampler plays from a bank in the REU.
 - **The picture** is 384 x 256 pixels in 16 colours, drawn with Aleksi Eeben's [uPic](https://csdb.dk/release/?id=263889) technique: the normal display is
   switched off, and the CPU, at 64 MHz, changes the screen border colour once per pixel, in step with the TV beam.
 - **The animation** (fire, candles, falling snow, tree lights, the light outside) is computed on the C64 in the
@@ -78,20 +80,26 @@ without physical SID chips.
 
 | Region | Style | Featured SID technique | Tempo and metre |
 | --- | --- | --- | --- |
-| 1 Embers | nocturne on a cantus firmus | morphing glass arpeggios, ring-modulated bell | 62.5 BPM, 4/4 |
-| 2 Hearth | passacaglia over Good King Wenceslas | resonant gliding bass drone, recorder and viol consort | 68.2 BPM 4/4, 57.7 BPM 3/4 |
-| 3 Noel | consort of canons | pulse-width-modulated viols, crossing unison | 75 BPM, 3/4 and 4/4 |
-| 4 Window | clockwork hocket | single-gate sixteenth arpeggios, drum programs on melodic voices | 93.75 BPM, 5/4 |
-| 5 Bells | phasing bell minimalism | ring bells, arpeggios that accelerate into a timbre | 83.3 BPM, 3/4 against 4 and 5 |
-| 6 Wassail | dark procession over a drone | hard-sync fiddle with a pitch sweep | 57.7 BPM, 4/4 then 6/8 |
-| 7 Holy Night | aria to massed choir | harp arpeggio, 8-SID choir over a very deep (32-foot) organ pedal | 6/8 |
-| 8 Gloria | still, airy chorale | breath, pulse-width and band-pass swells only | 53.6 BPM, 4/4 |
-| 9 Faithful | cathedral organ hymn, then organ trio | organ ranks (32- and 16-foot pedal and above), two choirs | 75 BPM 4/4, 62.5 BPM 3/4 |
-| 10 Return | Silent Night over a pedal point | hard-synced pulse comb, opening resonant low-pass | 68.2 BPM, 3/4 |
+| 1 Embers | sleigh ride; Renaissance dance band | shawm with fast PWM and a grace frame, trill wave table, pulse drone flipping a fifth, sackbut walk | 107 BPM swing; 125 BPM, 4/4 |
+| 2 Hearth | folk band; chamber waltz | concertina and whistle in octaves, 19-bar canon, one-frame glint arpeggios, written dulcimer tremolo, legato cello with glide | 83 BPM 4/4; 94 BPM 3/4 |
+| 3 Noel | consort of canons; chorale with a gospel lilt | bow-bite filter envelopes, late vibrato; Leslie organ as a one-frame chord with fast vibrato, scooped singer | 75 BPM 3/4; 94 BPM 4/4 |
+| 4 Window | clockwork hocket; toy shop | hocket across 8 SIDs, resonant arpeggios; toy piano hammer frame, whisper through a high-pass, bassoon glides | 94 BPM 5/4; 83 BPM 4/4 |
+| 5 Bells | carillon; change ringing | bells and arpeggio machine panned left and right; Plain Hunt peal panned odd and even, triangle-sawtooth clang, slurred clarion | 125 BPM 3/4; 94 BPM 4/4 |
+| 6 Wassail | march over a very deep bass; Irish jig | hard-synced reed with fixed formant, band-pass noise wind, interlocking one-frame off-beat chords, resonant plucked bass; grace-note cuts, PWM accordion | 94-125 BPM; 6/8 jig |
+| 7 Holy Night | aria to massed choir | harp arpeggio, 8-SID choir over a very deep (32-foot) organ pedal | 68 BPM, 6/8 |
+| 8 Gloria | radiant counterpoint and dialogue | breathing square through a high-pass, band-pass viola, narrowing cornett, Gloria canon, one-frame halo chords, timpani | 83 then 94 BPM, 4/4 |
+| 9 Faithful | organ and two choirs; chamber trio with harp | organ ranks (32-foot triangle to mixture arpeggio), trumpets with a rip, low-pass that opens on every note; legato cello, harp | 75 BPM 4/4; 75 BPM 3/4 |
+| 10 Return | lullaby; restrained hymn | reed pipe with opening low-pass, flugelhorn with swelling low-pass, glass bell canon, one-frame shining chord | 2.4 s per 6/8 bar; 83 BPM 2/4 |
+
+All eight UltiSIDs play at chip volume 15 and each has its own filter. SIDs 1-4 are panned left and SIDs 5-8 right (the
+mixer pans per UltiSID). The sockets (SIDs 9 and 10) carry optional lines only. Samples are used for 15 accents in the
+cycle (list in `docs/RELEASE-NOTES-1.0.2.md`), never for a melody, bass or harmony.
 
 `music/ROADMAP.md` has keys and details; `music/VOCABULARY.md` lists the shared instrument techniques and the
-limits of the SIDWave player. The scores use SIDWave 0.11.1 or later, which fixes a player timing bug found in
-this project (`docs/reviews/sidwave-player-bug.md`).
+limits of the SIDWave player. The scores use SIDWave 0.12 or later (language 1.7, with Ultimate Audio sampler support; the cycle is rendered with
+0.12.1). SIDWave 0.11.1 fixed a player timing bug found in this project (`docs/reviews/sidwave-player-bug.md`).
+The sampler hits are compiled by SIDWave from the score's `sampler:` block; the SID writes are the same as for the
+score without them.
 
 The SID chips sit at `$D400 $D480 $D500 $D580 $D420 $D4A0 $D520 $D5A0` (UltiSIDs) and `$D440 $D460` (sockets).
 
@@ -281,6 +289,11 @@ about 24,000 CPU cycles per frame in typical weather and 39,000 at most in dense
 | `$ED00-$FFF9` | ~4.8 KB | Resident code: interrupt, music player, effects, snow main loop |
 | `$FFFA-$FFFF` | 6 | CPU vectors |
 
+The sampler's registers are at `$DF20-$DFFF` (7 voices of 32 bytes), mapped by `Map Ultimate Audio $DF20-DFFF`. The
+player reads sample data itself from the REU at address `$1000000 + REU offset`, so the bank never passes through C64 RAM.
+The `$FD offset value` stream record writes one such register; the player skips the record when detection at start
+found no sampler (`$02A0`).
+
 The KERNAL and BASIC ROMs are switched off while the picture runs, so the RAM under them (`$E000-$FFFF`) holds
 code. The loader at `$0801` runs first with the KERNAL on: it checks the REU and UCI, loads the files, tests all
 ten SIDs, and then copies the resident code and the snow code to their places before the picture data
@@ -302,7 +315,8 @@ these areas would overlap.
 | `$01FA00` | LED column and colour bytes, copied to `$0900` at start |
 | `$020000` | Fire frames, `$2000` bytes each: level, next-segment links, changed columns |
 | after the fire | Candle frames, 128 bytes each |
-| after the graphics | Music stream, 64 KB aligned |
+| after the graphics | Music stream, 64 KB aligned (1.0.2: 1,602,890 bytes); the build asserts that it ends below `$C00000` |
+| `$C00000` | Sampler bank (1.0.2: 1,262,286 bytes, 12 recordings, limit 4 MB up to `$FFFFFF`), packed by `art/upic.py` from SIDWave's `<stream>.ua.bin`; 8 or 16 bit signed PCM, each sample aligned to 256 bytes |
 
 ## 7. How we know it is right
 
