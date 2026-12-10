@@ -20,7 +20,17 @@ sawtooth through a looping band-pass "vowel") and the glass arpeggios - the cano
 wave-sequenced lead (triangle, square, sawtooth in a loop) with a rising counter-line, a one-frame chord on the left
 against three-frame arpeggios on the right, a tom on every downbeat - the line low and dark (the one drop) - the line
 in canon between left and right a bar apart, reharmonised (Gm Bb/F Cm/Eb D7sus4), ending on a cadence - the cell
-around four SIDs, fading and slowing. Then Ding Dong Merrily on High (1.0.1 arrangement, kept for phase 1).
+around four SIDs, fading and slowing.
+
+Ding Dong Merrily on High, B-flat, 94 BPM (32 frames per beat), bright, flowing jubilation. English change ringing
+frames it: six bells (G F Eb D C Bb) ring rounds and Plain Hunt, odd bells left and even bells right, each change six
+eighths against the 4/4 bar; the bell is a combined triangle-sawtooth clang that rings out as a triangle. Stanza 1:
+the tune on a clarion (a tongued pulse frame, then a sawtooth whose low-pass opens; the Gloria slurred), a bass
+bouncing in octaves, a quiet two-frame chord sparkle, "ding, dong" strokes at the verse ends. Stanza 2: Wood's alto
+and tenor join on their own timbres (triangle left, breathing pulse right). Stanza 3, the quiet one: recorders; in
+the Gloria the right recorder follows a bar later a fourth lower, so the falling sequence runs in thirds. Stanza 4:
+everything, and the Gloria in three voices under the tune; it broadens, the peal comes round and slows to G7.
+A real handbell doubles the treble's first stroke of the peal (volume 30).
 
 Samples (music/digi.py): one real bell (bell_f3, retuned to G) in three exposed places: the last bar of the lone cell,
 the downbeat of the low verse and the fading walk, at volume 30-36; see SAMPLE HOOK. Everything essential stays on
@@ -32,7 +42,7 @@ from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, place, octave, with_inst, split_at, transpose, hocket, delayed, cut  # noqa: F401
 from instruments import inst, pwm, fenv, vib, strike
 from trad import bass_pattern, chorale, drums, broken
-from idiom import walking, chord_arp, tag
+from idiom import walking, chord_arp, tag, slur, midi, name
 
 BELLS = os.environ.get("SIDNOEL_BELLS", "A")   # "A" bell tower (chosen) or "B" arpeggio machine
 USE_SAMPLES = True
@@ -79,6 +89,8 @@ GLORIA = ("F5:1.5 Eb5:0.5 D5:0.5 Eb5:0.5 F5:0.5 D5:0.5 Eb5:1.5 D5:0.5 C5:0.5 D5:
 HOSANNA = "Bb4:1 D5:1 C5:1 Bb4:1 A4:1 Bb4:3"                                         # 8 beats
 REFRAIN = GLORIA + " Bb4:1 " + HOSANNA                                               # 32 beats
 G_PROG = "Bb:4 Cm7:4 Gm:4 F:4 Gm:2 Eb:2 F:3 Bb:1 Bb:1 Gm:1 F/A:1 Gm:1 F:1 Bb:3"
+# The verse harmony after Wood: I, ii-V, I-IV-V-I.
+DD_PROG = "Bb:1 Bb/D:1 Cm:1 F7:1 F:3 Bb/D:1 Eb:1 Eb/G:1 Bb/F:1 F:1 Bb:4"
 STANZA = DDV + " " + DDV + " " + REFRAIN                                              # 64 beats
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -126,14 +138,28 @@ INSTRUMENTS.update({
     "r05_chord": inst("pulse", [3, 8, 10, 8], pulse=pwm(0.30, 0.5, 90),
                       filt=fenv("300Hz", 11, "lowpass", (5, 80), (-2, 80))),
     "r05_run": inst("pulse", [0, 7, 3, 7], pw=0.5, filt=fenv("1400Hz", 6, "lowpass", (-2, 60))),
-    # --- Ding Dong Merrily on High (1.0.1 arrangement; OPEN filters added for SIDs 3 and 7) ---
-    "r05_carillon": inst("pulse", [0, 9, 2, 9], pw=0.5, table=strike("pulse", 12, 1),
-                         filt=fenv("900Hz", 5, "lowpass")),
-    "r05_sub": inst("triangle", [3, 0, 15, 9], filt=fenv("500Hz", 2, "lowpass")),
-    "r05_viol": inst("pulse", [5, 6, 11, 8], pulse=pwm(0.4, 0.5, 90), filt=fenv("1200Hz", 2, "lowpass")),
-    "r05_recorder": inst("triangle", [2, 5, 12, 7], vibrato=vib(0.06, 5.5, 20, 20)),
-    "r05_alto": inst("pulse", [2, 5, 11, 7], pw=0.5, filt=OPEN),
-    "r05_bassoon": inst("pulse", [2, 6, 11, 7], pw=0.42, filt=fenv("700Hz", 3, "lowpass")),
+    # --- Ding Dong Merrily on High: change ringing and a flowing Gloria ---
+    # The peal (SIDs 3 and 7 filter owners, left and right): two frames of combined triangle-sawtooth an octave up
+    # (a bright, metallic clang), then the triangle ringing out under an open low-pass.
+    "r05_peal": inst("triangle", [0, 9, 0, 9], table=[{"wave": "tri+saw", "note": "+12", "frames": 2},
+                                                     {"wave": "tri", "note": "+0"}], filt=OPEN),
+    # Clarion (right, SID 6 filter on channel 3): a tongued attack (one pulse frame an octave up), then a sawtooth
+    # whose low-pass opens over the note; late vibrato. The Gloria is slurred (legato twin).
+    "r05_clarion": inst("sawtooth", [2, 6, 11, 8], pw=0.5, table=[{"wave": "pulse", "note": "+12", "frames": 1},
+                                                                  {"wave": "saw", "note": "+0"}],
+                        filt=fenv("1400Hz", 4, "lowpass", (4, 40), (-1, 60)), vibrato=vib(0.08, 5.4, 25, 25)),
+    # Wood's alto (left, SID 2 voice 1) and tenor (right, SID 6 voice 1), unfiltered.
+    "r05_dd_alto": inst("triangle", [3, 6, 11, 8]),
+    "r05_dd_tenor": inst("pulse", [3, 6, 11, 8], pulse=pwm(0.42, 0.50, 100, start=0.46)),
+    # Bass (SID 4 filter): a round square that bounces in octaves, the low-pass closing a little on each note.
+    "r05_dd_bass": inst("pulse", [0, 8, 6, 7], pw=0.5, filt=fenv("800Hz", 8, "lowpass", (-5, 20)), hr=("test", 2)),
+    # Sparkle (left, SID 1 filter): a two-frame chord, quiet, a bright low-pass.
+    "r05_sparkle": inst("pulse", [1, 6, 5, 7], pw=0.5, filt=fenv("2500Hz", 3, "lowpass")),
+    # Recorders of the quiet third stanza (left SID 3 voice 3, right SID 7 voice 3): soft triangles, small vibrato.
+    "r05_rec": inst("triangle", [2, 5, 11, 7], vibrato=vib(0.05, 5.5, 25, 20)),
+    "r05_rec2": inst("triangle", [2, 5, 11, 7], vibrato=vib(0.05, 5.0, 25, 20)),
+    # Tower drone under the peal (SID 8 filter): a low square.
+    "r05_tower": inst("pulse", [6, 0, 15, 8], pw=0.5, filt=fenv("500Hz", 4, "lowpass")),
 })
 
 A = BELLS == "A"
@@ -363,46 +389,123 @@ def _sample(b, beat, name_, vol, note=None):
 
 def build():
     _carol()
-    # Ding Dong Merrily on High, four stanzas in Wood's four parts; B-flat, 4/4. After the second, the carillon
-    # rings the B-flat cell alone; the third stanza is quiet (the viol has the tune, recorders below it); the
-    # fourth is everything and broadens.
-    for k in (1, 2, 3, 4):
-        if k == 3:
-            b = P.block("b-inter", 8, fpb=FPB5_D)
-            b.line("wind", " ".join(["D5:1 C5:0.5 D5:0.5 Bb4:1 r:1"] * 8), inst="r05_carillon")
-            b.line("pluckR2", place(32, (4, "Bb5:2 F5:2"), (12, "Bb5:2 F5:2"), (20, "Bb5:2 F5:2"), (28, "Bb5:4")),
-                   inst="r05_bell")
-            b.line("bass", "Bb1:16 Eb2:8 F1:8", inst="r05_sub")
-            b.dyn("wind", (0, 10), (8, 8)).dyn("pluckR2", (0, 9)).dyn("bass", (0, 9))
-            b.fcurve("sid2", (0, -40), (4, 80), (8, -40))
-            b.tempo((7, 36))
-        _ding(k)
+    _dingdong()
 
-    # Coda, 4 bars: the bells, slowing, to G7.
+
+# Ding Dong Merrily on High: the six bells of a ring in B-flat (G F Eb D C Bb, treble to tenor) and Plain Hunt.
+RING = {1: "G5", 2: "F5", 3: "Eb5", 4: "D5", 5: "C5", 6: "Bb4"}
+
+
+def plain_hunt(n):
+    """The first n changes of Plain Hunt on six, from rounds: swap (12)(34)(56), then (23)(45), alternately."""
+    row, out = [1, 2, 3, 4, 5, 6], []
+    for k in range(n):
+        out.append(list(row))
+        pairs = (0, 2, 4) if k % 2 == 0 else (1, 3)
+        for i in pairs:
+            row[i], row[i + 1] = row[i + 1], row[i]
+    return out
+
+
+def peal(changes, start=0):
+    """The changes as eighths, odd bells on the left voice and even bells on the right (the tower around the
+    listener): (left line, right line), 3 beats per change."""
+    left, right = [], []
+    for row in plain_hunt(start + changes)[start:]:
+        for bell in row:
+            tok = f"{RING[bell]}:0.5"
+            (left if bell % 2 else right).append(tok)
+            (right if bell % 2 else left).append("r:0.5")
+    return " ".join(left), " ".join(right)
+
+
+BB_MAJOR = [70, 72, 74, 75, 77, 79, 81]       # Bb C D Eb F G A
+
+
+def steps(line, k):
+    """The line moved by k steps of the B-flat major scale."""
+    out = []
+    for tok in line.split():
+        n, d = tok.rsplit(":", 1)
+        if n == "r":
+            out.append(tok)
+            continue
+        m = midi(n)
+        oc, pc = divmod(m - BB_MAJOR[0], 12)
+        deg = min(range(7), key=lambda i: abs((BB_MAJOR[i] - BB_MAJOR[0]) - pc))
+        o2, d2 = divmod(deg + k, 7)
+        out.append(f"{name(BB_MAJOR[d2] + 12 * (oc + o2))}:{d}")
+    return " ".join(out)
+
+
+def _dingdong():
+    """Ding Dong Merrily on High, B-flat, 94 BPM: the peal, four stanzas (light; Wood's four parts with the bells;
+    quiet recorders whose Gloria runs in canon; everything, the Gloria in three voices), the peal again to G7."""
+    # Peal, 4 bars: rounds and Plain Hunt over the tower's drone.
+    b = P.block("b-peal", 4, fpb=FPB5_D)
+    left, right = peal(5)
+    b.line("pluckL2", left + " r:1", inst="r05_peal")
+    b.line("pluckR2", right + " r:1", inst="r05_peal")
+    b.line("padL1", "Bb1:16", inst="r05_tower")
+    b.dyn(["pluckL2", "pluckR2"], (0, 8), (4, 10)).dyn("padL1", (0, 4), (4, 6))
+    b.fcurve("sid8", (0, -60), (4, 0))
+    # SAMPLE HOOK: a real handbell (retuned to G5) on the treble's first stroke of the peal.
+    if USE_SAMPLES:
+        _sample(b, 0, "handbell_g6", 30, note=79)
+
+    for k in (1, 2, 3, 4):
+        _stanza(k)
+
+    # Coda, 4 bars: the peal comes round, then slows to G7 (Region 6's C minor).
     b = P.block("b-coda", 4, fpb=FPB5_D)
-    b.line("pluckR2", "Bb5:2 F5:2 D5:2 Bb4:2 G4:4 B4:4", inst="r05_bell")
-    b.line("pluckL2", "D4:4 Eb4:4 D4:4 F4:4", inst="r05_alto")
-    b.line("bass", "Bb2:4 C3:4 G2:8", inst="r05_bassoon")
-    b.dyn("pluckR2", (0, 9)).dyn("pluckL2", (0, 8), (4, 6)).dyn("bass", (0, 9), (4, 8))
+    left, right = peal(3, start=9)
+    b.line("pluckL2", left + " r:3 B4:4", inst="r05_peal")
+    b.line("pluckR2", right + " r:3 D5:4", inst="r05_peal")
+    b.line("bass", "r:9 G2:3 G1:4", inst="r05_dd_bass")
+    b.line("padL1", "Bb1:9 r:3 F2:4", inst="r05_tower")
+    b.dyn(["pluckL2", "pluckR2"], (0, 10), (4, 8)).dyn("bass", (2, 9), (4, 8)).dyn("padL1", (0, 6), (4, 4))
     b.tempo((2, 36), (3, 44))
 
 
-def _ding(k):
+def _stanza(k):
     b = P.block(f"b-ding{k}", 16, fpb=FPB5_D)
-    tune_role, tune_inst = ("brass", "r05_viol") if k == 3 else ("lead", "r05_recorder")
-    b.line(tune_role, with_inst(STANZA, tune_inst))
     alto = DDV_A + " " + DDV_A + " " + chorale(G_PROG, 1, "D4", "Bb4", key=f"a{k}", avoid=[REFRAIN])[0]
     tenor = DDV_T + " " + DDV_T + " " + chorale(G_PROG, 1, "Bb3", "F4", key=f"t{k}", avoid=[REFRAIN, alto])[0]
-    bass = DDV_B + " " + DDV_B + " " + bass_pattern(G_PROG, 34, ("R",), 1)
-    b.line("pluckL2", with_inst(alto, "r05_alto"))
-    b.line("pluckR1", with_inst(tenor, "r05_alto"))
-    b.line("bass", with_inst(bass, "r05_bassoon"))
-    if k in (2, 4):
-        # bells mark the verse ends
-        b.line("pluckR2", place(64, (12, "Bb5:2 F5:2"), (28, "Bb5:2 F5:2"), (60, "Bb5:2 Bb4:2")), inst="r05_bell")
-    lv = {1: 0, 2: 0, 3: -2, 4: 1}[k]
-    b.dyn(tune_role, (0, 11 + lv), (8, 12 + lv), (16, 11 + lv))
-    b.dyn(["pluckL2", "pluckR1"], (0, 8 + min(lv, 0)), (8, 9 + min(lv, 0)), (16, 8 + min(lv, 0)))
-    b.dyn("bass", (0, 10 + min(lv, 0))).dyn("wind", (0, 9)).dyn("pluckR2", (0, 9))
-    b.fcurve("sid2", (0, 40))
+    prog = (DD_PROG + " " + DD_PROG + " " + G_PROG)
+    bass = walking(prog, 34, inst="r05_dd_bass", unit=F(1, 2), pattern=("R", "8", "5", "8"), approach=False)
+    ding = place(64, (12, "Bb5:1 F5:1 Bb5:2"), (28, "Bb5:1 F5:1 Bb5:2"))
+    gl = GLORIA + " Bb4:1 " + HOSANNA                      # the refrain
+    if k == 3:
+        # Quiet: the recorders. The tune on the left; in the Gloria the right recorder follows a bar later, a fourth
+        # lower (so the two run in thirds through the falling sequence).
+        b.line("lead2", STANZA, inst="r05_rec")
+        b.line("vib", place(64, (36, cut(steps(GLORIA, -3), 23 - 4) + " r:1")), inst="r05_rec2")
+        b.line("bass", walking(prog, 34, inst="r05_dd_bass", unit=1, pattern=("R", "-"), approach=False))
+        b.line("pluckL1", alto, inst="r05_dd_alto")
+        b.dyn("lead2", (0, 10), (8, 11), (16, 10)).dyn("vib", (8, 8), (16, 8)).dyn("bass", (0, 7)).dyn("pluckL1", (0, 6))
+        b.tempo((15, 36))
+        return
+    tune = DDV + " " + DDV + " " + slur("( " + GLORIA + " ) Bb4:1 " + HOSANNA)
+    b.line("brass", tag(tune, "r05_clarion"))
+    b.line("bass", bass)
+    if k == 1:
+        b.line("keysL1", chord_arp(prog, "D4", "Bb4", n=3, speed=2, key="spk", inst="r05_sparkle",
+                                   avoid=sounding_per_chord(prog, [parse_line(STANZA)])))
+        b.dyn("keysL1", (0, 5), (16, 6))
+    else:
+        b.line("pluckL1", alto, inst="r05_dd_alto")
+        b.line("pluckR1", tenor, inst="r05_dd_tenor")
+        b.dyn(["pluckL1", "pluckR1"], (0, 8), (8, 9), (16, 8))
+    b.line("pluckL2", ding, inst="r05_peal")
+    b.line("pluckR2", place(64, (13, "F5:1"), (29, "F5:1"), (60, "D5:4")), inst="r05_peal")
+    if k == 4:
+        # The Gloria in three voices: the tune on top, the followers a bar and two bars later, a fourth and a
+        # seventh lower (they run in thirds and fifths below it).
+        b.line("lead2", place(64, (36, cut(steps(GLORIA, -3), 23 - 4) + " r:1")), inst="r05_rec")
+        b.line("vib", place(64, (40, cut(steps(GLORIA, -6), 23 - 8) + " r:1")), inst="r05_rec2")
+        b.dyn(["lead2", "vib"], (8, 8), (16, 8))
+    lv = {1: 0, 2: 1, 4: 1}[k]
+    b.dyn("brass", (0, 11 + lv), (8, 12 + lv), (16, 11 + lv)).dyn("bass", (0, 9 + lv))
+    b.dyn(["pluckL2", "pluckR2"], (0, 9))
+    b.fcurve("sid6", (0, 0), (8, 60), (16, 0))
     b.tempo(*(((13, 36), (14, 40), (15, 44)) if k == 4 else ((15, 36),)))
