@@ -91,6 +91,11 @@ REFRAIN = GLORIA + " Bb4:1 " + HOSANNA                                          
 G_PROG = "Bb:4 Cm7:4 Gm:4 F:4 Gm:2 Eb:2 F:3 Bb:1 Bb:1 Gm:1 F/A:1 Gm:1 F:1 Bb:3"
 # The verse harmony after Wood: I, ii-V, I-IV-V-I.
 DD_PROG = "Bb:1 Bb/D:1 Cm:1 F7:1 F:3 Bb/D:1 Eb:1 Eb/G:1 Bb/F:1 F:1 Bb:4"
+# Hand-written inner parts of the refrain (alto and tenor), long notes with breaths, against the falling Gloria.
+GL_ALTO = ("Bb4:1.5 r:0.5 Bb4:1 F4:1 G4:1.5 r:0.5 G4:1 Eb4:1 G4:1.5 r:0.5 G4:1 D4:1 F4:1.5 r:0.5 F4:1 C4:1 "
+           "D4:1.5 r:0.5 Eb4:2 C4:2 Eb4:1 D4:1 F4:1 D4:1 C4:1 D4:1 C4:1 D4:3")
+GL_TENOR = ("D4:4 Eb4:2 C4:2 Bb3:2 D4:2 A3:2 C4:2 Bb3:2 Bb3:2 A3:3 Bb3:1 "
+            "D4:1 Bb3:1 A3:1 Bb3:1 C4:1 F3:3")
 STANZA = DDV + " " + DDV + " " + REFRAIN                                              # 64 beats
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -440,7 +445,7 @@ def steps(line, k):
 
 def _dingdong():
     """Ding Dong Merrily on High, B-flat, 94 BPM: the peal, four stanzas (light; Wood's four parts with the bells;
-    quiet recorders whose Gloria runs in canon; everything, the Gloria in three voices), the peal again to G7."""
+    quiet recorders with a hand-written alto; everything, the tower ringing Plain Hunt under the Gloria), the peal again to G7."""
     # Peal, 4 bars: rounds and Plain Hunt over the tower's drone.
     b = P.block("b-peal", 4, fpb=FPB5_D)
     left, right = peal(5)
@@ -469,17 +474,16 @@ def _dingdong():
 
 def _stanza(k):
     b = P.block(f"b-ding{k}", 16, fpb=FPB5_D)
-    alto = DDV_A + " " + DDV_A + " " + chorale(G_PROG, 1, "D4", "Bb4", key=f"a{k}", avoid=[REFRAIN])[0]
-    tenor = DDV_T + " " + DDV_T + " " + chorale(G_PROG, 1, "Bb3", "F4", key=f"t{k}", avoid=[REFRAIN, alto])[0]
+    alto = DDV_A + " " + DDV_A + " " + GL_ALTO
+    tenor = DDV_T + " " + DDV_T + " " + GL_TENOR
     prog = (DD_PROG + " " + DD_PROG + " " + G_PROG)
     bass = walking(prog, 34, inst="r05_dd_bass", unit=F(1, 2), pattern=("R", "8", "5", "8"), approach=False)
     ding = place(64, (12, "Bb5:1 F5:1 Bb5:2"), (28, "Bb5:1 F5:1 Bb5:2"))
     gl = GLORIA + " Bb4:1 " + HOSANNA                      # the refrain
     if k == 3:
-        # Quiet: the recorders. The tune on the left; in the Gloria the right recorder follows a bar later, a fourth
-        # lower (so the two run in thirds through the falling sequence).
+        # Quiet: the recorders. The tune on the left; in the refrain the right recorder sings the hand-written alto.
         b.line("lead2", STANZA, inst="r05_rec")
-        b.line("vib", place(64, (36, cut(steps(GLORIA, -3), 23 - 4) + " r:1")), inst="r05_rec2")
+        b.line("vib", place(64, (32, GL_ALTO)), inst="r05_rec2")
         b.line("bass", walking(prog, 34, inst="r05_dd_bass", unit=1, pattern=("R", "-"), approach=False))
         b.line("pluckL1", alto, inst="r05_dd_alto")
         b.dyn("lead2", (0, 10), (8, 11), (16, 10)).dyn("vib", (8, 8), (16, 8)).dyn("bass", (0, 7)).dyn("pluckL1", (0, 6))
@@ -496,16 +500,19 @@ def _stanza(k):
         b.line("pluckL1", alto, inst="r05_dd_alto")
         b.line("pluckR1", tenor, inst="r05_dd_tenor")
         b.dyn(["pluckL1", "pluckR1"], (0, 8), (8, 9), (16, 8))
-    b.line("pluckL2", ding, inst="r05_peal")
-    b.line("pluckR2", place(64, (13, "F5:1"), (29, "F5:1"), (60, "D5:4")), inst="r05_peal")
     if k == 4:
-        # The Gloria in three voices: the tune on top, the followers a bar and two bars later, a fourth and a
-        # seventh lower (they run in thirds and fifths below it).
-        b.line("lead2", place(64, (36, cut(steps(GLORIA, -3), 23 - 4) + " r:1")), inst="r05_rec")
-        b.line("vib", place(64, (40, cut(steps(GLORIA, -6), 23 - 8) + " r:1")), inst="r05_rec2")
-        b.dyn(["lead2", "vib"], (8, 8), (16, 8))
-    lv = {1: 0, 2: 1, 4: 1}[k]
+        # The tower rings Plain Hunt under the Gloria (eight changes, odd bells left, even bells right): each bell
+        # struck and left to ring.
+        pl, pr = (" ".join(t.replace(":0.5", ":0.25 r:0.25") if not t.startswith("r:") else t for t in x.split())
+                  for x in peal(8, start=1))
+        b.line("pluckL2", place(64, (12, "Bb5:1 F5:1 Bb5:2"), (28, "Bb5:1 F5:1 Bb5:2"), (32, pl)), inst="r05_peal")
+        b.line("pluckR2", place(64, (13, "F5:1"), (29, "F5:1"), (32, pr), (60, "D5:4")), inst="r05_peal")
+        b.dyn(["pluckL2", "pluckR2"], (0, 9), (7, 9), (8, 7), (14, 7), (15, 9))
+    else:
+        b.line("pluckL2", ding, inst="r05_peal")
+        b.line("pluckR2", place(64, (13, "F5:1"), (29, "F5:1"), (60, "D5:4")), inst="r05_peal")
+        b.dyn(["pluckL2", "pluckR2"], (0, 9))
+    lv = {1: 0, 2: 1, 4: 2}[k]
     b.dyn("brass", (0, 11 + lv), (8, 12 + lv), (16, 11 + lv)).dyn("bass", (0, 9 + lv))
-    b.dyn(["pluckL2", "pluckR2"], (0, 9))
     b.fcurve("sid6", (0, 0), (8, 60), (16, 0))
     b.tempo(*(((13, 36), (14, 40), (15, 44)) if k == 4 else ((15, 36),)))
