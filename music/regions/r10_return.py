@@ -24,7 +24,7 @@ Form and development (docs/reviews/reference-1.0.2.md has the full description):
   unmistakable optimism after the lullaby; hymn harmony, no climax. Two bells open it (a real glockenspiel on the
   first beat, a one-frame shining chord through SID 8's low-pass). Verse 1: a reed pipe (left, SID 2) whose low-pass
   opens on each note sings the tune over a plucked bass walking in quarters and a guitar's after-beats (right).
-  Verse 2: a flugelhorn (right, SID 6: a sawtooth whose low-pass swells into the note) takes the tune; a glass bell
+  Verse 2: a flugelhorn (right, SID 6: a sawtooth whose low-pass opens from 1 kHz into the note) takes the tune; a glass bell
   (left) answers the falling scale a bar later an octave up; at "and heaven and nature sing" the cello imitates the
   repeated-note figure a beat ahead and a third below (after Mason), two soft inner horns fill the hymn harmony;
   the last line broadens into the goodnight.
@@ -138,10 +138,10 @@ INSTRUMENTS.update({
                                                       {"wave": "tri", "note": "+0"}]),
     # --- Joy to the World ---
     # Reed pipe (left, SID 2 filter on channel 3): a pulse whose low-pass opens on each note, late vibrato.
-    "r10_jpipe": inst("pulse", [3, 6, 11, 7], pulse=pwm(0.40, 0.50, 60, start=0.46),
+    "r10_jpipe": inst("pulse", [3, 6, 11, 7], pulse=pw_sweep(0.50, 0.40, 40),
                       filt=fenv("900Hz", 4, "lowpass", (8, 12), (-1, 60)), vibrato=vib(0.06, 5.4, 26, 24)),
     # Flugelhorn (right, SID 6 filter on channel 3): a sawtooth whose low-pass swells into the note.
-    "r10_jhorn": inst("sawtooth", [4, 6, 11, 8], filt=fenv("500Hz", 3, "lowpass", (6, 20), (1, 60)),
+    "r10_jhorn": inst("sawtooth", [4, 6, 11, 8], filt=fenv("1000Hz", 3, "lowpass", (5, 16), (1, 60)),
                       vibrato=vib(0.07, 5.0, 28, 26)),
     # Plucked bass (SID 4 filter): walking quarters.
     "r10_jbass": inst("triangle", [0, 7, 4, 7], filt=fenv("650Hz", 2, "lowpass"), hr=("test", 2)),
@@ -307,11 +307,11 @@ def _joy():
             b.line("padL3", with_inst(tenor, "r10_jinner"))
             b.line("lead2", JOY_BELL, inst="r10_jbell")
             b.line("vib", JOY_CELLO, inst="r10_cello")
-            b.dyn(["padL2", "padL3"], (0, 5), (10, 6), (19, 5)).dyn("lead2", (0, 8)).dyn("vib", (9, 8), (19, 8))
+            b.dyn(["padL2", "padL3"], (0, 5), (10, 6), (19, 5)).dyn("lead2", (0, 7)).dyn("vib", (9, 8), (19, 8))
             b.tempo((16, FPB_JOY + 4), (17, FPB_JOY + 8), (18, FPB_JOY + 12))
         else:
             b.tempo((18, FPB_JOY + 4))
-        b.dyn(tune_role, (0, 10 + k), (9, 11 + k), (13, 11 + k), (19, 10 + k))
+        b.dyn(tune_role, (0, 10), (9, 11), (13, 11), (19, 10))       # intimate: leaves headroom for Regions 7 and 9
         b.dyn("bass", (0, 8 + k)).dyn("keysR1", (0, 5 + k), (19, 5 + k)).dyn("padL1", (0, 3 + k), (19, 3))
 
 
