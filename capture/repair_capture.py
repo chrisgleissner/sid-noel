@@ -12,6 +12,13 @@ last complete frame stays on screen. Each missing frame is an exact repeat of th
 it, with the same palette. Each zero-filled audio packet is replaced by a crossfade from the
 audio before it to the audio after it, as c64stream conceals audio gaps.
 
+A captured frame that the strict check reports as bad (`bad_frames`, listed in `first_bad`) is
+treated like a lost frame: it is replaced by a repeat of the frame before it, with that frame's
+palette. Release 1.0.2 needed this for two frames in which the player drew the picture one raster
+line late from some row on (a black line, then the rest of the picture one line lower; counted by
+the player's render_late). Palette-index images cannot be blended, so the repeat is the only
+concealment. The check refuses a capture whose bad-frame list is truncated.
+
 The positions of the missing frames come from the strict check of the original capture
 (capture/upic_check.py --report check.json), whose fire replay gives the work counter of every
 captured frame. The output is a new capture directory: frames are hard links (a repeated frame
@@ -44,6 +51,14 @@ def missing_frames(alignment):
     return [(g["frame"], g["skipped"]) for g in alignment["gaps"]]
 
 
+def bad_frames(check):
+    """Sorted capture indexes of the frames the strict check reports as bad."""
+    listed = sorted({int(b["frame"]) for b in check.get("first_bad", [])})
+    if len(listed) != check.get("bad_frames", 0):
+        raise ValueError(f"the check reports {check.get('bad_frames')} bad frames but lists {len(listed)}")
+    return listed
+
+
 def zero_packets(pcm):
     """Start sample of every packet-aligned block of PACKET stereo samples that is exactly zero."""
     n = len(pcm) // PACKET
@@ -68,6 +83,7 @@ def repair(src, dst, scene):
     from upic_check import frame_palettes
     check = json.loads((src / "check.json").read_text())
     gaps = dict(missing_frames(check["alignment"]))
+    bad = set(bad_frames(check))
     work = check["work_counters"]
     fire_count = len(np.load(scene / "fire.indices.npy", mmap_mode="r"))
     replay = ub.fire_sequence([tuple(j) if j else None for j in meta["jumps"]], fire_count, max(work) + 2,
@@ -78,7 +94,7 @@ def repair(src, dst, scene):
     if len(files) != len(work):
         raise ValueError(f"{len(files)} frames but {len(work)} work counters")
     (dst / "frames").mkdir(parents=True)
-    out, repeated, out_pals = 0, [], []
+    out, repeated, replaced, out_pals = 0, [], [], []
     for i, f in enumerate(files):
         for _ in range(gaps.get(i, 0)):
             if i == 0:
@@ -87,14 +103,21 @@ def repair(src, dst, scene):
             out_pals.append(pals[i - 1])
             repeated.append(dict(frame=out, repeats=out - 1))
             out += 1
-        os.link(f, dst / "frames" / f"{out:06d}.png")
-        out_pals.append(pals[i])
+        if i in bad:
+            if out == 0:
+                raise ValueError("the first captured frame is bad, there is no frame to repeat")
+            os.link(dst / "frames" / f"{out - 1:06d}.png", dst / "frames" / f"{out:06d}.png")
+            out_pals.append(out_pals[-1])
+            replaced.append(dict(frame=out, capture_frame=i, work_counter=work[i], repeats=out - 1))
+        else:
+            os.link(f, dst / "frames" / f"{out:06d}.png")
+            out_pals.append(pals[i])
         out += 1
     np.save(dst / "palettes.npy", np.asarray(out_pals, np.uint8))
     (dst / "check.json").write_text(json.dumps(dict(
         alignment=dict(offset=check["alignment"]["offset"], mismatches=0,
                        source=f"strict check of {src}"),
-        repeated_frames=repeated), indent=2) + "\n")
+        repeated_frames=repeated, replaced_bad_frames=replaced), indent=2) + "\n")
 
     with wave.open(str(src / "audio.wav")) as r:
         params = r.getparams()
@@ -109,7 +132,7 @@ def repair(src, dst, scene):
     report = json.loads((src / "report.json").read_text())
     video, audio = report["video"], report["audio"]
     report["repair"] = dict(
-        source=str(src), repeated_frames=repeated, concealed_audio_samples=zeros,
+        source=str(src), repeated_frames=repeated, replaced_bad_frames=replaced, concealed_audio_samples=zeros,
         original_video={k: video.get(k) for k in ("missing", "gaps", "incomplete", "complete", "line_order")},
         original_audio={k: audio.get(k) for k in ("missing", "gaps")})
     if len(zeros) != audio.get("missing", 0):
@@ -118,7 +141,7 @@ def repair(src, dst, scene):
     video.update(missing=0, gaps=[], incomplete=0, complete=out, line_order=0)
     audio.update(missing=0, gaps=[])
     (dst / "report.json").write_text(json.dumps(report, indent=2) + "\n")
-    return dict(frames=out, repeated=len(repeated), concealed_audio_packets=len(zeros))
+    return dict(frames=out, repeated=len(repeated), replaced=len(replaced), concealed_audio_packets=len(zeros))
 
 
 def main(argv=None):
