@@ -92,8 +92,10 @@ def follower(k):
 # Instruments (this region only)
 
 INSTRUMENTS.update({
-    # Seraph (right, SID 6 filter on channel 3): a square whose width breathes, an airy high-pass, late vibrato.
-    "r08_seraph": inst("pulse", [3, 6, 11, 8], pulse=pwm(0.40, 0.50, 70, start=0.46), filt=fenv("320Hz", 3, "highpass"),
+    # Seraph (right, SID 6 filter on channel 3): a pulse whose width breathes quickly, a high-pass that sweeps from
+    # about 1200 Hz down to 500 Hz over each note (air at the onset, then the fundamental), late vibrato.
+    "r08_seraph": inst("pulse", [3, 6, 11, 8], pulse=pwm(0.34, 0.50, 28, start=0.44),
+                       filt=fenv("1200Hz", 3, "highpass", (-4, 30)),
                        vibrato=vib(0.08, 6.0, 24, 24)),
     # The seraph's first call in the intro, through a low-pass (SIDWave sets up a SID's filter from the owner's first
     # instrument; a low-pass there is what a region render's lead-in expects).
@@ -163,12 +165,15 @@ def _stanza(name, fpb, k, level=0):
             f2 = place(84, *[(at, follower(2)) for at in mel_at])
             b.line("lead2", f2, inst="r08_glass")
             b.line("pluckR1", steps(exc, -2), inst="r08_cornett")      # the alto, a third under "in excelsis"
-    _harps(b, S_PROG)
+    if k == 3:      # stanza 3: one harp only, in quarters, under the glass
+        b.line("pluckL2", broken(S_PROG, [0, 2, 1, 2], "F3", "D4", unit=1, key="hL3", inst="r08_harp"))
+    else:
+        _harps(b, S_PROG)
     b.line("bass", walking(S_PROG, 29, inst="r08_pizz", unit=1, approach=False,
                            pattern=("R", "-", "5", "-") if k == 3 else ("R", "3", "5", "8")))
     if k in (2, 4):
         _halo(b, S_PROG, [STANZA])
-        b.line("kick", place(84, *[(32 + 4 * j, "F2:1") for j in range(4)], *[(56 + 4 * j, "C2:1") for j in range(4)],
+        b.line("kick", place(84, *[(at + 4 * j, n) for at in (32, 56) for j, n in enumerate(("F2:1", "F2:1", "F2:1", "C2:1"))],
                              (72, "F2:1"), (76, "C2:1"), (80, "F2:1")), inst="r08_timp")
         b.dyn("kick", (8, 8), (18, 10))
     if k == 4:
