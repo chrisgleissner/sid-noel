@@ -1,4 +1,5 @@
-"""Region 10: Return. Silent Night in 6/8, D-flat, and a music-box goodnight (release 1.0.2).
+"""Region 10: Return. Silent Night in 6/8, D-flat, then Joy to the World in 2/4, and a music-box goodnight
+(release 1.0.2).
 
 Character: peace, warmth, intimacy; the sophistication is in the harmony and the voice leading, not in the volume.
 Gruber's tune stays in its own rhythm (6/8, dotted quarter = 50, 40 frames per beat) and is never decorated.
@@ -19,20 +20,29 @@ Form and development (docs/reviews/reference-1.0.2.md has the full description):
 - Verse 4: voice and harp again, but verse 2's cello returns for the second half and the verse closes on verse 3's
   Gbm6 over the tonic; then "sleep in heavenly peace" once more, slower, with the descant's last high D-flat. Tempo
   rubato at the phrase ends (Block.tempo), never random.
+- Joy to the World (Handel, arranged by Lowell Mason), 2/4 at 83 BPM (36 frames per beat), D-flat: restrained but
+  unmistakable optimism after the lullaby; hymn harmony, no climax. Two bells open it (a real glockenspiel on the
+  first beat, a one-frame shining chord through SID 8's low-pass). Verse 1: a reed pipe (left, SID 2) whose low-pass
+  opens on each note sings the tune over a plucked bass walking in quarters and a guitar's after-beats (right).
+  Verse 2: a flugelhorn (right, SID 6: a sawtooth whose low-pass swells into the note) takes the tune; a glass bell
+  (left) answers the falling scale a bar later an octave up; at "and heaven and nature sing" the cello imitates the
+  repeated-note figure a beat ahead and a third below (after Mason), two soft inner horns fill the hymn harmony;
+  the last line broadens into the goodnight.
 - Goodnight: a music box (a two-octave pulse tine, then the triangle) plays the falling scale of Joy to the World; the
   right side answers a bar later in the lower octave; the last D-flat chord dies away and a short silence releases
   every voice before Region 1.
 
 Stereo: the tune changes side by verse (L, R, L, L), its counterpoint is always on the other side, the harp
-changes side when the tune does. Samples: none (this carol stays SID-only; see the brief's rules).
+changes side when the tune does. Samples: none in Silent Night; one real glockenspiel note opens Joy to the World.
 """
 from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, place, octave, with_inst, augment, counter_line  # noqa: F401
 from instruments import inst, pwm, pw_sweep, fenv, vib, strike
 from idiom import HARP_SHAPES, walking, chord_arp, tag, slur
-from kit import voiced, bass_of, name
+from kit import voiced, bass_of, name, held_arp
 
 FPB10 = 40
+FPB_JOY = 36
 M = "6/8"
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -73,6 +83,21 @@ JOY = "Db5:1.5 C5:1 Bb4:0.5 Ab4:1.5 r:1.5 Gb4:1 F4:0.5 Eb4:1.5 Db4:3"           
 JOY_PROG = "Db:3 Gb/Db:1.5 Db:1.5 Gbmaj7:1.5 Ab7sus4:1.5 Db:3"
 INTRO = "Db69:3 Gbmaj7/Db:3 Db69:3 Ab9sus4:3"
 
+# Joy to the World, the whole tune in 2/4 (19 bars, 38 beats), D-flat.
+JOY_TUNE = ("Db5:1 C5:0.75 Bb4:0.25 Ab4:1.5 Gb4:0.5 F4:1 Eb4:1 Db4:1.5 Ab4:0.5 Bb4:1.5 Bb4:0.5 C5:1.5 C5:0.5 "
+            "Db5:1.5 Db5:0.5 Db5:0.5 C5:0.5 Bb4:0.5 Ab4:0.5 Ab4:0.75 Gb4:0.25 F4:0.5 Db5:0.5 Db5:0.5 C5:0.5 Bb4:0.5 "
+            "Ab4:0.5 Ab4:0.75 Gb4:0.25 F4:0.5 F4:0.5 F4:0.5 F4:0.5 F4:0.5 F4:0.25 Gb4:0.25 Ab4:1.5 Gb4:0.25 F4:0.25 "
+            "Eb4:0.5 Eb4:0.5 Eb4:0.5 Eb4:0.25 F4:0.25 Gb4:1.5 F4:0.25 Eb4:0.25 F4:0.5 Db5:1 Bb4:0.5 "
+            "Ab4:0.75 Gb4:0.25 F4:0.5 Gb4:0.5 F4:1 Eb4:1 Db4:2")
+# Hymn harmony, one chord per bar mostly (the passing eighths stay passing).
+JOY_TPROG = ("Db:2 Db:1.5 Gb/Db:0.5 Db/F:1 Ab7:1 Db:2 Gb:2 Ab:2 Db:2 Db:1 Gb:0.5 Db/F:0.5 Db:2 Db:1 Gb:0.5 Db/F:0.5 "
+             "Db:2 Db:2 Db/F:2 Ab7:2 Ab7:2 Db:0.5 Gb:1.5 Db/Ab:1.5 Ab7:0.5 Db/Ab:1 Ab7:1 Db:2")
+# Verse 2: "and heaven and nature sing" (bars 12-15) imitated by the cello a beat ahead, a third below; rests elsewhere.
+JOY_CELLO = place(38, (21, "Db4:0.5 Db4:0.5 Db4:0.25 Eb4:0.25 F4:1.5 Eb4:0.25 Db4:0.25 "
+                           "C4:0.5 C4:0.5 C4:0.25 Db4:0.25 Eb4:1.5 Db4:0.25 C4:0.25 Db4:2"))
+# Verse 2: the glass bell answers the falling scale a bar later, an octave up (bars 2-5), and once more at the end.
+JOY_BELL = place(38, (2, "Db6:1 C6:0.75 Bb5:0.25 Ab5:1.5 Gb5:0.5 F5:1 Eb5:1 Db5:2"), (32, "Db6:1 Bb5:1 Ab5:2"))
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Instruments (this region only)
 
@@ -111,6 +136,24 @@ INSTRUMENTS.update({
     # Optional bell on socket SID 9: a triangle struck with its fifth for two frames.
     "r10_bell": inst("triangle", [0, 9, 0, 9], table=[{"wave": "tri", "note": "+7", "frames": 2},
                                                       {"wave": "tri", "note": "+0"}]),
+    # --- Joy to the World ---
+    # Reed pipe (left, SID 2 filter on channel 3): a pulse whose low-pass opens on each note, late vibrato.
+    "r10_jpipe": inst("pulse", [3, 6, 11, 7], pulse=pwm(0.40, 0.50, 60, start=0.46),
+                      filt=fenv("900Hz", 4, "lowpass", (8, 12), (-1, 60)), vibrato=vib(0.06, 5.4, 26, 24)),
+    # Flugelhorn (right, SID 6 filter on channel 3): a sawtooth whose low-pass swells into the note.
+    "r10_jhorn": inst("sawtooth", [4, 6, 11, 8], filt=fenv("500Hz", 3, "lowpass", (6, 20), (1, 60)),
+                      vibrato=vib(0.07, 5.0, 28, 26)),
+    # Plucked bass (SID 4 filter): walking quarters.
+    "r10_jbass": inst("triangle", [0, 7, 4, 7], filt=fenv("650Hz", 2, "lowpass"), hr=("test", 2)),
+    # Guitar after-beats (right, SID 5 filter): a square strum under a closing low-pass.
+    "r10_jguitar": inst("pulse", [0, 6, 2, 6], pw=0.5, filt=fenv("1600Hz", 3, "lowpass", (-6, 30))),
+    # Glass bell (left, SID 3 voice 3, unfiltered): a one-frame pulse an octave up, then a triangle that rings.
+    "r10_jbell": inst("triangle", [0, 9, 2, 9], table=[{"wave": "pulse", "note": "+12", "frames": 1},
+                                                      {"wave": "tri", "note": "+0"}]),
+    # The shine (SID 8 filter owner): the chord as a one-frame arpeggio through a soft low-pass.
+    "r10_jshine": inst("pulse", [6, 6, 9, 9], pw=0.5, filt=fenv("2000Hz", 3, "lowpass")),
+    # Inner horns (SID 8 voices 2 and 3, under the shine's low-pass): wide soft squares.
+    "r10_jinner": inst("pulse", [6, 6, 11, 9], pulse=pwm(0.44, 0.50, 160, start=0.48)),
     # Music box for the goodnight: a two-octave pulse tine for one frame, then the triangle.
     "r10_box": inst("triangle", [0, 9, 0, 9], table=[{"wave": "pulse", "note": "+24", "frames": 1},
                                                      {"wave": "tri", "note": "+0"}]),
@@ -221,6 +264,8 @@ def build():
     b.dyn("keysL1", (0, 4), (14, 3)).dyn("pluckR2", (8, 7)).dyn("vib", (12, 7))
     b.tempo((3, 44), (7, 44), (11, 44), (12, 48), (13, 52))
 
+    _joy()
+
     # Goodnight, 6 bars: the music box plays the falling scale of Joy to the World (left); the right answers a bar
     # later in the lower octave; the last D-flat chord dies away.
     b = P.block("r-goodnight", 6, meter=M, fpb=FPB10)
@@ -234,6 +279,49 @@ def build():
 
     # Half a bar of silence: every voice is released before the cycle starts again.
     P.block("r-rest", 1, meter="2/4", fpb=16)
+
+
+def _joy():
+    """Joy to the World: a 1-bar opening, two verses (the second with its last line broadened)."""
+    from trad import afterbeats, bass_pattern
+    from kit import inner_voices
+    b = P.block("r-joy-in", 1, meter="2/4", fpb=FPB_JOY)
+    b.line("padL1", held_arp(["Db5", "F5", "Ab5"], 2, speed=1, inst="r10_jshine"))
+    b.line("bass", "r:1 Ab2:1", inst="r10_jbass")
+    b.dyn("padL1", (0, 6)).dyn("bass", (0, 8))
+    # SAMPLE HOOK: one real glockenspiel note (retuned to D-flat 6) opens the carol, over the shining chord alone.
+    _sample(b, 0, "glock_c6", 30, note=85)
+
+    for k in (1, 2):
+        b = P.block(f"r-joy{k}", 19, meter="2/4", fpb=FPB_JOY)
+        tune_role, tune_inst = ("wind", "r10_jpipe") if k == 1 else ("brass", "r10_jhorn")
+        b.line(tune_role, JOY_TUNE, inst=tune_inst)
+        b.line("bass", bass_pattern(JOY_TPROG, 37, ("R", "5"), 1, inst="r10_jbass"))
+        av = sounding_per_chord(JOY_TPROG, [parse_line(JOY_TUNE)] + ([parse_line(JOY_CELLO)] if k == 2 else []))
+        b.line("keysR1", afterbeats(JOY_TPROG, (F(1, 2), F(3, 2)), "Ab3", "F4", n=3, speed=2, length=F(1, 2),
+                                    key=f"jg{k}", inst="r10_jguitar", bar=2, avoid=av))
+        b.line("padL1", chord_arp(JOY_TPROG, "Ab4", "F5", n=3, speed=1, key="jshine", inst="r10_jshine", avoid=av))
+        if k == 2:
+            alto, tenor = inner_voices(JOY_TPROG, 2, "F3", "Db5", against=[JOY_TUNE, JOY_CELLO], key="jinner")
+            b.line("padL2", with_inst(alto, "r10_jinner"))
+            b.line("padL3", with_inst(tenor, "r10_jinner"))
+            b.line("lead2", JOY_BELL, inst="r10_jbell")
+            b.line("vib", JOY_CELLO, inst="r10_cello")
+            b.dyn(["padL2", "padL3"], (0, 5), (10, 6), (19, 5)).dyn("lead2", (0, 8)).dyn("vib", (9, 8), (19, 8))
+            b.tempo((16, FPB_JOY + 4), (17, FPB_JOY + 8), (18, FPB_JOY + 12))
+        else:
+            b.tempo((18, FPB_JOY + 4))
+        b.dyn(tune_role, (0, 10 + k), (9, 11 + k), (13, 11 + k), (19, 10 + k))
+        b.dyn("bass", (0, 8 + k)).dyn("keysR1", (0, 5 + k), (19, 5 + k)).dyn("padL1", (0, 3 + k), (19, 3))
+
+
+def _sample(b, beat, name_, vol, note=None):
+    """One sampler hit (optional enhancement; never a part)."""
+    try:
+        from digi import digi
+    except ImportError:
+        return
+    digi(b, beat, name_, vol=vol, pan=8, note=note)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
