@@ -17,6 +17,47 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_picture_frame_retries_an_empty_read_and_then_names_time_and_stderr(monkeypatch):
+    calls = []
+
+    def fake_run(cmd, capture_output=True):
+        calls.append(cmd)
+        ok = len(calls) == 2                               # the fast seek returns nothing, the accurate seek works
+        return subprocess.CompletedProcess(cmd, 0, b"\x07" * 6 if ok else b"", b"")
+    monkeypatch.setattr(cr.subprocess, "run", fake_run)
+    img = cr.picture_frame("rec.mkv", (0, 0, 3, 2), 100)
+    assert img.shape == (2, 3) and len(calls) == 2 and "-ss" in calls[1][calls[1].index("-i") + 2:]
+
+    monkeypatch.setattr(cr.subprocess, "run",
+                        lambda cmd, capture_output=True: subprocess.CompletedProcess(cmd, 0, b"", b"boom"))
+    with pytest.raises(RuntimeError, match=r"frame 100 \(t = 1\.99\d+ s\).*0 bytes, boom"):
+        cr.picture_frame("rec.mkv", (0, 0, 3, 2), 100)
+
+
+def test_main_reuses_a_recording_without_rendering(tmp_path, monkeypatch):
+    monkeypatch.setattr(cr, "obs_version", lambda obs="obs": "33.0.2")
+    monkeypatch.setattr(cr, "latest_obs", lambda series: "33.0.2")
+    out = tmp_path / "out"
+    out.mkdir()
+    rec = out / "recording.mkv"
+
+    def fake_render(source, out_dir, width, height, settings, encoder, headless, cache, seconds, obs="obs"):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(source), "-c:v", "ffv1", str(rec)], check=True)
+        info = dict(obs="33.0.2", c64stream="1.2.1", stats={}, filter=dict(settings))
+        (out_dir / cr.INFO_FILE).write_text(json.dumps(info))
+        return rec, info
+    monkeypatch.setattr(cr, "render", fake_render)
+    args = ["--smoke", str(out), "--frames", "20", "--lead", "5", "--width", str(cr.W), "--height", str(cr.H)]
+    assert cr.main(args) == 0
+    first = json.loads((out / "crt.json").read_text())
+    (out / "crt.json").unlink()
+    monkeypatch.setattr(cr, "render", lambda *a, **k: pytest.fail("rendered again"))
+    assert cr.main([*args, "--reuse-recording", str(rec)]) == 0
+    assert json.loads((out / "crt.json").read_text())["match"] == first["match"]
+    with pytest.raises(SystemExit):
+        cr.main([*args, "--reuse-recording", str(out / "missing.mkv")])
+
+
 # ---------------------------------------------------------------- frame matching
 
 def sigs(n, seed=0):
@@ -64,6 +105,17 @@ def test_match_reports_a_short_recording():
     src = sigs(200)
     m = cr.match(src[:150], src, 100, 80)
     assert m["matched"] == 0 and "early" in m["problems"][0]
+
+
+def test_match_ignores_a_better_scoring_lookalike_where_the_cycle_cannot_fit():
+    """The opening of a cycle is nearly static: one frame can score higher at a recorded position that leaves
+    no room for the cycle (1.0.2 final run) than at the true one."""
+    src = sigs(200)
+    rec = recorded(src)                                   # source frame 100 is at recorded 117
+    rec = np.concatenate([rec, np.repeat(src[100:101], 40, axis=0)])
+    rec[117] = src[100] * 0.999 + src[101] * 0.001
+    m = cr.match(rec, src, 100, 80)
+    assert m["first"] == 117 and m["problems"] == []
 
 
 def test_signature_is_normalised_and_ignores_brightness_scale():

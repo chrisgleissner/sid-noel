@@ -481,18 +481,20 @@ def write_source(frames, count, out, keep=None):
            "-r", FPS, "-i", "-", "-c:v", "ffv1", "-level", "3", "-pix_fmt", "bgr0", "-g", "1", str(out)]
     sig = np.empty((count, SIG_H, SIG_W), np.float32)
     kept = []
-    p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE) if out else None      # out=None: signatures only
     try:
         for i, rgb in enumerate(frames):
             if i >= count:
                 break
-            p.stdin.write(np.ascontiguousarray(rgb, np.uint8).tobytes())
+            if p:
+                p.stdin.write(np.ascontiguousarray(rgb, np.uint8).tobytes())
             sig[i] = signature(rgb)
             if keep and keep[0] <= i < keep[1]:
                 kept.append(head_luma(rgb))
     finally:
-        p.stdin.close()
-    if p.wait():
+        if p:
+            p.stdin.close()
+    if p and p.wait():
         raise RuntimeError("ffmpeg failed writing the source")
     return (sig, kept) if keep else sig
 
@@ -588,10 +590,22 @@ def match(rec, src, first_src, count, window=3):
     flat_src = src.reshape(len(src), -1)
     flat_rec = rec.reshape(len(rec), -1)
     d = flat_src.shape[1]
-    # anchor: best recorded frame for source frame first_src (search the whole recording)
-    target = flat_src[first_src]
-    scores = flat_rec @ target / d
-    anchor = int(np.argmax(scores))
+    # anchor: the recorded index where source frames first_src.. start. Only anchors that leave room for all
+    # `count` frames can be right, and the score sums a run of consecutive frames: the opening of a cycle is
+    # nearly static, so one frame scores almost the same at many recorded positions (1.0.2 final run: a single
+    # frame scored higher at recorded 52222 than at the true 762, which put the checks past the end).
+    run = max(1, min(60, len(src) - first_src, len(rec)))
+    top = len(rec) - run
+    per_frame = flat_rec @ flat_src[first_src:first_src + run].T / d
+    scores = np.zeros(top + 1)
+    for k in range(run):
+        scores += per_frame[k:top + 1 + k, k]
+    scores /= run
+    room = max(0, len(rec) - count)                    # anchors that leave room for all the frames
+    anchor = int(np.argmax(scores[:room + 1]))
+    best = int(np.argmax(scores))
+    if best > room and scores[best] - scores[anchor] > 1e-3:
+        anchor = best                                  # clearly a truncated recording, reported below
     problems = []
     margins = []
     if anchor < 0 or anchor + count > len(rec):
@@ -673,15 +687,31 @@ def scanline_gaps(img, rows_per_line, bright_rows, block=64, floor=40):
 
 
 def picture_frame(recording, box, frame):
+    """The luma of the picture box of recorded frame `frame`. A fast seek to t can return no frame (measured
+    on the 2758 s 4K HEVC recording of the 1.0.2 CRT run), so the read is retried with seeks that decode from an
+    earlier point and a slightly later time before it fails with the time and ffmpeg's messages."""
     x, y, w, h = box
     t = frame * FRAME_CYCLES / PAL_CLOCK
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.4f}", "-i", str(recording), "-frames:v", "1",
-                          "-vf", f"crop={w}:{h}:{x}:{y},format=gray", "-f", "rawvideo", "-"],
-                         capture_output=True, check=True).stdout
-    return np.frombuffer(raw, np.uint8).reshape(h, w).astype(np.float64)
+    notes = []
+    for back, delta in ((0.0, 0.0), (2.0, 0.0), (5.0, 0.01), (10.0, -0.01)):
+        start = max(0.0, t + delta - back)
+        cmd = ["ffmpeg", "-v", "error", "-ss", f"{start:.4f}", "-i", str(recording)]
+        if back and start < t + delta:
+            cmd += ["-ss", f"{t + delta - start:.4f}"]            # accurate seek: decode from `start` up to t
+        cmd += ["-frames:v", "1", "-vf", f"crop={w}:{h}:{x}:{y},format=gray", "-f", "rawvideo", "-"]
+        run = subprocess.run(cmd, capture_output=True)
+        if run.returncode == 0 and len(run.stdout) == w * h:
+            return np.frombuffer(run.stdout, np.uint8).reshape(h, w).astype(np.float64)
+        notes.append(f"{' '.join(cmd[3:7])}: exit {run.returncode}, {len(run.stdout)} bytes, "
+                     f"{run.stderr.decode(errors='replace').strip()}")
+    raise RuntimeError(f"no picture of frame {frame} (t = {t:.4f} s) in {recording} (expected {w * h} bytes): "
+                       + "; ".join(notes))
 
 
 # ---------------------------------------------------------------- render
+
+INFO_FILE = "render-info.json"     # what render() ran with, for --reuse-recording
+
 
 def render(source, out_dir, width, height, settings, encoder, headless, cache, seconds, obs="obs"):  # pragma: no cover
     """Run OBS on the source and return the recording path and what ran.
@@ -768,7 +798,9 @@ def render(source, out_dir, width, height, settings, encoder, headless, cache, s
         wait_file_stable(Path(out))
         log(f"recorded {out}; OBS render skipped {stats.get('renderSkippedFrames')} of "
             f"{stats.get('renderTotalFrames')}, output skipped {stats.get('outputSkippedFrames')}")
-        return Path(out), dict(obs=ver.get("obsVersion"), c64stream=tag, stats=stats, filter=full)
+        info = dict(obs=ver.get("obsVersion"), c64stream=tag, stats=stats, filter=full)
+        (out_dir / INFO_FILE).write_text(json.dumps(dict(info, recording=str(out)), indent=2) + "\n")
+        return Path(out), info
     finally:
         if ws:
             ws.close()
@@ -886,6 +918,10 @@ def main(argv=None):
                     help="required scanline evidence when the filter draws scanlines (default 10)")
     ap.add_argument("--max-gap-failures", type=int, default=0,
                     help="C64 line samples allowed without one contiguous scanline gap (default 0)")
+    ap.add_argument("--reuse-recording", type=Path, metavar="MKV",
+                    help="skip the OBS render: use this recording of OUT/source.mkv (OBS version, filter settings and "
+                         "stats from OUT/render-info.json) and run the checks; the source signatures are recomputed "
+                         "from the capture")
     ap.add_argument("--smoke", action="store_true", help="synthetic scene input of --frames (default 150)")
     ap.add_argument("--intro", action="store_true",
                     help="put the intro head (capture/intro.py over the first frames) before the cycle in the source")
@@ -902,7 +938,13 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     series = ubuntu_series()
     have = obs_version(args.obs)
-    latest = latest_obs(series)
+    try:
+        latest = latest_obs(series)
+    except OSError as e:                           # offline: only --require-latest-obs needs the answer
+        latest = None
+        log(f"cannot look up the latest OBS ({e})")
+        if args.require_latest_obs:
+            raise SystemExit("the latest OBS version is unknown")
     log(f"OBS {have} (latest in the OBS PPA for {series}: {latest})")
     if latest and have != latest and args.require_latest_obs:
         raise SystemExit(f"OBS {have} is not the latest ({latest}); run tools/install_obs.sh")
@@ -940,14 +982,22 @@ def main(argv=None):
         lead = None
     total = (nframes + 2 * args.lead if args.smoke else s1 - s0) + head
     source = out / "source.mkv"
-    log(f"writing the {total}-frame lossless source")
+    reuse = args.reuse_recording
+    if reuse and not (source.exists() and reuse.exists() and (out / INFO_FILE).exists()):
+        raise SystemExit(f"--reuse-recording needs {source}, {reuse} and {out / INFO_FILE}")
+    log(f"{'computing the signatures of' if reuse else 'writing'} the {total}-frame lossless source")
+    out_file = None if reuse else source
     if head:
-        src_sig, luma = write_source(frames, total, source, keep=(first_src, first_src + head))
+        src_sig, luma = write_source(frames, total, out_file, keep=(first_src, first_src + head))
     else:
-        src_sig = write_source(frames, total, source)
+        src_sig = write_source(frames, total, out_file)
     seconds = total * FRAME_CYCLES / PAL_CLOCK
-    rec, info = render(source, out, args.width, args.height, settings, encoder, args.headless, args.cache,
-                       seconds, obs=args.obs)
+    if reuse:
+        rec, info = reuse, json.loads((out / INFO_FILE).read_text())
+        log(f"reusing the recording {rec} (OBS {info['obs']}, c64stream {info['c64stream']})")
+    else:
+        rec, info = render(source, out, args.width, args.height, settings, encoder, args.headless, args.cache,
+                           seconds, obs=args.obs)
     wait_file_stable(rec)
     box = picture_box(args.width, args.height, info["filter"])
     log("matching recorded frames against the source")
@@ -961,6 +1011,10 @@ def main(argv=None):
                   obs_version=info["obs"], obs_latest_ppa=latest, c64stream=info["c64stream"],
                   filter=info["filter"], obs_stats=info["stats"], match=m,
                   capture=str(args.capture) if args.capture else None, start_frame=args.start_frame)
+    if m.get("margin") is None and m["matched"] == 0:       # no alignment: the frame checks below have no place to look
+        (out / "crt.json").write_text(json.dumps(result, indent=2) + "\n")
+        log(f"the recording does not hold the cycle: {m['problems']}")
+        return 1
     filt = info["filter"]
     draws_scanlines = float(filt.get("scan_line_distance", 0)) > 0 and float(filt.get("scan_line_strength", 0)) > 0
     result["scanline_peak"] = scanline_peak(rec, box, first + nframes // 2)

@@ -93,12 +93,16 @@ export_video() {  # [crt]
         # pixel art; at 0.2/0.25 the export is as bright as the C64U picture and the lines still show
         # (scanline peak about 85). Weak gaps are not darker than every lit row in dark, blurred areas, so
         # up to 1500 of about 13000 sampled lines may miss a contiguous gap.
+        # REUSE=<recording.mkv> re-runs only the checks on an earlier OBS recording of out/crt/source.mkv
+        # (crt_render.py --reuse-recording), e.g. after the post-render check failed.
         local crt_look="--set scan_line_strength=0.2 --set blur_strength=0.25 --max-gap-failures 1500"
         # Wide scanlines (2 bright + 2 gap rows per C64 line inside the filter) are drawn x2 at 2048 lines,
         # the height of the pixel-exact master; Normal fits only x2 = 1536 lines on a 4K canvas.
+        local reuse=()
+        [ -n "${REUSE:-}" ] && reuse=(--reuse-recording "$REUSE")
         # shellcheck disable=SC2086
         $py capture/crt_render.py "$dir" "$out/crt" --start-frame "$start" --frames "$frames" --intro \
-            --preset "${PRESET:-Classic CRT}" ${CRT_ARGS---set scan_line_distance=1.0 $crt_look}
+            --preset "${PRESET:-Classic CRT}" ${CRT_ARGS---set scan_line_distance=1.0 $crt_look} "${reuse[@]}"
         crt=(--crt "$out/crt/crt.json")
     fi
     # Two 4K encodes of the cycle, with and without the intro (capture/intro.py): the master is the intro copy
