@@ -610,12 +610,13 @@ def match(rec, src, first_src, count, window=3):
     margins = []
     if anchor < 0 or anchor + count > len(rec):
         return dict(first=anchor, problems=[f"recording ends {anchor + count - len(rec)} frames early"],
-                    margin=None, matched=0, duplicates=[], offset_runs=[])
+                    margin=None, matched=0, duplicates=[], substituted=[], offset_runs=[])
     # Walk the recording in order. Each recorded frame is the next source frame (it is mapped), the source
     # frame before it (a duplicate, listed and skipped), or anything else (a problem: a missing or out of
     # order frame). `frame_map[k]` is the recorded index of source frame first_src + k.
     frame_map = [anchor]
     dups = []
+    substituted = []
     cur = first_src
     for r in range(anchor + 1, len(rec)):
         if len(frame_map) >= count or len(problems) > 50:
@@ -625,6 +626,14 @@ def match(rec, src, first_src, count, window=3):
         best = lo + int(np.argmax(cand))
         if best == cur:
             dups.append(r)
+        elif best == cur + 2 and dups and dups[-1] == r - 1:
+            # The recorded frame before this one repeats the previous source frame in the slot of source frame
+            # cur + 1, which never appears (a frame replaced by a repeat): it stands for that frame.
+            dups.pop()
+            substituted.append(dict(source=cur + 1, recorded=r - 1))
+            frame_map.append(r - 1)
+            frame_map.append(r)
+            cur += 2
         elif best == cur + 1:
             others = np.delete(cand, best - lo)
             margins.append(float(cand[best - lo] - (others.max() if len(others) else -1.0)))
@@ -640,7 +649,7 @@ def match(rec, src, first_src, count, window=3):
             runs.append([k, r - k])
     return dict(first=anchor, problems=problems, margin=min(margins) if margins else None,
                 median_margin=float(np.median(margins)) if margins else None, matched=len(frame_map),
-                duplicates=dups, offset_runs=runs)
+                duplicates=dups, substituted=substituted, offset_runs=runs)
 
 
 def recorded_index(match_result, k):
@@ -939,6 +948,9 @@ def main(argv=None):
     ap.add_argument("--max-problems", type=int, default=0, help="frame mismatches allowed (default 0)")
     ap.add_argument("--max-duplicates", type=int, default=0,
                     help="recorded frames that repeat the previous source frame (skipped, listed) allowed (default 0)")
+    ap.add_argument("--max-substituted", type=int, default=0,
+                    help="source frames that show the previous frame again in the recording (listed) allowed "
+                         "(default 0)")
     ap.add_argument("--realtime-tolerant", action="store_true",
                     help="CI with software OpenGL: accept repeated or skipped frames if the recording shows the "
                          "source frames in order to the last one (the exact frame match is still reported)")
@@ -1082,8 +1094,10 @@ def main(argv=None):
         return 0 if o["in_order"] and o["reached_end"] else 1
     result["max_duplicates"] = args.max_duplicates
     log(f"{len(m['duplicates'])} duplicated recorded frames skipped: {m['duplicates'][:20]}")
-    if len(m["duplicates"]) > args.max_duplicates:
-        log(f"more than {args.max_duplicates} duplicated recorded frames")
+    result["max_substituted"] = args.max_substituted
+    log(f"{len(m['substituted'])} source frames replaced by a repeat of the previous frame: {m['substituted'][:20]}")
+    if len(m["duplicates"]) > args.max_duplicates or len(m["substituted"]) > args.max_substituted:
+        log(f"more than {args.max_duplicates} duplicated recorded frames or {args.max_substituted} substituted frames")
         (out / "crt.json").write_text(json.dumps(result, indent=2) + "\n")
         return 1
     (out / "crt.json").write_text(json.dumps(result, indent=2) + "\n")

@@ -94,6 +94,16 @@ def test_match_reports_a_dropped_or_repeated_frame(edit):
         assert all(np.allclose(rec[cr.recorded_index(m, j)], src[100 + j], atol=1e-6) for j in range(120))
 
 
+def test_match_lists_a_source_frame_replaced_by_a_repeat_of_the_previous_one():
+    src = sigs(300)
+    rec = recorded(src)
+    k = 17 + 100 + 50
+    rec[k] = rec[k - 1]                                   # source frame 150 never appears; frame 149 shows twice
+    m = cr.match(rec, src, 100, 120)
+    assert m["problems"] == [] and m["matched"] == 120 and m["duplicates"] == []
+    assert m["substituted"] == [dict(source=150, recorded=k)] and m["offset_runs"] == [[0, 117]]
+
+
 def test_order_accepts_repeats_and_skips_but_not_going_back():
     src = sigs(300)
     rec = recorded(src)
