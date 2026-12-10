@@ -22,7 +22,7 @@ set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 py=.venv/bin/python
-final=build/final
+final=${FINAL:-build/final}
 reu=$final/scene.reu
 prg=$final/scene.prg
 cfg=$final/sidnoel.cfg
