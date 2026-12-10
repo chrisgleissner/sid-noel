@@ -269,8 +269,11 @@ def fit_palette(lin, masks):
     hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1]))
     needles = m["tree"] & room & (hue > 100) & (hue < 200) & (lab[:, 0] > 0.15)
     tp = lab[needles]
-    # the lit needles (upper 35 % of lightness): the shade comes from mixing with black, 1 and the cool grey
-    pal[NEEDLES] = (tp[tp[:, 0] >= np.quantile(tp[:, 0], 0.65)].mean(0) if len(tp) > 20
+    # a dark needle green (the needles' 40-80 % lightness band): the body of the tree is this green, the deepest
+    # gaps mix it with black and the lit boughs and tips mix it with the warm mid tone, so the boughs layer in
+    # depth; a lighter green would leave the shade as black dither around a flat green
+    band = (tp[:, 0] >= np.quantile(tp[:, 0], 0.4)) & (tp[:, 0] <= np.quantile(tp[:, 0], 0.8))
+    pal[NEEDLES] = (tp[band].mean(0) if len(tp) > 20
                     else np.array([0.40, -0.05, 0.035]))
     chair_px = lab[chairs & room & ~m["green"]]
     wax_px = lab[candle_bodies() & room]
@@ -374,7 +377,7 @@ def allowed_sets(masks):
         # needles (lamps are drawn by the effect): no dark brown and no light neutral, so the shade between
         # the boughs is needle green mixed with black (deep green, not the brown wall) and the needles do
         # not turn sage grey; the warm mid tone lights the tips on the fire side
-        4: [BLACK, LAMP_OFF, NEEDLES],
+        4: [BLACK, 1, LAMP_OFF, NEEDLES],
         # the candle flame patches: no firelight entry, which follows the fire, not the candle
         5: [e for e in ROOM_SET if e not in (GREY, GLOW)] + FIRE,
     }

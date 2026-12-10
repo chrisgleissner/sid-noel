@@ -20,9 +20,40 @@ The 1.0.2 fixes stay:
 
 The window is the only cool element.
 
-Iteration 4 (this commit) changes only the tree and the left chair, after the user's verdict on iteration 3: the
+Iteration 5 (this commit) changes only the tree's tones (see "Iteration 5" below). Iteration 4 changed only the
+tree and the left chair, after the user's verdict on iteration 3: the
 tree had become spindly and had lost its dark areas, and the left chair showed spurious bright dots. Every other
 material is within 0.002 L and 0.001 C of iteration 3 (see "Iteration 4" below).
+
+### Iteration 5: graded tree tones
+
+The coordinator's review of iteration 4 found that the tree read as a two-tone cut-out: 61 % of the foliage
+pixels were black and 31 % one flat, fairly light green (57, 81, 26), with no intermediate dark greens. The tree
+LEDs were hard to see against that green.
+
+Changes:
+
+- The needle green (entry 5) is fitted on the needles' 40-80 % lightness band instead of the upper 35 %. It is now
+  a dark green, (37, 53, 18), close to 1.0.1's role for this entry.
+- The tree's lightness contrast in the grade (`TREE_DEPTH`) is 1.3 instead of 0.6, so lit boughs rise above the
+  needle green and mix with the warm mid tone (4), and the deepest gaps fall below it.
+- The tree region allows the warm dark (1) again, besides black, the warm mid tone and the needle green. The
+  foliage mask still covers the whole tree silhouette, so the shade is green mixed with the warm dark, not the
+  wall.
+
+Foliage pixels by entry (iteration 4 → iteration 5): black 61 % → 17 %, warm dark 5 % → 46 %, needle green
+31 % → 33 %, warm mid tone 1 % → 2 %. The tree now goes from black in the deepest gaps, through a dark olive green
+(entries 1 and 5 mixed), to the needle green and warm-lit tips. The LEDs are visible against the darker green.
+
+No palette entry was freed for a second green. Entry 3 looks unused in the still, but the engine draws the dim
+snowflakes with it (`haze_c = 3` in `native/upic/effects.s`). Every other entry has a material, fire, LED or
+window role. The cheapest candidate would be the dark brown (2), which would remove a tone from the walls and the
+chairs. That trade was not made.
+
+The other materials stay within 0.004 L and C of iteration 3 (wall 0.243 / 0.038, chairs 0.314 / 0.055, floor
+0.406 / 0.079, whole room 0.304 / 0.053). Tree at mid fire: L 0.256, C 0.043, hue 100 degrees. The furniture
+check gives 27 bright isolated pixels (left chair 9, all of them the fabric's dither of entry 2 on 1 or of 1 on 0).
+`tree-versions.png` adds iteration 5.
 
 ### Iteration 4: tree depth and left-chair dots
 
@@ -97,8 +128,7 @@ The changes are in `art/upic_build.py` and `art/upic_scene.py`.
   script asserts that the fire levels are identical).
 - **One palette entry per material role:**
   - 1, 2 and 4: shadow, dark and mid tones of wood and stone (k-means);
-  - 5: the needle green, fitted on the upper 35 % of the needles' lightness (the shade between the boughs is
-    this green dithered with black);
+  - 5: the dark needle green, fitted on the needles' 40-80 % lightness band;
   - 6: the light colour of the fabrics and the wax;
   - 7: the firelight, fitted on the brightest warm surfaces near the fire, with its chroma capped at 0.13 so it
     stays amber-gold reflected light and never becomes flame orange.
@@ -114,8 +144,7 @@ The changes are in `art/upic_build.py` and `art/upic_scene.py`.
   - Candle region: exactly the stored candle flame patches. In iteration 2 it was wider, so static pixels around
     the patches used flame entries. The candle bodies use the far-room tones, so the middle candle (inside the
     near-fire zone) no longer takes the flickering firelight entry.
-  - The needles mix with black and the warm mid tone only, so the shade stays deep green (not the brown wall)
-    and the needles do not turn sage grey.
+  - The needles mix with black, the warm dark and the warm mid tone only, so they do not turn sage grey.
   - The fixed cool grey (3) is now used only by the snow haze, not in the room.
 - **Flames on the simulation's own ramp.** The flame entries are points 0.24, 0.50, 0.90 and 1.22 on
   `upic_fire.flame_colour`: orange-red embers, orange, amber and a yellow-white core. The fire level moves these
@@ -181,7 +210,8 @@ the still, the fire frame, then palette entries 7-11, 12-13 and 14-15 from the t
 - `dusk-window.png`, `night-window.png`: outdoor steps 0 and 128 at mid fire.
 - `zoom-fireplace.png`, `zoom-tree.png`, `zoom-window-night.png`: 3x crops.
 - `crt-model-mid-fire.png`: the CRT model at the export settings, at half the filter's 4x size.
-- `tree-versions.png`, `left-chair-versions.png`: 1.0.0, 1.0.1, iterations 2, 3 and 4.
+- `tree-versions.png`: 1.0.0, 1.0.1, iterations 2, 3, 4 and 5. `left-chair-versions.png`: 1.0.0, 1.0.1,
+  iterations 2, 3 and 4.
 
 What I inspected visually (low, mid and high fire, both window states, and zooms of the throw and candles):
 
@@ -190,8 +220,8 @@ What I inspected visually (low, mid and high fire, both window states, and zooms
   warm brown.
 - The three candles are the same warm ivory and distinct from their flames. The chairs are warm-lit fabric,
   the stone warm grey-brown, and the throw warm brown with no green pixels.
-- The tree (iteration 4) is a dense evergreen: dark shade between the boughs, mid-green boughs, lighter tips,
-  visible baubles, stars and LEDs. There are no isolated sprigs on a brown background.
+- The tree (iteration 5) is a dense evergreen with graded depth: black only in the deepest gaps, dark olive-green
+  shade, dark green boughs and warm-lit tips. The baubles, stars and LEDs are visible.
 - The left chair shows no bright or flickering dots at any fire level or LED phase.
 - The flames have yellow-white cores, amber bodies and orange embers. At low fire they are dimmer and redder.
 - The window is the only cool area.
@@ -230,7 +260,7 @@ rendered again.
   `capture/crt_render.py` on the next capture.
 - A few single mid-brown dither speckles remain in dark lit areas near the fire (the basket under the tree);
   the despeckle pass leaves the near-fire region alone.
-- The tree's shade is a dither of needle green and black (half the foliage pixels are black). It reads as
-  dense dark green at 1x; check it on the CRT capture.
+- The tree's intermediate tones are dithers (warm dark with needle green, needle green with the warm mid tone).
+  A true mid green would need a second green entry; see "Iteration 5". Check the tree on the CRT capture.
 - The firebox's upper back wall dithers between two dark tones. Check it on hardware for shimmer.
 - The candle halos come from the painting and are still slightly blotchy.
