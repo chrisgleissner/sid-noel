@@ -72,6 +72,14 @@ and are labelled as such.
 
 ## Log
 
+- 2026-12-10: User: "Continue and do not stop until we have a new release published and a new youtube video is
+  ready to be uploaded" (authorises publishing the 1.0.2 GitHub release; the user uploads the video). State:
+  SIDWave PR #92 (Ultimate Audio sampler, sidwave 1.7) merged, release 0.12.0 in progress; sampler calibrated on the
+  C64U (docs/STATE.md); reference carols revision 2 done (Jingle Bells, Carol of the Bells, O Holy Night, Silent
+  Night; review docs/reviews/reference-1.0.2-review.md); picture iteration 5 (tree depth) in progress; composer
+  phase 2 (remaining 14 carols) started; test_song_skip hang being root-caused. Work stopped 2026-12-07 to
+  2026-12-10 on the account's spend limit.
+
 - 2026-12-07: Ultimate Audio sampler proven on the C64U (fw 1.2.1, FPGA 126): stream `$FD` records, sampler
   detection, REU bank at `$C00000`; 21 lab hits on the frame grid, pitch within 3 ppm of the divider formula,
   linear volume, pan, re-trigger and voice reuse verified, 0 late IRQs, 0 overruns; mapping disabled plays the SID

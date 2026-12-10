@@ -198,3 +198,15 @@ Read first: `docs/DIRECTION.md` ("Revision 5"), `docs/briefs/recompose-tradition
      Mickey, lock `/tmp/sid-noel-c64u.lock`).
   5. (Done 2026-12-06) Fill every TODO-CYCLE in `docs/YOUTUBE.md`, `README.md`, `docs/DIRECTION.md`, `music/ROADMAP.md` and this file
      from the final cycle length and the export's sync sidecar.
+
+## State 2026-12-10: release 1.0.2 (branch `release-1.0.2`)
+
+Read `docs/briefs/release-1.0.2.md`, `docs/DIRECTION.md` "Release 1.0.2" and the PROGRESS log first. User goal:
+continue until the 1.0.2 release is published and the YouTube master is ready for the user to upload.
+Remaining, in order: (1) SIDWave 0.12.0 release and the main sidwave checkout rebuilt; (2) composer phase 2 (14
+carols) with the review principles; (3) move `music/digi.py` from the `build/digi.json` bridge to SIDWave sampler
+voices / `sidwaveSamplerEvents`, encode `samplerWrites` as `$FD` records in `tools/render_stream.mjs`, remove the
+bridge; (4) picture iteration 5 (tree depth), scene rebuild; (5) full render, CI green, set cycle constants
+(HANDOVER-FINAL-RUN.md steps), host references; (6) C64U probe, full recording, checks, CRT export (6 cycles),
+single cycle, thumbnail, README screenshot; (7) version 1.0.2, docs, release notes, package, checksums, PR, GitHub
+release (publishing authorised by the user, 2026-12-10).
