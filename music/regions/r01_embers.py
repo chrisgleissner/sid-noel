@@ -39,7 +39,7 @@ import os
 from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, cut, place, octave, with_inst, split_at, transpose  # noqa: F401
 from instruments import inst, pwm, pw_sweep, fenv, vib, strike, breath, grace, flip
-from trad import bass_pattern, broken, drums, chorale
+from trad import bass_pattern, broken, drums, chorale, afterbeats
 from idiom import swing, walking, stabs, chord_arp, tag, slur, midi, name
 
 JINGLE = os.environ.get("SIDNOEL_JINGLE", "A")   # "A" swing band (chosen) or "B" chip-pop band
@@ -101,7 +101,7 @@ DECK_B = ("Eb4:1.5 F4:0.5 Gb4:1 Eb4:1 F4:1.5 Gb4:0.5 Ab4:1 Eb4:1 F4:0.5 G4:0.5 A
 DECK_A2 = ("Ab4:1.5 Gb4:0.5 F4:1 Eb4:1 Db4:1 Eb4:1 F4:1 Db4:1 Bb4:0.5 Bb4:0.5 Bb4:0.5 Bb4:0.5 Ab4:1.5 Gb4:0.5 "
            "F4:1 Eb4:1 Db4:2")
 DECK = " ".join([DECK_A, DECK_A, DECK_B, DECK_A2])
-A_PROG = "Db:4 Db:2 Gb:2 Ebm7:2 Db/F:2 Ab7:2 Db:2"
+A_PROG = "Db:4 Db:2 Gb:2 Ebm7:2 Db/F:2 Db/Ab:1 Ab7:1 Db:2"
 B_PROG = "Ebm7:2 Ab7:2 Db/F:2 Ab:2 Eb7/G:2 Ab:1 Bbm7:1 Eb7:2 Ab:2"
 A2_PROG = "Db:4 Db:2 Gb:2 Gb:2 Db/F:1 Bbm7:1 Ebm7:1 Ab7:1 Db:2"
 DECK_PROG = " ".join([A_PROG, A_PROG, B_PROG, A2_PROG])
@@ -219,7 +219,7 @@ INSTRUMENTS.update({
     "r01_recorder": inst("triangle", [2, 5, 11, 7]),
     "r01_trill": inst("triangle", [2, 5, 11, 7], table=flip("tri", (2, 0), 3)),
     # Lute (left, SID 1 filter): a plucked pulse through a resonant low-pass that closes after the pluck.
-    "r01_lute": inst("pulse", [0, 8, 3, 7], pw=0.42, filt=fenv("1500Hz", 8, "lowpass", (-12, 25)), hr=("test", 2)),
+    "r01_lute": inst("pulse", [0, 8, 4, 7], pw=0.46, filt=fenv("1500Hz", 8, "lowpass", (-12, 25)), hr=("test", 2)),
     # Sackbut (bass, SID 4 filter): a sawtooth whose low-pass blats open on the attack and settles.
     "r01_sackbut": inst("sawtooth", [1, 7, 9, 6], filt=fenv("280Hz", 9, "lowpass", (18, 5), (-5, 20)), hr=("test", 2)),
     # Musette drone (SID 8 filter): root and fifth alternating every frame, one buzzing timbre, a low resonant
@@ -427,7 +427,7 @@ def _deck():
     b = P.block("e-deck-in", 2, fpb=FPB_DECK)
     b.line("percR", drums("x..xx.x.x..xx.xx", 8, note="C3", unit=F(1, 2), inst="r01_tabor"))
     b.line("padL1", "Db2:8", inst="r01_drone")
-    b.line("keysL1", broken("Db:4 Ab7/Db:4", [0, 1, 2, 1], "Ab3", "F4", unit=F(1, 2), key="lute", inst="r01_lute"))
+    b.line("keysL1", _lute("Db:4 Ab7/Db:4"))
     b.dyn("percR", (0, 6), (2, 7)).dyn("padL1", (0, 4), (2, 6)).dyn("keysL1", (0, 6), (2, 7))
     # SAMPLE HOOK: a real tambourine on the dance's first downbeat, with only the tabor, drone and lute.
     if USE_SAMPLES:
@@ -442,8 +442,7 @@ def _deck():
     rec = place(T, (16, DECK_RC), (32, octave(DECK_B, 1).rsplit(" ", 1)[0] + " Ab5@r01_trill:2"), (48, fab))
     b.line("lead2", tag(rec, "r01_recorder"))
     b.line("padL1", "Db2:32 r:16 Db2:16", inst="r01_drone")
-    b.line("keysL1", place(T, (16, broken(" ".join([A_PROG, B_PROG, A2_PROG]), [0, 1, 2, 1], "Ab3", "F4",
-                                          unit=F(1, 2), key="lute", inst="r01_lute"))))
+    b.line("keysL1", place(T, (16, _lute(" ".join([A_PROG, B_PROG, A2_PROG])))))
     b.line("bass", place(T, (16, walking(" ".join([A_PROG, B_PROG, A2_PROG]), 37, inst="r01_sackbut", unit=1, approach=False,
                                         pattern=("R", "5", "8", "5")))))
     b.line("percR", drums("x.x.xxx." * 15 + "x.x.x.xx", T, note="C3", unit=F(1, 2), inst="r01_tabor"))
@@ -457,7 +456,7 @@ def _deck():
     b = P.block("e-deck-fa", 4, fpb=FPB_DECK)
     b.line("lead2", FALA_REC, inst="r01_recorder")
     b.line("brass", FALA_SHAWM, inst="r01_shawm")
-    b.line("keysL1", broken(FALA_PROG, [0, 1, 2, 1], "Ab3", "F4", unit=F(1, 2), key="lute", inst="r01_lute"))
+    b.line("keysL1", _lute(FALA_PROG))
     b.line("bass", "Db2:2 Ab1:2 Gb1:2 Bb1:2 Eb2:2 Ab1:1 C2:1 Eb2:3 r:1", inst="r01_sackbut")
     b.line("percR", drums("x.x.xxx.x.x.xxx.x.x.x.x.x.......", 16, note="C3", unit=F(1, 2), inst="r01_tabor"))
     b.dyn("lead2", (0, 10), (4, 9)).dyn("brass", (0, 10), (4, 9)).dyn("keysL1", (0, 7), (4, 5))
@@ -476,6 +475,13 @@ def _span(line, a, e):
         if hi > lo:
             out.append(f"{'r' if s0 < a else n}:{hi - lo}")
     return " ".join(out)
+
+
+def _lute(prog):
+    """The lute: a low strummed chord (two frames per string) on the galliard rhythm 1, 2-and, 4, unlike the
+    cittern's broken eighths in Region 2."""
+    return afterbeats(prog, (0, F(3, 2), 3), "Db3", "Bb3", n=3, speed=2, length=F(1, 2), key="lute", inst="r01_lute",
+                      bar=4)
 
 
 def _sample(b, beat, name_, vol):
