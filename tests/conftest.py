@@ -1,3 +1,5 @@
+import os
+import signal
 import sys
 from pathlib import Path
 
@@ -30,3 +32,36 @@ def need_sidwave():
         pytest.skip("local sidwave checkout not found (set SIDWAVE_DIR)")
     if shutil.which("node") is None:
         pytest.skip("node is not installed")
+
+
+# Per-test time limit: a test that never returns (an emulated 6502 loop waiting for a condition the harness never
+# provides) fails after SIDNOEL_TEST_TIMEOUT seconds (default 900, 0 disables) instead of blocking the run.
+TEST_TIMEOUT = float(os.environ.get("SIDNOEL_TEST_TIMEOUT", "900"))
+
+
+class TestTimeout(Exception):
+    """Raised inside the running test by the SIGALRM timer."""
+
+    __test__ = False
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_call(item):
+    limit = float(getattr(item.get_closest_marker("timeout"), "args", (TEST_TIMEOUT,))[0])
+    if not limit or not hasattr(signal, "setitimer"):
+        return (yield)
+
+    def expired(signum, frame):
+        raise TestTimeout(f"{item.nodeid} ran longer than {limit:g} s (SIDNOEL_TEST_TIMEOUT)")
+
+    previous = signal.signal(signal.SIGALRM, expired)
+    signal.setitimer(signal.ITIMER_REAL, limit)
+    try:
+        return (yield)
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "timeout(seconds): per-test time limit, overriding SIDNOEL_TEST_TIMEOUT")

@@ -106,16 +106,19 @@ def test_preview_mixes_the_sampler(tmp_path, monkeypatch, capsys):
     reu, wav = tmp_path / "v2.reu", tmp_path / "v2.wav"
     reu.write_bytes(img)
     bank.write(tmp_path, {"test_bell": entries["test_bell"]}, data)
-    argv = ["preview", str(reu), "-o", str(wav), "--seconds", "1.5", "--bank", str(tmp_path), "--sampler-level", "4"]
+    argv = ["preview", str(reu), "-o", str(wav), "--seconds", "1.5", "--bank", str(tmp_path), "--sampler-level", "4",
+            "--absolute"]
+    # The ten emulated SIDs start from a random power-on state, so the default peak normalisation (set by the start-up
+    # transient) changes between runs. In absolute units the two renders differ only by the sampler channel in the
+    # window: about 0.09 against SID differences of about 1e-3 (measured over repeated runs).
     monkeypatch.setattr(sys, "argv", argv)
     preview.main()
     rate, x = ac.read_wav(wav)
     window = slice(int(0.3 * rate), int(0.8 * rate))
-    with_sampler = np.abs(x[window]).max()
     monkeypatch.setattr(sys, "argv", [*argv, "--no-sampler"])
     preview.main()
-    without = np.abs(ac.read_wav(wav)[1][window]).max()
-    assert with_sampler > 1.5 * without
+    without = ac.read_wav(wav)[1]
+    assert np.abs(x[window] - without[window]).max() > 0.05
     monkeypatch.setattr(sys, "argv", ["preview", str(reu), "-o", str(wav), "--seconds", "1.5", "--bank", str(tmp_path / "none")])
     preview.main()
     assert "no sample bank" in capsys.readouterr().err

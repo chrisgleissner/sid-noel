@@ -111,6 +111,7 @@ class Machine:
         start = mpu.processorCycles
         while mpu.pc != RETURN:
             mpu.step()
+            assert mpu.processorCycles - start < 50_000_000, f"no return from ${addr:04x}: pc ${mpu.pc:04x}"
         return mpu.processorCycles - start
 
     def word(self, name, n=2):
