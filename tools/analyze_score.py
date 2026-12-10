@@ -60,6 +60,8 @@ def events(doc):
         bb = bar_beats(sec.get("meter", doc.get("meter", 4)))
         length = sec["bars"] * bb
         for layer, pname in sec.get("layers", {}).items():
+            if layer.startswith("u"):
+                continue    # sampler voice (music/digi.py): no SID notes
             vid = int(layer[1:])
             pat = voices[vid]["patterns"][pname]
             step = pat.get("length", 1)

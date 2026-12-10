@@ -395,10 +395,11 @@ def emit(out_name="master.yaml"):
     doc = S.document()
     doc["instruments"] = _instruments_in_region_order(doc["instruments"])
     lint_instruments(doc)
+    import digi
+    digi.add_to_score(doc, P, SONG_BLOCKS)
     out.write_text(yaml.safe_dump(doc, sort_keys=False, width=200, allow_unicode=True))
     seconds = sum(float(b.frames) for b in P.blocks) / (985248 / 19656)
     delays = {ROLES[r]: d for r, d in VOICE_DELAY.items()}
     (out.parent / "voice-delay.txt").write_text(",".join(f"{v}:{d}" for v, d in sorted(delays.items())) + "\n")
     print(f"{out}: {len(S.timeline)} sections, ~{seconds:.0f} s")
-    import digi
     digi.emit(out.parent, out_name, P, SONG_BLOCKS)

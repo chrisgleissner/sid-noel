@@ -35,6 +35,31 @@ def test_region_one_renders_to_a_sound_stream(cycle, need_sidwave, tmp_path):
     import render_fidelity as rf
     _, sections, *_ = rf.expected_notes(rf.load(str(out / "region-01.yaml")))
     assert img.frames == round(sections[-1][3])          # each section at its own tempo
+    check_sampler_records(data, out, stats, reu)
+
+
+def check_sampler_records(data, out, stats, reu):
+    """Region 1 has three sample hits: the stream is version 2 with SIDWave's sampler writes at the frames of the
+    hits (the manifest build/region-01.digi.json), and SIDWave's bank sits next to it."""
+    import digi_bank
+    import digi_merge as dm
+    assert data[8] == 2
+    _, _, stream, _ = dm.read_image(data)
+    frames, _ = dm.parse_stream(stream)
+    records = [[r[1:] for r in fr if r[0] == dm.SAMPLER] for fr in frames]
+    hits = json.loads((out / "region-01.digi.json").read_text())["hits"]
+    assert len(hits) == 3
+    for h in hits:
+        base = h["voice"] * 32
+        start = dict(records[h["frame"]])
+        assert records[h["frame"]][0] == (base, 0)                                    # control 0 first
+        assert (start[base + 0x0E] << 8 | start[base + 0x0F]) == h["divider"]
+        assert (start[base + 1], start[base + 2], start[base]) == (h["vol"], h["pan"], 0x01)
+        stops = [f for f in range(h["end"] - 2, h["end"] + 3) if (base, 0) in records[f] and (base + 1, 0) in records[f]]
+        assert stops, f"no stop of voice {h['voice']} near frame {h['end']}"
+    assert sum(map(len, records)) == json.loads(stats.read_text())["sampler"]["writes"]
+    manifest, bank = digi_bank.read_ua(reu)
+    assert manifest["base"] == digi_bank.BANK_BASE and set(manifest["samples"]) == {h["sample"] for h in hits}
 
 
 def test_render_splices_windows_with_no_overlap(cycle, need_sidwave, tmp_path):

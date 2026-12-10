@@ -68,22 +68,27 @@ def read_music(path):
     return header, stream
 
 
-def read_bank(header, bank_dir=None):
-    """(manifest, bytes) of the sample bank next to the music, or (None, b""). The bank (build/digi-bank.json and
-    .bin, written by music/digi.py) belongs to a version 2 music image and to nothing else: a version 2 stream
-    without a bank, or a bank beside a version 1 stream, is an error."""
+def read_bank(header, bank_dir=None, music=None):
+    """(manifest, bytes) of the sample bank next to the music, or (None, b""). The bank belongs to a version 2 music
+    image and to nothing else: a version 2 stream without a bank, or a bank beside a version 1 stream, is an error.
+    The cycle's bank is SIDWave's <music>.ua.bin/.ua.json (tools/render_stream.mjs); the hardware-proof harness
+    (tools/digi_scene.py) keeps digi-bank.json/.bin in the build directory."""
     bank_dir = Path(bank_dir or os.environ.get("SIDNOEL_BUILD_DIR") or Path(__file__).resolve().parents[1] / "build")
-    manifest, blob = digi_bank.read(bank_dir)
+    manifest, blob = digi_bank.read_ua(music) if music else (None, b"")
+    where = f"{music} has no .ua.json" if music else f"{bank_dir} has no digi-bank.json"
+    if manifest is None:
+        manifest, blob = digi_bank.read(bank_dir)
+        where = f"neither its .ua.json nor {bank_dir}/digi-bank.json exists"
     if header[8] == 2 and manifest is None:
-        raise ValueError(f"the music stream has sampler records (version 2) but {bank_dir} has no digi-bank.json")
+        raise ValueError(f"the music stream has sampler records (version 2) but {where}")
     if header[8] == 1 and manifest is not None:
-        raise ValueError(f"{bank_dir}/digi-bank.json exists but the music stream is version 1: remove the stale bank")
+        raise ValueError("a sample bank exists but the music stream is version 1: remove the stale bank")
     return manifest, blob
 
 
 def write_image(music_path, output, picture, low, data=b"", fire=b"", music_base=None, bank_dir=None):
     header, stream = read_music(music_path)
-    bank, bank_data = read_bank(header, bank_dir)
+    bank, bank_data = read_bank(header, bank_dir, music_path)
     graphics = padded(picture, LOW_OFFSET) + padded(low, LOW_SIZE)
     if data or fire:
         graphics = padded(graphics, DATA_OFFSET) + data

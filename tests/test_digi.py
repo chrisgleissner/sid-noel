@@ -215,11 +215,11 @@ def test_song_starts_come_from_the_block_indices():
     assert D.song_starts(piece, []) == ([0], total)
 
 
-def test_emit_writes_events_hits_and_the_bank(tmp_path, sched):
+def test_the_harness_emit_writes_events_hits_and_the_bank(tmp_path, sched):
     piece, a, b = piece_with_blocks()
     sched.add(D.block_start_frame(a) + 10, "test_noise", pan=1)
     sched.add(D.block_start_frame(b) + 5, "test_bell", note=72)
-    doc = D.emit(tmp_path, "master.yaml", piece, [0, 1], sched)
+    doc = D.emit_harness(tmp_path, "master.yaml", piece, [0, 1], sched)
     saved = json.loads((tmp_path / "digi.json").read_text())
     assert saved == json.loads(json.dumps(doc))
     assert saved["songs"] == [0, 704] and set(saved["samples"]) == {"test_bell", "test_noise"}
@@ -235,22 +235,99 @@ def test_emit_refuses_a_hit_across_a_song_start(tmp_path, sched):
     piece, a, b = piece_with_blocks()
     sched.add(704 - 5, "test_bell")
     with pytest.raises(ValueError, match="song boundary"):
-        D.emit(tmp_path, "master.yaml", piece, [0, 1], sched)
+        D.emit_harness(tmp_path, "master.yaml", piece, [0, 1], sched)
 
 
-def test_emit_without_hits_removes_stale_files(tmp_path, sched):
+def test_the_harness_emit_without_hits_removes_stale_files(tmp_path, sched):
     piece, a, b = piece_with_blocks()
     for name in ("digi.json", "digi-bank.json", "digi-bank.bin"):
         (tmp_path / name).write_text("old")
-    assert D.emit(tmp_path, "master.yaml", piece, [0], sched) is None
+    assert D.emit_harness(tmp_path, "master.yaml", piece, [0], sched) is None
     assert not list(tmp_path.iterdir())
 
 
 def test_a_region_audition_writes_its_own_file(tmp_path, sched):
     piece, a, b = piece_with_blocks()
     sched.add(0, "test_noise")
-    D.emit(tmp_path, "region-03.yaml", piece, [0], sched)
+    D.emit_harness(tmp_path, "region-03.yaml", piece, [0], sched)
     assert (tmp_path / "region-03.digi.json").exists()
+
+
+# --- the score (SIDWave sampler block and voices) ----------------------------------------------------------------
+
+def scored(hits, song_blocks=(0,)):
+    """(document, piece, schedule) after add_to_score; block a has two sections of 2 bars (44 frames per beat),
+    block b is the same grid with bar 1 at 48 frames per beat. `hits` is a list of Schedule.add calls (frame, name, kw)."""
+    piece, a, b = piece_with_blocks()
+    a.section_log = [("a-0", 0, 2), ("a-1", 2, 2)]
+    b.section_log = [("b-0", 0, 1), ("b-1", 1, 1), ("b-2", 2, 2)]
+    doc = {"voices": [], "timeline": [{"section": n, "bars": k, "layers": {}} for n, k in
+                                       (("a-0", 2), ("a-1", 2), ("b-0", 1), ("b-1", 1), ("b-2", 2))]}
+    sched = D.Schedule()
+    for frame, name, kw in hits:
+        sched.add(frame, name, **kw)
+    D.add_to_score(doc, piece, list(song_blocks), sched)
+    return doc, piece, sched
+
+
+def test_hits_become_a_sampler_block_voices_and_groove_notes():
+    doc, _, sched = scored([(352 + 8, "sleigh_shake1", dict(vol=30, pan=3)),
+                            (400, "bell_f3", dict(vol=20, note=65, voice=4)),
+                            (800, "choir_ooh", dict(vol=24, fade=44))])
+    assert doc["sidwave"] == 1.7
+    sampler = doc["sampler"]
+    assert sampler["target"] == "c64u" and sampler["bank"] == {"base": bank.BANK_BASE, "load": "external"}
+    assert list(sampler["defs"]) == ["bell_f3", "choir_ooh", "sleigh_shake1"]          # bank order: by name
+    lib = D.SAMPLES
+    assert sampler["defs"]["bell_f3"]["root"] == "F3-3c" and sampler["defs"]["bell_f3"]["bits"] == lib["bell_f3"].bits
+    assert sampler["defs"]["sleigh_shake1"] == {"file": "samples/sleigh_shake1.wav", "bits": 8, "rate": 32000.0}
+    voices = {v["id"]: v for v in doc["voices"]}
+    # one score voice per hardware voice, owning exactly that voice
+    assert {v["id"]: v["sampler"] for v in doc["voices"]} == {f"u{h.voice + 1}": h.voice for h in sched.hits}
+    layers = {e["section"]: e["layers"] for e in doc["timeline"]}
+    unpitched = voices["u1"]["patterns"][layers["a-1"]["u1"]]
+    assert layers["a-1"]["u1"] == "hits_a_1"
+    note = next(n for n in unpitched["groove"] if n != "-")
+    assert note == {"note": "C3", "kitNote": True, "len": unpitched["length"], "inst": "sample:sleigh_shake1", "vol": 30, "pan": 3}
+    # the hit is exactly 8 frames into section a-1 (176 frames in): rests before it, one grid step per entry
+    assert unpitched["groove"].index(note) * unpitched["length"] * 44 == pytest.approx(8)
+    pitched = next(n for v in doc["voices"] for p in v["patterns"].values() for n in p["groove"] if n != "-" and n.get("note") == "F4")
+    assert "kitNote" not in pitched and pitched["vol"] == 20
+    ramp = next(n for v in doc["voices"] for p in v["patterns"].values() for n in p["groove"] if n != "-" and isinstance(n["vol"], dict))
+    assert ramp["vol"] == {"from": 24, "to": 0} and ramp["len"] == 1.0                 # the fade (44 frames) is one beat
+
+
+def test_a_fade_that_crosses_the_end_of_its_section_is_refused():
+    with pytest.raises(ValueError, match="crosses the end of section a-0"):
+        scored([(340, "choir_ooh", dict(fade=44))])
+
+
+def test_a_hit_across_a_song_start_is_refused_in_the_score_too():
+    with pytest.raises(ValueError, match="song boundary"):
+        scored([(704 - 5, "bell_f3", {})], song_blocks=(0, 1))
+
+
+def test_no_hits_leave_the_document_alone():
+    piece, a, b = piece_with_blocks()
+    doc = {"voices": [], "timeline": []}
+    assert D.add_to_score(doc, piece, [0], D.Schedule()) is None and doc == {"voices": [], "timeline": []}
+
+
+def test_a_non_integer_note_has_no_score_name():
+    with pytest.raises(ValueError, match="whole MIDI number"):
+        D.midi_name(60.5)
+    assert [D.midi_name(n) for n in (60, 69, 61)] == ["C4", "A4", "C#4"]
+
+
+def test_emit_writes_the_hit_manifest_only(tmp_path):
+    piece, a, b = piece_with_blocks()
+    sched = D.Schedule()
+    sched.add(D.block_start_frame(a) + 10, "sleigh_shake1", pan=1)
+    doc = D.emit(tmp_path, "master.yaml", piece, [0, 1], sched)
+    saved = json.loads((tmp_path / "digi.json").read_text())
+    assert saved == json.loads(json.dumps(doc)) and "events" not in saved and saved["songs"] == [0, 704]
+    assert saved["hits"][0]["frame"] == 10 and sorted(p.name for p in tmp_path.iterdir()) == ["digi.json"]
+    assert D.emit(tmp_path, "master.yaml", piece, [0], D.Schedule()) is None and not list(tmp_path.iterdir())
 
 
 # --- sample data -------------------------------------------------------------------------------------------------

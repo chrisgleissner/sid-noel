@@ -68,8 +68,10 @@ without physical SID chips.
    start is ordinary musical continuation.
 4. **Stream format.** Per frame: pairs of (register index 0-249, value), ended by `$FF`. `$FE` means "restart at
    frame 0". Version 2 adds the record `$FD offset value`, which writes `value` to the Ultimate Audio sampler
-   register `$DF20 + offset`. The REU image starts with a 256-byte header (magic, frame count, offsets, checksum,
-   build id). The sample bank sits in the REU at `$C00000`. Details: `docs/STATE.md`, section "Ultimate Audio sampler".
+   register `$DF20 + offset`; the records come from SIDWave's sampler events (`sidwaveSamplerEvents`) for the score's
+   `sampler:` block, written by `tools/render_stream.mjs`, and the header is version 2 only when there are any. The REU
+   image starts with a 256-byte header (magic, frame count, offsets, checksum,
+   build id). SIDWave's sample bank (`<stream>.ua.bin`, `.ua.json`) sits in the REU at `$C00000`, packed by `art/upic.py`. Details: `docs/STATE.md`, section "Ultimate Audio sampler".
 5. **Playback.** Once per frame, after the picture is drawn, the player reads the next frame of writes from a
    512-byte ring buffer in RAM and writes them to the ten SIDs. The ring is refilled from the REU one page
    (256 bytes) at a time.

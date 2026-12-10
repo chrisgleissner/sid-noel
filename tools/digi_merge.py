@@ -1,25 +1,18 @@
 #!/usr/bin/env python3
-"""Merge the sampler writes of build/digi.json into a rendered SIDNOEL register stream (version 2).
+"""Codec of the SIDNOEL1 register stream, with `$FD offset value` sampler records (version 2).
 
 A frame of the stream is a list of records ended by $FF: `index value` (SID register, index 0-249) or
 `$FD offset value` (write `value` to $DF20 + offset, the Ultimate Audio sampler; native/upic/resident.s executes it
 only when the sampler was detected). After the last frame a single $FE wraps to frame 0.
 
-Sampler records are appended after the SID writes of their frame. The merge runs after SIDWave rendering and
-splicing, so the SID writes are byte for byte the ones of the rendered stream. Version 2 is set in the header,
-and the additive checksum (offset 24) and build id (CRC32 of the stream, offset 25) are recomputed as
-tools/render_stream.mjs writes them. The stream offset stays where it was (page aligned), and the player's
-256-byte pages and the REU layout need no other change because the stream length is the only thing that grows.
-
-  .venv/bin/python tools/digi_merge.py build/cycle.reu build/digi.json [-o build/cycle.reu]
+The cycle build does not use `merge`: tools/render_stream.mjs encodes the SIDWave sampler writes while it writes the
+stream (the only encoder of the build). This module parses and encodes streams for the tools that read them (preview,
+seek table, checks) and `merge`s events into an image for the hardware-proof harness (tools/digi_scene.py,
+tools/digi_calibrate.py), whose scenes are not SIDWave scores.
 """
 from __future__ import annotations
 
-import argparse
-import json
-import sys
 import zlib
-from pathlib import Path
 
 MAGIC = b"SIDNOEL1"
 SAMPLER = 0xFD            # record: offset, value
@@ -122,27 +115,3 @@ def merge(image, events):
     if offset + len(new) > 0x1000000:
         raise ValueError("merged stream does not fit the 16 MB REU")
     return header_fields(new, nframes, header) + bytes(image[HEADER_SIZE:offset]) + new
-
-
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("image", type=Path)
-    ap.add_argument("digi", type=Path, help="build/digi.json")
-    ap.add_argument("-o", "--out", type=Path)
-    args = ap.parse_args(argv)
-    doc = json.loads(args.digi.read_text())
-    image = args.image.read_bytes()
-    nframes = int.from_bytes(image[9:12], "little")
-    if doc["frames"] != nframes:
-        raise SystemExit(f"{args.digi} was made for {doc['frames']} frames, {args.image} has {nframes}: "
-                         "rebuild the score and the stream together")
-    out = merge(image, doc["events"])
-    (args.out or args.image).write_bytes(out)
-    n = sum(len(w) for w in doc["events"].values())
-    print(f"{args.out or args.image}: version 2, {n} sampler writes in {len(doc['events'])} frames, "
-          f"stream {len(out) - int.from_bytes(out[12:15], 'little')} bytes")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

@@ -1,4 +1,4 @@
-"""Digitised audio for the score: the Ultimate Audio sampler, driven by `$FD` records in the register stream.
+"""Digitised audio for the score: the Ultimate Audio sampler, carried by SIDWave (`sidwave: 1.7`, `sampler:` block).
 
 Score interface (regions call `digi`, the library lives in SAMPLES):
 
@@ -18,12 +18,17 @@ Score interface (regions call `digi`, the library lives in SAMPLES):
 Rules for the composer (docs/briefs/release-1.0.2.md): no sample carries an essential part; every hit is
 musically intended; a hit may not sound across a song boundary (emit raises); the crackle is sparse and seeded.
 
-Rate: the sampler period is divider + 1 + f*k ticks of 6.25 MHz, f = 1 (8-bit) or 2 (16-bit), k = 1/2 on the
-C64U (c64bridge data/ultimate/hardware.md, measured on a C64U): 8-bit divider + 1.5, 16-bit divider + 2.
-
-emit (called by kit.emit) writes build/digi.json (absolute frame -> [[offset, value], ...], plus the hit list),
-build/digi-bank.json and build/digi-bank.bin (the packed PCM at REU $C00000, tools/digi_bank.py). Offsets are
-relative to $DF20; voice n is at offset 32*n. tools/digi_merge.py merges the events into build/cycle.reu.
+Pipeline. `digi` records the hit. `kit.emit` calls `add_to_score`, which writes the hits into the score document
+(build/master.yaml, region yaml): `sidwave: 1.7`, a `sampler:` block (definitions from music/samples/library.json,
+bank base REU $C00000, `load: external`, target c64u) and one sampler voice `u<n>` per hardware voice n-1 that a hit
+uses. Each score voice owns exactly one hardware voice, so SIDWave's allocation of a hit is fixed; this module's
+Schedule still picks the hardware voice of an unpinned hit (round-robin, never over a voice that still sounds), which
+is the part of the old allocation the score language cannot express (one pool shared with stealing is not in
+SIDWave 0.12). Each hit is a groove note of the voice's pattern in the section that contains its frame: frame-exact
+rests, `vol`/`pan`, `note` (pitched) or `kitNote: true` (unpitched), and a volume ramp `{from, to: 0}` with the note
+length equal to `fade`. tools/render_stream.mjs takes the register writes from `sidwaveSamplerEvents` for the whole
+document and the bank from SIDWave (`<name>.ua.bin`/`.ua.json`). Register offsets are relative to $DF20; voice n is at
+offset 32*n.
 """
 from __future__ import annotations
 
@@ -274,6 +279,7 @@ class Hit:
     fade: int | None
     end: int = 0                 # frame in which the stop is written
     pinned: bool = False
+    note: float | None = None    # MIDI note of a pitched hit
 
 
 def split(value, n):
@@ -361,7 +367,7 @@ class Schedule:
         natural = math.ceil(n / rate(div, s.bits) * FPS)
         dur = fade if loop else min(natural, fade) if fade else natural
         hit = Hit(frame, voice, name, vol, pan, div, n * width, s.bits, loop, fade, end=frame + max(1, dur),
-                  pinned=voice is not None)
+                  pinned=voice is not None, note=note)
         self.hits.append(hit)
         self._final = False
         return hit
@@ -454,6 +460,154 @@ def song_starts(piece, song_blocks):
     return starts, whole(acc)
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# The score: sampler block, sampler voices, hits as groove notes
+
+SHARPS = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+
+
+def midi_name(n):
+    """Note name of a MIDI number (C4 = 60), as SIDWave writes notes."""
+    if n != int(n):
+        raise ValueError(f"note {n} is not a whole MIDI number; the score needs a note name")
+    n = int(n)
+    return f"{SHARPS[n % 12]}{n // 12 - 1}"
+
+
+def root_name(root):
+    """SIDWave `root` of a library entry: nearest note plus cents ('F3-3c')."""
+    n = round(root)
+    cents = round((root - n) * 100)
+    return midi_name(n) + (f"{cents:+d}c" if cents else "")
+
+
+def wav_rate(sample):
+    with wave.open(str(SAMPLES_DIR / sample.file), "rb") as w:
+        return w.getframerate()
+
+
+def sampler_def(sample):
+    """The `sampler.defs` entry of a library sample. Library loop points are in samples of the stored rate; SIDWave
+    wants them in samples of the file."""
+    if sample.file is None:
+        raise ValueError("test samples with a generator have no score definition; use a library sample")
+    d = {"file": f"samples/{sample.file}", "bits": sample.bits, "rate": sample.rate}
+    if sample.root is not None:
+        d["root"] = root_name(sample.root)
+    if sample.gain != 1.0:
+        d["gain_db"] = round(20 * math.log10(sample.gain), 4)
+    if sample.loop:
+        k = wav_rate(sample) / sample.rate
+        d["loop"] = {"start": round(sample.loop[0] * k), "end": round(sample.loop[1] * k)}
+    return d
+
+
+def sampler_block(schedule):
+    """The `sampler:` block for the samples the hits use, in name order (the order of the bank)."""
+    names = sorted({h.sample for h in schedule.hits})
+    return {"target": "c64u", "bank": {"base": digi_bank.BANK_BASE, "load": "external"},
+            "defs": {n: sampler_def(schedule.sample(n)) for n in names}}
+
+
+def section_table(piece):
+    """[(first frame, frames, frames per beat, section name)] of the sections the blocks emitted, in time order."""
+    out, start = [], F(0)
+    for b in piece.blocks:
+        acc = F(0)
+        for name, first, n in b.section_log:
+            fpb = b.fpb_at(first)
+            frames = sum(b.bar_beats * b.fpb_at(k) for k in range(first, first + n))
+            acc_start = start + sum(b.bar_beats * b.fpb_at(k) for k in range(first))
+            out.append((whole(acc_start), whole(frames), fpb, name))
+        start += b.frames
+    return out
+
+
+def hit_note(h, sections_frames_left, g, fpb):
+    """The groove note of a hit: `len` is the fade (the volume ramp runs over it) or one grid step."""
+    n = {"note": midi_name(h.note) if h.note is not None else "C3"}
+    if h.note is None:
+        n["kitNote"] = True
+    n["len"] = (h.fade if h.fade else g) / fpb
+    n["inst"] = f"sample:{h.sample}"
+    n["vol"] = {"from": h.vol, "to": 0} if h.fade else h.vol
+    n["pan"] = h.pan
+    return n
+
+
+def add_to_score(doc, piece, song_blocks, schedule=None):
+    """Write the hits of the schedule into the score document `doc` (see the module docstring). Returns the
+    hits (time order), or None when there are none."""
+    schedule = schedule or SCHEDULE
+    if not schedule.hits:
+        return None
+    hits = schedule.finalize()
+    starts, total = song_starts(piece, song_blocks)
+    check_boundaries(hits, starts, total)
+    table = section_table(piece)
+    entries = {e["section"]: e for e in doc["timeline"]}
+    by_section: dict[str, dict[int, list]] = {}
+    for h in hits:
+        for first, frames, fpb, name in table:
+            if first <= h.frame < first + frames:
+                break
+        else:
+            raise ValueError(f"hit of {h.sample} at frame {h.frame} lies in no section")
+        if h.fade and h.frame + h.fade > first + frames:
+            raise ValueError(f"fade of {h.sample} at frame {h.frame} crosses the end of section {name} (frame {first + frames})")
+        by_section.setdefault(name, {}).setdefault(h.voice, []).append((h.frame - first, h))
+    voices = {}
+    for name, per_voice in by_section.items():
+        _, frames, fpb, _ = next(t for t in table if t[3] == name)
+        for v, items in per_voice.items():
+            items.sort(key=lambda t: t[0])
+            g = frames
+            for off, h in items:
+                g = math.gcd(math.gcd(g, off), h.fade or frames)
+            groove, cursor = [], 0
+            for off, h in items:
+                if off < cursor:
+                    raise ValueError(f"hits overlap on voice {v} in section {name} at frame {off}")
+                groove += ["-"] * ((off - cursor) // g)
+                groove.append(hit_note(h, None, g, fpb))
+                cursor = off + (h.fade if h.fade else g)
+            groove += ["-"] * ((frames - cursor) // g)
+            pat = f"hits_{name}".replace("-", "_")
+            voices.setdefault(v, {})[pat] = {"length": g / fpb, "groove": groove}
+            entries[name]["layers"][f"u{v + 1}"] = pat
+    doc["sidwave"] = 1.7
+    doc["sampler"] = sampler_block(schedule)
+    for v in sorted(voices):
+        doc["voices"].append({"id": f"u{v + 1}", "sampler": v, "patterns": voices[v]})
+    return hits
+
+
+def emit(build_dir, out_name, piece, song_blocks, schedule=None):
+    """Write the hit manifest for the capture checker (tools/digi_check.py): `digi.json` with the hit list (frame,
+    end, voice, sample, vol, pan, divider, bits, length, fade) and the song start frames. The sampler writes and the
+    bank come from SIDWave (tools/render_stream.mjs); a stale manifest is removed when there are no hits."""
+    schedule = schedule or SCHEDULE
+    build_dir = Path(build_dir)
+    stem = "digi" if out_name == "master.yaml" else Path(out_name).stem + ".digi"
+    json_path = build_dir / f"{stem}.json"
+    if not schedule.hits:
+        if json_path.exists():
+            json_path.unlink()
+        return None
+    starts, total = song_starts(piece, song_blocks)
+    check_boundaries(schedule.finalize(), starts, total)
+    doc = {"fps": FPS, "frames": total, "songs": starts,
+           "hits": [{"frame": h.frame, "end": h.end, "voice": h.voice, "sample": h.sample, "vol": h.vol, "pan": h.pan,
+                     "divider": h.divider, "bits": h.bits, "length": h.length, "fade": h.fade, "note": h.note}
+                    for h in sorted(schedule.finalize(), key=lambda h: (h.frame, h.voice))]}
+    json_path.write_text(json.dumps(doc, indent=0) + "\n")
+    print(f"{json_path}: {len(schedule.hits)} hits")
+    return doc
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Hardware-proof harness (not part of the cycle build)
+
 def build_bank(schedule):
     """(sampler addresses {name: address}, manifest samples, bank bytes) for the samples the hits use."""
     names = sorted({h.sample for h in schedule.hits})
@@ -468,8 +622,10 @@ def build_bank(schedule):
     return addresses, info, data
 
 
-def emit(build_dir, out_name, piece, song_blocks, schedule=None):
-    """Write digi.json and the bank next to the score; stale files are removed when there are no hits."""
+def emit_harness(build_dir, out_name, piece, song_blocks, schedule=None):
+    """Hardware-proof harness only (tools/digi_scene.py, tools/digi_calibrate.py): their scenes are not SIDWave
+    scores, so the hits become `$FD` records through this Python path: digi.json with `events`, digi-bank.json/.bin.
+    The cycle build does not use it."""
     schedule = schedule or SCHEDULE
     build_dir = Path(build_dir)
     stem = "digi" if out_name == "master.yaml" else Path(out_name).stem + ".digi"

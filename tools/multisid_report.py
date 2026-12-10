@@ -364,6 +364,8 @@ def idiom(doc):
     for s in doc["timeline"]:
         r = region_of[s["section"]]
         for layer, pname in s.get("layers", {}).items():
+            if layer.startswith("u"):
+                continue    # sampler voice
             pat = voices[int(layer[1:])]["patterns"][pname]
             g = pat["groove"]
             vinst = voices[int(layer[1:])].get("instrument", "plain")

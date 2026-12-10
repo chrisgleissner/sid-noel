@@ -124,7 +124,7 @@ def build_scene(scene, music, out, start=12000):
     out.mkdir(parents=True, exist_ok=True)
     sched = schedule(D.Schedule(D.TEST_SAMPLES))
     short = excerpt(Path(music).read_bytes(), start, TOTAL, release_at=LAB_AT)
-    doc = strip_stops(D.emit(out, "master.yaml", _Piece(TOTAL), [0], sched))
+    doc = strip_stops(D.emit_harness(out, "master.yaml", _Piece(TOTAL), [0], sched))
     merged = digi_merge.merge(short, doc["events"])
     (out / "music.reu").write_bytes(merged)
     manifest, bank = digi_bank.read(out)
@@ -181,7 +181,7 @@ def main(argv=None):
     if args.full_build:
         args.out.mkdir(parents=True, exist_ok=True)
         sched = schedule(D.Schedule(D.TEST_SAMPLES))
-        doc = strip_stops(D.emit(args.out, "master.yaml", _Piece(TOTAL), [0], sched))
+        doc = strip_stops(D.emit_harness(args.out, "master.yaml", _Piece(TOTAL), [0], sched))
         short = excerpt(args.music.read_bytes(), args.start, TOTAL, release_at=LAB_AT)
         (args.out / "music.reu").write_bytes(digi_merge.merge(short, doc["events"]))
         build_full_scene(args.out / "music.reu", args.out)

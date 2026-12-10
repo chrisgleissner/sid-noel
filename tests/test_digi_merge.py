@@ -1,5 +1,6 @@
-"""Merging sampler records into a SIDNOEL stream (tools/digi_merge.py), and the readers that must accept them."""
-import json
+"""The stream codec with sampler records (tools/digi_merge.py: parse, encode, merge for the harness), and the readers that must accept them.
+
+The cycle build writes the records in tools/render_stream.mjs (tests/test_render.py checks them against SIDWave)."""
 import zlib
 
 import decode_stream
@@ -117,17 +118,6 @@ def test_bad_streams_are_refused():
     broken[9:12] = (59).to_bytes(3, "little")
     with pytest.raises(ValueError, match="holds 60 frames"):
         dm.merge(bytes(broken), {})
-
-
-def test_cli_merges_a_digi_json(tmp_path):
-    img, frames = image()
-    (tmp_path / "in.reu").write_bytes(img)
-    (tmp_path / "digi.json").write_text(json.dumps({"frames": len(frames), "events": EVENTS}))
-    assert dm.main([str(tmp_path / "in.reu"), str(tmp_path / "digi.json"), "-o", str(tmp_path / "out.reu")]) == 0
-    assert (tmp_path / "out.reu").read_bytes() == dm.merge(img, EVENTS)
-    (tmp_path / "digi.json").write_text(json.dumps({"frames": 5, "events": {}}))
-    with pytest.raises(SystemExit):
-        dm.main([str(tmp_path / "in.reu"), str(tmp_path / "digi.json")])
 
 
 # --- seek records --------------------------------------------------------------------------------------------------

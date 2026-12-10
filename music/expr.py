@@ -116,6 +116,7 @@ class Block:
         self.fcurves = {}    # sid id -> [(bar, cutoff offset)] breakpoints
         self.section_opts = {}
         self.bar_fpb = {}    # bar index -> frames per beat for that bar (ritardando, push)
+        self.section_log = []   # (section name, first bar, bars) of the sections emit() made; music/digi.py places hits in them
 
     def tempo(self, *bars_fpb):
         """Per-bar tempo changes: tempo((7, 44), (8, 48)) slows bars 7 and 8 (0-based) to 44 and 48 frames per beat.
@@ -267,6 +268,7 @@ class Block:
             tempo = None if fpb == self.piece.fpb else grid_tempo(fpb)
             sec = score.section(f"{self.name}-{k}", n, meter=self.meter, tempo=tempo, levels=levels or None,
                                 filt=filt or None, **self.section_opts)
+            self.section_log.append((f"{self.name}-{k}", start, n))
             lo, hi = bb * start, bb * (start + n)
             for role, ev in self.lines.items():
                 cut = slice_events(ev, lo, hi)

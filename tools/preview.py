@@ -5,8 +5,9 @@ Usage: .venv/bin/python tools/preview.py build/music.reu -o build/preview.wav [-
        [--model 8580|6581] [--solo 1,9] [--loop]
 
 Version 2 streams carry `$FD offset value` sampler records; they drive a model of the Ultimate Audio sampler
-(tools/sampler_model.py) whose PCM comes from --bank DIR (build/digi-bank.json and .bin, default: the image itself
-when it is a scene image that holds the bank at $C00000, else the build directory). --sampler-level scales the
+(tools/sampler_model.py) whose PCM comes from the image itself when it is a scene image that holds the bank at
+$C00000, else from SIDWave's bank next to the stream (<image>.ua.bin and .ua.json, written by tools/render_stream.mjs),
+else from --bank DIR (digi-bank.json and .bin of the hardware-proof harness). --sampler-level scales the
 sampler against the SIDs (an assumption until calibrated on hardware, docs/STATE.md); --no-sampler leaves it out.
 The output is in the units of a C64U capture (1.0 = digital full scale) through the measured mixer constants of
 tools/sampler_model.py CALIBRATION: --mixer shipped (native/sidnoel.cfg, default) or neutral (all channels 0 dB,
@@ -35,11 +36,14 @@ def frames_with_sampler(stream):
         yield [r for r in fr if r[0] != digi_merge.SAMPLER], [r[1:] for r in fr if r[0] == digi_merge.SAMPLER]
 
 
-def sampler_reader(data, bank_dir=None, root=None):
-    """PCM reader for the sampler model: the image itself when it holds the bank, else the bank files."""
+def sampler_reader(data, bank_dir=None, root=None, image=None):
+    """PCM reader for the sampler model: the image itself when it holds the bank, else the SIDWave bank next to the
+    image (<image>.ua.*), else the digi-bank files."""
     if bank_dir is None and len(data) > digi_bank.BANK_BASE:
         return sampler_model.bank_reader(data, base=0)
-    manifest, blob = digi_bank.read(bank_dir or root or Path(__file__).resolve().parents[1] / "build")
+    manifest, blob = digi_bank.read_ua(image) if image and bank_dir is None else (None, b"")
+    if manifest is None:
+        manifest, blob = digi_bank.read(bank_dir or root or Path(__file__).resolve().parents[1] / "build")
     if manifest is None:
         return None
     return sampler_model.bank_reader(blob, base=manifest["base"])
@@ -70,7 +74,7 @@ def main():
     ap.add_argument("--model", default="8580")
     ap.add_argument("--solo", default="")
     ap.add_argument("--loop", action="store_true", help="continue through the stream wrap")
-    ap.add_argument("--bank", help="directory with digi-bank.json/.bin (sample bank for $FD records)")
+    ap.add_argument("--bank", help="directory with digi-bank.json/.bin (harness bank; default: <image>.ua.bin/.ua.json)")
     ap.add_argument("--sampler-level", type=float, default=1.0, help="extra factor on the sampler channel values (experiments)")
     ap.add_argument("--mixer", choices=sorted(sampler_model.CALIBRATION), default="shipped")
     ap.add_argument("--absolute", action="store_true", help="write the wav in capture units instead of normalising the peak")
@@ -90,7 +94,7 @@ def main():
     sids = [SoundInterfaceDevice(model=model, clock_frequency=PAL_CLOCK, sampling_frequency=RATE) for _ in range(10)]
     left, right = [], []
     repeats = (f1 + nframes - 1) // nframes if args.loop and nframes else 1
-    reader = None if args.no_sampler or data[8] == 1 else sampler_reader(data, args.bank)
+    reader = None if args.no_sampler or data[8] == 1 else sampler_reader(data, args.bank, image=args.image)
     if reader is None and data[8] == 2 and not args.no_sampler:
         print("warning: version 2 stream but no sample bank found (--bank DIR): sampler records are ignored", file=sys.stderr)
     model = sampler_model.SamplerModel(reader, level=args.sampler_level, rate=RATE) if reader else None

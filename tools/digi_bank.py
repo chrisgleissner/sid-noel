@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """The sample bank of the Ultimate Audio sampler: layout, manifest and placement in the REU image.
 
-The bank is one block at a fixed REU offset (BANK_BASE, up to BANK_END). music/digi.py writes build/digi-bank.json
-(the layout, which build/digi.json refers to) and build/digi-bank.bin (the packed PCM); art/upic_build.py places
-the bytes into the scene image through `place`. This module is the single source of the bank layout rules.
+The bank is one block at a fixed REU offset (BANK_BASE, up to BANK_END). In the cycle build SIDWave makes it:
+tools/render_stream.mjs writes <music>.ua.bin and <music>.ua.json next to the stream (`read_ua` reads them) and
+art/upic.py packs the bytes at BANK_BASE. The `write`/`read`/`pack` functions (digi-bank.json/.bin) are the layout of the
+hardware-proof harness (tools/digi_scene.py, tools/digi_calibrate.py). `check` holds the bounds rules for both.
 
 Sampler addresses are `SAMPLER_REU_BASE + REU offset` (REU memory starts at $1000000 in sampler address space).
 """
@@ -64,6 +65,28 @@ def read(directory):
         return None, b""
     manifest = json.loads(manifest_path.read_text())
     data = (directory / "digi-bank.bin").read_bytes()
+    check(manifest, data)
+    return manifest, data
+
+
+def ua_paths(music_path):
+    """(bin, json) next to a music image: `build/cycle.reu` -> `build/cycle.ua.bin`, `build/cycle.ua.json`."""
+    stem = Path(music_path).with_suffix("")
+    return stem.with_suffix(".ua.bin"), stem.with_suffix(".ua.json")
+
+
+def read_ua(music_path):
+    """(manifest, bank bytes) of the SIDWave bank next to a music image, or (None, b"") when there is none. The
+    manifest has the layout `check` validates: `base`, `size` and `samples` {name: {offset (REU offset), length, ...}}."""
+    bin_path, json_path = ua_paths(music_path)
+    if not json_path.exists():
+        return None, b""
+    ua = json.loads(json_path.read_text())
+    data = bin_path.read_bytes()
+    if ua.get("load") != "external":
+        raise ValueError(f"{json_path}: bank load is {ua.get('load')!r}, not external")
+    manifest = {"base": ua["base"], "size": ua["size"],
+                "samples": {e["name"]: {**e, "offset": ua["base"] + e["offset"]} for e in ua["entries"]}}
     check(manifest, data)
     return manifest, data
 

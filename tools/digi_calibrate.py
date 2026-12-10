@@ -117,7 +117,7 @@ def build(template, out, full=True):
     for sg in segs:
         if sg["kind"] == "sampler":
             sched.add(sg["frame"], sg["sample"], vol=sg["vol"], pan=sg["pan"], voice=sg["voice"])
-    doc = D.emit(out, "calibration", digi_scene._Piece(total), [0], sched)
+    doc = D.emit_harness(out, "calibration", digi_scene._Piece(total), [0], sched)
     merged = digi_merge.merge(build_stream(Path(template).read_bytes(), segs, total), doc["events"])
     (out / "music.reu").write_bytes(merged)
     (out / "segments.json").write_text(json.dumps({"fps": digi_scene.FPS, "total": total, "seconds": SECONDS,

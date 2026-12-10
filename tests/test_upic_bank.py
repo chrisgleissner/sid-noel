@@ -27,6 +27,51 @@ def build(tmp_path, music_path, **kw):
     return info, out.read_bytes()
 
 
+def make_ua_bank(music_path, size=300, base=bank.BANK_BASE, load="external"):
+    """SIDWave's bank next to a music image, in the files `sidwave compile` writes (<music>.ua.bin, .ua.json)."""
+    import json
+    data = bytes(range(256)) + b"\x07" * (size - 256)
+    data += bytes(-len(data) % 256)
+    bin_path, json_path = bank.ua_paths(music_path)
+    bin_path.write_bytes(data)
+    entry = {"name": "a", "offset": 0, "address": 0x1000000 + base, "length": size, "bits": 8, "rate": 22050, "divider": 100}
+    json_path.write_text(json.dumps({"base": base, "load": load, "target": "c64u", "size": len(data), "entries": [entry]}))
+    return data
+
+
+def test_the_sidwave_bank_is_packed_at_c00000_beside_the_music(tmp_path):
+    path = music(tmp_path, 2)
+    data = make_ua_bank(path)
+    info, image = build(tmp_path, path)
+    assert info["bank_base"] == bank.BANK_BASE and info["bank"] == len(data)
+    assert image[bank.BANK_BASE:] == data and image[8] == 2
+    manifest, blob = bank.read_ua(path)
+    assert manifest["samples"]["a"]["offset"] == bank.BANK_BASE and blob == data
+
+
+def test_the_sidwave_bank_is_checked_against_the_bounds(tmp_path):
+    path = music(tmp_path, 2)
+    make_ua_bank(path, base=bank.BANK_BASE - 0x100)
+    with pytest.raises(ValueError, match="is not"):
+        build(tmp_path, path)
+    make_ua_bank(path, size=bank.BANK_END - bank.BANK_BASE + 256)                     # one page past the end of the REU
+    with pytest.raises(ValueError, match="past"):
+        build(tmp_path, path)
+    make_ua_bank(path, load="embed")
+    with pytest.raises(ValueError, match="not external"):
+        build(tmp_path, path)
+    make_ua_bank(path)
+    with pytest.raises(ValueError, match="past the sample bank"):
+        build(tmp_path, path, music_base=bank.BANK_BASE)
+
+
+def test_a_sidwave_bank_beside_a_version_1_stream_is_stale(tmp_path):
+    path = music(tmp_path, 1)
+    make_ua_bank(path)
+    with pytest.raises(ValueError, match="stale bank"):
+        build(tmp_path, path)
+
+
 def test_the_bank_is_placed_at_c00000_after_the_music(tmp_path):
     data = make_bank(tmp_path)
     info, image = build(tmp_path, music(tmp_path, 2))
@@ -51,7 +96,7 @@ def test_a_version_1_music_image_has_no_bank(tmp_path):
 
 
 def test_a_version_2_stream_without_a_bank_is_refused(tmp_path):
-    with pytest.raises(ValueError, match="no digi-bank.json"):
+    with pytest.raises(ValueError, match="neither its .ua.json"):
         build(tmp_path, music(tmp_path, 2))
 
 
@@ -77,7 +122,7 @@ def test_every_hit_address_points_at_its_pcm_in_the_image(tmp_path):
     sched = digi.Schedule(digi.TEST_SAMPLES)
     sched.add(0, "test_bell")
     sched.add(200, "test_noise")
-    doc = digi.emit(tmp_path, "master.yaml", piece, [0], sched)
+    doc = digi.emit_harness(tmp_path, "master.yaml", piece, [0], sched)
     stream_frames = [[(0, k & 0x7F)] for k in range(doc["frames"])]
     merged = dm.merge(synth.make_image(stream_frames), json.loads((tmp_path / "digi.json").read_text())["events"])
     path = tmp_path / "music.reu"

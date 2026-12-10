@@ -38,7 +38,7 @@ def test_the_schedule_fits_the_scene_and_never_crosses_the_end(tmp_path):
     assert len(hits) > 20 and max(h.end for h in hits) < ds.TOTAL
     assert all(h.frame >= ds.LAB_START for h in hits if h.frame >= ds.LAB_AT)
     assert {h.voice for h in hits} <= set(range(7))
-    doc = D.emit(tmp_path, "master.yaml", ds._Piece(ds.TOTAL), [0], sched)
+    doc = D.emit_harness(tmp_path, "master.yaml", ds._Piece(ds.TOTAL), [0], sched)
     assert max(int(f) for f in doc["events"]) < ds.TOTAL
 
 
@@ -68,7 +68,7 @@ def test_build_scene_places_music_and_bank(tmp_path):
 
 def test_the_reuse_section_has_no_stops_except_after_the_last_hit(tmp_path):
     sched = ds.schedule(D.Schedule(D.TEST_SAMPLES))
-    doc = D.emit(tmp_path, "master.yaml", ds._Piece(ds.TOTAL), [0], sched)
+    doc = D.emit_harness(tmp_path, "master.yaml", ds._Piece(ds.TOTAL), [0], sched)
     before = {f: [list(w) for w in ws] for f, ws in doc["events"].items()}
     ds.strip_stops(doc)
     reuse = [h for h in doc["hits"] if h["frame"] >= ds.REUSE_AT]

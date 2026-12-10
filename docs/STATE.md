@@ -56,21 +56,48 @@ the FPGA or firmware source, **hardware-verified** = measured on the C64U (192.1
 
 Stream format version 2 adds the record `$FD offset value` in a frame, anywhere among the `(index, value)` pairs.
 It writes `value` to `$DF20 + offset` (voice n at offset `32 n`, voices 0-6). Index `$FD` was unused: SID indices are
-0-249 and `$FE`/`$FF` end a frame or the stream. Tools: `tools/digi_merge.py` (`sampler_records`, `encode_stream` are the
-only places that know the record), `tools/stream_checks.py`, `tools/decode_stream.py`, `tools/seek_table.py`. Players
-that do not know version 2 must reject it; the native loader accepts 1 and 2.
+0-249 and `$FE`/`$FF` end a frame or the stream. The record is written by `encodeSamplerWrites` in
+`tools/render_stream.mjs` (the only encoder in the build) and read by `tools/digi_merge.py` (`parse_stream`,
+`encode_stream`), `tools/stream_checks.py`, `tools/decode_stream.py` and `tools/seek_table.py`. The header is version 2
+only when the stream has sampler records; a score without hits renders a version 1 stream, byte for byte as before.
+Players that do not know version 2 must reject it; the native loader accepts 1 and 2.
+
+Pipeline (SIDWave 0.12.0, language 1.7; `docs/DIRECTION.md`, "Release 1.0.2"). `music/digi.py: digi()` records a hit;
+`kit.emit` writes the hits into the score (`build/master.yaml`, region yaml) through `add_to_score`: `sidwave: 1.7`, a
+`sampler:` block (definitions from `music/samples/library.json`, bank base `$C00000`, `load: external`, target `c64u`)
+and one sampler voice `u<n>` per hardware voice `n-1` that has a hit. Each score voice owns exactly one hardware voice;
+`digi.Schedule` still chooses the hardware voice of an unpinned hit (round robin, never over a voice that sounds),
+because a pool shared by several score voices alternates by sixteenth and cannot express that. A hit is a groove note
+of its section: frame-exact rests, `vol`, `pan`, `note` (pitched) or `kitNote: true` (unpitched), and a volume ramp
+`{from, to: 0}` over a note whose `len` is the `fade`. A fade or a hit that would sound across a song start is an error
+(`add_to_score`). `tools/render_stream.mjs` traces the SID registers from the score without its sampler voices (the SID
+writes are byte for byte those of the SID-only score; Region 7 renders to the same image with SIDWave 0.11 and 0.12) and takes the sampler writes from
+`sidwaveSamplerEvents` for the whole document (one allocation, merged by absolute frame after splicing; windows would
+need `samplerOriginBeats`). It writes SIDWave's bank as `<stream>.ua.bin` and `<stream>.ua.json`; `art/upic.py`
+packs it at `$C00000` (`digi_bank.read_ua`, bounds in `digi_bank.check`). The stream carries no SIDWave all-stop
+writes: the native player silences the sampler at start, stop, mute and song skip (`sampler_off`, same writes), and
+SIDWave also stops every owned voice at the last frame of the document, which is in the event list. `build/digi.json` is only the hit
+manifest for `tools/digi_check.py`. `music/digi.py: emit_harness`, `digi_merge.merge` and the Python bank layout are
+kept for the hardware-proof scenes (`tools/digi_scene.py`, `tools/digi_calibrate.py`) only.
+
+Open: SIDWave 0.12.0 limits one sampler definition to 98,304 samples (`MAX_SAMPLES` in `sidwavePcm.ts`, meant for the CIA digis), so `choir_ooh` (108,800 samples, Region 9) fails to convert; the cycle render needs that limit raised for sampler definitions (checked with a local copy at 0x400000: Region 9 renders, bank 281,678 bytes).
+
+SIDWave's PCM conversion replaces `digi.pcm`: tail of 16 zero samples (was 64 bytes), TPDF dither for 8 bit, its own
+resampler, so lengths and sample values differ slightly from the earlier bank (region 1: length `$0089C0` became
+`$00896E`); dividers, start addresses, volume, pan and frames are the same.
 
 Sample bank: signed PCM (8 bit, or 16 bit little endian) packed by `tools/digi_bank.py` into the REU at `$C00000`,
 aligned to 256 bytes with a zero tail of 64 bytes per sample. The sampler addresses the REU memory at
 `$1000000 + REU offset` (source-derived, hardware-verified: a hit at address `$1C00000` plays the bank). The bank
 is part of the image identity (CRC of graphics and bank).
 
-Register write sequence of one hit (`music/digi.py: start_writes`), all in one frame, in this order. The order follows
+Register write sequence of one hit (SIDWave `samplerStartWrites`; `music/digi.py: start_writes` for the harness), all in one frame, in this order. The order follows
 the FPGA source (`sampler_regs.vhd`, `sampler.vhd`; source-derived) and was verified on the C64U:
 
 1. Control 0, unconditionally. A finished one-shot stays `finished` with enable set; its position only resets on the
    idle to enable transition, so without this write a re-trigger of the same voice is silent.
-2. Start address, length, divider, and repeat A and B. Repeat A and B are always written: `$FFFFFF` for a one-shot (a
+2. Start address, length, repeat A and B, divider (SIDWave's order; the hardware verification wrote the divider before
+   the repeats, the registers are independent, the new order is not separately verified). Repeat A and B are always written: `$FFFFFF` for a one-shot (a
    stale repeat B equal to the new length would play past the sample end); for a loop the loop bounds, asserted
    `a <= b < length` (`start_writes` raises otherwise).
 3. Control with enable (and repeat for loops, 16 bit).
@@ -308,7 +335,10 @@ relative to volume 32]`, the point at volume 0 is source-derived):
 ```
 
 `tools/preview.py` uses these measured constants (`tools/sampler_model.py` `CALIBRATION`, `--mixer shipped|neutral`,
-output in capture units) and a test checks that it reproduces the measured rms.
+output in capture units, default `shipped`, which is SIDWave's `c64u-shipped`: `--sampler-volume 18 --sampler-pan 2,8`)
+and a test checks that it reproduces the measured rms. Region 1, first hit (frame 512), sampler contribution alone
+(render with minus render without sampler, one SID voice set, `sidwave render` with `c64u-shipped` against
+`preview.py --absolute`): rms ratio SIDWave / preview 0.966 on both channels, within 5 %.
 
 Not verified: song skip while a hit sounds (the frame-8 gate-off calls `sampler_off`; the cut can click, accepted),
 all 7 voices at once, loops (`repeat` registers are written as documented), sample rates above the divider
