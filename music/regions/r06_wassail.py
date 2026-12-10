@@ -12,9 +12,9 @@ master: one fixed, warm formant that never sweeps).
   and "three-and", right on "two-and" and "four-and", their resonant low-pass shutting at once; a viol sings a
   hand-written counter-line below the reed (falling tetrachords from "comfort and joy").
 - I Saw Three Ships, 6/8, three times: the fiddle (its quarter notes cut from a tone above in the last time, an
-  Irish ornament), a bodhran, a reedy accordion on the after-beats; from the second time a tin whistle sings the folk
-  "seconds" (a third below); a real tambourine on the first beat.
-- Verse 3: the tune in the deep bass, the reed answering above, the wind again (mystery).
+  Irish ornament), a bodhran, a reedy accordion on the after-beats; the second time a tin whistle has the tune alone
+  first, then sings the folk "seconds" (a third below the fiddle); a real tambourine in the link before the jig.
+- Verse 3: the tune in the deep bass, the reed above it on a hand-written line from "comfort and joy", the wind.
 - Verse 4: everything, the counter-line and the interlocking chords, pressing on to 125 BPM; the coda slows into
   G7, the dominant of Region 7's C.
 """
@@ -99,6 +99,14 @@ COUNTER = ("r:4 Eb3:2 G3:2 Ab3:2 F3:2 Eb3:2 F3:1 Ab3:1 D3:1 F3:1 B2:1 C3:1 Eb3:1
            "Eb3:1 C3:1 Ab3:2 G3:2 Bb3:2 C4:2 Bb3:2 D4:1 Eb4:1 Eb4:1 D4:1 C4:1 G3:1 F3:1 G3:1 Ab3:2 G3:1 F3:1 "
            "Eb3:2 C3:1 Bb2:1 Bb2:1 D3:1 Eb3:1 B2:1 C3:2 C3:1 Ab2:1 D3:2 Eb3:1 F3:1 Bb3:1 C4:1 Bb3:1 Ab3:1 "
            "Eb3:1 C3:1 G3:1 F3:1 Eb3:3 r:1")
+# Verse 3's reed line above the tune in the bass, hand-written from "comfort and joy" (the falling G F Eb D C), with
+# breaths at the line ends.
+V3_TOP = ("r:4 G4:2 Eb4:1 r:1 C5:2 D5:1 r:1 Eb5:1 C5:1 Ab4:2 B4:2 D5:1 C5:1 "
+          "r:1 G4:1 Eb4:1 D4:0.5 C4:0.5 C4:2 D4:1 r:1 Eb4:1 Ab4:1 F4:2 G4:3 r:1 Ab4:2 G4:2 "
+          "F4:1 Eb4:1 G4:1 F4:1 Eb4:2 D4:1 Eb4:1 Ab4:2 G4:1 F4:1 G4:1 r:1 C5:1 Bb4:1 "
+          "G4:1 F4:1 Eb4:1 D4:1 C4:2 r:1 Ab4:1 Ab4:2 G4:1 F4:1 G4:1 Ab4:1 Bb4:1 C5:1 Eb5:1 C5:1 G4:1 B4:1 C5:3 r:1")
+# Verse 4: the viol's last line rises instead of repeating verse 2's.
+COUNTER4 = split_at(COUNTER, 60)[0] + " C3:1 Eb3:1 Eb3:1 F3:1 Ab3:2 G3:1 F3:1 G3:1 Ab3:1 Bb3:1 C4:1 G3:1 Ab3:1 G3:1 F3:0.5 D3:0.5 Eb3:3 r:1"
 EB_MAJOR = [63, 65, 67, 68, 70, 72, 74]
 
 
@@ -176,24 +184,28 @@ def build():
     _march(b, LINK, 16)
     b.dyn("bass", (0, 11)).dyn("kick", (0, 9)).dyn("percL", (0, 7))
     b.tempo((3, 32))
+    # SAMPLE HOOK: a real tambourine in the link's last bar, announcing the jig.
+    _sample(b, 12, "tambourine", 30)
 
     # I Saw Three Ships, 16 bars of 6/8, three times through: the fiddle, bass on the dotted beats, after-beat chords.
     for k in (1, 2, 3):
         b = P.block(f"w-ships{k}", 16, meter="6/8", fpb=FPB6_JIG)
         tune = TS + " " + TS
         prog = TS_PROG + " " + TS_PROG
-        b.line("brass", _cuts(tune) if k == 3 else with_inst(tune, "r06_fiddle"))
+        if k == 2:      # the whistle alone has the first time; then the fiddle, the whistle a third below it
+            b.line("brass", place(48, (24, TS)), inst="r06_fiddle")
+            b.line("pluckR1", octave(TS, 1) + " " + third_below(TS), inst="r06_whistle")
+            b.dyn("pluckR1", (0, 11), (8, 11), (9, 8), (16, 9))
+        else:
+            b.line("brass", _cuts(tune) if k == 3 else with_inst(tune, "r06_fiddle"))
         b.line("bass", bass_pattern(prog, 27, ("R", "-", "-", "5", "-", "-"), F(1, 2), inst="r06_bass"))
         b.line("pluckL1", afterbeats(prog, (F(1, 2), 1, 2, F(5, 2)), "Bb3", "G4", length=F(1, 2), speed=2, key="jL",
                                      inst="r06_chord", bar=3))
         b.line("kick", drums("x.....x.....", 48, note="C3", unit=F(1, 4)), inst="r06_drum")
         b.line("percR", drums("..x.x...x.x.", 48, note="E7", unit=F(1, 4)), inst="r06_tamb")
-        if k >= 2:
+        if k == 3:
             b.line("pluckR1", third_below(tune), inst="r06_whistle")
             b.dyn("pluckR1", (0, 8), (16, 9))
-        if k == 1:
-            # SAMPLE HOOK: a real tambourine on the jig's first beat.
-            _sample(b, 0, "tambourine", 30)
         b.dyn("brass", (0, 12)).dyn("bass", (0, 11)).dyn("pluckL1", (0, 6)).dyn("kick", (0, 9)).dyn("percR", (0, 5))
         b.fcurve("sid6", (0, 0))
         if k == 3:
@@ -205,8 +217,7 @@ def build():
     b = P.block("w-v3", 20, fpb=FPB6_PUSH)
     bass_tune = octave(GRY, -3)
     b.line("bass", with_inst(bass_tune, "r06_basstune"))
-    top = counter_line(GRY_PROG, "C4", "C5", against=[bass_tune], rhythm=[[4], [2, 2], [4], [2, 2]], start="G4")
-    _reed(b, place(80, (4, split_at(top, 4)[1])))
+    _reed(b, V3_TOP)
     b.line("kick", drums("x.......x.......", 80, note="C3"), inst="r06_drum")
     b.line("percL", drums("....x.......x...", 80, note="C6"), inst="r06_snare")
     b.line("keysR1", "C4:80", inst="r06_wind")
@@ -221,7 +232,7 @@ def build():
     b = P.block("w-v4", 20, fpb=FPB6_PUSH)
     _reed(b, TUNE)
     _march(b, GRY_PROG, 80, push=True)
-    b.line("wind", COUNTER, inst="r06_viol")
+    b.line("wind", COUNTER4, inst="r06_viol")
     b.line("percR", drums("..x...x...x...x.", 80, note="E7"), inst="r06_tamb")
     _lock(b, GRY_PROG)
     b.dyn("brass", (0, 12), (12, 13), (20, 12)).dyn("wind", (0, 9), (12, 10), (20, 9)).dyn("bass", (0, 12))
