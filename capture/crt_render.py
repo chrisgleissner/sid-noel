@@ -591,7 +591,7 @@ def match(rec, src, first_src, count, window=3):
     flat_rec = rec.reshape(len(rec), -1)
     d = flat_src.shape[1]
     # anchor: the recorded index where source frames first_src.. start. Only anchors that leave room for all
-    # `count` frames can be right, and the score sums a run of consecutive frames: the opening of a cycle is
+    # `count` frames can be right, and the score sums a run of 60 consecutive frames: the opening of a cycle is
     # nearly static, so one frame scores almost the same at many recorded positions (1.0.2 final run: a single
     # frame scored higher at recorded 52222 than at the true 762, which put the checks past the end).
     run = max(1, min(60, len(src) - first_src, len(rec)))
