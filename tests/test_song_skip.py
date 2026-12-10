@@ -222,11 +222,11 @@ def test_voices_fade_by_envelope_and_the_volume_stays(tmp_path, stream, starts):
     _skip(m, "space")
     for _ in range(20):
         m.frame()
-    assert all(v == volumes[i] for i, v in m.sid_log if i in VOLUME)
-    assert {i: m.sid[i] for i in VOLUME} == volumes
+    assert all(v & 0x0F == volumes[i] & 0x0F for i, v in m.sid_log if i in VOLUME)    # bits 4-7: filter mode
+    assert {i: m.sid[i] & 0x0F for i in VOLUME} == {i: v & 0x0F for i, v in volumes.items()}
     log = m.sid_log
     fade = [k for k, (i, v) in enumerate(log) if i % 25 in (5, 6, 12, 13, 19, 20) and v == 0x03]
-    assert fade[:60] == list(range(60))                  # first, AD and SR of all 30 voices
+    assert fade[:60] == list(range(fade[0], fade[0] + 60))   # first, AD and SR of all 30 voices
     gates_off = [k for k, (i, v) in enumerate(log) if i % 25 in (4, 11, 18) and v == 0]
     assert gates_off and min(gates_off) > 59
     releases = [(i, v) for i, v in log if i % 25 in (6, 13, 20) and i < 250]

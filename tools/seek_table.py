@@ -50,7 +50,8 @@ def read_image(path_or_bytes):
 def walk(stream: bytes, nframes: int, wanted):
     """Decode the stream once. Returns (offsets, snapshots, volume_frames):
     offsets[f] = byte offset of frame f's first token for f in wanted, snapshots[f] = register file before
-    frame f, volume_frames = frames that write a volume register (index sid*25+24)."""
+    frame f, volume_frames = frames that change the volume nibble (bits 0-3) of a mode/volume register
+    (index sid*25+24); writes that change only the filter mode (bits 4-7) are not listed."""
     wanted = set(wanted)
     regs = bytearray(NREG)
     offsets, snapshots, volume_frames = {}, {}, set()
@@ -72,9 +73,9 @@ def walk(stream: bytes, nframes: int, wanted):
             continue
         if c >= NREG or i + 1 >= n:
             raise ValueError(f"bad token {c} at offset {i} (frame {f})")
+        if c % 25 == 24 and (stream[i + 1] ^ regs[c]) & 0x0F:
+            volume_frames.add(f)             # the volume nibble changes; filter-mode bits 4-7 alone do not count
         regs[c] = stream[i + 1]
-        if c % 25 == 24:
-            volume_frames.add(f)
         i += 2
     if f != nframes:
         raise ValueError(f"stream holds {f} frames, header says {nframes}")
@@ -111,8 +112,9 @@ def records(stream: bytes, nframes: int, base: int, starts) -> bytes:
     offsets, snapshots, volume_frames = walk(stream, nframes, starts)
     late = sorted(v for v in volume_frames if v >= RAMP_FRAMES)
     if late:
-        # The fade-out reads the current volume from vol_target, which only follows the stream during the ramp.
-        raise ValueError(f"volume register written after the start ramp (frames {late[:5]}): the skip fade needs "
+        # skip_land takes the volume nibble from vol_target, which only follows the stream during the ramp.
+        # The filter-mode bits come from the seek record, so they may change after the ramp.
+        raise ValueError(f"volume register written after the start ramp (frames {late[:5]}): the skip needs "
                          "vol_target to hold the current volume")
     # The record holds SID registers only. A song entered by a skip (or by the wrap) starts with every sampler
     # voice silent: control 0 and volume 0 before its first frame. native/upic/skip.s silences the live voices.

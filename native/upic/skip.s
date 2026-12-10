@@ -11,7 +11,7 @@
 ;             DC offset, so a volume fade is a thump followed by a hard cut (measured on the C64U).
 ; Frames 1-8: wait; at frame 8: gates off with release 0 (the envelopes are at zero by then).
 ; Next frame: fetch the target's seek record (tools/seek_table.py) into ring+$100, put the current
-;             volumes (vol_target) into it, write its register file through reg_lo/reg_hi, set the stream
+;             volume nibbles (vol_target, bits 0-3 only; the filter mode stays the record's) into it, write its register file through reg_lo/reg_hi, set the stream
 ;             position and frames_left and hand the IRQ back to music_frame. The new song's held notes
 ;             attack from zero; the volume stays as it was, so there is no DC step.
 record = ring+$100
@@ -34,7 +34,10 @@ skip_land:
     jsr res_dma_page
     ldx #9                           ; the volumes as they are (a record holds those of its song's start,
     ldy #249                         ; and song 1's are 0): vol_target, which reg_lo/reg_hi feed during the
--   lda vol_target,x                 ; start ramp, and which the live volume equals after it
+-   lda record,y                     ; start ramp, and which the live volume equals after it. Only the volume
+    eor vol_target,x                 ; nibble (bits 0-3) is taken from it: bits 4-7 are the filter mode, which
+    and #$0f                         ; the stream changes after the ramp (vol_target is stale then), so the
+    eor record,y                     ; record's own bits stay
     sta record,y
     tya
     sec
