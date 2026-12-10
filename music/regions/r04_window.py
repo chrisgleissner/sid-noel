@@ -286,6 +286,8 @@ def _build():
     b.line("percL", "r:4 " + ticks("x.x.x.x.x.x.x.x.x.x." * 17 + "x.x."), inst="r04_tickA")
     b.line("percR", "r:40 " + ticks(".x..x...x.x..x...x.." * 10), inst="r04_tickB")
     b.dyn(HK, (0, 11), (8, 13), (18, 12)).dyn("lead2", (0, 7), (8, 11), (9, 7)).dyn(["keysL1", "keysR1"], (0, 9), (8, 12), (18, 11))
+    if not FULL_TEXTURES:      # the guide-tone line stays well under the hocket (review item 14)
+        b.dyn("keysL1", (0, 6), (8, 8), (18, 7))
     b.dyn("bass", (0, 10), (8, 12), (18, 11)).dyn(["percL", "percR"], (0, 5), (8, 7), (18, 6))
     b.fcurve("sid1", (0, 0), (8, 300), (18, 100)).fcurve("sid5", (0, 0), (8, 300), (18, 100)).fcurve("sid4", (0, 0), (8, 200), (18, 0))
 
