@@ -8,7 +8,7 @@ with its octave and twelfth as a one-frame arpeggio, heard as one bright timbre)
 choirs, left (squares) and right (sawtooths): the organ gives out the first line, the left choir sings the second,
 the right choir the third (in the second verse with the left choir in canon two beats behind); in each refrain the three "O come, let us
 adore Him" grow by harmony (the tonic, F minor, then the fall onto F-flat, the flat sixth).
-- Verse 1: organ and choirs.
+- Verse 1, small: the 8-foot diapason and the pedal, the left choir alone (verse and refrain).
 - Verse 2: reharmonised; two trumpets (a rip up a fourth into every note, left and right) call fanfares into the
   pickup bar and into the held E-flat of "joyful and triumphant", and hold the last chord under the choirs.
 - Verse 3, "Sing, choirs of angels": the climax. The tune also sounds an octave higher on a trompette-en-chamade
@@ -22,7 +22,7 @@ under), and an A-flat 7 for Region 10's D-flat. See NOTES-r09.md.
 from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, place, octave, with_inst, delayed, split_at, inner_voices, held_arp, cut  # noqa: F401
 from idiom import slur
-from instruments import inst, pwm, fenv, vib, breath, grace
+from instruments import inst, pwm, pw_sweep, fenv, vib, breath, grace
 from trad import broken, drums
 
 FPB9 = 40
@@ -103,7 +103,7 @@ INSTRUMENTS.update({
                         filt=fenv("3200Hz", 1, "lowpass")),
     "r09_congR_f": inst("sawtooth", [6, 6, 11, 8], table=breath("saw", "+24"), filt=fenv("2600Hz", 1, "lowpass")),
     # Trumpets (left SID 3 voice 3, right SID 7 voice 3, unfiltered): a rip up a fourth into every note.
-    "r09_trumpet": inst("pulse", [2, 6, 11, 7], pulse=pwm(0.42, 0.50, 40, start=0.46), table=grace("pulse", -5, 3)),
+    "r09_trumpet": inst("pulse", [2, 6, 11, 7], pulse=pw_sweep(0.48, 0.38, 24), table=grace("pulse", -5, 3)),
     # Trompette en chamade (SID 6 filter on channel 3): a square whose low-pass opens on every note, late vibrato.
     "r09_chamade": inst("pulse", [3, 6, 12, 8], pw=0.45, filt=fenv("700Hz", 5, "lowpass", (12, 20), (-2, 60)),
                         vibrato=vib(0.07, 5.0, 30, 30)),
@@ -115,7 +115,7 @@ INSTRUMENTS.update({
     # Flute (left, SID 3 voice 3): a soft triangle, a slow late vibrato.
     "r09_aflute": inst("triangle", [4, 6, 12, 8], vibrato=vib(0.06, 4.8, 36, 40)),
     # Clarinet (right, SID 6 voice 1): a hollow square, slow attack.
-    "r09_clar": inst("pulse", [4, 6, 11, 8], pulse=pwm(0.46, 0.50, 120, start=0.48), vibrato=vib(0.05, 4.6, 40, 40)),
+    "r09_clar": inst("pulse", [4, 6, 11, 8], pw=0.5, vibrato=vib(0.05, 4.6, 40, 40)),
     # Cello (left, SID 2 filter on channel 3): a sawtooth under a warm low-pass, sung legato.
     "r09_cello": inst("sawtooth", [5, 6, 11, 8], filt=fenv("600Hz", 4, "lowpass", (4, 30), (-1, 60)),
                       vibrato=vib(0.07, 4.6, 36, 40)),
@@ -130,7 +130,7 @@ CHOIR = {"L": ("pluckL1", "bellL", "pluckL2", "r09_congL"), "R": ("pluckR1", "be
 OWNER_INST = {"pluckL2": "r09_congL_f", "pluckR2": "r09_congR_f"}      # the filter owners' channels
 
 
-def organ(b, prog, total, ped=True, mixture=True, against=(), manual=None):
+def organ(b, prog, total, ped=True, mixture=True, against=(), manual=None, upper=True):
     """The organ: pedal 16' and 32', the diapason (three voices on `manual`), the octave rank and the mixture."""
     if ped:
         b.line("bass", bass_line(prog, 32, inst="r09_ped16"))
@@ -139,6 +139,8 @@ def organ(b, prog, total, ped=True, mixture=True, against=(), manual=None):
     v = voiced(prog, 3, "Eb3", "Eb4", key="manual", avoid=av)
     for j, role in enumerate(manual or MANUAL):
         b.line(role, " ".join(f"r:{d}" if nts is None else f"{name(nts[j])}@r09_diapason:{d}" for s, d, nts in v))
+    if not upper:       # the first verse and refrain: the 8-foot diapason and the pedal only
+        return
     b.line("keysL1", " ".join(f"r:{d}" if nts is None else f"{name(nts[0] + 12)}@r09_octave:{d}" for s, d, nts in v))
     b.line("keysR1", " ".join(f"r:{d}" if nts is None else f"{name(nts[2] + 12)}@r09_octave:{d}" for s, d, nts in v))
     if mixture:
@@ -179,14 +181,17 @@ def _verse(k, prog):
     b = P.block(f"f-verse{k}", 13, seg=2, fpb=FPB9)
     right = place(52, (36, A_BEHOLD))
     canon = cut(delayed(octave(right, -1), 2, 0, 52), 44) + " r:8"     # "come and behold him" only
-    organ(b, prog, 52, against=[A_VERSE + " " + A_BEHOLD] + ([canon] if k == 2 else []))
+    organ(b, prog, 52, against=[A_VERSE + " " + A_BEHOLD] + ([canon] if k == 2 else []), upper=k > 1)
     b.line("lead", with_inst(L1 + " r:32", "r09_diapason"))
     low = bass_line(prog, 32)
-    choir(b, "L", L2, _range(prog, 20, 36), 52, at=20, key=f"vL{k}", low=_range(low, 20, 36))
-    b.line("pluckR1", with_inst(right, "r09_congR"))
-    alto, tenor = inner_voices(_range(prog, 36, 52), 2, "Eb3", "Db5", against=[A_BEHOLD], key=f"vR{k}")
-    b.line("bellR", with_inst(place(52, (36, alto)), "r09_congR"))
-    b.line("pluckR2", with_inst(place(52, (36, tenor)), "r09_congR_f"))
+    if k == 1:      # small: one choir (left) sings lines 2 and 3
+        choir(b, "L", L2 + " " + A_BEHOLD, _range(prog, 20, 52), 52, at=20, key="vL1", low=_range(low, 20, 52))
+    else:
+        choir(b, "L", L2, _range(prog, 20, 36), 52, at=20, key=f"vL{k}", low=_range(low, 20, 36))
+        b.line("pluckR1", with_inst(right, "r09_congR"))
+        alto, tenor = inner_voices(_range(prog, 36, 52), 2, "Eb3", "Db5", against=[A_BEHOLD], key=f"vR{k}")
+        b.line("bellR", with_inst(place(52, (36, alto)), "r09_congR"))
+        b.line("pluckR2", with_inst(place(52, (36, tenor)), "r09_congR_f"))
     if k == 2:      # the left choir's canon, in the second verse only
         b.line("wind", with_inst(canon, "r09_congL"))
     if k >= 2:
@@ -199,7 +204,8 @@ def _verse(k, prog):
     lv = k - 1
     b.dyn(list(MANUAL), (0, 8 + lv), (13, 8 + lv)).dyn(["keysL1", "keysR1"], (0, 6 + lv), (13, 6 + lv))
     b.dyn("keysL3", (0, 5 + lv), (13, 6 + lv)).dyn("lead", (0, 11), (5, 10))
-    b.dyn(["pluckL1", "bellL", "pluckL2"], (0, 10), (13, 11)).dyn(["pluckR1", "bellR", "pluckR2"], (8, 10), (13, 11))
+    cl = 8 if k == 1 else 10
+    b.dyn(["pluckL1", "bellL", "pluckL2"], (0, cl), (13, cl + 1)).dyn(["pluckR1", "bellR", "pluckR2"], (8, 10), (13, 11))
     b.dyn("wind", (8, 9), (13, 10))
     b.dyn("bass", (0, 11 + (k == 3)), (13, 12)).dyn("kick", (0, 11), (13, 12))
     if k == 3:
@@ -210,19 +216,24 @@ def _adore(k):
     """Refrain (8 bars): adore I (left), adore II (right, entering over the left's last note), adore III (both,
     crossing), Christ the Lord (everyone)."""
     b = P.block(f"f-adore{k}", 8, seg=2, fpb=FPB9)
-    organ(b, REFRAIN, 32, against=[A_REFRAIN])
+    organ(b, REFRAIN, 32, against=[A_REFRAIN], upper=k > 1)
     r1, rest = split_at(A_REFRAIN, 8)
     r2, rest = split_at(rest, 8)
     r3 = rest
     lowr = bass_line(REFRAIN, 32)
     alto, tenor = inner_voices(REFRAIN, 2, "Eb3", "Db5", against=[A_REFRAIN, lowr], key=f"adore{k}")
     A, T_ = (lambda a, e: _range_line(alto, a, e)), (lambda a, e: _range_line(tenor, a, e))
-    b.line("pluckL1", with_inst(place(32, (0, r1), (16, A(16, 32))), "r09_congL"))
-    b.line("bellL", with_inst(place(32, (0, A(0, 8)), (16, r3)), "r09_congL"))
-    b.line("pluckL2", with_inst(place(32, (0, T_(0, 8)), (16, T_(16, 32))), "r09_congL_f"))
-    b.line("pluckR1", with_inst(place(32, (8, r2 + " " + r3)), "r09_congR"))
-    b.line("bellR", with_inst(place(32, (8, A(8, 32))), "r09_congR"))
-    b.line("pluckR2", with_inst(place(32, (8, T_(8, 32))), "r09_congR_f"))
+    if k == 1:      # small: the left choir alone sings the whole refrain
+        b.line("pluckL1", with_inst(A_REFRAIN, "r09_congL"))
+        b.line("bellL", with_inst(alto, "r09_congL"))
+        b.line("pluckL2", with_inst(tenor, "r09_congL_f"))
+    else:
+        b.line("pluckL1", with_inst(place(32, (0, r1), (16, A(16, 32))), "r09_congL"))
+        b.line("bellL", with_inst(place(32, (0, A(0, 8)), (16, r3)), "r09_congL"))
+        b.line("pluckL2", with_inst(place(32, (0, T_(0, 8)), (16, T_(16, 32))), "r09_congL_f"))
+        b.line("pluckR1", with_inst(place(32, (8, r2 + " " + r3)), "r09_congR"))
+        b.line("bellR", with_inst(place(32, (8, A(8, 32))), "r09_congR"))
+        b.line("pluckR2", with_inst(place(32, (8, T_(8, 32))), "r09_congR_f"))
     lv = k - 1
     if k >= 2:      # the trumpets hold the last chord under the choirs
         b.line("vib", place(32, (24, "Eb4:2 Db4:1.5 C4:4.5")), inst="r09_trumpet")
@@ -234,11 +245,9 @@ def _adore(k):
                               (28, "Ab2:1")), inst="r09_timp")
         b.dyn("brass", (0, 13), (8, 13)).dyn("percR", (0, 10), (8, 11))
         b.tempo((5, 44), (6, 48), (7, 52))
-        # SAMPLE HOOK: a real choir "ooh" swells under "Christ the Lord" (retuned to A-flat), then fades.
-        _sample(b, 24, "choir_ooh", 32, note=56, fade=300)
     b.dyn(list(MANUAL), (0, 8 + lv), (8, 9 + lv)).dyn(["keysL1", "keysR1"], (0, 6 + lv), (8, 8 + lv))
     b.dyn("keysL3", (0, 6 + lv), (4, 8 + lv), (8, 7 + lv)).dyn("bass", (0, 12), (8, 13)).dyn("kick", (0, 12), (8, 13))
-    b.dyn(["pluckL1", "bellL", "pluckL2", "pluckR1", "bellR", "pluckR2"], (0, 11), (8, 12))
+    b.dyn(["pluckL1", "bellL", "pluckL2", "pluckR1", "bellR", "pluckR2"], *(((0, 8), (8, 9)) if k == 1 else ((0, 11), (8, 12))))
     b.fcurve("sid4", (0, 0), (6, 100), (8, 0))
     b.fcurve("sid8", (0, 0 + 60 * lv), (6, 200 + 40 * lv), (8, 100))
 
@@ -256,6 +265,13 @@ def build():
     for k, prog in ((1, VERSE), (2, VERSE2), (3, VERSE2)):
         _verse(k, prog)
         _adore(k)
+
+    # Afterglow, 2 bars: the 32-foot pedal alone holds A-flat; a real choir "ooh" swells and fades over it (the
+    # breath before the lullaby).
+    b = P.block("f-glow", 2, seg=2, fpb=FPB9)
+    b.line("kick", "Ab0:7 r:1", inst="r09_ped32")
+    b.dyn("kick", (0, 10), (2, 6))
+    _sample(b, 0, "choir_ooh", 32, note=56, fade=300)
     _away()
 
 
