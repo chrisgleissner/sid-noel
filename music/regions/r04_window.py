@@ -1,21 +1,31 @@
-"""Region 4: Window. A clockwork hocket in 5/4 at 94 BPM (32 frames per beat), B-flat: dry, close, pointillist.
+"""Region 4: Window. We Wish You a Merry Christmas as a clockwork hocket in 5/4 (94 BPM, 32 frames per beat,
+B-flat: dry, close, pointillist), with Jolly Old Saint Nicholas in its own 4/4 as the gentle, funny middle.
 
-We Wish You a Merry Christmas is never played by one voice: its notes are handed from voice to voice across the
-stereo field (hocket), so the tune exists only between six short, dry plinks. The 3/4 tune is re-barred in 5/4
-(3 + 2), so its accents land somewhere new every bar; one statement (pickup and eight 3/4 bars) is exactly five
-5/4 bars. Underneath, sixteenth-note arpeggios that are one gate per chord (8 frames per step), filter-blip bass
-on the 3 + 2, noise ticks and a wood-block triangle program instead of drums. Jolly Old Saint Nicholas appears
-only as its repeated-note cell.
+We Wish You is never played by one voice: its notes are handed from voice to voice across the stereo field
+(hocket), so the tune exists only between six short, dry plinks. The 3/4 tune is re-barred in 5/4 (3 + 2), so its
+accents land somewhere new every bar; one statement (pickup and eight 3/4 bars) is exactly five 5/4 bars.
+Underneath, sixteenth-note arpeggios that are one gate per chord (8 frames per step), filter-blip bass on the 3 + 2,
+noise ticks and a wood-block triangle program instead of drums. The user loves this hocket; 1.0.2 keeps it and only
+rebalances it: with every SID at volume 15 the arpeggios on SIDs 1 and 5 are 9.5 dB louder than in 1.0.1, so their
+levels drop by three steps (the centre arpeggio on SID 8 by two), and the right arpeggio has its own darker, more
+resonant filter.
 
-Form: an additive process. The clock assembles itself one voice at a time; the hocket enters; a Jolly interlude
-in G Dorian; the tune in augmentation over running arps; then the moment to look up: the tune's own sequence
-("we wish you a merry Christmas" one step higher, three times) does not stop. It climbs by whole tones through
-six keys, each reached by its own dominant, so that every one of the twelve roots sounds once, and lands back
-in B-flat an octave higher than it set out. The region then takes itself apart voice by voice and stops on D7,
-where Region 5's ring bell is already sounding. See NOTES-r04.md."""
+Form: the clock assembles itself one voice at a time; the hocket enters (We Wish four times); then Jolly Old Saint
+Nicholas, a childhood memory in 4/4 at 83 BPM (36 frames per beat), two verses:
+- verse 1: a toy piano (left; its hammer lands a semitone sharp for two frames) over a tiptoeing staccato bass,
+  pizzicato chords on two and four and a tick-tock; the secret lines ("don't you tell a single soul", "whisper what
+  you'll bring to me") are whispered on the right, a breath and a thin pulse through a high-pass, with the band
+  hushed;
+- verse 2: the tune in the bassoon (left, low, gliding into its leaps), the toy piano's hand-written answer above it
+  on the tune's repeated-note motif; the secrets whispered again, an octave lower; "tell me if you can" glides home.
+Then the ladder: "we wish you a merry Christmas" climbs by whole tones through six keys (every root once) and lands
+in B-flat an octave higher; the region takes itself apart voice by voice and stops on D7, where Region 5's ring bell
+is already sounding. Sample: a real wood block opens Jolly (volume 30). See NOTES-r04.md."""
 from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, place, transpose, octave, augment, hocket, arp_line, with_inst  # noqa: F401
-from instruments import inst, fenv, pwm, ring
+from instruments import inst, fenv, pwm, ring, vib
+from idiom import walking, stabs
+from trad import afterbeats
 
 FPB4 = 32          # 94 BPM
 M = "5/4"
@@ -37,7 +47,20 @@ TIDINGS = ("F4:1 Bb4:1 Bb4:1 Bb4:1 A4:2 A4:1 Bb4:1 A4:1 G4:1 F4:2 F4:1 D5:1 C5:1
 # major, 2/4 there; values doubled here). Lines 2 and 4 start on the low sixth.
 JOLLY_L1 = "D5:1 D5:1 D5:1 D5:1 C5:1 C5:0.5 C5:2.5 Bb4:1 Bb4:1 Bb4:1 Bb4:0.5 D5:4.5"
 JOLLY_L2 = "G4:1 G4:1 G4:1 G4:1 F4:1 F4:0.5 Bb4:2.5 F4:1 Bb4:1 C5:1 D5:0.5 C5:4.5"
+JOLLY_L4 = JOLLY_L2[:-len("C5:4.5")] + "Bb4:4.5"                                    # "tell me if you can"
+JOLLY = " ".join([JOLLY_L1, JOLLY_L2, JOLLY_L1, JOLLY_L4])                             # 64 beats, 16 bars of 4/4
 JOLLY_CELL = "D5:0.5 D5:0.5 D5:0.5 D5:0.5 C5:0.5 C5:0.5 C5:1"                       # 4 beats
+# Jolly's harmony: Bb, ii-V, a D7 under the held D (V of vi); E-flat and C7/E under "don't you tell"; a chromatic
+# Bb - Bb7/Ab - Gm7 in line 3; E diminished and a plagal Ebmaj7 at the end.
+J_L1 = "Bb:4 Cm7:2 F7:2 Bb:2 Gm:2 Gm7:2 D7:2"
+J_L2 = "Eb:2 C7/E:2 Bb/F:2 Bb:2 Gm7:2 C7:2 F:2 F7:2"
+J_L3 = "Bb:4 Cm7:2 F7:2 Bb:2 Bb7/Ab:2 Gm7:2 D7:2"
+J_L4 = "Eb:2 Edim7:2 Bb/F:4 Cm7:2 F7:2 Bb:2 Ebmaj7:1 Bb:1"
+J_PROG = " ".join([J_L1, J_L2, J_L3, J_L4])
+# Verse 2: the toy piano's answer above the bassoon, on the repeated-note motif; it keeps the secrets (rests).
+TOY_CTR = ("r:2 F5:0.5 F5:0.5 F5:0.5 F5:0.5 Eb5:2 Eb5:2 D5:2 Bb4:2 r:1 G4:0.5 A4:0.5 C5:2 r:16 "
+           "D5:1 F5:1 Bb5:2 G5:2 A5:2 Bb5:2 Ab5:2 G5:2 F#5:2 r:8 Eb5:2 C5:1 A4:1 Bb4:2 G4:1 F4:1")
+FPB4_J = 36        # Jolly, 83 BPM
 
 VERSE = WISH_PICKUP + " " + WISH       # 25 beats = five 5/4 bars
 # Harmony of a statement (pickup, then one chord per 3/4 bar of the tune). H1: the tune's own fifths
@@ -90,6 +113,26 @@ INSTRUMENTS.update({
     # Region 5's bell, heard through the window: a ring-modulated triangle (its modulator is pluckR1, silent).
     "r04_farbell": inst("triangle", [0, 10, 0, 11], table=ring("tri", up=12)),
     "r04_mod": inst("triangle", [0, 0, 0, 0], table=[{"wave": "none"}]),
+    # The right arpeggio (SID 5): darker and more resonant than the left one, so the two sides differ.
+    "r04_arpR": inst("pulse", [0, 9, 7, 6], pw=0.5, filt=fenv("1800Hz", 11, "lowpass", (-8, 60))),
+    # --- Jolly Old Saint Nicholas ---
+    # Toy piano (left, SID 3 filter): the hammer lands a semitone sharp for two frames (a cheap toy), then a square
+    # that dies away under a closing low-pass.
+    "r04_toy": inst("pulse", [0, 8, 3, 7], pw=0.5, table=[{"wave": "tri", "note": "+1", "frames": 2}, {"wave": "pulse", "note": "+0"}],
+                    filt=fenv("2600Hz", 4, "lowpass", (-8, 30)), hr=("test", 2)),
+    # The whisper (right, SID 5 filter): two frames of breath, then a thin pulse through a high-pass.
+    "r04_whisper": inst("pulse", [3, 5, 9, 6], pw=0.45, table=[{"wave": "noise", "note": "+24", "frames": 2}, {"wave": "pulse", "note": "+0"}],
+                        filt=fenv("1300Hz", 5, "highpass")),
+    # Bassoon (left, SID 2 filter on channel 3): a reedy pulse through a resonant low-pass; glides into leaps.
+    "r04_bassoon": inst("pulse", [2, 6, 10, 7], pw=0.30, filt=fenv("900Hz", 7, "lowpass", (5, 10), (-2, 30)),
+                        vibrato=vib(0.07, 5.0, 30, 30)),
+    # Tiptoe bass (SID 4 filter): staccato, a resonant low-pass that closes at once.
+    "r04_tiptoe": inst("pulse", [0, 6, 0, 5], pw=0.5, filt=fenv("650Hz", 8, "lowpass", (-6, 12)), hr=("test", 2)),
+    # Pizzicato chords on two and four (SID 1 filter): a one-frame chord, short.
+    "r04_pizz": inst("pulse", [0, 5, 0, 4], pw=0.5, filt=fenv("1500Hz", 3, "lowpass")),
+    # Tick and tock of an old clock (SID 7 voice 2 and SID 3 voice 2): fixed triangle pitches, a fifth apart.
+    "r04_tick": inst("triangle", [0, 4, 0, 2], table=[{"wave": "tri", "note": "E6"}]),
+    "r04_tock": inst("triangle", [0, 4, 0, 2], table=[{"wave": "tri", "note": "A5"}]),
 })
 
 HK = ["pluckL1", "pluckR1", "pluckL2", "pluckR2", "bellL", "bellR"]     # left, right, left, right, left, right
@@ -149,6 +192,21 @@ def merge(total, *dicts):
 
 
 def build():
+    i0 = len(P.blocks)
+    _build()
+    for b in P.blocks[i0:]:
+        _trim(b)
+
+
+def _trim(b):
+    """1.0.2 balance: SIDs 1 and 5 now play at volume 15 (1.0.1: 5), SID 8 at 15 (1.0.1: 10); the arpeggios on them
+    come down by three and two steps."""
+    for role, k in (("keysL1", 3), ("keysR1", 3), ("padL1", 2)):
+        if role in b.curves and not b.name.startswith("w-jolly"):
+            b.curves[role] = [(bar, max(1, lv - k)) for bar, lv in b.curves[role]]
+
+
+def _build():
     # -----------------------------------------------------------------------------------------------------------------
     # Clock, 10 bars: the mechanism assembles itself. A tick; the arpeggio (bar 2); the wood block with the Jolly
     # cell, displaced against the 5/4 (bar 3); the bass (bar 5); the second arpeggio (bar 6); the second tick
@@ -158,7 +216,7 @@ def build():
     b.line("percL", ticks("....x.x...x...x.x..." + "x...x.x...x...x.x..." * 9), inst="r04_tickA")
     b.line("percR", place(T, (35, ticks(".x..x...x.x..x...x.." * 3))), inst="r04_tickB")
     _arp(b, "keysL1", place(T, (5, arp_line(_cut(CLOCK, 5), n=3, lo="F4", hi="F5", extra=(12,), speed=8, inst="r04_arp", key="arpL"))))
-    _arp(b, "keysR1", place(T, (25, arp_line(_cut(CLOCK, 25), n=3, lo="Bb4", hi="Bb5", speed=8, shape="down", inst="r04_arp", key="arpR"))))
+    _arp(b, "keysR1", place(T, (25, arp_line(_cut(CLOCK, 25), n=3, lo="Bb4", hi="Bb5", speed=8, shape="down", inst="r04_arpR", key="arpR"))))
     b.line("kick", place(T, (12, " ".join(["G4:0.5 G4:0.5 G4:0.5 G4:0.5 F4:0.5 F4:0.5 F4:1 r:2"] * 6) + " r:2")), inst="r04_wood")
     b.line("bass", place(T, (20, bass_blips(_cut(CLOCK, 20)))), inst="r04_bass")
     for v, ln in merge(T, put_hocket(b, JOLLY_CELL, [0, 1], T, at=41), put_hocket(b, JOLLY_CELL, [1, 0], T, at=46)).items():
@@ -182,7 +240,7 @@ def build():
     _arp(b, "keysL1", arp_line(prog, n=3, lo="F4", hi="F5", extra=(12,), speed=8, inst="r04_arp", key="arpL",
                               avoid=_avoid(prog, [tune])))
     _arp(b, "keysR1", place(T, (25, arp_line(_cut(prog, 25), n=3, lo="Bb4", hi="Bb5", speed=8, shape="down",
-                                            inst="r04_arp", key="arpR", avoid=_avoid(_cut(prog, 25), [_cut(tune, 25)])))))
+                                            inst="r04_arpR", key="arpR", avoid=_avoid(_cut(prog, 25), [_cut(tune, 25)])))))
     _arp(b, "padL1", place(T, (50, arp_line(_cut(prog, 50), n=3, lo="D4", hi="D5", speed=16, shape="updown",
                                            inst="r04_arpC", key="arpC", avoid=_avoid(_cut(prog, 50), [_cut(tune, 50)])))))
     b.line("bass", bass_blips(prog), inst="r04_bass")
@@ -193,47 +251,7 @@ def build():
     b.dyn("bass", (0, 11), (20, 11)).dyn(["percL", "percR"], (0, 6), (20, 6)).dyn("kick", (0, 8), (20, 8))
     b.fcurve("sid1", (0, 0), (10, 150), (20, 0)).fcurve("sid5", (0, 0), (10, 150), (20, 0))
 
-    # -----------------------------------------------------------------------------------------------------------------
-    # Jolly interlude, 12 bars, G Dorian: the ticks stop; the wood block and the plinks play Jolly's repeated
-    # notes, first in diminution (eighths), then lines 1 and 2 at their own speed over four voices. Its 16-beat
-    # phrases run across the 5-beat bars.
-    T = 60
-    b = P.block("w-jolly", 12, meter=M, seg=2, fpb=FPB4)
-    dim = augment(JOLLY_L1, F(1, 2))
-    lines = merge(T, put_hocket(b, dim, [0, 1], T, 0), put_hocket(b, dim, [1, 0], T, 10),
-                  put_hocket(b, JOLLY_L1 + " " + JOLLY_L2, [0, 2, 1, 3], T, 22))
-    for v, ln in lines.items():
-        b.line(v, ln)
-    b.line("kick", " ".join(["G4:0.5 G4:0.5 r:1 G4:0.5 r:2.5"] * 12), inst="r04_wood")
-    _arp(b, "keysL1", arp_line(DORIAN, n=3, lo="D4", hi="D5", extra=(12,), speed=8, inst="r04_arp", key="arpL",
-                              avoid=_avoid(DORIAN, [place(T, (22, JOLLY_L1 + " " + JOLLY_L2))])))
-    b.line("bass", bass_blips(DORIAN), inst="r04_bass")
-    b.line("percR", place(T, (40, ticks("x.x.x.x.x.x.x.x.x.x." * 4))), inst="r04_tickB")
-    b.dyn(HK, (0, 11), (12, 11)).dyn("kick", (0, 9), (12, 8)).dyn("keysL1", (0, 9), (12, 11)).dyn("bass", (0, 10), (12, 11))
-    b.dyn("percR", (8, 4), (12, 6))
-    b.fcurve("sid1", (0, -100), (12, 100))
-
-    # -----------------------------------------------------------------------------------------------------------------
-    # Augmentation, 15 bars: the tune at half speed in long dry squares, phrase by phrase left and right, while
-    # both arpeggios and the centre one run on underneath; then "Good tidings" hocketed again at its own speed.
-    T = 75
-    b = P.block("w-augment", 15, meter=M, seg=3, fpb=FPB4)
-    slow = augment(VERSE, 2)
-    ph = _phrases(slow, [14, 26, 38])
-    long = {"bellL": place(T, (0, with_inst(ph[0], "r04_long")), (26, with_inst(ph[2], "r04_long"))),
-            "bellR": place(T, (14, with_inst(ph[1], "r04_long")), (38, with_inst(ph[3], "r04_long")))}
-    prog = augment(H1, 2) + " " + TID
-    tune = slow + " " + TIDINGS
-    for v, ln in merge(T, long, put_hocket(b, TIDINGS, [5, 4, 3, 2, 1, 0], T, 50)).items():
-        b.line(v, ln)
-    _arp(b, "keysR1", arp_line(prog, n=3, lo="Bb4", hi="Bb5", speed=8, shape="down", inst="r04_arp", key="arpR", avoid=_avoid(prog, [tune])))
-    _arp(b, "padL1", arp_line(prog, n=3, lo="D4", hi="D5", speed=16, shape="updown", inst="r04_arpC", key="arpC", avoid=_avoid(prog, [tune])))
-    b.line("bass", bass_blips(prog), inst="r04_bass")
-    b.line("percL", ticks("x.........x...x....." * 10 + "x...x.x...x...x.x..." * 5), inst="r04_tickA")
-    b.dyn(["bellL", "bellR"], (0, 12), (10, 12)).dyn(["keysL1", "keysR1"], (0, 10), (10, 12), (15, 10))
-    b.dyn("padL1", (0, 8), (15, 9)).dyn("bass", (0, 10), (15, 11)).dyn("percL", (0, 5), (15, 6))
-    b.dyn([v for v in HK if v not in ("bellL", "bellR")], (10, 11), (15, 12))
-    b.fcurve("sid1", (0, 0), (10, 200), (15, 50)).fcurve("sid5", (0, 0), (10, 200), (15, 50)).fcurve("sid8", (0, -100), (10, 100))
+    _jolly()
 
     # -----------------------------------------------------------------------------------------------------------------
     # The ladder, 18 bars: a bar of wood block alone, then "we wish you a merry Christmas" climbs by whole tones
@@ -250,7 +268,7 @@ def build():
     # the ladder doubled an octave above in the centre, one long note per motif: the line that does not stop
     b.line("lead2", place(T, (4, " ".join(f"{name(midi('D6') + 2 * k)}:3 {name(midi('B5') + 2 * k)}:3" for k in range(6)))),
            inst="r04_long")
-    _arp(b, "keysR1", arp_line(prog, n=3, lo="Bb4", hi="Bb5", speed=8, shape="down", inst="r04_arp", key="arpR", avoid=_avoid(prog, [tune])))
+    _arp(b, "keysR1", arp_line(prog, n=3, lo="Bb4", hi="Bb5", speed=8, shape="down", inst="r04_arpR", key="arpR", avoid=_avoid(prog, [tune])))
     if FULL_TEXTURES:
         # three arpeggios: left with a sparkle an octave up, right falling, and the pad arpeggio in the middle
         _arp(b, "keysL1", arp_line(prog, n=3, lo="F4", hi="F5", extra=(12,), speed=8, inst="r04_arp", key="arpL",
@@ -287,7 +305,7 @@ def build():
     _arp(b, "keysL1", place(T, (0, arp_line(_cut(OUTRO, 0, 70), n=3, lo="D4", hi="D5", extra=(12,), speed=8,
                                            inst="r04_arp", key="arpL"))))
     _arp(b, "keysR1", place(T, (0, arp_line(_cut(OUTRO, 0, 20), n=3, lo="Bb4", hi="Bb5", speed=8, shape="down",
-                                           inst="r04_arp", key="arpR"))))
+                                           inst="r04_arpR", key="arpR"))))
     _arp(b, "padL1", arp_line(OUTRO, n=3, lo="D4", hi="D5", speed=16, shape="updown", inst="r04_arpC", key="arpC"))
     b.line("bass", place(T, (0, bass_blips(_cut(OUTRO, 0, 65))), (65, "D2:20")), inst="r04_bass")
     b.line("percL", place(T, (0, ticks("x...x.x...x...x.x..." * 8))), inst="r04_tickA")
@@ -298,6 +316,69 @@ def build():
     b.dyn(HK, (0, 11), (17, 9)).dyn("bellR", (14, 9), (17, 8)).dyn(["keysL1", "keysR1"], (0, 10), (14, 7))
     b.dyn("padL1", (0, 8), (17, 6)).dyn("bass", (0, 10), (17, 8)).dyn(["percL", "kick"], (0, 6), (9, 4))
     b.fcurve("sid1", (0, 100), (17, -200)).fcurve("sid5", (0, 0), (4, -150)).fcurve("sid8", (0, 0), (17, -150))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Jolly Old Saint Nicholas
+
+def _jolly():
+    # One bar of the old clock alone (tick, tock) and a real wood block: the 5/4 machine has stopped.
+    b = P.block("w-jolly-in", 1, fpb=FPB4_J)
+    b.line("percR", " ".join(["C3@r04_tick:1 C3@r04_tock:1"] * 2))
+    b.dyn("percR", (0, 6))
+    # SAMPLE HOOK: a real wood block on the first tick, alone.
+    _sample(b, 0, "woodblock", 30)
+    L1, L2, L4 = JOLLY_L1, JOLLY_L2, JOLLY_L4
+    for k in (1, 2):
+        b = P.block(f"w-jolly{k}", 16, fpb=FPB4_J)
+        if k == 1:      # the toy piano sings; the secrets are whispered on the right
+            b.line("pluckL2", place(64, (0, L1), (32, L1)), inst="r04_toy")
+            b.line("keysR1", place(64, (16, L2), (48, L4)), inst="r04_whisper")
+        else:           # the bassoon sings low, the toy piano answers above; the secrets again; the bassoon ends
+            tail = "F3:1 /Bb3:1 C4:1 D4:0.5 /Bb3:4.5"
+            b.line("wind", place(64, (0, _glide(octave(L1, -1))), (32, _glide(octave(L1, -1))), (56, tail)),
+                   inst="r04_bassoon")
+            b.line("pluckR2", TOY_CTR, inst="r04_toy")
+            b.line("keysR1", place(64, (16, L2), (48, cut(L4, 8))), inst="r04_whisper")
+        lines = [(0, J_L1, False), (16, J_L2, True), (32, J_L3, False), (48, J_L4, True)]
+        bass = " ".join(walking(pr, 34, inst="r04_tiptoe", unit=1, approach=False,
+                                pattern=("R", "-", "5", "-") if hush else ("R", "5", "R", "5")) for _, pr, hush in lines)
+        b.line("bass", bass)
+        b.line("keysL1", place(64, (0, stabs(J_L1, (1, 3), "D4", "Bb4", n=3, speed=1, length=F(1, 2), key="pz", inst="r04_pizz")),
+                               (32, stabs(J_L3, (1, 3), "D4", "Bb4", n=3, speed=1, length=F(1, 2), key="pz", inst="r04_pizz"))))
+        b.line("percR", " ".join(["C3@r04_tick:1 C3@r04_tock:1"] * 32))
+        tune_role, other = ("pluckL2", None) if k == 1 else ("wind", "pluckR2")
+        b.dyn(tune_role, (0, 11), (4, 11), (8, 11), (12, 11), (16, 11))
+        b.dyn("keysR1", (4, 10), (8, 10), (12, 10), (16, 10))
+        if other:
+            b.dyn(other, (0, 8), (16, 8))
+        b.dyn("bass", (0, 9), (4, 9), (5, 7), (8, 7), (9, 9), (12, 9), (13, 7), (16, 7))
+        b.dyn("keysL1", (0, 6), (16, 6)).dyn("percR", (0, 5), (4, 5), (5, 3), (8, 3), (9, 5), (12, 5), (13, 3), (16, 3))
+        if k == 2:
+            b.tempo((15, FPB4_J + 4))
+
+
+def _glide(line, min_leap=4):
+    """A glide ("/") into every leap of at least `min_leap` semitones (the bassoon's comic portamento)."""
+    out, prev = [], None
+    for tok in line.split():
+        n, d = tok.rsplit(":", 1)
+        if n not in ("r", "~"):
+            m = midi(n)
+            if prev is not None and abs(m - prev) >= min_leap:
+                n = "/" + n
+            prev = m
+        out.append(f"{n}:{d}")
+    return " ".join(out)
+
+
+def _sample(b, beat, name_, vol, note=None):
+    """One sampler hit (optional enhancement; never a part)."""
+    try:
+        from digi import digi
+    except ImportError:
+        return
+    digi(b, beat, name_, vol=vol, pan=8, note=note)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
