@@ -1,17 +1,27 @@
-"""Region 6: Wassail. A minor-key march over a very deep bass, and a jig: C minor, then E-flat major.
+"""Region 6: Wassail. God Rest Ye Merry, Gentlemen over a very deep bass (C minor: mystery and momentum), and I
+Saw Three Ships as a buoyant jig (E-flat major). Release 1.0.2.
 
-Revision 5 (docs/briefs/recompose-traditional.md). The user liked this region's contrast of a very low bass and a
-melody above it, and asked for more drive and some changes of tempo. God Rest Ye Merry, Gentlemen is a march at
-94 BPM (32 frames per beat), later pushed to 107 (28 frames per beat): a plucked bass in octaves 1 and 2 whose
-resonant filter opens on every note, a frame drum and a snare on the beat, a drone fifth, and the tune on a reed
-(a hard-synced sawtooth an octave above a silent master: one fixed, warm formant, nothing that sweeps). The
-second verse adds a viol counter-line; in the third the tune goes down into the bass and the reed answers above.
-I Saw Three Ships follows as a quick jig in 6/8 on a fiddle, three times; the march returns with the tune in the
-bass, then once more with everything, pressing on to 125 BPM; the region slows into G7, the dominant of Region 7's C.
+The user loves this region's very deep bass under a melody; it stays: a plucked sawtooth in octaves 1 and 2 whose
+resonant filter opens on every note. The tune is sung by a reed (a sawtooth hard-synced one octave above a silent
+master: one fixed, warm formant that never sweeps).
+- Intro: the deep bass and the frame drum; a wind of band-pass noise turns slowly in the dark (SID 5); one real
+  chime rings in the silence.
+- Verse 1 (94 BPM): the reed alone over the bass, the drum, a low drone fifth (now quiet: SIDs 1 and 5 play at
+  volume 15), the wind.
+- Verse 2 (pushed to 107 BPM): momentum. Two one-frame minor chords interlock on the off-beats, left on "one-and"
+  and "three-and", right on "two-and" and "four-and", their resonant low-pass shutting at once; a viol sings a
+  hand-written counter-line below the reed (falling tetrachords from "comfort and joy").
+- I Saw Three Ships, 6/8, three times: the fiddle (its quarter notes cut from a tone above in the last time, an
+  Irish ornament), a bodhran, a reedy accordion on the after-beats; from the second time a tin whistle sings the folk
+  "seconds" (a third below); a real tambourine on the first beat.
+- Verse 3: the tune in the deep bass, the reed answering above, the wind again (mystery).
+- Verse 4: everything, the counter-line and the interlocking chords, pressing on to 125 BPM; the coda slows into
+  G7, the dominant of Region 7's C.
 """
 from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, place, octave, with_inst, counter_line, split_at  # noqa: F401
-from instruments import inst, pwm, fenv, vib
+from instruments import inst, pwm, fenv, vib, grace
+from idiom import stabs
 from trad import bass_pattern, afterbeats, drums
 
 FPB6 = 32
@@ -69,9 +79,49 @@ INSTRUMENTS.update({
     "r06_viol": inst("sawtooth", [6, 6, 11, 8], filt=fenv("800Hz", 2, "lowpass"), vibrato=vib(0.06, 4.8, 30, 40)),
     # Fiddle for the jig: a sawtooth through SID 6's low-pass, its vibrato on held notes only.
     "r06_fiddle": inst("sawtooth", [2, 6, 11, 7], filt=fenv("2400Hz", 2, "lowpass"), vibrato=vib(0.07, 5.5, 20, 20)),
-    # After-beat chords in the jig: short soft squares.
-    "r06_chord": inst("pulse", [0, 6, 1, 6], pw=0.5),
+    # After-beat chords in the jig: a reedy accordion, short squares whose width shakes fast.
+    "r06_chord": inst("pulse", [0, 6, 1, 6], pulse=pwm(0.36, 0.50, 6, start=0.44)),
+    # The fiddle's cut: the same fiddle entering from a tone above for two frames (Irish ornament).
+    "r06_fiddle_cut": inst("sawtooth", [2, 6, 11, 7], table=grace("saw", 2, 2), filt=fenv("2400Hz", 2, "lowpass"),
+                           vibrato=vib(0.07, 5.5, 20, 20)),
+    # Tin whistle seconds (right, SID 6 voice 1): a soft triangle, small vibrato.
+    "r06_whistle": inst("triangle", [2, 5, 11, 7], vibrato=vib(0.05, 5.8, 18, 20)),
+    # Interlocking off-beat chords (SID 1 left, SID 5 right): one-frame minor chords, the resonant low-pass shuts.
+    "r06_lock": inst("pulse", [0, 6, 3, 5], pw=0.5, filt=fenv("1300Hz", 10, "lowpass", (-10, 15))),
+    # Wind (SID 5 filter): noise through a resonant band-pass that turns slowly up and down, very soft.
+    "r06_wind": inst("noise", [8, 0, 15, 10], table=[{"wave": "noise", "note": "C5"}],
+                     filt=fenv("700Hz", 12, "bandpass", (3, 60), (-3, 60), loop=1)),
 })
+
+# The viol's counter-line for verses 2 and 4, written below the reed against GRY_PROG: falling tetrachords from
+# "comfort and joy", a B natural under each G7, rests at the line ends.
+COUNTER = ("r:4 Eb3:2 G3:2 Ab3:2 F3:2 Eb3:2 F3:1 Ab3:1 D3:1 F3:1 B2:1 C3:1 Eb3:1 D3:0.5 C3:0.5 G3:2 Ab3:2 F3:2 "
+           "Eb3:1 C3:1 Ab3:2 G3:2 Bb3:2 C4:2 Bb3:2 D4:1 Eb4:1 Eb4:1 D4:1 C4:1 G3:1 F3:1 G3:1 Ab3:2 G3:1 F3:1 "
+           "Eb3:2 C3:1 Bb2:1 Bb2:1 D3:1 Eb3:1 B2:1 C3:2 C3:1 Ab2:1 D3:2 Eb3:1 F3:1 Bb3:1 C4:1 Bb3:1 Ab3:1 "
+           "Eb3:1 C3:1 G3:1 F3:1 Eb3:3 r:1")
+EB_MAJOR = [63, 65, 67, 68, 70, 72, 74]
+
+
+def third_below(line, scale=EB_MAJOR):
+    """The folk "seconds": the line a diatonic third lower."""
+    out = []
+    for tok in line.split():
+        n, d = tok.rsplit(":", 1)
+        if n == "r":
+            out.append(tok)
+            continue
+        m = midi(n)
+        oc, pc = divmod(m - scale[0], 12)
+        deg = min(range(7), key=lambda i: abs((scale[i] - scale[0]) - pc))
+        o2, d2 = divmod(deg - 2, 7)
+        out.append(f"{name(scale[d2] + 12 * (oc + o2))}:{d}")
+    return " ".join(out)
+
+
+def _lock(b, prog):
+    """Interlocking off-beat chords: left on 1-and and 3-and, right on 2-and and 4-and."""
+    b.line("keysL1", stabs(prog, (F(1, 2), F(5, 2)), "G3", "Eb4", n=3, speed=1, length=F(1, 2), key="lkL", inst="r06_lock"))
+    b.line("keysR1", stabs(prog, (F(3, 2), F(7, 2)), "C4", "G4", n=3, speed=1, length=F(1, 2), key="lkR", inst="r06_lock"))
 
 
 def _reed(b, line):
@@ -90,19 +140,22 @@ def build():
     b = P.block("w-intro", 4, fpb=FPB6)
     _march(b, INTRO, 16)
     b.line("keysL1", "C2:16", inst="r06_drone")
-    b.line("keysR1", "G2:16", inst="r06_drone")
     b.dyn("bass", (0, 10), (4, 12)).dyn("kick", (0, 8), (4, 10)).dyn("percL", (2, 5), (4, 7))
-    b.dyn(["keysL1", "keysR1"], (0, 6), (4, 9))
-    b.fcurve("sid4", (0, -40), (4, 0))
+    b.line("keysR1", "C4:16", inst="r06_wind")
+    b.dyn("keysL1", (0, 3), (4, 5)).dyn("keysR1", (0, 3), (4, 4))
+    b.fcurve("sid4", (0, -40), (4, 0)).fcurve("sid5", (0, -40), (4, 40))
+    # SAMPLE HOOK: one real chime (retuned to C3) in the dark, with only the bass, the drum and the wind.
+    _sample(b, 0, "chime_b2", 30, note=48)
 
     # Verse 1, 20 bars: the reed sings over the march.
     b = P.block("w-v1", 20, fpb=FPB6)
     _reed(b, TUNE)
     _march(b, GRY_PROG, 80)
     b.line("keysL1", "C2:32 Ab1:16 Eb2:16 Ab1:8 C2:8", inst="r06_drone")
-    b.line("keysR1", "G2:32 Eb2:16 Bb2:16 Eb2:8 G2:8", inst="r06_drone")
+    b.line("keysR1", "C4:80", inst="r06_wind")
     b.dyn("brass", (0, 11), (12, 12), (20, 11)).dyn("bass", (0, 12)).dyn("kick", (0, 9)).dyn("percL", (0, 6))
-    b.dyn(["keysL1", "keysR1"], (0, 8), (20, 7))
+    b.dyn("keysL1", (0, 5), (20, 4)).dyn("keysR1", (0, 3), (12, 4), (20, 2))
+    b.fcurve("sid5", (0, 0), (10, 80), (20, 0))
     b.fcurve("sid6", (0, 0), (12, 120), (20, 0)).fcurve("sid4", (0, 0), (12, 60), (20, 0))
     b.tempo((19, 36))
 
@@ -110,14 +163,11 @@ def build():
     b = P.block("w-v2", 20, fpb=FPB6_PUSH)
     _reed(b, TUNE)
     _march(b, GRY_PROG, 80, push=True)
-    viol = counter_line(GRY_PROG, "G3", "Eb4", against=[TUNE], rhythm=[[2, 2], [4], [2, 1, 1], [2, 2]], start="C4",
-                        inst="r06_viol")
-    b.line("wind", viol)
+    b.line("wind", COUNTER, inst="r06_viol")
     b.line("percR", drums("..x...x...x...x.", 80, note="E7"), inst="r06_tamb")
-    b.line("keysL1", "C2:32 Ab1:16 Eb2:16 Ab1:8 C2:8", inst="r06_drone")
-    b.line("keysR1", "G2:32 Eb2:16 Bb2:16 Eb2:8 G2:8", inst="r06_drone")
+    _lock(b, GRY_PROG)
     b.dyn("brass", (0, 12), (12, 13), (20, 12)).dyn("wind", (0, 8), (12, 10), (20, 9)).dyn("bass", (0, 12))
-    b.dyn("kick", (0, 10)).dyn("percL", (0, 7)).dyn("percR", (0, 4), (20, 5)).dyn(["keysL1", "keysR1"], (0, 7))
+    b.dyn("kick", (0, 10)).dyn("percL", (0, 7)).dyn("percR", (0, 4), (20, 5)).dyn(["keysL1", "keysR1"], (0, 5), (12, 6), (20, 5))
     b.fcurve("sid6", (0, 40), (12, 160), (20, 40)).fcurve("sid4", (0, 20), (12, 100), (20, 0))
     b.tempo((18, 32), (19, 36))
 
@@ -132,18 +182,19 @@ def build():
         b = P.block(f"w-ships{k}", 16, meter="6/8", fpb=FPB6_JIG)
         tune = TS + " " + TS
         prog = TS_PROG + " " + TS_PROG
-        b.line("brass", with_inst(tune, "r06_fiddle"))
+        b.line("brass", _cuts(tune) if k == 3 else with_inst(tune, "r06_fiddle"))
         b.line("bass", bass_pattern(prog, 27, ("R", "-", "-", "5", "-", "-"), F(1, 2), inst="r06_bass"))
         b.line("pluckL1", afterbeats(prog, (F(1, 2), 1, 2, F(5, 2)), "Bb3", "G4", length=F(1, 2), speed=2, key="jL",
                                      inst="r06_chord", bar=3))
         b.line("kick", drums("x.....x.....", 48, note="C3", unit=F(1, 4)), inst="r06_drum")
         b.line("percR", drums("..x.x...x.x.", 48, note="E7", unit=F(1, 4)), inst="r06_tamb")
         if k >= 2:
-            desc = counter_line(prog, "G5", "Eb6", against=[tune], rhythm=[[F(3, 2), F(3, 2)], [3]], start="Bb5",
-                                inst="r06_viol")
-            b.line("wind", octave(desc, -1))
-        b.dyn("brass", (0, 12)).dyn("bass", (0, 11)).dyn("pluckL1", (0, 7)).dyn("kick", (0, 9)).dyn("percR", (0, 5))
-        b.dyn("wind", (0, 8))
+            b.line("pluckR1", third_below(tune), inst="r06_whistle")
+            b.dyn("pluckR1", (0, 8), (16, 9))
+        if k == 1:
+            # SAMPLE HOOK: a real tambourine on the jig's first beat.
+            _sample(b, 0, "tambourine", 30)
+        b.dyn("brass", (0, 12)).dyn("bass", (0, 11)).dyn("pluckL1", (0, 6)).dyn("kick", (0, 9)).dyn("percR", (0, 5))
         b.fcurve("sid6", (0, 0))
         if k == 3:
             b.dyn("kick", (0, 10)).dyn("percR", (0, 6))
@@ -158,8 +209,10 @@ def build():
     _reed(b, place(80, (4, split_at(top, 4)[1])))
     b.line("kick", drums("x.......x.......", 80, note="C3"), inst="r06_drum")
     b.line("percL", drums("....x.......x...", 80, note="C6"), inst="r06_snare")
+    b.line("keysR1", "C4:80", inst="r06_wind")
     b.dyn("bass", (0, 13), (12, 14), (20, 13)).dyn("brass", (0, 10), (12, 11), (20, 10)).dyn("kick", (0, 9))
-    b.dyn("percL", (0, 6))
+    b.dyn("percL", (0, 6)).dyn("keysR1", (0, 3), (12, 5), (20, 3))
+    b.fcurve("sid5", (0, -40), (12, 120), (20, 0))
     b.fcurve("sid4", (0, 40), (12, 140), (20, 40))
     b.tempo((18, 32), (19, 36))
 
@@ -168,14 +221,11 @@ def build():
     b = P.block("w-v4", 20, fpb=FPB6_PUSH)
     _reed(b, TUNE)
     _march(b, GRY_PROG, 80, push=True)
-    viol = counter_line(GRY_PROG, "G3", "Eb4", against=[TUNE], rhythm=[[2, 2], [4], [2, 1, 1], [2, 2]], start="Eb4",
-                        inst="r06_viol")
-    b.line("wind", viol)
+    b.line("wind", COUNTER, inst="r06_viol")
     b.line("percR", drums("..x...x...x...x.", 80, note="E7"), inst="r06_tamb")
-    b.line("keysL1", "C2:32 Ab1:16 Eb2:16 Ab1:8 C2:8", inst="r06_drone")
-    b.line("keysR1", "G2:32 Eb2:16 Bb2:16 Eb2:8 G2:8", inst="r06_drone")
+    _lock(b, GRY_PROG)
     b.dyn("brass", (0, 12), (12, 13), (20, 12)).dyn("wind", (0, 9), (12, 10), (20, 9)).dyn("bass", (0, 12))
-    b.dyn("kick", (0, 10)).dyn("percL", (0, 7)).dyn("percR", (0, 5)).dyn(["keysL1", "keysR1"], (0, 7))
+    b.dyn("kick", (0, 10)).dyn("percL", (0, 7)).dyn("percR", (0, 5)).dyn(["keysL1", "keysR1"], (0, 6), (12, 7), (20, 6))
     b.fcurve("sid6", (0, 60), (12, 180), (20, 40)).fcurve("sid4", (0, 40), (12, 120), (20, 0))
     b.tempo((4, 24), (16, 28), (18, 32), (19, 40))
 
@@ -186,6 +236,24 @@ def build():
     b.line("keysL1", "C2:8 Ab1:4 G1:4", inst="r06_drone")
     b.line("keysR1", "G2:8 F2:4 D2:4", inst="r06_drone")
     b.line("kick", "C3:1 r:3 C3:1 r:3 C3:1 r:7", inst="r06_drum")
-    b.dyn("brass", (0, 11), (4, 9)).dyn("bass", (0, 12), (4, 10)).dyn(["keysL1", "keysR1"], (0, 7), (4, 5))
+    b.dyn("brass", (0, 11), (4, 9)).dyn("bass", (0, 12), (4, 10)).dyn(["keysL1", "keysR1"], (0, 4), (4, 3))
     b.dyn("kick", (0, 9))
     b.tempo((1, 36), (2, 40), (3, 48))
+
+
+def _cuts(line):
+    """The fiddle's last time through: quarter notes (and longer) cut from a tone above."""
+    out = []
+    for tok in line.split():
+        n, d = tok.rsplit(":", 1)
+        out.append(tok if n == "r" else f"{n}@{'r06_fiddle_cut' if F(d) >= 1 else 'r06_fiddle'}:{d}")
+    return " ".join(out)
+
+
+def _sample(b, beat, name_, vol, note=None):
+    """One sampler hit (optional enhancement; never a part)."""
+    try:
+        from digi import digi
+    except ImportError:
+        return
+    digi(b, beat, name_, vol=vol, pan=8, note=note)
