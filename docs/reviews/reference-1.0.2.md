@@ -308,10 +308,117 @@ Tool and test changes in this phase:
   as the old golden entry. The verse is a new golden entry.
 - `tests/test_kit_idioms.py`: the emit test resets the sampler schedule first.
 
+## Phase 2: the other fourteen carols
+
+Each region was verified with a short render (windows verified, 0 discrepancies, 0 routing problems), 0 harsh
+starts, 0 beating episodes (Region 3 only at the intended unison of its stretto), at most 32 harmony clashes, and
+the music tests. Nobody has listened to these arrangements yet.
+
+### Deck the Halls (Region 1)
+
+A Renaissance dance band at 125 BPM after Jingle Bells. A shawm (fast PWM, one grace frame from a semitone below,
+low-pass) sings the tune; the "fa la la" is answered by a recorder with a wave-table trill a third below. A lute
+plucks, a sackbut walks without chromatic approach notes, a pulse drone flips a fifth every frame on SID 8, a tabor
+keeps time. A real tambourine opens the 2-bar intro; the last "fa la la" bar slows to Jingle Bells' tempo.
+
+### Good King Wenceslas (Region 2)
+
+A folk band by the fire at 83 BPM. Verse 1 on a fiddle. Verse 2 is the dialogue: the king on a concertina an octave
+down on the left, the page on a whistle an octave up on the right, one-frame glint arpeggios on SID 5. Verse 3 is a
+19-bar canon, the follower two bars behind on the concertina an octave lower. A real guitar note opens the region.
+
+### O Tannenbaum (Region 2)
+
+An intimate 3/4 waltz at 94 BPM. Verse 1 on a dulcimer with a written tremolo (repeated sixteenths, because a
+gate-off wave table is not allowed by the render check). Verse 2 gives the tune to a legato cello in the tenor with
+a glide and a hand-written dulcimer counter-line. Verse 3 gives it to a violin over the cello and tremolo chords.
+The coda ends on C7 for Region 3's F.
+
+### The First Noel (Region 3)
+
+Canons, stretto and closing swell are kept. Only sound and balance changed: the viols on SIDs 3 and 7 have their
+own low-pass with a bow bite, a slow vibrato that only long notes reach, and the sackbut has a short blat. The
+1.0.1 opening solo was removed so that Hark! fits within the region's length.
+
+### Hark! the Herald Angels Sing (Region 3)
+
+An uplifting chorale with a gospel lilt at 94 BPM. A singer scoops into long notes; backing singers answer the
+lines. A Leslie organ is a one-frame chord with fast vibrato, the bass walks, chords chop on two and four, claps
+join from line 4. The amen is plagal and ends on F7 for Region 4's B-flat.
+
+### We Wish You a Merry Christmas (Region 4)
+
+The 5/4 hocket is kept and rebalanced for volume 15: the arpeggios on SIDs 1, 5 and 8 are 2 to 3 levels quieter,
+and the right arpeggio has a darker resonant filter of its own.
+
+### Jolly Old Saint Nicholas (Region 4)
+
+Two verses in its own 4/4 at 83 BPM replace the G Dorian interlude and the augmentation. A toy piano with a sharp
+hammer frame, the "secret" lines whispered on a breath through a high-pass, a low bassoon with comic glides under a
+hand-written toy-piano answer, staccato tiptoe bass, pizzicato chords, tick-tock percussion. A real wood block
+opens it.
+
+### Ding Dong Merrily on High (Region 5)
+
+Change ringing frames it: six bells in rounds and Plain Hunt, odd bells left and even bells right, on a combined
+triangle-sawtooth clang. A clarion sings the tune with a slurred Gloria; Wood's alto and tenor have their own
+timbres; the bass bounces in octaves. A quiet recorder stanza runs its Gloria in canon a bar later a fourth lower;
+the last stanza has a three-voice Gloria. A real handbell sounds on the peal's first stroke.
+
+### God Rest Ye Merry, Gentlemen (Region 6)
+
+The very deep plucked bass and the hard-synced reed with its fixed formant are kept. Mystery comes from a
+band-pass noise wind that turns slowly in the dark intro and in verse 3 (where the tune moves to the bass), and from
+one real chime. Momentum comes from interlocking one-frame off-beat chords (left on 1-and and 3-and, right on 2-and
+and 4-and) and a hand-written viol counter-line of falling tetrachords in verses 2 and 4, with the tempo pushed
+from 94 to 107 and 125 BPM. The drones are quieter for volume 15. The coda ends on G7 for Region 7's C.
+
+### I Saw Three Ships (Region 6)
+
+A buoyant 6/8 jig played three times: fiddle, bodhran, and a reedy accordion (fast PWM) on the after-beats. From
+the second time a tin whistle sings the folk "seconds" a third below; the fiddle's last time has Irish cuts (two
+frames from a tone above) on its longer notes. A real tambourine marks the first beat.
+
+### Angels We Have Heard on High (Region 8)
+
+Radiant counterpoint and an instrumental dialogue at 83 BPM. The seraph is a breathing square through an airy
+high-pass; a band-pass viola, a narrowing cornett and a sparkling glass pass the Gloria melisma bar by bar
+(stanzas 1 and 3) and from stanza 2 run it in canon below the tune: a bar later a fourth lower, and in the last
+stanza a second follower two bars later a seventh lower. One-frame halo chords left and right, harps, a walking
+pizzicato bass, and timpani that fall a fifth onto each note. Stanza 2 gives the verse to the viola with the
+seraph's echoes; stanza 3 is quiet, with the glass; stanza 4 is faster and full. The seraph uses a low-pass
+instrument in the intro and coda so that SID 6's filter mode matches what the neighbouring regions expect. Real
+crotales sound on the coda's first chord, which turns to Eb7 for Region 9.
+
+### O Come, All Ye Faithful (Region 9)
+
+The majestic climax. The organ ranks and the two choirs are kept; passing tones are now reharmonised (C7/E - Fm -
+Eb/G - Ab under "joyful and triumphant"), and the left choir's canon sings only in verse 2. Two trumpets with a rip
+up a fourth call fanfares in verses 2 and 3 and hold the refrain's last chord under the choirs. Verse 3 adds a
+trompette-en-chamade stop an octave above the tune (its low-pass opens on every note) and timpani falling a fourth;
+the last refrain broadens and a real choir "ooh" (with a fade) swells under "Christ the Lord". The clash count fell
+from 64 in the first draft to 5.
+
+### Away in a Manger (Region 9)
+
+Tender chamber music at 75 BPM in 3/4: a triangle flute with the tune, a square clarinet with its own hand-written
+alto line, a cello bass sung legato in two-bar slurs, a plucked harp. A real harp note opens it. The second half
+returns with the voices exchanged (the clarinet has the tune, the flute floats above it four levels quieter) and
+ends on Ab7 for Region 10's D-flat.
+
+### Joy to the World (Region 10)
+
+New after Silent Night, which is unchanged: restrained but unmistakable optimism in 2/4 at 83 BPM, D-flat, hymn
+harmony and no climax. A real glockenspiel note and a one-frame shining chord through SID 8's low-pass open it.
+Verse 1: a reed pipe whose low-pass opens on each note, a plucked bass walking in quarters, guitar after-beats.
+Verse 2: a flugelhorn (a sawtooth whose low-pass swells into the note) takes the tune, a glass bell answers the
+falling scale a bar later an octave up, the cello imitates "and heaven and nature sing" a beat ahead and a third
+below (after Mason), two soft inner horns fill the harmony, and the last line broadens into the music-box
+goodnight. The goodnight's falling scale now recalls the carol just heard. Region 10 grew to 209 s.
+
 ## Phase-2 notes
 
-- Regions 2-4, 6, 8 and 9 are not rewritten yet. Their balance changed with the new layout, because SIDs 1, 5 and 8
-  are louder.
+- All regions are now arranged for 1.0.2. Their levels were set for the layout in which SIDs 1, 5 and 8 are louder.
 - A filter holds its last setting while its owner voice is silent. A region therefore inherits the previous
   region's filter type and cutoff until its own owner plays. A region render's lead-in expects low-pass, so
   Regions 1 and 10 end their high-pass parts with a closing low-pass instrument (`r01_stab_end`, `r10_stars_end`).

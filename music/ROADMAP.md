@@ -1,4 +1,33 @@
-# Composition roadmap (about 44.6-minute cycle), revision 5
+# Composition roadmap (about 45.7-minute cycle), release 1.0.2
+
+## Release 1.0.2: every carol arranged to the reference standard (2026-12-10)
+
+The four reference carols (Jingle Bells, Carol of the Bells, O Holy Night, Silent Night) are unchanged. The other
+fourteen carols were re-arranged one region at a time, each with its own palette, hand-written counter-lines and
+SID techniques in the foreground. Descriptions per carol: `docs/reviews/reference-1.0.2.md`.
+
+- Region 3 lost the 1.0.1 opening solo of The First Noel so that Hark! fits in the region's length.
+- Region 10 grew from 151.8 s to 209.1 s because Joy to the World is now a full carol after Silent Night.
+- Cycle length: 136,972 frames, 2739.4 s (45 min 39.4 s) at 50 Hz. 15 sample hits in the whole cycle.
+
+| Region | Start | Carols | Style | Featured SID techniques | Samples | Tempo (BPM) | Key |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 Embers | 0:00 | Jingle Bells; Deck the Halls | sleigh ride (reference); Renaissance dance band | shawm with fast PWM and a grace frame, trill wave table, pulse drone flipping a fifth, sackbut walk | sleigh shakes; tambourine | 107 swing; 125, 4/4 | Db |
+| 2 Hearth | 3:26 | Good King Wenceslas; O Tannenbaum | folk band by the fire; chamber waltz | concertina and whistle in octaves, a 19-bar canon, one-frame glint arpeggios, written dulcimer tremolo, legato cello with glide | guitar | 83, 4/4; 94, 3/4 | Ab |
+| 3 Noel | 8:00 | The First Noel; Hark! the Herald Angels Sing | consort of canons (refined); chorale with a gospel lilt | bow-bite filter envelopes, late vibrato, sackbut blat; Leslie organ as a one-frame chord with fast vibrato, scooped singer, walking bass, chops | none | 75, 3/4; 94, 4/4 | F, D Dorian; F |
+| 4 Window | 13:27 | We Wish You; Jolly Old Saint Nicholas | 5/4 clockwork hocket (rebalanced); comic toy-shop 4/4 | hocket across 8 SIDs, resonant arpeggios; toy piano hammer frame, whisper through a high-pass, bassoon glides, tick-tock | wood block | 94, 5/4; 83, 4/4 | Bb |
+| 5 Bells | 18:30 | Carol of the Bells; Ding Dong Merrily on High | carillon (reference); change ringing | Plain Hunt peal panned odd/even, triangle-sawtooth clang, slurred clarion Gloria, Gloria canon a bar later a fourth lower | bell; handbell | 125, 3/4; 94, 4/4 | Gm; Bb |
+| 6 Wassail | 23:06 | God Rest Ye Merry, Gentlemen; I Saw Three Ships | march over a very deep bass; Irish jig | hard-synced reed (fixed formant), band-pass noise wind, interlocking one-frame off-beat chords, resonant plucked deep bass; grace-note cuts, PWM accordion | chime; tambourine | 94, 107, 125; 6/8 jig | Cm; Eb |
+| 7 Holy Night | 27:45 | O Holy Night | aria to massed choir (reference) | (unchanged) | none | 68, 6/8 | C, Ab, Db |
+| 8 Gloria | 32:46 | Angels We Have Heard on High | radiant counterpoint and dialogue | breathing square through a high-pass, band-pass viola, narrowing cornett, sparkle frame, Gloria passed bar by bar and run in three-voice canon, one-frame halo chords, timpani falling a fifth | crotales | 83, then 94, 4/4 | F |
+| 9 Faithful | 37:20 | O Come, All Ye Faithful; Away in a Manger | majestic organ and two choirs; chamber trio with harp | organ ranks (32-foot triangle to mixture arpeggio), trumpets with a rip, trompette-en-chamade low-pass, timpani; legato cello, harp | choir "ooh" with fade; harp | 75, 4/4; 75, 3/4 | Ab |
+| 10 Return | 42:10 | Silent Night; Joy to the World | lullaby (reference); restrained hymn | reed pipe with opening low-pass, flugelhorn with swelling low-pass, glass bell canon, one-frame shining chord, Mason's imitation; music-box goodnight | glockenspiel | 6/8, 2.4 s per bar; 83, 2/4 | Db |
+
+Key joins: Region 1 ends on Eb7sus4 (into Ab), 2 on C7 (F), 3 on F7 (Bb), 4 on D7 (G minor), 5 on G7 (C minor),
+6 on G7 (Region 7's C), 7 in Db (Region 8 starts in F), 8 on Eb7 (Ab), 9 on Ab7 (Db), 10 in Db
+(Region 1's Db).
+
+The revision 5 table below is kept for reference. It no longer describes the music.
 
 ## Revision 5: traditional recomposition (2026-12-06)
 
