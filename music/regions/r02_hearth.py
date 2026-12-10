@@ -133,13 +133,15 @@ INSTRUMENTS.update({
 })
 
 
-def _band(b, prog, total, stamp=True, cittern=True, key="cit"):
+def _band(b, prog, total, stamp=True, cittern=True, key="cit", drone=True, approach=False):
     """The folk band: the drone (two strings), the cittern, the plucked bass on 1 and 3, the stamping foot."""
-    b.line("padL1", f"Ab2:{total}", inst="r02_gurdy")
-    b.line("padL2", f"Eb3:{total}", inst="r02_gurdy")
+    if drone:
+        b.line("padL1", f"Ab2:{total}", inst="r02_gurdy")
+        b.line("padL2", f"Eb3:{total}", inst="r02_gurdy")
     if cittern:
         b.line("keysL1", broken(prog, [0, 2, 1, 2], "Ab3", "F4", unit=F(1, 2), key=key, inst="r02_cittern"))
-    b.line("bass", walking(prog, 32, inst="r02_bviol", pattern=("R", "-", "5", "-"), unit=1, approach=False))
+    b.line("bass", walking(prog, 32, inst="r02_bviol", pattern=("R", "-", "5", "-") if not approach else ("R", "-", "5", "3"),
+                           unit=1, approach=approach))
     if stamp:
         b.line("kick", drums("x...x...", total, note="C3", unit=F(1, 2), inst="r02_stamp"))
 
@@ -167,11 +169,11 @@ def build():
     king, page = GKW_L1 + " " + GKW_L1, GKW_L3 + " " + GKW_L4
     b.line("wind", _merge(68, place(68, (0, octave(king, -1))), CONC), inst="r02_conc")
     b.line("pluckR1", _merge(68, WHISTLE, place(68, (32, octave(page, 1)))), inst="r02_whistle")
-    _band(b, GKW_PROG2, 68)
+    _band(b, GKW_PROG2, 68, cittern=False, drone=False)     # the band thins: no drone, no cittern
     b.line("keysR1", place(68, (32, chord_arp(_from(GKW_PROG2, 32), "Ab4", "F5", n=3, speed=3, key="glR",
                                               inst="r02_glint"))))
     b.dyn("wind", (0, 11), (8, 11), (9, 8), (17, 8)).dyn("pluckR1", (0, 7), (8, 7), (9, 11), (17, 12))
-    b.dyn(["padL1", "padL2"], (0, 4), (17, 5)).dyn("keysL1", (0, 7), (8, 6)).dyn("bass", (0, 10)).dyn("kick", (0, 5))
+    b.dyn("bass", (0, 10)).dyn("kick", (0, 5))
     b.dyn("keysR1", (8, 4), (17, 6))
     b.fcurve("sid5", (8, -60), (17, 60))
     b.tempo((16, 40))
@@ -183,7 +185,7 @@ def build():
     b.line("brass", lead, inst="r02_fiddle")
     b.line("wind", follow, inst="r02_conc")
     prog3 = GKW_PROG3 + " Db/Ab:4 Ab:4"
-    _band(b, prog3, 76)
+    _band(b, prog3, 76, approach=True)                   # the bass walks in with approach notes
     b.line("pluckR1", place(76, (68, "Eb6:1 Db6:1 C6:2 Ab5:4")), inst="r02_whistle")
     b.dyn("brass", (0, 12), (8, 12), (16, 13), (17, 11)).dyn("wind", (2, 10), (16, 11), (19, 10))
     b.dyn(["padL1", "padL2"], (0, 5), (12, 7), (19, 5)).dyn("keysL1", (0, 7)).dyn("bass", (0, 11), (19, 10))
@@ -208,7 +210,7 @@ def build():
                                 avoid=_av(TB_PROG2, [TB_CTR])))
     b.line("keysL1", afterbeats(TB_PROG2, [2], "C4", "Ab4", length=F(1, 2), speed=3, key="wL2", inst="r02_waltz",
                                 avoid=_av(TB_PROG2, [TB_CTR])))
-    b.dyn("wind", (0, 11), (12, 12), (17, 11)).dyn("pluckR2", (0, 8), (12, 9), (17, 8)).dyn("bass", (0, 9))
+    b.dyn("wind", (0, 10), (12, 11), (17, 10)).dyn("pluckR2", (0, 6), (12, 7), (17, 6)).dyn("bass", (0, 9))
     b.dyn("keysR1", (0, 5)).dyn("keysL1", (0, 4))
     b.tempo((16, 36))
 
@@ -221,7 +223,7 @@ def build():
     b.line("bass", bass_pattern(TB_PROG2, 32, ("R", "-", "-", "5", "-", "-"), 1, inst="r02_wbass"))
     b.line("keysR1", afterbeats(TB_PROG2, [1, 2], "Ab3", "Eb4", length=F(1, 2), speed=2, key="wR3", inst="r02_waltz",
                                 avoid=_av(TB_PROG2, [TB])))
-    b.dyn("brass", (0, 11), (9, 12), (12, 13), (17, 11)).dyn("wind", (0, 9), (12, 10), (17, 9))
+    b.dyn("brass", (0, 10), (9, 11), (12, 11), (17, 10)).dyn("wind", (0, 8), (12, 9), (17, 8))
     b.dyn("pluckR2", (0, 5), (12, 6), (17, 5)).dyn("bass", (0, 10)).dyn("keysR1", (0, 5))
     b.tempo((14, 36), (15, 40), (16, 44))
 
@@ -231,7 +233,7 @@ def build():
     b.line("pluckR2", place(18, (9, "C5:3 Bb4:3 G4:3")), inst="r02_dulc")
     b.line("bass", bass_pattern(CODA, 32, ("R", "-", "-"), 1, inst="r02_wbass"))
     b.line("keysR1", afterbeats(CODA, [1, 2], "G3", "E4", length=F(1, 2), speed=3, key="wRc", inst="r02_waltz"))
-    b.dyn("wind", (0, 11), (6, 8)).dyn("pluckR2", (3, 7), (6, 5)).dyn("bass", (0, 9), (6, 8)).dyn("keysR1", (0, 5), (6, 3))
+    b.dyn("wind", (0, 10), (6, 8)).dyn("pluckR2", (3, 7), (6, 5)).dyn("bass", (0, 9), (6, 8)).dyn("keysR1", (0, 5), (6, 3))
     b.tempo((3, 36), (4, 40), (5, 44))
 
 
