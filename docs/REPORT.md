@@ -341,8 +341,7 @@ differed from the playback baseline, so `upic_play.py` refused to start.
 
 ## Release 1.0.2
 
-Status: host work finished; the C64U recording, the exports and the package are still to come (items marked
-`TODO(1.0.2-final)`). Full notes: `docs/RELEASE-NOTES-1.0.2.md`. Briefs and verdicts: `docs/briefs/release-1.0.2.md`,
+Status: finished on the C64U (run `final-20261210-102`); the user watches the video and merges. Full notes: `docs/RELEASE-NOTES-1.0.2.md`. Briefs and verdicts: `docs/briefs/release-1.0.2.md`,
 `docs/DIRECTION.md` ("Release 1.0.2"). Branch `release-1.0.2`; the user merges after watching the video.
 
 ### Root causes found in 1.0.1
@@ -386,8 +385,7 @@ All eight UltiSIDs at volume 15 with one filter each; SIDs 1-4 left and 5-8 righ
 reference carols (1.0.1 to 1.0.2): loudest SID share 61 % to 44 % (Jingle Bells), 34 % to 28 % (Carol of the Bells), 59 % to
 31 % (O Holy Night), 61 % to 54 % (Silent Night); effective number of SIDs 2.0 to 3.3, 4.1 to 5.1, 2.6 to 4.6 and 2.1 to 2.8; left
 minus right +5.9, +2.0, +4.8, +6.6 dB to +0.6, -2.2, -1.6, -1.9 dB. The other 14 carols were verified per region (0
-discrepancies, 0 routing problems, 0 harsh starts, at most 32 harmony clashes) but not measured with the balance tool.
-TODO(1.0.2-final): balance numbers of all 18 carols from the 1.0.2 recording.
+discrepancies, 0 routing problems, 0 harsh starts, at most 32 harmony clashes) but not measured with the balance tool. The balance numbers of the 14 non-reference carols were not measured.
 
 ### Samples: provenance and memory
 
@@ -414,22 +412,28 @@ below it (asserted by the build). Hit volumes are 30-36 of 63 with `Vol Sampler 
 `docs/reviews/picture-1.0.2/` holds side-by-side images of 1.0.1 and 1.0.2 at the same fire frame, level, LED phase and
 outdoor step: `low-fire.png`, `mid-fire.png`, `high-fire.png`, `dusk-window.png`, `night-window.png`, the zooms of
 fireplace, tree and window, `crt-model-mid-fire.png`, `tree-versions.png` and `left-chair-versions.png`, with
-`numbers.json` and `leaks.py`. TODO(1.0.2-final): compare them with frames of the C64U recording.
+`numbers.json` and `leaks.py`. They were not compared with frames of the C64U recording; the recording passed the frame-by-frame picture check.
 
 ### Regression and hardware results
 
 Host: the render of the whole cycle (137,292 frames, 2,739.02 s) has 0 score discrepancies, 0 routing problems and 0
-sustain retriggers. TODO(1.0.2-final): `./build.sh ci` result, scene and package checksums.
+sustain retriggers. `./build.sh ci`: 526 tests passed, coverage 93.38%. Scene and package checksums are under Artefact locations.
 
 Hardware, test scenes (2026-12-07): all sampler hits sounded; onset errors 0.74-2.07 ms; `late_irq 0`, `overruns 0`
-with 484 records in 80 s; the mixer calibration is in `docs/STATE.md`. TODO(1.0.2-final): the probe run, the full-cycle
-recording and its frame-by-frame check (missed frames, late interrupts, overruns), sampler telemetry (`$02A0`, executed
-records), audio checks and the six-cycle export (duration 4:33:54 expected; size and checksums).
+with 484 records in 80 s; the mixer calibration is in `docs/STATE.md`. C64U probe, 60 s: 13 of 13 checks pass, `late_irq` 0, `overruns` 0, sampler detected, 21 records. Full-cycle
+recording (277,875 frames): `late_irq` 0, `overruns` 0, skipped 0, `render_late` 22, 715 sampler records, 0 missing or late
+packets, 0 alignment mismatches. Two one-frame glitches (frames 115901 and 168684): the CPU stalled about 12 us during the
+picture, so one row was drawn 96 dots late and the rest of that frame shifted one line. The player code and the sampler
+records are not involved (no hit nearby). Suspected cause: an external bus stall (a REST memory read by a client, or
+firmware or FPGA behaviour such as the newly enabled Ultimate Audio mapping); not established without hardware.
+`capture/repair_capture.py` replaced each bad frame by a repeat of the previous frame (`master-repaired`); only 168684
+lies in the exported cycle. Export: 4:33:54, 823,752 frames; details in `docs/RELEASE-NOTES-1.0.2.md`.
 
 ### Artefact locations
 
-TODO(1.0.2-final): recording and export directory, `export-crt/` files, `SHA256SUMS`, package zip, draft release.
-Candidate files so far: `build/final102/` (`scene.reu`, `scene.prg`, `sidnoel.cfg`, `cycle.reu`, `candidate.sha256`).
+Run directory `capture/out/upic/final-20261210-102/` (`probe`, `master`, `master-repaired`, `export-crt`, `package`).
+CRT export: `christmas-after-dark-6x.mp4` (15,164,416,547 bytes, sha256 f69c5b1a6f458abbfab51b9f4b3025101d41bcba01898d76fde03a37f2c2fe84), `christmas-after-dark-single-cycle.mp4` (2,524,376,362 bytes, d2d8f80eee87150e1b4ba4f2052f0f4aa0e34978426e2a9e48d9d42f857c8841), `thumbnail.png` (5d5902f23d808d70db3599141534b04ffdc6b3d753b39716ca88757cdd2e35f8). Package `package/christmas-after-dark.zip` (2,339,415 bytes, sha256 ffecba75119e904dc573e6f1d98e196b7f1f6ef9b09f880192d8ff9348700759). Candidate: `scene.reu` 09805a0bcdfa750b6b07b94699a7d63be7e3f3ad7bc7e3e82c864f0bb9973557, `scene.prg` bf85234abc252940b5220c9fef8346b78230025360327d32db41c14c1bacd8e3, `sidnoel.cfg` 9bb5d33ed655ba292a6d5422b40fc1aa12d9e54c33e6be994929c9b1410ac26b, build id db83fd15.
+Candidate files: `build/final102/` (`scene.reu`, `scene.prg`, `sidnoel.cfg`, `cycle.reu`, `candidate.sha256`).
 
 ### Limitations
 

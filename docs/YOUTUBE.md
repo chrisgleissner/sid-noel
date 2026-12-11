@@ -3,8 +3,8 @@
 The video file and thumbnail are produced by the release pipeline (`capture/final_run.sh crt`).
 Upload `christmas-after-dark-6x.mp4` from the `export-crt/` folder of the release 1.0.2 run (CRT edition, six cycles of
 137,292 frames = 823,752 frames; expected duration 4:33:54 at 50.124542 frames per second; 3840x2160 4K UHD;
-checksums in `export-crt/SHA256SUMS`). Actual duration: TODO(1.0.2-final) h:mm:ss (frames), size TODO(1.0.2-final) bytes,
-SHA-256 TODO(1.0.2-final). The 1.0.1 export (4:27:26, 134,052 frames per cycle) is obsolete: the music was
+checksums in `export-crt/SHA256SUMS`). Actual duration: 4:33:54 (823,752 frames), size 15,164,416,547 bytes,
+SHA-256 f69c5b1a6f458abbfab51b9f4b3025101d41bcba01898d76fde03a37f2c2fe84. The 1.0.1 export (4:27:26, 134,052 frames per cycle) is obsolete: the music was
 re-arranged and the picture regraded in 1.0.2.
 The user uploads; nothing here is published automatically.
 
@@ -92,8 +92,8 @@ commodore 64,c64,christmas music,christmas carols,fireplace,cozy christmas,chris
   frames 0, 10,320, 24,008, 40,352, 55,520, 69,300, 83,256, 98,304, 112,016 and 126,836; cycle 137,292 frames,
   2,739.02 s = 45:39.0). The 12-second title sequence is drawn over the opening of the first copy
   (6 x 137,292 frames = 823,752, no added time), so cycle time is video time and no intro offset applies.
-  TODO(1.0.2-final): check the chapter times against the exported video, for example by comparing the first
-  region's audio onset with the recording.
+  The exported video has 137,292 frames per cycle with 0 A/V sync problems, so the computed times apply. The chapter
+  times were not compared with the played video by ear.
 - Only the first pass through the carols is listed; the list starts at 00:00, is chronological, and every chapter exceeds ten seconds.
   [YouTube chapter requirements](https://support.google.com/youtube/answer/9884579?hl=en)
 - Video: 3840x2160 (4K UHD) H.264, CRF 16, yuv420p, at the captured PAL rate of 50.1245 frames per second, with
@@ -113,4 +113,4 @@ commodore 64,c64,christmas music,christmas carols,fireplace,cozy christmas,chris
     a pixel-exact picture is wanted.
 - License: standard. The carols are public domain; the arrangements and recording are your own, and the sampled
   sounds are CC0 or the University of Iowa's unrestricted licence, so no Content ID match is expected.
-- Thumbnail: `export-crt/thumbnail.png` of the 1.0.2 run (TODO(1.0.2-final): path of the final export).
+- Thumbnail: `export-crt/thumbnail.png` of the 1.0.2 run (`capture/out/upic/final-20261210-102/export-crt/thumbnail.png`, sha256 5d5902f2...e35f8).

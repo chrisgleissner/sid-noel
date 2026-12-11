@@ -10,8 +10,7 @@ regrades the picture. The program, the file names, the keys and the 16 MB REU re
   Without the sampler the music plays unchanged.
 - The picture is regraded so that the fireplace is the room's only light and the colours stay warm.
 - The cycle is 137,292 frames (2,739.02 s, 45:39) long, against 134,052 frames (44:34) in 1.0.1.
-- The 1.0.2 recording on the C64U and the video exports are not part of this document yet. Values that come from them
-  are marked `TODO(1.0.2-final)`.
+- The C64U recording and the video exports are summarised under Verification.
 
 No one has listened to the 1.0.2 music or watched the 1.0.2 picture on the C64U. All statements about sound quality
 below come from the score, the render oracle and measurements. The judgements that need a person are listed at the
@@ -61,7 +60,7 @@ the other 14 (`docs/reviews/carols-1.0.2-review.md`, an independent review that 
 
 Region start times are exact to the frame (start frames 0, 10,320, 24,008, 40,352, 55,520, 69,300, 83,256, 98,304,
 112,016 and 126,836 at 50.124542 frames per second). The second carol of a region starts later within the region; its
-exact time is not listed (TODO(1.0.2-final): list it from the recording if wanted).
+start time was not measured and is not listed.
 
 Region 3 lost the 1.0.1 solo opening of The First Noel so that Hark! fits in its length. Region 10 grew from 151.8 s to
 209.1 s because Joy to the World is a full carol.
@@ -84,7 +83,7 @@ Measured with `tools/multisid_report.py` on 30 s excerpts (reference carols; 1.0
 Plain instruments (no filter, pulse-width modulation, wave table or vibrato) fell from 59 % to 35 % of the notes in
 Jingle Bells, 78 % to 20 % in Silent Night and 43 % to 39 % in Carol of the Bells; in O Holy Night they rose from 7 % to
 11 %. The left and right differences use the preview's model of the pan gains. They have not been compared with a
-recording of the 1.0.2 cycle (TODO(1.0.2-final): rerun `tools/multisid_report.py` on the 1.0.2 recording).
+recording of the 1.0.2 cycle. `tools/multisid_report.py` was not run on the C64U recording.
 
 Techniques now in the foreground: one-frame arpeggios and chord flips, wave-table trills and sequences, per-note
 filter envelopes, high-pass and band-pass voices, pulse-width sweeps, delayed vibrato, portamento and slurs, SID
@@ -198,12 +197,24 @@ The CRT export is lighter than in 1.0.1; the settings are in `docs/YOUTUBE.md`.
 
 ## Verification
 
-Host (done): render of the whole cycle with 0 discrepancies, score checks, stream checks and the test suite
-(TODO(1.0.2-final): final `./build.sh ci` result and test count).
+Host: render of the whole cycle with 0 discrepancies, score checks, stream checks and `./build.sh ci` (526 tests passed, coverage 93.38%).
+Reference checks of the full cycle (`tools/check_preview.py`): peak 0.89, 0 clipped samples, 0 clicks, no silences,
+largest step at the loop seam 0.0047.
 
-C64U (TODO(1.0.2-final)): probe run (missed frames, late music interrupts, render overruns, music peak), sampler
-detection (`$02A0` = `$80`), executed record count (expected 347 writes in 62 frames over the cycle), full-cycle
-recording with the frame-by-frame picture check, audio checks, and the six-cycle export (duration, size, checksums).
+C64U probe (60 s): all 13 checks pass. `late_irq` 0, `overruns` 0, work, fire and snow skipped 0, `pal_late` 0.
+The sampler is detected (`$02A0` = `$80`, 128/128) and 21 sampler records executed. Envelope correlation 0.86 and
+0.82; 0 bad frames; 0 missing or late packets.
+
+C64U full-cycle recording (277,875 frames, 92 min): `late_irq` 0, `overruns` 0, skipped 0, `render_late` 22 (1.0.1: 16
+to 19), 715 sampler records, 0 missing or late audio and video packets, frame alignment 0 mismatches and 0 gaps.
+Two frames (115901 and 168684) are one-frame on-screen glitches; see Known limitations.
+
+Export (OBS 33.0.2, C64 Stream 1.2.1, Classic CRT with `scan_line_distance` 1.0, strength 0.2, blur 0.25): 137,292 of
+137,292 frames matched. OBS duplicated 4 recorded frames (857, 1843, 1844, 1860; skipped) and showed source frame 32370
+as a repeat of 32369 (1 substituted frame). Scanline peak 62.0; 774 of 14,999 line samples without a contiguous gap
+(limit 1500); title sequence 0 problems in 601 frames. Audio checks pass (silence, clipping and DC, loudness range,
+envelope correlation, clicks, A/V sync). `christmas-after-dark-6x.mp4`: 4:33:54, 823,752 frames, 15,164,416,547 bytes.
+`christmas-after-dark-single-cycle.mp4`: 2,739.02 s, 137,292 frames, 2,524,376,362 bytes.
 
 Already measured on the C64U on 2026-12-07 with test scenes (`docs/STATE.md`): all hits sound, onset errors of 0.74 to
 2.07 ms against a limit of one frame, 484 records in 80 s with `late_irq 0`, `overruns 0`, pitch within 3 ppm of the

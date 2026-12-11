@@ -984,7 +984,7 @@ def main(argv=None):
         latest = None
         log(f"cannot look up the latest OBS ({e})")
         if args.require_latest_obs:
-            raise SystemExit("the latest OBS version is unknown")
+            raise SystemExit("the latest OBS version is unknown") from e
     log(f"OBS {have} (latest in the OBS PPA for {series}: {latest})")
     if latest and have != latest and args.require_latest_obs:
         raise SystemExit(f"OBS {have} is not the latest ({latest}); run tools/install_obs.sh")

@@ -210,3 +210,12 @@ bridge; (4) picture iteration 5 (tree depth), scene rebuild; (5) full render, CI
 (HANDOVER-FINAL-RUN.md steps), host references; (6) C64U probe, full recording, checks, CRT export (6 cycles),
 single cycle, thumbnail, README screenshot; (7) version 1.0.2, docs, release notes, package, checksums, PR, GitHub
 release (publishing authorised by the user, 2026-12-10).
+
+## State 2026-12-11: release 1.0.2 final run finished
+
+Steps (1) to (6) of the list above are done. The candidate (`build/final102`, build id db83fd15) was recorded on the
+C64U, exported and packaged in `capture/out/upic/final-20261210-102/`; checksums are in `docs/REPORT.md` "Artefact
+locations". Two one-frame glitches (frames 115901 and 168684) appeared in the master. Their cause is not known; frame
+168684 lies in the exported cycle and was replaced by a repeat of the previous frame. Remaining: the user watches the
+video, merges the PR (`build/final102/pr-body.md`) and publishes the release (`build/final102/release-body.md`, with
+the package zip). Nobody has listened to the music; subjective review is open.

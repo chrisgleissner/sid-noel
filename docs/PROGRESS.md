@@ -72,6 +72,13 @@ and are labelled as such.
 
 ## Log
 
+- 2026-12-11: Release 1.0.2 final run done on the C64U (`capture/out/upic/final-20261210-102`). Probe 13/13, master
+  277,875 frames with `late_irq` 0, `overruns` 0, 0 missing packets; two one-frame glitches (115901, 168684), cause not
+  pinned down, repaired by `capture/repair_capture.py` (only 168684 lies in the exported cycle). CRT export: 137,292 of
+  137,292 frames matched with a frame map (4 duplicated and 1 substituted OBS frame), 6x video 4:33:54. Package zip
+  2,339,415 bytes. Tooling fixed on the way (5b1d76a, ab497b9, 44269e1, 9f78441, f2dda69). All `TODO(1.0.2-final)`
+  markers filled. PR body and release notes drafted in `build/final102/`. Open: the user watches the video and merges.
+
 - 2026-12-10: User: "Continue and do not stop until we have a new release published and a new youtube video is
   ready to be uploaded" (authorises publishing the 1.0.2 GitHub release; the user uploads the video). State:
   SIDWave PR #92 (Ultimate Audio sampler, sidwave 1.7) merged, release 0.12.0 in progress; sampler calibrated on the
