@@ -123,8 +123,8 @@ class SamplerModel:
         t = self.time + np.arange(1, n + 1) / self.rate
         left, right = np.zeros(n), np.zeros(n)
         for voice in self.voices:
-            if voice.pcm is None:
-                continue
+            if voice.pcm is None or len(voice.pcm) == 0:
+                continue        # never started, or an address outside the bank (zero-length read): silent
             if voice.playing:
                 per = period(voice.divider(), voice.bits()) / CLOCK
                 k = np.floor((t - voice.start_time) / per).astype(np.int64)   # samples latched so far

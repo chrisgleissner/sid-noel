@@ -155,3 +155,33 @@ def test_preview_reproduces_the_measured_hardware_levels(tmp_path, monkeypatch):
     assert tri == pytest.approx([0.0872, 0.0281], rel=0.06)           # hardware: 0.08716, 0.02815
     sine = render("cal_sine16-v63-p8-voice0")
     assert sine == pytest.approx([0.1879, 0.1879], rel=0.03)          # hardware: 0.18785
+
+
+def test_voice_started_before_a_preview_window_continues_in_the_window():
+    """preview.py replays every sampler record from frame 0 and renders the skipped frames, so a window that opens
+    while a sample is sounding equals the same span of the from-zero render."""
+    pcm = np.sin(np.arange(4000) / 7.0)
+    data = bytes((pcm * 100).astype(np.int8).tobytes())
+    n1, n2 = 957, 2000
+    model = sm.SamplerModel(sm.bank_reader(data), rate=RATE)
+    play(model, len(data), 8)
+    model.render(n1)                                   # frames before the window: rendered, not collected
+    window = np.stack(model.render(n2))
+    model = sm.SamplerModel(sm.bank_reader(data), rate=RATE)
+    play(model, len(data), 8)
+    full = np.stack(model.render(n1 + n2))
+    assert window.any()
+    assert np.allclose(window, full[:, n1:])
+
+
+def test_window_without_samples_is_silent():
+    model = sm.SamplerModel(sm.bank_reader(b"\0" * 16), rate=RATE)
+    left, right = model.render(957)
+    assert not left.any() and not right.any()
+
+
+def test_zero_length_read_is_silent_not_an_error():
+    model = sm.SamplerModel(lambda address, length, bits: np.zeros(0), rate=RATE)
+    play(model, 100, 8)
+    left, right = model.render(957)
+    assert not left.any() and not right.any()
