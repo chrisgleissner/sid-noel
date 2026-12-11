@@ -95,6 +95,9 @@ All eight UltiSIDs play at chip volume 15 and each has its own filter. SIDs 1-4 
 mixer pans per UltiSID). The sockets (SIDs 9 and 10) carry optional lines only. Samples are used for 15 accents in the
 cycle (list in `docs/RELEASE-NOTES-1.0.2.md`), never for a melody, bass or harmony.
 
+The generated SIDWave scores of all regions and of the whole cycle are committed in `music/sidwave/` (guide: `music/sidwave/README.md`;
+regenerate with `python3 music/cycle.py --export music/sidwave`, checked by `tests/test_sidwave_export.py`).
+
 `music/ROADMAP.md` has keys and details; `music/VOCABULARY.md` lists the shared instrument techniques and the
 limits of the SIDWave player. The scores use SIDWave 0.12 or later (language 1.7, with Ultimate Audio sampler support; the cycle is rendered with
 0.12.1). SIDWave 0.11.1 fixed a player timing bug found in this project (`docs/reviews/sidwave-player-bug.md`).
@@ -180,29 +183,46 @@ lamplight.
 
 ### Fire
 
-The fire is a procedural flame simulation (`art/upic_fire.py`, `HearthFire`), rendered on a PC into 1,024 frames
-and stored in the REU as a "video texture". Only the 83 picture columns that change are stored for each frame.
+The fire is a procedural flame simulation (`art/upic_fire.py`, `HearthFire`), rendered on a PC into 2,048 frames
+(1,024 until picture round 3) and stored in the REU as a "video texture". Only the 83 picture columns that change are stored for each frame.
 
-- The frames form 8 segments of 128 frames (about 2.5 s). Segments start and end at one of 4 "keyframe" flame
-  states, so any segment that starts at the state where another ends can follow it seamlessly.
+- The frames form 16 segments of 128 frames (about 2.5 s, 41 s of material). Segments start and end at one of 8
+  "keyframe" flame states, so any segment that starts at the state where another ends can follow it seamlessly.
+  From keyframe k the two segments lead to keyframes k + 2 and k + 3. In a simulation of the engine's choice a
+  segment comes back within 15 s in 3 % of its showings (round 2, 4 keyframes with steps 1 and 2: 26 %).
+- Each segment varies the rise speed of the flame turbulence in its own way (amplitude, sign and 1-3 half waves),
+  so the segments do not swell and slow down together.
+- The engine copies the same rows of the same 83 byte columns in every frame. The build fixes the rarest end rows
+  of a column to one value until the copy is at most 4,037 bytes per frame, the size of picture round 2
+  (`trim_fire_columns`).
 - At the end of each segment a random number chooses one of two possible next segments. The flames therefore never
   play in a fixed loop.
 - Each frame also stores its brightness ("fire level", 0-63). The level picks the colours of the flame entries
   8-11. A second level, smoothed over three frames, picks the room's firelight (entry 7) and the room's mid tones
   (entries 4 and 6, gain 0.94-1.06), so about a quarter of the room breathes softly with the fire.
 - A segment is not followed by the segment played two or three segments earlier (`seg_avoid`).
-- **Slow burn.** On top of the flicker, a 128-step table shifts the fire level by up to 20 steps over periods of
+- **Slow burn.** On top of the flicker, a 128-step table shifts the fire level by up to 14 steps (20 in picture round 2, which
+  flat-topped the room light at the top of the burn table) over periods of
   7 to 22 minutes, so the fire settles and revives as a real fire does. It is independent of the music.
 
 ### Candles, tree lights, outside light
 
-- Three candle flames are small images in the REU (drawn teardrops, 12 x 19 pixels). Sway and height choose the
-  image: the flame mostly rests near the centre and stirs now and then; a rare draught lets it sway further
-  (`native/upic/candles.s`).
+- Three candle flames are small images in the REU (drawn pale yellow teardrops with a white core in the middle, a
+  dark wick and an orange tip, 12 x 19 pixels). Sway and height choose the image: the flame mostly rests near the
+  centre for a second or more and stirs now and then; a rare draught (about every 41 s per candle) lets it sway
+  further (`native/upic/candles.s`). The engine copies an image only when it changed and at most one candle per
+  frame (`effects.s` `cd_draw`), at most 114 bytes per frame.
+- The wax bodies are drawn as lit cylinders in the static tones 6, 4 and 2: a lit top rim with a small molten pool
+  of flame tones under the wick, a lip, bands across the body that are lighter on the side facing the fire, a
+  highlight stripe, a dark terminator with reflected light inside the shadow edge, a darker foot and a dark
+  outline. Round each flame the wall has a small solid aura of entry 4, a ring of 4 and 2, and a dim pool of
+  entry 2 that falls off into the darkest warm tone (`candle_halos`).
 - The tree carries a string of 56 LEDs (2 pixels wide since 1.0.2), at least 5 pixels apart on the lit needles and clear of
   the baubles and straw stars. They form two channels, as on a real controller's slow-fade mode: palette
-  entries 12 and 13 fade in turn, one step every frame (a 5.1 s glow per channel; 10.2 s before 1.0.2), from
-  the darkest warm tone (entry 1) to the lit colour. Each channel holds
+  entries 12 and 13 fade in turn, one step every frame, from
+  the darkest warm tone (entry 1) to the lit colour. A glow lasts 256 frames (5.1 s); each entry repeats after
+  512 frames (10.2 s, the period measured on the C64U), one glow for each of its two colours, so a single LED
+  glows once every 10.2 s (glows of 10.2 s and a 20.5 s period before 1.0.2). Each channel holds
   LEDs of two colours. While a channel is fully dark, the engine (`effects.s` `led_switch`) gives the channel's
   palette entry to its LEDs of the other colour and the unlit colour to the rest, so red, yellow, warm white and
   orange glow in turn, two at a time, and no change is ever visible as a jump.
@@ -272,7 +292,8 @@ about 24,000 CPU cycles per frame in typical weather and 39,000 at most in dense
 | Address | Size | Content |
 | --- | --- | --- |
 | `$0002-$0052` | 81 | Zero page: fast variables (wind, pointers, snow loop state at `$43-$50`, lamp phase) |
-| `$0053-$00EF` | 157 | Zero page: candle walk code (`candles.s`, 151 bytes since 1.0.2, copied by `resident_init`) |
+| `$0053-$00EE` | 156 | Zero page: candle walk code (`candles.s`, 153 bytes, copied by `resident_init`) |
+| `$00EF` | 1 | Zero page: `cd_busy`, non-zero while a candle image may still be drawn in this frame |
 | `$00F0-$00FF` | 16 | Zero page: copy pointers `zp_a`-`zp_d`, player pointers `$FB-$FE` |
 | `$0100-$01BF` | 192 | Song skip key scan (`keys.s`) |
 | `$01C0-$01FF` | 64 | CPU stack (SP starts at `$FF`) |
@@ -284,7 +305,7 @@ about 24,000 CPU cycles per frame in typical weather and 39,000 at most in dense
 | `$0340-$03FF` | 192 | Telemetry, read and written by the host over REST (`capture/upic_play.py` `TELEMETRY`, stop flag at `$034A`) |
 | `$0400-$061B` | 540 | Snow save list: row, column page and old byte of every pixel drawn (up to 180) |
 | `$061C-$08F3` | 728 | Snow flakes: x, y, fall speed, flutter phase and step (104 each) |
-| `$0900-$0951` | 82 | LED column bytes (56, copied from the REU at start), candle state, fire segment history, palette request flag |
+| `$0900-$0951` | 82 | LED column bytes (56, copied from the REU at start), candle state and last drawn images, fire segment history, palette request flag |
 | `$0952-$0965` | 20 | Snow wind, eddies and weather |
 | `$0966-$09FF` | 154 | Snow drawing code, part B (far and mid flakes) and per-layer tables |
 | `$0A00-$0BFF` | 512 | Snow helper code: new flakes, weather, near-flake drawing |
@@ -333,9 +354,9 @@ candle walk now runs in the zero page and its DMA draw (`cd_draw`) is resident.
 | `$01F800` | Song skip: the skip code, two pages, fetched into the music ring during a skip |
 | `$01FA00` | LED column and colour bytes, copied to `$0900` at start |
 | `$01FC00` | Room light table: 64 smoothed levels x 16 bytes (entries 4-7) |
-| `$020000` | Fire frames, `$2000` bytes each: level, next-segment links, changed columns |
+| `$020000` | Fire frames, 2,048 frames of `$1000` bytes (16 pages): level, next-segment links, room level, changed columns |
 | after the fire | Candle frames, 128 bytes each |
-| after the graphics | Music stream, 64 KB aligned (1.0.2: 1,602,890 bytes); the build asserts that it ends below `$C00000` |
+| after the graphics | Music stream, 64 KB aligned (picture round 3: from `$830000`, 1,635,416 bytes); the build asserts that it ends below `$C00000` |
 | `$C00000` | Sampler bank (1.0.2: 1,262,286 bytes, 12 recordings, limit 4 MB up to `$FFFFFF`), packed by `art/upic.py` from SIDWave's `<stream>.ua.bin`; 8 or 16 bit signed PCM, each sample aligned to 256 bytes |
 
 ## 7. How we know it is right
