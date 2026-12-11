@@ -9,7 +9,7 @@
 [![CI](https://github.com/chrisgleissner/sid-noel/actions/workflows/ci.yml/badge.svg)](https://github.com/chrisgleissner/sid-noel/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/chrisgleissner/sid-noel/graph/badge.svg)](https://codecov.io/gh/chrisgleissner/sid-noel)
 
-<img src="art/out/upic/scene-still-x4.png" width="768" alt="The scene on screen: a fireplace with candles, a decorated Christmas tree, two armchairs and a window onto a snowy night">
+<img src="docs/images/video-frame.png" width="768" alt="A frame of the video, recorded from the C64 Ultimate with the CRT look: a fireplace with candles, a decorated Christmas tree, two armchairs and a window onto a snowy night">
 
 [Getting Started](#-getting-started) · [The Carols](#-what-you-are-hearing) · [How It Works](#-how-the-magic-works) · [For Programmers](#-for-programmers)
 
