@@ -59,6 +59,7 @@ fire_burn = $0f80                    ; 128 entries 0-2*burn_span, indexed by the
 cand_sway = $0940
 cand_h    = $0943
 cand_g    = $0938                    ; 3: draught frames left per candle (free bytes after led_bits)
+cand_last = $0946                    ; 3: image number last drawn per candle (cd_draw)
 seg_hist  = $093b                    ; 3: start page high bytes of the current fire segment and the two before
 pal_pending = $0950
 eddy      = $0952                    ; 16-bit: mean-wind displacement, 1/64 px (near layer)
@@ -170,6 +171,7 @@ effects_init:
     sta cand_h,x
     lda #0
     sta cand_g,x
+    sta cand_last,x                  ; image 0 is never a start image (sway 3), so all three are drawn first
     dex
     bpl -
     lda #$ff                         ; no previous fire segments yet
@@ -689,7 +691,9 @@ fire_dma:
     rts
 
 ; ---- candles: the walk is native/upic/candles.s, copied into the zero page (upic.s candles_image) ----
-; cd_draw: DMA the frame of candle X, REU = candle_base + (candle*32 + h*8 + sway) * 128. Keeps X.
+; cd_draw: DMA the frame of candle X, REU = candle_base + (candle*32 + h*8 + sway) * 128, only when it differs
+; from the image last drawn and no other candle was drawn in this frame (cd_busy), so a frame copies at most one
+; candle (114 bytes; round 2 copied all three every frame). A change that waits is drawn on the next frame. Keeps X.
 cd_draw:
     lda cand_h,x
     asl a
@@ -704,6 +708,11 @@ cd_draw:
     asl a
     asl a
     ora tmp                          ; frame number 0-95
+    cmp cand_last,x
+    beq cd_done
+    ldy cd_busy
+    beq cd_done
+    sta cand_last,x
     lsr a                            ; *128 = (n >> 1) pages + (n & 1) * $80
     tay
     lda #0
@@ -733,7 +742,9 @@ cd_draw:
     inc pix_c
     dey
     bne -
+    sty cd_busy                      ; Y = 0
     plp
+cd_done:
     rts
 
 ; ---- snow: restore, weather, wind, move, draw (art/snow_model.py Snow.step, bit for bit) ----

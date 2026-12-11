@@ -51,7 +51,7 @@ def blocks(s):
         "snow draw B": (s["drawb_start"], s["drawb_start"] + s["drawb_size"], s["wtimer"] + 2, s["low_start"]),
         "keys": (s["keys_start"], s["keys_start"] + s["keys_size"], 0x0100, 0x01C0),
         "sampler": (s["sampler_code"], s["sampler_code"] + s["sampler_size"], s["sampler_code"], s["skip_dir"]),
-        "candle walk": (s["cand_zp"], s["cand_zp"] + s["candles_size"], s["cand_zp"], s["zp_a"]),
+        "candle walk": (s["cand_zp"], s["cand_zp"] + s["candles_size"], s["cand_zp"], s["cd_busy"]),
     }
 
 
@@ -59,6 +59,7 @@ def reserved(s):
     """Areas no copied code may touch: name -> (start, end exclusive)."""
     return {
         "effects zero page": (0x0002, s["cand_zp"]),
+        "candle draw flag": (s["cd_busy"], s["cd_busy"] + 1),
         "zp_a-zp_d, player pointers": (s["zp_a"], 0x0100),
         "stack": (0x01C0, 0x0200),
         "header copy": (s["res_header"], s["vars"]),

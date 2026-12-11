@@ -67,7 +67,8 @@ write_count = $fb
 write_pages = $fc
 msg_ptr   = $fd
 zp_a      = $f0
-cand_zp   = $53                    ; candle walk code (candles.s), $53 up to zp_a; effects.s zero page ends at $52
+cand_zp   = $53                    ; candle walk code (candles.s), $53 up to cd_busy; effects.s zero page ends at $52
+cd_busy   = zp_a-1                 ; non-zero while a candle image may still be drawn in this frame (candles.s, cd_draw)
 zp_b      = $f2
 zp_c      = $f4
 zp_d      = $f6
@@ -1035,7 +1036,7 @@ candles_image:
 candles_start:
     .include "candles.s"
 candles_size = * - candles_start
-    .cerror * > zp_a, "Candle walk too large for the zero page below zp_a: ", *
+    .cerror * > cd_busy, "Candle walk too large for the zero page below cd_busy: ", *
     .here
 drawb_image:
     .logical wtimer+2
