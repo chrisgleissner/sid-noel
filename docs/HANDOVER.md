@@ -214,6 +214,16 @@ bridge; (4) picture iteration 5 (tree depth), scene rebuild; (5) full render, CI
 single cycle, thumbnail, README screenshot; (7) version 1.0.2, docs, release notes, package, checksums, PR, GitHub
 release (publishing authorised by the user, 2026-12-10).
 
+## State 2026-12-11 (evening): updated 1.0.2 build released
+
+After the user reviewed the first export, Hark! was recomposed, the We Wish You arpeggios were made lighter, and
+the picture went through three rounds (candle shading, flame mask, steady fire back wall, calmer motion). The
+updated candidate `build/final103` (build id 6d3223fd) was recorded, exported and packaged in
+`capture/out/upic/final-20261211-103/` (artefacts and checksums: `docs/REPORT.md` "Artefact locations"). The tag
+1.0.2 and the GitHub release assets point to this build. Remaining: the user uploads the new video
+(`docs/YOUTUBE.md`, "Replacing the first upload"), removes the old one, and merges PR #4. Announcement drafts are
+local only in `build/final103/announcements.md`.
+
 ## State 2026-12-11: release 1.0.2 final run finished
 
 Steps (1) to (6) of the list above are done. The candidate (`build/final102`, build id db83fd15) was recorded on the

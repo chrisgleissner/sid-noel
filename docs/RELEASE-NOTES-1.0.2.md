@@ -12,9 +12,49 @@ regrades the picture. The program, the file names, the keys and the 16 MB REU re
 - The cycle is 137,292 frames (2,739.02 s, 45:39) long, against 134,052 frames (44:34) in 1.0.1.
 - The C64U recording and the video exports are summarised under Verification.
 
-No one has listened to the 1.0.2 music or watched the 1.0.2 picture on the C64U. All statements about sound quality
-below come from the score, the render oracle and measurements. The judgements that need a person are listed at the
-end.
+This release was updated after the user reviewed the first 1.0.2 export. That update recomposes Hark! The Herald
+Angels Sing, makes the We Wish You arpeggios lighter, and makes three rounds of picture and animation changes. They
+are listed under "Update after the first export".
+
+The user listened to the first 1.0.2 export and to a host render of the recomposed Hark! ("much better"). The
+statements about sound quality below come from the score, the render oracle and measurements. The judgements that
+still need a person are listed at the end.
+
+## Update after the first export
+
+The user reported these problems in the first 1.0.2 export. Each one has a fix:
+
+- **Hark! sounded menacing.** It now plays as a festive town band. The old version had a Leslie organ playing a
+  one-frame arpeggio chord, with diminished passing chords. We Wish You a Merry Christmas keeps its 5/4 hocket, and
+  its arpeggios are lighter. Details are in the Music table.
+- **The candles looked flat.** The wax is now drawn as a lit cylinder:
+  - Lambert shading across the body, turned towards the fire;
+  - a dark limb and a highlight stripe;
+  - a terminator with reflected light;
+  - a lit top rim and lip, a darker foot, and a molten pool under the wick.
+
+  The candle flames are pale yellow, with the core in the middle and a dark wick.
+- **The candle flicker showed its bounding box.** A candle frame now differs from the still image only inside a
+  feathered flame mask. The patch border and the wax are identical in every frame; the build asserts this and a test
+  checks it. The halo is a solid 2 px aura with no dotted ring.
+- **A dark brown patch behind the low fire came and went with the flames.** The back wall of the firebox is now
+  steady in every rendered fire frame.
+- **Candle and fire motion.** Candles rest most of the time:
+  - the sway moves on 1 frame in 32 and the height on 1 in 128;
+  - a draught comes on 1 in 2,048 frames per candle;
+  - the engine copies at most one candle per frame.
+
+  The fire has 2,048 frames, played as 16 segments on 8 keyframes with steps k+2 and k+3. In a simulation, the share
+  of segments that return within 15 s fell from 26 % to 3 %. The flames are taller and narrower, the white core stays
+  in the lower third of a tongue, and the fire's light falls on the tops of the front logs.
+- **Room light.** The room tones follow a smoothed fire level from a table in the REU, so the walls brighten and dim
+  with the fire.
+- **Tree LEDs.** A round of changes made the LEDs brighter and faster: a 5.1 s glow per colour, 2 px wide, with a
+  longer lit phase. The user approved them as they are now.
+
+The grades and measurements are in `docs/reviews/picture-1.0.2/realism-review.md` and `realism-review-2.md`, with
+before and after images. The C64U frame time stays within budget: `effects_peak` was 2,204 cycles in the master
+recording (the first 1.0.2 master: 2,365).
 
 ## Why the 1.0.1 music sounded thin
 
@@ -91,7 +131,7 @@ drums, and interlocking figures between the left and right SIDs.
 
 ### Full-cycle verification of the render (host)
 
-From `build/cycle-stats.json`: 137,292 frames, stream 1,602,890 bytes (1.0.1: 1,377,543), 0 discrepancies between the
+From `build/cycle-stats.json`: 137,292 frames, stream 1,635,416 bytes (1.0.1: 1,377,543), 0 discrepancies between the
 score and the traced registers, 0 routing problems, 0 sustain retriggers, no window retries.
 
 ## Samples
@@ -128,7 +168,7 @@ Licences (`music/samples/PROVENANCE.md` lists the source URL, author, licence, d
 - Excluded: Philharmonia Orchestra samples (the licence forbids distributing them as is) and CC BY-SA recordings
   (share-alike).
 
-Memory: the bank is 1,262,286 bytes at REU `$C00000` (limit 4 MB). The music stream (1,602,890 bytes) and the fire
+Memory: the bank is 1,262,286 bytes at REU `$C00000` (limit 4 MB). The music stream (1,635,416 bytes) and the fire
 frames end below `$C00000`; the build asserts this. The sampler reads its samples from `$1000000 + REU offset`.
 
 Playback: the register stream carries a record `$FD offset value` (stream version 2) that writes to `$DF20 + offset`.
@@ -172,7 +212,8 @@ Changes in `art/upic_build.py` and `art/upic_scene.py`:
 Measured on the still at mid fire (1.0.1 to 1.0.2, 1.0.2 is iteration 5): pixels in the strong orange band 15.9 % to about
 4.6 % of the room; flame entries outside the fire 4,162 to 0; snow grey in the room 551 to 0; bright isolated pixels
 on furniture 54 to 19 (6 on the left chair, all of them the fabric's own dither). Material lightness and chroma stay
-within 0.004 of iteration 3, which kept the 1.0.1 hue. The fire frames are unchanged from 1.0.1.
+within 0.004 of iteration 3, which kept the 1.0.1 hue. In the first 1.0.2 export the fire frames were unchanged from
+1.0.1. The update after that export renders them again (see "Update after the first export").
 
 The CRT export is lighter than in 1.0.1; the settings are in `docs/YOUTUBE.md`.
 
@@ -201,20 +242,49 @@ Host: render of the whole cycle with 0 discrepancies, score checks, stream check
 Reference checks of the full cycle (`tools/check_preview.py`): peak 0.89, 0 clipped samples, 0 clicks, no silences,
 largest step at the loop seam 0.0047.
 
-C64U probe (60 s): all 13 checks pass. `late_irq` 0, `overruns` 0, work, fire and snow skipped 0, `pal_late` 0.
+C64U probe of the first 1.0.2 build (60 s): all 13 checks pass. The 180 s probe of the updated build passed every check
+except the packet check: 1 video packet was lost on the network, so 1 frame was missing from the capture. Probe of the
+first build: `late_irq` 0, `overruns` 0, work, fire and snow skipped 0, `pal_late` 0.
 The sampler is detected (`$02A0` = `$80`, 128/128) and 21 sampler records executed. Envelope correlation 0.86 and
 0.82; 0 bad frames; 0 missing or late packets.
 
-C64U full-cycle recording (277,875 frames, 92 min): `late_irq` 0, `overruns` 0, skipped 0, `render_late` 22 (1.0.1: 16
-to 19), 715 sampler records, 0 missing or late audio and video packets, frame alignment 0 mismatches and 0 gaps.
-Two frames (115901 and 168684) are one-frame on-screen glitches; see Known limitations.
+The numbers below are from the updated build (run `final-20261211-103`, build id 6d3223fd, recorded on
+2026-12-11). The first 1.0.2 build (run `final-20261210-102`) had the same results, except where noted.
 
-Export (OBS 33.0.2, C64 Stream 1.2.1, Classic CRT with `scan_line_distance` 1.0, strength 0.2, blur 0.25): 137,292 of
-137,292 frames matched. OBS duplicated 4 recorded frames (857, 1843, 1844, 1860; skipped) and showed source frame 32370
-as a repeat of 32369 (1 substituted frame). Scanline peak 62.0; 774 of 14,999 line samples without a contiguous gap
-(limit 1500); title sequence 0 problems in 601 frames. Audio checks pass (silence, clipping and DC, loudness range,
-envelope correlation, clicks, A/V sync). `christmas-after-dark-6x.mp4`: 4:33:54, 823,752 frames, 15,164,416,547 bytes.
-`christmas-after-dark-single-cycle.mp4`: 2,739.02 s, 137,292 frames, 2,524,376,362 bytes.
+C64U full-cycle recording (277,873 engine frames, 92 min):
+- **Player:** `late_irq` 0, `overruns` 0, work, fire and snow skipped 0, `render_late` 19, 715 sampler records.
+- **Frame time:** `effects_peak` 2,204 cycles (first 1.0.2 build: 2,365); `work_peak` 2,699, which includes the wait
+  for a missed palette reply (25 missed).
+- **Audio:** 0 missing or late audio packets.
+- **Network loss:** 19 video packets were lost on the way to the host, so 19 frames are missing from the capture.
+  Each missing frame was concealed by repeating the frame before it (`capture/repair_capture.py`).
+- **Bad frame:** 1 frame (capture frame 204580) is a one-frame on-screen glitch of the kind described under Known
+  limitations, and was replaced the same way.
+- **Alignment:** 0 mismatches.
+
+The first 1.0.2 build had 0 lost packets, `render_late` 22 and 2 bad frames.
+
+Export (OBS 33.0.2, C64 Stream 1.2.1, Classic CRT with `scan_line_distance` 1.0, strength 0.2, blur 0.25):
+- **Frames:** 137,292 of 137,292 frames matched. OBS skipped 8 of 138,392 render frames. The frame map skipped 3
+  duplicated recorded frames (1938, 1972, 1983) and 4 source frames that OBS showed as a repeat of the previous frame
+  (limits: 8 each).
+- **Scanlines:** peak 72.9; 733 of 15,006 line samples without a contiguous gap (limit 1,500).
+- **Title sequence:** 0 problems in 601 frames.
+- **Audio:** checks of the single cycle pass (silence, clipping and DC, loudness range, envelope correlation, clicks,
+  A/V sync).
+- **6x file:** 6 x 137,292 = 823,752 frames, video duration error 0.0006 ms. The worst audio join differs from its
+  source by 2.5 % RMS over 10 ms (limit 45 %).
+- **Files:** `christmas-after-dark-6x.mp4` is 4:33:54, 823,752 frames, 16,405,694,934 bytes.
+  `christmas-after-dark-single-cycle.mp4` is 2,739.02 s, 137,292 frames, 2,726,005,456 bytes.
+
+During the export, most of the run directory (the capture and the OBS recording) was deleted by accident. This
+happened after the frame matching and both 4K encodes had finished. The 6x video track and both encoded cycle
+segments survived. The 6x audio was therefore rebuilt from the AAC track (320 kbit/s) of the encoded cycle, not from
+the capture's PCM: decoded, trimmed to the exact cycle length of 131,472,842 samples, and encoded once more. The
+single-cycle file is the original encode.
+
+The A/V check gives the same result as the first 1.0.2 export: the envelope residual is −14.2 ms at the start and
++1.5 ms at the end (first export: −14.3 and +0.9 ms).
 
 Already measured on the C64U on 2026-12-07 with test scenes (`docs/STATE.md`): all hits sound, onset errors of 0.74 to
 2.07 ms against a limit of one frame, 484 records in 80 s with `late_irq 0`, `overruns 0`, pitch within 3 ppm of the
@@ -231,6 +301,11 @@ prediction, linear volume law, and silence after the last hit.
 - A filter keeps its last setting while its owner voice is silent, so a region starts with the filter of the previous one
   until its own filter owner plays.
 - The 1.0.2 chapter times for the second carol of each region are approximate (see above).
+- One-frame picture glitches: in rare frames the picture is drawn one raster line late from some row on. The first
+  1.0.2 recording had 2 such frames in 92 minutes and the updated build had 1. Each was replaced by a repeat of the
+  previous frame in the video. The cause is not established. The suspect is an external bus stall of about 12 us,
+  for example from a REST memory read, or firmware or FPGA behaviour. The player code and the sampler records are not
+  involved.
 
 ## Subjective judgements still requiring human listening or viewing
 

@@ -341,7 +341,7 @@ differed from the playback baseline, so `upic_play.py` refused to start.
 
 ## Release 1.0.2
 
-Status: finished on the C64U (run `final-20261210-102`); the user watches the video and merges. Full notes: `docs/RELEASE-NOTES-1.0.2.md`. Briefs and verdicts: `docs/briefs/release-1.0.2.md`,
+Status: finished on the C64U (run `final-20261211-103`, the update after the first export: Hark! recomposed and picture rounds 1 to 3; first run `final-20261210-102`); the user watches the video and merges. Full notes: `docs/RELEASE-NOTES-1.0.2.md`. Briefs and verdicts: `docs/briefs/release-1.0.2.md`,
 `docs/DIRECTION.md` ("Release 1.0.2"). Branch `release-1.0.2`; the user merges after watching the video.
 
 ### Root causes found in 1.0.1
@@ -365,8 +365,8 @@ and clipped, and a global chroma gain of 1.15.
 | Good King Wenceslas | Folk band; verse 2 dialogue in octaves, verse 3 a 19-bar canon; guitar sample |
 | O Tannenbaum | Chamber waltz; written dulcimer tremolo, legato cello with glide |
 | The First Noel | Canons and stretto kept; bow-bite viols, own filters |
-| Hark! The Herald Angels Sing | Gospel-lilt chorale, scooped singer, backing singers, Leslie organ, walking bass |
-| We Wish You a Merry Christmas | 5/4 hocket kept, rebalanced for volume 15 |
+| Hark! The Herald Angels Sing | Festive town band (recomposed after the first export): cornet, two horns, tuba oom-pah, glockenspiel broken chords, flute descant, sleigh bells |
+| We Wish You a Merry Christmas | 5/4 hocket kept, rebalanced for volume 15; lighter arpeggios after the first export |
 | Jolly Old Saint Nicholas | Toy-shop 4/4, toy piano, whispered lines, bassoon glides; wood block sample |
 | Carol of the Bells | Bell tower with a left-right hocket and one continuous build; bell and handbell samples |
 | Ding Dong Merrily on High | Change ringing (Plain Hunt panned odd and even), slurred clarion Gloria |
@@ -429,11 +429,28 @@ firmware or FPGA behaviour such as the newly enabled Ultimate Audio mapping); no
 `capture/repair_capture.py` replaced each bad frame by a repeat of the previous frame (`master-repaired`); only 168684
 lies in the exported cycle. Export: 4:33:54, 823,752 frames; details in `docs/RELEASE-NOTES-1.0.2.md`.
 
+The updated build (`build/final103`, build id 6d3223fd) was recorded again on 2026-12-11. Its master has 277,873
+engine frames with `late_irq` 0, `overruns` 0, skipped 0, `render_late` 19, 715 sampler records, `effects_peak`
+2,204 and 0 missing audio packets. 19 video packets were lost on the network and 1 frame (204580) is a one-frame
+glitch; all 20 were replaced by a repeat of the previous frame. The CRT export matched 137,292 of 137,292 frames
+(3 duplicated and 4 substituted OBS frames). Most of that run directory was deleted by accident after both 4K
+encodes had finished, so the 6x audio was rebuilt from the AAC track of the encoded cycle (decoded, trimmed to
+131,472,842 samples, encoded again); the A/V and join checks give the same results as the first export.
+
 ### Artefact locations
 
-Run directory `capture/out/upic/final-20261210-102/` (`probe`, `master`, `master-repaired`, `export-crt`, `package`).
-CRT export: `christmas-after-dark-6x.mp4` (15,164,416,547 bytes, sha256 f69c5b1a6f458abbfab51b9f4b3025101d41bcba01898d76fde03a37f2c2fe84), `christmas-after-dark-single-cycle.mp4` (2,524,376,362 bytes, d2d8f80eee87150e1b4ba4f2052f0f4aa0e34978426e2a9e48d9d42f857c8841), `thumbnail.png` (5d5902f23d808d70db3599141534b04ffdc6b3d753b39716ca88757cdd2e35f8). Package `package/christmas-after-dark.zip` (2,339,415 bytes, sha256 ffecba75119e904dc573e6f1d98e196b7f1f6ef9b09f880192d8ff9348700759). Candidate: `scene.reu` 09805a0bcdfa750b6b07b94699a7d63be7e3f3ad7bc7e3e82c864f0bb9973557, `scene.prg` bf85234abc252940b5220c9fef8346b78230025360327d32db41c14c1bacd8e3, `sidnoel.cfg` 9bb5d33ed655ba292a6d5422b40fc1aa12d9e54c33e6be994929c9b1410ac26b, build id db83fd15.
-Candidate files: `build/final102/` (`scene.reu`, `scene.prg`, `sidnoel.cfg`, `cycle.reu`, `candidate.sha256`).
+Run directory `capture/out/upic/final-20261211-103/` (`export-crt`, `package`; the capture directories were deleted
+by accident, see above). CRT export: `christmas-after-dark-6x.mp4` (16,405,694,934 bytes, sha256 026bb085e9662abbda0b56479afc5873085bbf0c3fa2f7419129623b65ba7365),
+`christmas-after-dark-single-cycle.mp4` (2,726,005,456 bytes, sha256 cab544dc27b64db7c04ba90bb797ff5575e2764cca6bca1c06e12c0c517c8965), `thumbnail.png` (sha256 170de32b7158da46874cf2745b537d72a4b9f1d450150e4b63a71c229dddd4e8).
+Package `package/christmas-after-dark.zip` (3,014,505 bytes, sha256
+0b0a6b4f168bc6d56c66dbfa90f332c8ab134fd359622142ea9074d35c094af2). Candidate: `scene.reu`
+6b9040fa607da58c977f19ce77fe89cc5a3a7d7461dbd5a58135d1977970cba5, `scene.prg`
+55166df85e01f24c0d32a47a4289689ec666fd76bf44a67b8703b0d7097a616f, `sidnoel.cfg`
+9bb5d33ed655ba292a6d5422b40fc1aa12d9e54c33e6be994929c9b1410ac26b, build id 6d3223fd. Candidate files: `build/final103/`.
+
+The first 1.0.2 run (`capture/out/upic/final-20261210-102/`, build id db83fd15, `build/final102/`) is superseded:
+6x video sha256 f69c5b1a6f458abbfab51b9f4b3025101d41bcba01898d76fde03a37f2c2fe84, package
+ffecba75119e904dc573e6f1d98e196b7f1f6ef9b09f880192d8ff9348700759.
 
 ### Limitations
 

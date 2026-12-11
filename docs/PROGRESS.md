@@ -72,6 +72,13 @@ and are labelled as such.
 
 ## Log
 
+- 2026-12-11 (evening): Updated 1.0.2 build (`build/final103`, build id 6d3223fd: Hark! recomposed, We Wish You
+  lighter, picture rounds 1 to 3, `music/sidwave/` removed again at the user's request) recorded on the C64U and
+  exported (`capture/out/upic/final-20261211-103`). Master: `late_irq` 0, `overruns` 0, 19 network-lost frames and 1
+  glitch frame repaired; export 137,292/137,292 frames matched. The capture directories were deleted by accident
+  after the encodes; the 6x audio was rebuilt from the encoded cycle. Package zip 0b0a6b4f...; the tag 1.0.2 and the
+  release assets are updated. Open: the user uploads the new video, removes the old one, and merges PR #4.
+
 - 2026-12-11: Release 1.0.2 final run done on the C64U (`capture/out/upic/final-20261210-102`). Probe 13/13, master
   277,875 frames with `late_irq` 0, `overruns` 0, 0 missing packets; two one-frame glitches (115901, 168684), cause not
   pinned down, repaired by `capture/repair_capture.py` (only 168684 lies in the exported cycle). CRT export: 137,292 of

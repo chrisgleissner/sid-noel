@@ -1,12 +1,33 @@
 # YouTube upload kit
 
 The video file and thumbnail are produced by the release pipeline (`capture/final_run.sh crt`).
-Upload `christmas-after-dark-6x.mp4` from the `export-crt/` folder of the release 1.0.2 run (CRT edition, six cycles of
-137,292 frames = 823,752 frames; expected duration 4:33:54 at 50.124542 frames per second; 3840x2160 4K UHD;
-checksums in `export-crt/SHA256SUMS`). Actual duration: 4:33:54 (823,752 frames), size 15,164,416,547 bytes,
-SHA-256 f69c5b1a6f458abbfab51b9f4b3025101d41bcba01898d76fde03a37f2c2fe84. The 1.0.1 export (4:27:26, 134,052 frames per cycle) is obsolete: the music was
-re-arranged and the picture regraded in 1.0.2.
-The user uploads; nothing here is published automatically.
+Upload `christmas-after-dark-6x.mp4` from `capture/out/upic/final-20261211-103/export-crt/`, the updated 1.0.2 run
+(CRT edition, six cycles of 137,292 frames = 823,752 frames; expected duration 4:33:54 at 50.124542 frames per second;
+3840x2160 4K UHD; checksums in `export-crt/SHA256SUMS`). Actual duration 4:33:54 (823,752 frames), size 16,405,694,934 bytes,
+SHA-256 026bb085e9662abbda0b56479afc5873085bbf0c3fa2f7419129623b65ba7365.
+
+The first 1.0.2 export (`capture/out/upic/final-20261210-102/export-crt/`, SHA-256 f69c5b1a...c2fe84) is replaced
+by this one. The update recomposes Hark! and lightens the We Wish You arpeggios. It also changes the picture: rounder
+candles, no candle bounding box, a steady fire back wall, and calmer candle and fire motion
+(`docs/RELEASE-NOTES-1.0.2.md`, "Update after the first export"). The 1.0.1 export (4:27:26, 134,052 frames per cycle)
+is obsolete. The user uploads; nothing here is published automatically.
+
+## Replacing the first upload
+
+YouTube cannot swap the video file of a published video. The new export is a new upload with a new URL, and views,
+comments and likes stay with the old video.
+
+1. Upload the new file with the title, description, tags, thumbnail and settings below. Publish it as unlisted first.
+2. Wait until the 4K version has finished processing. In YouTube Studio, check that the 2160p quality is offered and
+   that the chapters appear. Then make the video public.
+3. Move it to the place of the old video in any playlist, and update every link to the old URL (channel trailer,
+   pinned comments, end screens and cards on other videos, social posts).
+4. Optional: before deleting the old video, pin a comment on it that links to the new one, and leave it for a day or
+   so. Deleting removes its comments and view count for good; making it private keeps them hidden but recoverable.
+5. Delete the old video (or make it private).
+
+The title, description and tags below are the same as for the first upload, except for the arrangement list in "HOW
+IT WAS MADE" (Hark! is now a festive town band) and the candle and fire sentence.
 
 ## Title
 
@@ -28,13 +49,14 @@ discovering it now.
 • Every carol was newly arranged for these chips in the style of classic C64 music: fast chord arpeggios, sweeping
   filters, pulse-width and vibrato, SID drums and phrases passed from chip to chip. The tunes stay traditional and
   singable. Each part of the journey has its own style: a swinging sleigh ride and a Renaissance dance band, a folk
-  band and a waltz, canons and a gospel-lilt chorale, a 5/4 clockwork and a toy-shop march, a carillon and change
+  band and a waltz, canons and a festive town band, a 5/4 clockwork and a toy-shop march, a carillon and change
   ringing, a march over a very deep bass and an Irish jig, an aria, radiant counterpoint, a cathedral organ with
   two choirs, and a lullaby.
 • A few short recordings (bells, a tambourine, a wood block, a guitar and a harp note, a choir "ooh") are played by
   the C64 Ultimate's own sampler from its memory, as sparse accents. Nothing is added on a computer.
-• While the music plays, the same machine draws the whole fireside scene: flickering flames, candle light,
-  softly glowing tree lights and snow that drifts with the wind and settles among the firs.
+• While the music plays, the same machine draws the whole fireside scene: flickering flames that light up the
+  room, candles with quietly dancing flames, softly glowing tree lights and snow that drifts with the wind and
+  settles among the firs.
 • The picture is lit only by the fire: warm everywhere, darker the farther it is from the flames, with the snowy
   window as the only cool part.
 • The sound and picture were recorded straight from the machine, with a soft old-television look added to the
@@ -113,4 +135,5 @@ commodore 64,c64,christmas music,christmas carols,fireplace,cozy christmas,chris
     a pixel-exact picture is wanted.
 - License: standard. The carols are public domain; the arrangements and recording are your own, and the sampled
   sounds are CC0 or the University of Iowa's unrestricted licence, so no Content ID match is expected.
-- Thumbnail: `export-crt/thumbnail.png` of the 1.0.2 run (`capture/out/upic/final-20261210-102/export-crt/thumbnail.png`, sha256 5d5902f2...e35f8).
+- Thumbnail: `export-crt/thumbnail.png` of the updated 1.0.2 run
+  (`capture/out/upic/final-20261211-103/export-crt/thumbnail.png`, SHA-256 170de32b7158da46874cf2745b537d72a4b9f1d450150e4b63a71c229dddd4e8).
