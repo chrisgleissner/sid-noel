@@ -3,7 +3,7 @@
 ; This file is an independent implementation of the published timing.
 ;
 ; Memory while the picture is shown ($01 = $35, KERNAL and BASIC banked out):
-;   $0002-$00ff zero page        $0100 stack ($0100-$01bf: song skip keys, keys.s; SP starts at $ff)
+;   $0002-$0052 zero page, $0053-$00ef candle walk code (candles.s)   $0100 stack ($0100-$01bf: song skip keys, keys.s; SP starts at $ff)
 ;   $0200-$023f header copy  $0240-$02ff engine variables  $0340-$03ff telemetry (REST)
 ;   (the loader runs with the KERNAL: only $0334-$03ff may be cleared before the switch)
 ;   $0400-$0fff effect tables and state (loaded from the REU)
@@ -67,6 +67,7 @@ write_count = $fb
 write_pages = $fc
 msg_ptr   = $fd
 zp_a      = $f0
+cand_zp   = $53                    ; candle walk code (candles.s), $53 up to zp_a; effects.s zero page ends at $52
 zp_b      = $f2
 zp_c      = $f4
 zp_d      = $f6
@@ -1030,11 +1031,11 @@ key_inject_test = 0                  ; build.sh SIDNOEL_KEY_INJECT=1: hardware t
 .endweak
 skip_weather = 12                    ; snow steps from a skip request to new weather targets (keys.s)
 candles_image:
-    .logical $0300
+    .logical cand_zp
 candles_start:
     .include "candles.s"
 candles_size = * - candles_start
-    .cerror * > $0400, "Candle code too large for $0300-$03ff: ", *
+    .cerror * > zp_a, "Candle walk too large for the zero page below zp_a: ", *
     .here
 drawb_image:
     .logical wtimer+2

@@ -271,16 +271,20 @@ about 24,000 CPU cycles per frame in typical weather and 39,000 at most in dense
 
 | Address | Size | Content |
 | --- | --- | --- |
-| `$0002-$00FF` | 254 | Zero page: fast variables (wind, pointers, snow loop state at `$43-$50`, lamp phase) |
-| `$0100-$01FF` | 256 | CPU stack |
+| `$0002-$0052` | 81 | Zero page: fast variables (wind, pointers, snow loop state at `$43-$50`, lamp phase) |
+| `$0053-$00EF` | 157 | Zero page: candle walk code (`candles.s`, 151 bytes since 1.0.2, copied by `resident_init`) |
+| `$00F0-$00FF` | 16 | Zero page: copy pointers `zp_a`-`zp_d`, player pointers `$FB-$FE` |
+| `$0100-$01BF` | 192 | Song skip key scan (`keys.s`) |
+| `$01C0-$01FF` | 64 | CPU stack (SP starts at `$FF`) |
 | `$0200-$023F` | 64 | Copy of the REU image header |
 | `$0240-$02FF` | 192 | Engine variables (frames left in the cycle, music pointers) |
 | `$0280-$029F` | 32 | Effect counters (late palette, skipped fire/snow, peak work time) |
-| `$02A0-$02E2` | 67 | Sampler: detection flag (`$02A0`), executed-record count, 63 bytes of detection and silencing code (`sampler.s`) |
-| `$0340-$03FF` | 192 | Telemetry, read by the host before and after a recording |
+| `$02A0-$02E6` | 71 | Sampler: detection flag (`$02A0`), executed-record count, 68 bytes of detection and silencing code (`sampler.s`) |
+| `$0300-$033F` | 64 | Reserved: KERNAL vectors (`$0314-$0319` IRQ, BRK, NMI) and the start of the cassette buffer, used by the loader while the KERNAL is on |
+| `$0340-$03FF` | 192 | Telemetry, read and written by the host over REST (`capture/upic_play.py` `TELEMETRY`, stop flag at `$034A`) |
 | `$0400-$061B` | 540 | Snow save list: row, column page and old byte of every pixel drawn (up to 180) |
 | `$061C-$08F3` | 728 | Snow flakes: x, y, fall speed, flutter phase and step (104 each) |
-| `$0900-$0951` | 82 | LED column bytes (56, copied from the REU at start), candle state, palette request flag |
+| `$0900-$0951` | 82 | LED column bytes (56, copied from the REU at start), candle state, fire segment history, palette request flag |
 | `$0952-$0965` | 20 | Snow wind, eddies and weather |
 | `$0966-$09FF` | 154 | Snow drawing code, part B (far and mid flakes) and per-layer tables |
 | `$0A00-$0BFF` | 512 | Snow helper code: new flakes, weather, near-flake drawing |
@@ -303,7 +307,17 @@ The KERNAL and BASIC ROMs are switched off while the picture runs, so the RAM un
 code. The loader at `$0801` runs first with the KERNAL on: it checks the REU and UCI, loads the files, tests all
 ten SIDs, and then copies the resident code and the snow code to their places before the picture data
 overwrites the loader. Assembly-time checks (`.cerror` in `native/upic/upic.s`) stop the build if any two of
-these areas would overlap.
+these areas would overlap. `tests/test_memory_map.py` assembles the engine and checks that every copied block of
+code (resident, renderer, snow parts A and B, snow helpers, song skip, keys, sampler, candle walk) stays in its own
+area and clear of the reserved areas in the table: zero-page variables, stack, header copy, engine variables, the
+KERNAL vectors, the telemetry, the snow and LED buffers, the low block, the picture, I/O, the nybble table and the
+CPU vectors.
+
+The 1.0.2 round-2 build placed the candle code at `$0300-$03FD`. It covered the telemetry, so the engine's state
+writes landed in the candle code and the host read code as telemetry; the C64U probe failed at startup. The py65
+tests did not catch it: they copy only the blocks they exercise (resident, keys, sampler, snow) into RAM themselves
+instead of running the loader's copy loops, and none of them compared a block's range with the telemetry. The
+candle walk now runs in the zero page and its DMA draw (`cd_draw`) is resident.
 
 ### REU (16 MB)
 

@@ -1,4 +1,5 @@
-; Candle flames (native/upic/effects.s): runs at $0300, copied there by resident_init (upic.s candles_image).
+; Candle walk: runs in the zero page at cand_zp ($53-$ef, unused by the engine), copied there by resident_init
+; (upic.s candles_image). The DMA draw cd_draw is resident (effects.s).
 ; ---- candles: sway 0-7 and height 0-3; frame = height*8 + sway ----
 ; A flame in still air stands almost still (realism review item 9): sway changes on 1 frame in 8, height on 1 in
 ; 16, and sway is pulled back towards the centre (3, 4) with probability 3/4; outside a draught it stays in 1-6.
@@ -7,7 +8,6 @@
 candles:
     ldx #2
 cd_loop:
-    stx cand_i
     jsr rand_fx
     sta tmp                          ; bits 0-2: sway step due, 3-4: pull, 5: direction, 4-7: height step due
     jsr rand_fx
@@ -66,73 +66,20 @@ cd_dec:
 cd_height:
     lda tmp
     and #$f0
-    bne cd_draw
+    bne cd_next
     lda tmp2
     bmi cd_down
     lda cand_h,x
     cmp #3
-    beq cd_draw
+    beq cd_next
     inc cand_h,x
-    bne cd_draw
+    bne cd_next
 cd_down:
     lda cand_h,x
-    beq cd_draw
+    beq cd_next
     dec cand_h,x
-cd_draw:
-    ; REU = candle_base + (candle*32 + h*8 + sway) * 128
-    lda cand_h,x
-    asl a
-    asl a
-    asl a
-    ora cand_sway,x
-    sta tmp
-    txa
-    asl a
-    asl a
-    asl a
-    asl a
-    asl a
-    ora tmp                          ; frame number 0-95
-    sta tmp
-    lda #0
-    sta tmp2
-    lsr tmp                          ; *128 = (n >> 1) pages + (n & 1) * $80
-    ror tmp2
-    lda tmp2
-    sta dma_r
-    lda tmp
-    clc
-    adc #candle_base_mid
-    sta dma_r+1
-    lda #candle_base_bank
-    adc #0
-    sta dma_r+2
-    php
-    sei
-    lda dma_r
-    sta $df04
-    lda dma_r+1
-    sta $df05
-    lda dma_r+2
-    sta $df06
-    lda #0
-    sta $df08
-    lda candle_page,x
-    sta pix_c
-    ldy #candle_cols
--   lda pix_c
-    sta $df03
-    lda candle_row,x
-    sta $df02
-    lda #candle_rows
-    sta $df07
-    lda #$91
-    sta $df01
-    inc pix_c
-    dey
-    bne -
-    plp
-    ldx cand_i
+cd_next:
+    jsr cd_draw                      ; resident (effects.s); keeps X
     dex
     bpl cd_loop
     rts

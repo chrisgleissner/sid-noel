@@ -32,7 +32,6 @@ pix_x   = $35
 pix_y   = $36
 pix_c   = $37
 work_frame = $38
-cand_i  = $39
 
 ; RAM. Snow layout (art/snow_model.py): 104 flakes, haze 0-43, far 44-75, mid 76-91, near 92-103.
 save_lo  = $0400                     ; snow save list: one entry per pixel written (at most 180)
@@ -689,7 +688,53 @@ fire_dma:
     plp
     rts
 
-; ---- candles: native/upic/candles.s, at $0300 (the resident block is full) ----
+; ---- candles: the walk is native/upic/candles.s, copied into the zero page (upic.s candles_image) ----
+; cd_draw: DMA the frame of candle X, REU = candle_base + (candle*32 + h*8 + sway) * 128. Keeps X.
+cd_draw:
+    lda cand_h,x
+    asl a
+    asl a
+    asl a
+    ora cand_sway,x
+    sta tmp
+    txa
+    asl a
+    asl a
+    asl a
+    asl a
+    asl a
+    ora tmp                          ; frame number 0-95
+    lsr a                            ; *128 = (n >> 1) pages + (n & 1) * $80
+    tay
+    lda #0
+    ror a                            ; carry is clear afterwards
+    php
+    sei
+    sta $df04
+    tya
+    adc #candle_base_mid
+    sta $df05
+    lda #candle_base_bank
+    adc #0
+    sta $df06
+    lda #0
+    sta $df08
+    lda candle_page,x
+    sta pix_c
+    ldy #candle_cols
+-   lda pix_c
+    sta $df03
+    lda candle_row,x
+    sta $df02
+    lda #candle_rows
+    sta $df07
+    lda #$91
+    sta $df01
+    inc pix_c
+    dey
+    bne -
+    plp
+    rts
 
 ; ---- snow: restore, weather, wind, move, draw (art/snow_model.py Snow.step, bit for bit) ----
 snow:
