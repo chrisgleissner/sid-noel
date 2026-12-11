@@ -177,7 +177,8 @@ unchanged; outside the candles, the firebox and the 56 LED pixels the still is b
   unchanged. Brown pixels on wall positions: at most 309 per frame instead of 1222 (flame fringes and logs).
   The fire records are smaller (16 instead of 19 REU pages per frame), so the music starts at $430000.
 - **Tree lights** (`tree-lights-before-after.png`). One LED step every frame instead of every second frame
-  (5.1 s glow per channel instead of 10.2 s), dark LEDs in the darkest warm tone (33, 21, 11) instead of the
+  (each glow 5.1 s instead of 10.2 s; each palette entry repeats after 10.2 s instead of 20.5 s, one glow per colour,
+  which is the 10.2 s period measured on the C64U), dark LEDs in the darkest warm tone (33, 21, 11) instead of the
   warm mid tone (129, 71, 34), and a level curve raised to the power 0.7 so an LED stays lit longer. Peak
   colours are unchanged; LEDs stay single pixels with smooth fades.
 
@@ -219,6 +220,34 @@ about 400 REU bytes less than the master, whose longest frame used 2,461 of 2,77
 added CPU work (candle walk, `seg_avoid`, a second level lookup, the gust test) is a few hundred CPU cycles at
 the turbo clock, under 10 system-clock cycles. `late_irq`, `pal_late`, `fire_skipped` and the overruns must be
 confirmed on the C64U.
+
+## Round 3: realism review 2 (`realism-review-2.md`)
+
+Image: `round3-before-after.png` (CRT model, round 2 left, round 3 right; candles magnified 4x below). The user's
+verdict on round 2 (`docs/DIRECTION.md`) keeps the tree LEDs as they are: no LED change in this round. The LED
+period in the docs is corrected: a glow lasts 256 frames (5.1 s), and each LED palette entry repeats after 512
+frames (10.2 s, the period the review measured), one glow for each of its two colours.
+
+| # | State | Change | Frame cost (worst frame) |
+| --- | --- | --- | --- |
+| 1 | done | `shade_wax`: Lambert shading across the body with the light turned towards the fire, limb darkening, a highlight stripe, a terminator with reflected light inside the shadow edge, a dark outline column, light through the wax at the top, a darker foot; a lit rim with cut corners and a lip. Only tones 6, 4 and 2, solid bands. | none (static) |
+| 2 | done | `candle_halos`: a solid entry-4 aura 2 px round the flame's bright part, a 2 px ring of 4 / 2 alternating, flat entry 2 out to 16 px, then 2 -> 1 over 26 px with the blue-noise threshold, the largest of the three glows counts. The dotted halo (old `HALO_LIGHT` in `soft_wall`) is gone. | none (static) |
+| 3 | done | Candle flames: body entry 10, a 1 px rim of 9, entry 8 only in the top 2 rows, 1-2 px of 11 at 40 % of the height, the wick in entry 1 with a dark base pixel, a molten pool (9, 10, 9) on the wax top. | none (same patch size and frame count) |
+| 4 | done | Candle walk constants: sway step due on 1 frame in 32 (was 8), height on 1 in 128 (was 16), draughts 1 in 2,048 frames per candle (was 1,024) for 64-95 frames. py65 over 30,000 frames: 1.5-2.0 image changes per second, 47-51 % of the time in rests of 2 s or longer. | see below |
+| - | done | `cd_draw` copies a candle image only when it changed, and at most one candle per frame (`cd_busy`, `cand_last`); a change that waits is drawn on the next frame. | 342 -> at most 114 bytes, 18 -> at most 6 column transfers; 90 % of frames copy no candle |
+| 5 | done | 2,048 fire frames, 16 segments on 8 keyframes. Steps k+2 and k+3 instead of the proposed k+1 and k+4: in a simulation of the engine's choice (`seg_avoid` unchanged, 120,000 frames) a segment returns within 15 s in 3.0 % of its showings (k+1/k+4: 10.3 %; round 2: 26 %), median return 33 s. Exact repeats: the longest run of segments equal to an earlier run within a 3-minute window has a median of 20.5 s (round 2 measured 23 s and 36 s). With a two-way choice per 2.56 s segment, every graph of this size has runs of this length (all 21 step pairs: 15-31 s median); 5 s is not reachable without more segments or a different choice rule in the engine. | none: the build fixes the 73 rarest end rows so that the copy stays at 4,037 bytes per frame (`trim_fire_columns`) |
+| 6 | done | `_wobble` per segment and layer: amplitude 0.5-1.2 x 40 rows, sign, 1-3 half waves, 0 at both ends. `PERIOD_Y` stays 128 (256 would double the build's noise fields to about 2 GB). | none |
+| 7 | partly | The front-right log ends inside the firebox (x 158 instead of 164), so its charred end and ember ring show and the texture no longer ends in a log at x = 277. A taller wall glow (35 rows) was built and rejected: with one step between entries 1 and 2 it reads as a hard-edged dome. The side faces are not painted. | none |
+| 8 | done | `FLAME_NOISE` time 12 -> 18; detached parts below 20 screen pixels are removed, larger ones dimmed to 0.40 (was 0.55); the small flames left and right of the centre get their own heights (`SIDE_FLAMES`). | none (trimmed as in item 5) |
+| 9 | done | `BURN_SPAN` 20 -> 14. | none |
+| 10 | done | `flat_window`: no checkerboard; the moon a solid disc, the snow field flat entry 15 with flat 14 shadows. | none |
+| 11 | open | Needs a C64U run. | |
+
+Frame time: `work_peak` is counted in PHI2 (system clock) cycles, the unit of the 2,770-cycle budget. Round 2's
+peak was 2,621. Round 3 removes up to 228 REU bytes and 12 column transfers from the worst frame and adds none
+(fire 4,037 bytes per frame as in round 2, palette transfers unchanged, the walk's extra CPU work is a few
+instructions at the turbo clock), so the expected peak is about 2,380-2,390, a margin of about 380 cycles against
+the master's 309. This is an estimate; the C64U probe has to confirm it.
 
 ## Numbers
 

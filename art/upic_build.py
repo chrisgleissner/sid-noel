@@ -409,7 +409,8 @@ def blue_hour_window(lin, glass):
 
 
 BURN_STEPS = 128                    # fire vigour: one value per 512 engine frames (10.2 s), period 43.6 min
-BURN_SPAN = 20                      # the fire level moves up to 20 of 64 steps either way (12 until 1.0.2)
+BURN_SPAN = 14                      # the fire level moves up to 14 of 64 steps either way (12 until 1.0.2, 20 in
+                                    # round 2, which flat-topped the room light; realism review 2, item 9)
 
 
 def burn_table(seed=20261204):
@@ -592,20 +593,22 @@ def palette_bytes(lin):
     return graded_rgb8(np.asarray(lin)).reshape(-1).tobytes()
 
 
-# Candle wax form (user, 1.0.2 final: "the candles look very two dimensional"). Each pillar is shaded as a
-# lit cylinder on the static wax tones: light neutral (6), warm mid (4) and warm dark (2). The flame and the
-# firelight from below-front light a centre stripe, shifted towards the fire; the wax darkens to both edges
-# (terminator). A cylinder's shade changes across it, not down it, so the body is drawn as solid vertical
-# tone bands, one tone per column; a half step between two tones is a single column that alternates them by row
-# (round 2: the earlier quarter-step dither read as grain on the CRT). The top rows under the flame glow
-# (lighter bands, light passing through the wax), the top row is a lit rim, and the bottom rows are a half
-# step darker (foot).
-WAX_RAMP = [sc.LIGHT, 4, 2]              # ramp position 0, 1, 2
-WAX_EDGE = 1.9                           # ramp position at the edges of the body
-WAX_FOOT = 0.5                           # extra darkening of the foot rows (ramp steps)
-WAX_FOOT_ROWS = 3
-WAX_GLOW_ROWS = 3.0                      # depth of the glow band below the flame (rows, exponential)
-WAX_LIGHT_TURN = 0.30                    # light direction towards the fire (radians, at 61 px from it)
+# Candle wax form (user, 1.0.2 final: "the candles look very two dimensional"; realism review 2, item 1). Each
+# pillar is shaded as a lit cylinder in the static wax tones light neutral (6), warm mid (4) and warm dark (2),
+# with solid vertical bands (a half-step dither read as grain on the CRT). Across the body: a Lambert term for a
+# light that comes from the front, turned towards the fire (WAX_LIGHT_TURN), a highlight stripe that stays light
+# further down than the rest, a dark terminator, reflected light one column inside the shadow edge, and a dark
+# outline column on both sides so the body holds against the halo. Down the body: the top rows are lit through the
+# wax by the flame, the light falls off downwards, and the foot is darker. The top is a lit rim with cut corners,
+# a lip of the warm mid below it, and a small molten pool of flame tones under the wick (round 3 item 3).
+WAX_RAMP = [sc.LIGHT, 4, 2]              # tone for shade levels 0 (lit), 1, 2 (dark)
+WAX_LIT = (0.80, 0.42)                   # Lambert value above which a pixel is tone 6, resp. tone 4
+WAX_LIGHT_TURN = 0.55                    # light direction towards the fire (radians, at 61 px from it)
+WAX_TOP_GLOW = (0.30, 4.0)               # light through the wax under the flame: gain and depth (rows)
+WAX_LIMB = 0.35                          # darkening towards both edges (limb), so the lit side has an edge too
+WAX_FALL = 0.12                          # fall-off of the light from the top to the foot
+WAX_FOOT = (0.30, 3)                     # extra darkening of the lowest rows: amount and rows
+WAX_POOL = [9, 10, 9]                    # molten pool under the wick (round 3 item 3)
 
 
 def wax_bodies(idx):
@@ -630,23 +633,12 @@ def wax_bodies(idx):
     return bodies
 
 
-def wax_bands(t, centre):
-    """One row of the body: ramp positions in half steps, as solid bands. A half step (a blend of two tones) is
-    kept only as a single column between two different tones; a wider run of it is split into the two tones,
-    the lighter on the side of the lit centre."""
-    q = np.clip(np.round(np.asarray(t) * 2), 0, 2 * (len(WAX_RAMP) - 1)).astype(int)
-    out = q.copy()
-    c = 0
-    while c < len(q):
-        e = c
-        while e + 1 < len(q) and q[e + 1] == q[c]:
-            e += 1
-        if q[c] % 2 == 1 and e > c:
-            for k in range(c, e + 1):
-                nearer = abs(k - centre) < abs((c + e) / 2 - centre) or (k - centre) * (c + e - 2 * centre) < 0
-                out[k] = q[c] - 1 if nearer or (c <= centre <= e and k == centre) else q[c] + 1
-        c = e + 1
-    return out
+def wax_column_shade(w, cx_offset):
+    """Lambert shade (0-1) per column of a body w pixels wide; cx_offset: candle x minus the fire's centre."""
+    u = ((np.arange(w) + 0.5) - w / 2) / (w / 2)
+    theta = np.arcsin(np.clip(u, -0.999, 0.999))                  # surface normal angle, 0 facing the viewer
+    phi = -WAX_LIGHT_TURN * np.clip(cx_offset / 61, -1, 1)        # light from the fire's side
+    return np.clip(np.cos(theta - phi), 0, 1) - WAX_LIMB * np.abs(u) ** 6, theta, phi
 
 
 def shade_wax(idx):
@@ -654,29 +646,36 @@ def shade_wax(idx):
     out = idx.copy()
     bodies = wax_bodies(idx)
     fire_x = (sc.FIREBOX[0] + sc.FIREBOX[2]) / 2
-    for (cx, _), (x0, y0, x1, y1) in zip(CANDLE_CENTRES, bodies):
-        yy, xx = np.mgrid[y0:y1, x0:x1].astype(float)
-        half = (x1 - x0) / 2
-        u = np.clip((xx + 0.5 - (x0 + half)) / half, -1, 1)
-        phi = WAX_LIGHT_TURN * np.clip((fire_x - cx) / 61, -1, 1)
-        side = np.abs(np.sin(np.arcsin(u) - phi))               # 0 facing the light, 1 at the terminator
-        centre = int(np.argmin(side[0]))
-        t = WAX_EDGE * side ** 4
-        glow = np.exp(-(yy - y0) / WAX_GLOW_ROWS)
-        t = t * (1 - 0.7 * glow)
-        t[-WAX_FOOT_ROWS:] += WAX_FOOT * (t[-WAX_FOOT_ROWS:] > 0.2)
-        t[0] = np.minimum(t[0], 0.5 * (np.abs(u[0]) > 0.8))      # melted rim: lit, its lip a shade darker
-        q = np.array([wax_bands(row, centre) for row in t])
-        up = (q % 2 == 1) & (yy.astype(int) % 2 == 0)            # half step: the column alternates by row
-        out[y0:y1, x0:x1] = np.array(WAX_RAMP)[q // 2 + up]
+    for (cx, cy), (x0, y0, x1, y1) in zip(CANDLE_CENTRES, bodies):
+        w = x1 - x0
+        top = cy + 5                                              # first row under the wick
+        lam, theta, phi = wax_column_shade(w, cx - fire_x)
+        hi_col = int(np.argmin(np.abs(theta - phi / 2)))          # highlight: half way between light and viewer
+        shadow_left = phi > 0                                     # the light comes from the right
+        rows = np.arange(top + 2, y1)
+        depth = (rows - (top + 2)) / max(1, y1 - top - 3)         # 0 under the lip, 1 at the foot
+        for r, dz in zip(rows, depth):
+            v = lam * (1 - WAX_FALL * dz) + WAX_TOP_GLOW[0] * np.exp(-(r - top - 2) / WAX_TOP_GLOW[1])
+            if r >= y1 - WAX_FOOT[1]:
+                v = v - WAX_FOOT[0]
+            lvl = np.where(v > WAX_LIT[0], 0, np.where(v > WAX_LIT[1], 1, 2))
+            if dz < 0.85:
+                lvl[hi_col] = 0                                   # the highlight stripe
+            refl = 1 if shadow_left else w - 2                    # reflected light inside the shadow edge
+            if lvl[refl] == 2 and dz < 0.8:
+                lvl[refl] = 1
+            lvl[[0, -1]] = 2                                      # outline
+            out[r, x0:x1] = np.array(WAX_RAMP)[lvl]
+        out[top, x0 + 2:x1 - 2] = sc.LIGHT                        # the lit back rim, corners cut
+        out[top + 1, x0:x1] = sc.LIGHT                            # the front lip: warm mid at the sides
+        out[top + 1, [x0, x0 + 1, x1 - 2, x1 - 1]] = 4
+        out[top, cx - 1:cx + 2] = WAX_POOL                        # molten pool under the wick
     return out, bodies
 
 
 TREE_SIDE = (0.78, 1.22)            # round 2 (item 13): needle brightness at the tree's far and fire side
 WALL_RECT = (96, 4, 296, 69)        # round 2 (item 11): the wall above the mantel, softened
 WALL_SIGMA = 6.0
-HALO_RADIUS = 7.0                   # candle halo on the wall: radius (px) and added linear light
-HALO_LIGHT = np.array([0.11, 0.055, 0.02])
 WALL_CONTRAST = 0.12                # dither contrast there: a fine mix instead of flat shapes
 
 
@@ -704,8 +703,9 @@ def flat_window(idx, glass):
     d = ndimage.gaussian_filter(((idx == sc.OUTDOOR[1]) & sky).astype(float), 1.6) / np.maximum(ndimage.gaussian_filter(sky.astype(float), 1.6), 1e-3)
     yy, xx = np.mgrid[0:idx.shape[0], 0:idx.shape[1]]
     out = idx.copy()
-    lo, hi = np.where(yy >= WINDOW_GROUND, 0.15, 0.4), np.where(yy >= WINDOW_GROUND, 0.55, 0.6)
-    new = np.where(d > hi, sc.OUTDOOR[1], np.where(d < lo, sc.OUTDOOR[0], np.where((xx + yy) % 2 == 0, sc.OUTDOOR[1], sc.OUTDOOR[0])))
+    # round 3 (realism review 2, item 10): no checkerboard: the moon is a solid disc with a plain edge, the snow
+    # field flat moonlit snow (15) with its own irregular edge and flat shadows (14)
+    new = np.where(d > np.where(yy >= WINDOW_GROUND, 0.15, 0.5), sc.OUTDOOR[1], sc.OUTDOOR[0])
     out[sky] = new[sky]
     return out
 
@@ -713,7 +713,7 @@ def flat_window(idx, glass):
 def soft_wall(idx, lin, dith, sets, thresh):
     """Realism review item 11: the wall above the mantel was two flat browns in hard-edged tongue shapes (the
     strongest banding of the picture), and the candle halos were blotches. The wall is blurred (WALL_SIGMA, the
-    flames' light included, so the halos become soft glows) and dithered with a fine mix of the static room
+    flames excluded; the halos are drawn afterwards by candle_halos) and dithered with a fine mix of the static room
     tones; a feathered edge joins it to the rest of the picture. The firelight and flame entries are not used."""
     x0, y0, x1, y1 = WALL_RECT
     # the wall alone (normalised convolution without the wax and the flames), then a soft glow round each flame
@@ -725,9 +725,6 @@ def soft_wall(idx, lin, dith, sets, thresh):
     m = src.astype(float)
     blur = np.stack([ndimage.gaussian_filter(lin[..., c] * m, WALL_SIGMA) for c in range(3)], -1)
     blur /= np.maximum(ndimage.gaussian_filter(m, WALL_SIGMA), 1e-3)[..., None]
-    yy, xx = np.mgrid[0:lin.shape[0], 0:lin.shape[1]]
-    for cx, cy in CANDLE_CENTRES:
-        blur += np.exp(-(((xx - cx) / HALO_RADIUS) ** 2 + ((yy - cy) / (1.2 * HALO_RADIUS)) ** 2))[..., None] * HALO_LIGHT
     yy, xx = np.mgrid[0:lin.shape[0], 0:lin.shape[1]]
     edge = np.minimum.reduce([xx - x0, x1 - 1 - xx, yy - y0, y1 - 1 - yy]).astype(float)
     wgt = np.clip(edge / 6.0, 0, 1)[..., None]
@@ -741,6 +738,57 @@ def soft_wall(idx, lin, dith, sets, thresh):
         m[by0:by1, bx0:bx1] = False
     out = idx.copy()
     out[m] = wall_idx[m]
+    return out
+
+
+# Round 3 (realism review 2, item 2): the candle halo was a one-pixel dither of the warm mid (4) on the warm dark
+# (2), two tones too far apart to merge, so it read as a dotted ring. It is now drawn in steps: a small solid aura
+# of entry 4 round the flame, a two-pixel ring of 4 and 2 alternating, flat entry 2 further out, then a slow
+# fall from 2 to the darkest warm tone (1) with the blue-noise threshold, merged between the candles (the largest
+# of the three glows counts), so no arc closes round one candle. No entry-4 pixel is left on the wall beyond the
+# ring. The distance is measured to an ellipse round the resting flame.
+HALO_FLAME = (3.0, 4.0, 1.0)          # the resting flame's bright part as an ellipse: half width, half height,
+                                      # centre above cy
+HALO_AURA = 2.0                       # solid entry 4 up to this distance from the flame (px)
+HALO_RING = 2.0                       # then a ring of 4 / 2 alternating
+HALO_FLAT = 16.0                      # flat entry 2 up to this distance
+HALO_FALL = 26.0                      # then 2 -> 1 over this distance
+HALO_WALL = 1.0                       # gain on the wall's own share of entry 2 away from the candles (0.75 left the
+                                      # whole wall a coarse 1/2 dither)
+
+
+def halo_distance(shape):
+    """Distance (px, approximate) from the nearest candle flame's ellipse."""
+    yy, xx = np.mgrid[0:shape[0], 0:shape[1]].astype(float)
+    ax, ay, up = HALO_FLAME
+    d = np.full(shape, np.inf)
+    for cx, cy in CANDLE_CENTRES:
+        dx, dy = xx - cx, yy - (cy - up)
+        r = np.hypot(dx / ax, dy / ay)
+        scale = np.hypot(dx, dy) / np.maximum(r, 1e-6)            # the ellipse's radius in this direction
+        d = np.minimum(d, np.where(r > 1, np.hypot(dx, dy) - scale, 0))
+    return d
+
+
+def candle_halos(idx, thresh):
+    """Redraw the wall above the mantel round the candle flames (see HALO_*)."""
+    x0, y0, x1, y1 = WALL_RECT
+    out = idx.copy()
+    wall = np.zeros(idx.shape, bool)
+    wall[y0:y1, x0:x1] = True
+    wall &= np.isin(idx, [1, 2, 4])
+    for (cx, cy), (bx0, by0, bx1, by1) in zip(CANDLE_CENTRES, wax_bodies(idx)):
+        wall[cy + 5:by1 + 1, bx0:bx1] = False                    # the body from the row under the wick
+    d = halo_distance(idx.shape)
+    level = np.where(idx == 1, 0.0, 1.0)                             # the wall's own share of entry 2
+    share = ndimage.gaussian_filter(level * wall, 3.0) / np.maximum(ndimage.gaussian_filter(wall.astype(float), 3.0), 1e-3)
+    glow = np.clip(1 - (d - HALO_FLAT) / HALO_FALL, 0, 1)
+    p = np.maximum(HALO_WALL * share, glow)
+    new = np.where(p > thresh, 2, 1)
+    yy, xx = np.mgrid[0:idx.shape[0], 0:idx.shape[1]]
+    new = np.where(d <= HALO_AURA + HALO_RING, np.where((xx + yy) % 2 == 0, 4, 2), new)
+    new = np.where(d <= HALO_AURA, 4, new)
+    out[wall] = new[wall]
     return out
 
 
@@ -825,7 +873,9 @@ def candle_mask(h, w, cx_local, wick):
 CANDLE_HEIGHT = [10.5, 12.0, 11.0]       # flame height at the middle height step (rows)
 CANDLE_LEAN = [-0.3, 0.0, 0.4]          # tip offset at rest (px; + = right)
 CANDLE_WIDTH = 3.0                      # half width at the widest point (px)
-CANDLE_CORE_PX = 3
+CANDLE_CORE_PX = 2                       # white core pixels (entry 11), in the middle of the flame
+CANDLE_CORE_AT = 0.4                     # the core's height in the flame (0 base, 1 tip)
+CANDLE_TIP_ROWS = 2                      # rows of entry 8 at the tip
 
 
 def draw_flame(h, w, cxl, wick, height, lean, s_up=4):
@@ -857,15 +907,29 @@ def candle_frames(still, mask_soft, centre, c):
         cover, inten = draw_flame(h, w, cx - x0 + 0.5, wick, CANDLE_HEIGHT[c] * hs, CANDLE_LEAN[c] + sway)
         fr = still.copy()
         draw = (cover > 0.3) & (mask_soft > 0)
-        e = np.where(inten > 0.62, 10, np.where(inten > 0.36, 9, 8))
-        e = np.where(cover < 0.6, np.minimum(e, 9), e)
-        core = np.argsort(-(inten * draw).ravel())[:CANDLE_CORE_PX]
-        core = core[(inten.ravel()[core] > 0.8)]
-        e.ravel()[core] = 11
+        # round 3 (realism review 2, item 3): a pale yellow candle flame, not a small hearth flame: body entry 10,
+        # a one-pixel rim of 9, entry 8 only in the top rows of the tip, the white core (11) in the middle of the
+        # flame, not at its base, and a dark pixel between the wick and the flame
+        e = np.full(draw.shape, 10)
+        pad = np.pad(draw, 1)
+        inner = pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:]
+        e[draw & ~inner] = 9
+        rows = np.nonzero(draw.any(1))[0]
+        if len(rows):
+            e[:rows[0] + CANDLE_TIP_ROWS] = np.where(draw[:rows[0] + CANDLE_TIP_ROWS], 8, e[:rows[0] + CANDLE_TIP_ROWS])
+            mid = int(round(rows[-1] - CANDLE_CORE_AT * (rows[-1] - rows[0])))
+            axis = np.nonzero(draw[mid])[0]
+            if len(axis):
+                core = axis[np.argmin(np.abs(axis - (cx - x0 + 0.5 + (CANDLE_LEAN[c] + sway) * CANDLE_CORE_AT ** 2)))]
+                e[mid, core] = 11
+                if CANDLE_CORE_PX > 1 and draw[mid - 1, core] and inner[mid - 1, core]:
+                    e[mid - 1, core] = 11
         fr[draw] = e[draw]
         cxi = cx - x0
         if mask_soft[wick - 1, cxi] > 0:
-            fr[wick - 1, cxi] = 2                   # the wick, dark in the flame's base
+            fr[wick - 1, cxi] = 1                   # the wick
+        if mask_soft[wick - 2, cxi] > 0 and draw[wick - 2, cxi]:
+            fr[wick - 2, cxi] = 2                   # the dark base of the flame round the wick
         frames.append(fr)
     return frames
 
@@ -877,6 +941,35 @@ def pack_columns(idx):
     """(rows, cols even) indices -> column-major bytes, low nybble = even x."""
     pairs = idx[:, 0::2] | (idx[:, 1::2] << 4)
     return pairs.T.copy().tobytes()
+
+
+FIRE_BYTES_MAX = 4037       # bytes per fire frame in picture round 2 (the probe's work_peak); round 3 must not exceed it
+
+
+def trim_fire_columns(fire_idx, limit):
+    """The engine copies, per byte column, every row between the first and the last row that changes in any frame,
+    so a rare high tongue tip lengthens every frame's copy. While the total is above `limit`, the end row (top or
+    bottom) of a column that changes in the fewest frames is fixed to its most common value in all frames.
+    Changes fire_idx in place; returns the number of rows fixed."""
+    n, h, w = fire_idx.shape
+    pairs = fire_idx.reshape(n, h, w // 2, 2)
+    diff = (pairs != pairs[0]).any(3)                               # (n, rows, columns)
+    count = diff.sum(0)
+    fixed = 0
+    while True:
+        spans = []
+        for c in range(w // 2):
+            rows = np.nonzero(count[:, c])[0]
+            if len(rows):
+                spans.append((c, rows[0], rows[-1]))
+        if sum(b - a + 1 for _, a, b in spans) <= limit:
+            return fixed
+        c, r = min(((c, r) for c, a, b in spans for r in {a, b}), key=lambda cr: count[cr[1], cr[0]])
+        for k in range(2):
+            col = fire_idx[:, r, 2 * c + k]
+            fire_idx[:, r, 2 * c + k] = np.bincount(col).argmax()
+        count[r, c] = 0
+        fixed += 1
 
 
 def jump_links(feats, min_gap=120, quantile=0.15, cap=2.5):
@@ -919,7 +1012,11 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     graded = source_grade(sc.load_source())
     fx0, fy0, fx1, fy1 = sc.FIREBOX
     # the palette is fitted to the round-1 fire (legacy), so the round-2 fire does not change the still
-    shown = uf.HearthFire(graded, sc.scene_masks(graded), n=n_frames, legacy=True).frame(uf.SEGMENT // 2)[0]
+    # (1024 frames on 4 keyframes with steps 1 and 2, as it was built then)
+    keys, jumps_ = uf.KEYS, uf.JUMPS
+    uf.KEYS, uf.JUMPS = 4, (1, 2)
+    shown = uf.HearthFire(graded, sc.scene_masks(graded), n=1024, legacy=True).frame(uf.SEGMENT // 2)[0]
+    uf.KEYS, uf.JUMPS = keys, jumps_
     fm = uf.HearthFire(graded, sc.scene_masks(graded), n=n_frames)
 
     def fitting_grade(src):
@@ -947,8 +1044,9 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     idx = flat_window(idx, masks["glass"])
     idx = despeckle(idx, pal, np.isin(region, [1, 4]))        # far room, chair and needles
     idx = soft_wall(idx, lin, dith, sets, thresh)
+    idx = candle_halos(idx, thresh)
     idx, wax = shade_wax(idx)                                 # the candle bodies' cylindrical form
-    idx = candle_pools(idx, wax_bodies(idx), thresh)
+    idx = candle_pools(idx, wax, thresh)
     keep_out = np.zeros(idx.shape, bool)                       # fire texture and candle patches: drawn later
     keep_out[fy0:fy1, fx0 & ~1:(fx1 + 1) & ~1] = True
     for cx, cy in CANDLE_CENTRES:
@@ -972,6 +1070,7 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
         lum = np.pad(lum, ((0, 0), (fx0 - bx0, bx1 - fx1)), mode="edge")
         feats[t] = lum[: feats.shape[1] * 4, : feats.shape[2] * 4].reshape(feats.shape[1], 4, feats.shape[2], 4).mean((1, 3))
     fire_start = int(np.argmax(emission[:uf.SEGMENT - 1]))          # open on a full-flame frame
+    trimmed = trim_fire_columns(fire_idx, FIRE_BYTES_MAX)
     idx[fy0:fy1, bx0:bx1] = fire_idx[fire_start]
     changed = (fire_idx != fire_idx[0]).any(0)                      # (rows, x)
     col_changed = changed[:, 0::2] | changed[:, 1::2]
@@ -1189,7 +1288,7 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     sc.save_preview(idx, grade(base), out_dir / "scene-still-x4.png")
     metrics = sc.display_metrics(idx, base, lin)
     (out_dir / "scene-metrics.json").write_text(json.dumps(metrics, indent=1) + "\n")
-    print(json.dumps(dict(info=info, columns=len(columns), fire_bytes=fire_bytes,
+    print(json.dumps(dict(info=info, columns=len(columns), fire_bytes=fire_bytes, fire_rows_trimmed=trimmed,
                           jump_links=meta["jump_links"], lamps=len(lamps), metrics=metrics)))
     return meta
 

@@ -16,16 +16,19 @@ from scipy import ndimage
 
 import upic_scene as sc
 
-N_FRAMES = 1024
+N_FRAMES = 2048                  # 16 segments, 41 s of fire (round 3, realism review 2 item 5; 1024 until then)
 PERIOD_Y = 128
 SEGMENT = 128                    # frames per segment
-KEYS = 4                         # keyframe states; each has two outgoing segments
+KEYS = 8                         # keyframe states; each has two outgoing segments
+JUMPS = (2, 3)                   # segment 2k+j runs from keyframe k to k + JUMPS[j]; (1, 2) until round 3
 
 
 def segment_ends(seg):
-    """Segment 2k+j runs from keyframe k to keyframe (k+1+j) mod KEYS."""
+    """Segment 2k+j runs from keyframe k to keyframe (k + JUMPS[j]) mod KEYS. With 8 keyframes and steps 2 and 3,
+    the engine's choice (seg_avoid unchanged) brings a segment back within 15 s in 3 % of the showings (round 2:
+    4 keyframes, steps 1 and 2: 26 %); median return 33 s."""
     a = seg // 2
-    return a, (a + 1 + seg % 2) % KEYS
+    return a, (a + JUMPS[seg % 2]) % KEYS
 
 
 def successors(seg):
@@ -231,7 +234,11 @@ class FlameModel:
         so the keyframe joins hold), which spreads that line."""
         if getattr(self, "legacy", True):
             return 0.0
-        return WOBBLE_ROWS * np.sin(2 * np.pi * ((t % SEGMENT) / SEGMENT + 0.37 * v))
+        # round 3 (realism review 2, item 6): each segment and layer has its own amplitude, sign and number of
+        # half waves (1-3), so the segments no longer swell and slow down together; 0 at both segment ends
+        rng = np.random.default_rng([int(t // SEGMENT), int(v * 10), 61])
+        amp = WOBBLE_ROWS * rng.uniform(0.5, 1.2) * rng.choice([-1, 1])
+        return amp * np.sin(np.pi * rng.integers(1, 4) * (t % SEGMENT) / SEGMENT)
 
     def frame(self, t):
         Y, X = self.Y, self.X
@@ -264,11 +271,17 @@ class FlameModel:
 
 WALL_STEADY = 0.9                   # steady back wall: the top row's soot tone x 0.9, on every row
 WALL_GLOW = np.array([0.026, 0.0075, 0.002])   # round 2: firelight on the steady wall at the flame base (linear)
-FLAME_NOISE = (12, 22, 4)           # round 2 turbulence scale (time, rows, columns): taller, narrower tongues
+FLAME_NOISE = (18, 22, 4)           # turbulence scale (time, rows, columns): taller, narrower tongues (round 2);
+                                    # time 12 -> 18 in round 3 (item 8) so a tongue keeps its shape longer
 FLAME_SPEEDS = (5.0, 7.0)           # round 2 rise speeds of the two turbulence layers (rows per frame)
 WOBBLE_ROWS = 40.0                  # round 2: amplitude of the slow rise-speed variation (rows; +/- 2 rows per frame)
 CORE_TAPER = 0.9                    # round 2: the intensity cap falls by this per tongue height
-DETACHED_DIM = 0.55                 # round 2: intensity of flame parts not joined to the base
+DETACHED_DIM = 0.40                 # intensity of flame parts not joined to the base (0.55 in round 2)
+DETACHED_MIN = 20 * 9               # round 3 (item 8): detached parts smaller than 20 screen pixels are removed
+SIDE_FLAMES = (0.55, 71)            # round 3 (item 8): height variation of the small flames left and right of the
+                                    # centre (share, seed), so the left log carries no row of equal gas jets
+WALL_LIT_ROWS = 20.0                # vertical extent of the lit back wall; round 3 tried 35 (item 7), but with one
+                                    # step between entries 1 and 2 the larger glow reads as a hard-edged dome
 LOG_TOP_LIGHT = 0.5                 # round 2: flame light on the front logs' tops
 
 
@@ -286,7 +299,8 @@ class HearthFire(FlameModel):
     # firebox-local pixels: (x0, y0, x1, y1, radius, layer); layer 0 = behind the flames
     LOGS = [(16, 58, 152, 51, 7.5, 0),       # thick back log, rising to the right
             (1, 75, 92, 57, 6.0, 1),         # long front-left log
-            (164, 70, 116, 61, 8.5, 1),      # short thick front-right log, steeper
+            (158, 69, 116, 61, 8.5, 1),      # short thick front-right log, steeper; its end inside the firebox
+                                             # since round 3 (it touched the firebox edge, a seam at x = 277)
             (58, 78, 106, 74, 3.2, 1)]       # thin branch low in front
 
     def __init__(self, lin, masks, n=N_FRAMES, legacy=False):
@@ -312,6 +326,10 @@ class HearthFire(FlameModel):
         xs = np.arange(w)
         self.bottom = 64 - 8 * np.exp(-((xs - cx) / 45) ** 2)
         height = 8 + 42 * np.exp(-((xs - cx) / 28) ** 2)
+        if not legacy:
+            side = 1 - np.exp(-((xs - cx) / 30) ** 2)
+            vary = ndimage.gaussian_filter(np.random.default_rng(SIDE_FLAMES[1]).standard_normal(w), 4)
+            height = height * (1 + SIDE_FLAMES[0] * side * vary / np.abs(vary).max())
         self.tip = self.bottom - height
         self.fuel = np.clip(np.minimum(xs - 6, w - 7 - xs) / 14, 0, 1)
         # plain sooty back wall: procedural texture only (the painting's wall still carries
@@ -327,7 +345,7 @@ class HearthFire(FlameModel):
         # round 2 (item 4): the steady wall is lit by the fire, warmest just above the flame base, so the
         # flames burn in a lit cavity instead of on black; it is the same in every frame
         yy = np.arange(h)[:, None]
-        lit = np.exp(-((xs[None, :] - cx) / 52.0) ** 2 - ((yy - 56.0) / 20.0) ** 2)
+        lit = np.exp(-((xs[None, :] - cx) / 52.0) ** 2 - ((yy - 56.0) / WALL_LIT_ROWS) ** 2)
         self.wall_lit = lit[..., None] * WALL_GLOW
         self.log_layers = []
         bark = periodic_noise((1, 64, 256), (1, 1.5, 10), 51)[0]
@@ -401,7 +419,10 @@ class HearthFire(FlameModel):
                 joined = np.zeros(nlab + 1, bool)
                 joined[np.unique(lab[(hgt < 0.3) & (lab > 0)])] = True
                 joined[0] = True
-                inten = np.where(joined[lab], inten, inten * DETACHED_DIM)
+                small = np.bincount(lab.ravel(), minlength=nlab + 1) < DETACHED_MIN
+                gain = np.where(joined, 1.0, np.where(small, 0.0, DETACHED_DIM))
+                gain[0] = 1.0
+                inten = inten * gain[lab]
         alpha = np.clip(inten / 0.35, 0, 1)
         alpha = alpha * alpha * (3 - 2 * alpha)
         level = float(np.clip(0.75 + 0.25 * self.level_noise[t] + 0.5 * inten.mean(), 0.4, 1.4))
