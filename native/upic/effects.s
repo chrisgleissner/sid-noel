@@ -769,6 +769,14 @@ sn_flags:
     clc
     adc #$40
     sta eddy_rate
+    jsr rand_fx                      ; 1 gust in 64 (about once a song): twice the wind target
+    and #63
+    bne sn_wind
+    lda wind_t
+    clc
+    adc #64
+    bmi sn_wind                      ; only targets in -64..63
+    asl wind_t
 sn_wind:
     ; wind += (target - wind) / 64
     sec

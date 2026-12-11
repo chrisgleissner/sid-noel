@@ -173,6 +173,8 @@ class Snow:
             self.gust_timer = (self.rand() >> 1) + 100
             self.wind_t = ((self.wb >> 8) + self.scale(self.rand(), gu) - (gu >> 1)) & 0xFF
             self.eddy_rate = 0x40 + (self.rand() & 0x7F)
+            if (self.rand() & 63) == 0 and -64 <= signed(self.wind_t) < 64:   # 1 gust in 64: twice the target
+                self.wind_t = (self.wind_t << 1) & 0xFF
         d = ((self.wind_t << 8) - self.wind) & 0xFFFF
         d = (d - 0x10000 if d & 0x8000 else d) >> 6
         self.wind = (self.wind + d) & 0xFFFF

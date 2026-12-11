@@ -181,6 +181,45 @@ unchanged; outside the candles, the firebox and the 56 LED pixels the still is b
   warm mid tone (129, 71, 34), and a level curve raised to the power 0.7 so an LED stays lit longer. Peak
   colours are unchanged; LEDs stay single pixels with smooth fades.
 
+## Round 2: realism review (`realism-review.md`)
+
+Items in the review's order. Before/after numbers compare the round-1 build with the round-2 build (same
+cycle, `build/final102/cycle.reu`; the music stream is byte-identical, only its REU base moves with the fire
+data). The palette is unchanged: the palette fit still uses the round-1 fire (`HearthFire(legacy=True)`).
+Images: `round2-batch1-room-light.png`, `round2-batch2-fire.png`, `round2-before-after.png`.
+
+| # | Status | What changed | Numbers |
+| --- | --- | --- | --- |
+| 6 | done | `lone_glow`: an entry-7 pixel without an entry-7 neighbour takes its neighbours' colour. | lone entry-7 pixels 32 -> 0 |
+| 9 | done | `native/upic/candles.s` (moved to $0300; the resident block was full): sway changes on 1 frame in 8 and is pulled to the centre with p = 3/4, height on 1 in 16; a draught (1 frame in 1,024 per candle) allows sway 0-7 for 64-127 frames. | image changes 14.5/s (capture) -> 6.1/s (simulation of the new rule), mostly near the centre |
+| 2 | done | `GLOW_SPAN` (0.74, 1.22) -> (0.60, 1.30); entries 4-7 use a three-frame smoothed level (frame header byte 7, `smooth_levels`, periodic per segment). | entry-7 swing x1.17 -> x1.31 (sRGB luminance, level 0 to 63) |
+| 1 | done | Entries 4 and 6 get a gain of 0.94-1.06 by smoothed level, from a 64-row table at $01fc00 (`ROOM_TABLE`; entries 4-7, 12 bytes per frame). Entries 8-11 come from the old table. | room luminance swing (linear, level 0 to 63) x1.09 -> x1.20; 5-95 % of levels x1.06 -> x1.15; breathing area 4.4 % -> 23.9 % of the room |
+| 3 | done | `soften_glow`: the entry-7 area is blurred (2.5 px) and dithered again with the blue-noise threshold, against entries 6 and 4. | entry-7 pixels 3,280 -> 2,877 |
+| 4 | partly | Steady back wall with a static warm gradient above the flame base (`WALL_GLOW`), the same in every frame. The side faces and the strip at x 277-300 are unchanged. | brown wall pixels per frame stay at most 309 (round 1) |
+| 5 | mostly | Turbulence scale (12, 11, 5) -> (12, 22, 4); the intensity cap falls by 0.9 per tongue height, so entry 11 stays in the lower third; flame parts not joined to the base are dimmed to 0.55. Bases are not yet anchored on the log edges. | entry 11 per frame: median 313 -> 138 px, max 996 -> 411 |
+| 7 | partly | Rise speeds 4 and 6 -> 5 and 7 rows per frame plus a slow speed variation per segment (`WOBBLE_ROWS` 40). | 32-frame line in the flame area 13.9x -> 2.7x the local background (share of variance 7.7 % -> below 1 %). Lines at 64 and 42.7 frames (2 and 3 per segment, from the segment structure) remain at 7.4 % and 2.9 % |
+| 8 | partly | `seg_avoid` (6502) and `fire_sequence` (model): a successor played two or three segments ago is replaced by the other one. | share of frames equal to the frame 256 / 384 earlier: 12.0 % / 18.8 % -> 0 / 0; at 640 / 768 / 1024: 14.3 / 12.2 / 15.6 % -> 24.1 / 24.5 / 19.4 % (the graph has 8 segments; the shortest loop is now 4 segments, 10 s) |
+| 14 | done | Front log tops are lit by the flames just above them (`LOG_TOP_LIGHT`). | fire bytes per frame 4,088 -> 4,037 |
+| 10 | done | Candle flames drawn as teardrops (`draw_flame`): own height and lean per candle, a dark wick pixel, at most 3 px of entry 11. | entry 11 per candle frame: max 7 -> 2 |
+| 11 | done | `soft_wall`: the wall above the mantel is blurred without the wax and flames (normalised convolution, sigma 6), a soft halo is added round each flame and the area is dithered with contrast 0.12; `candle_pools`: a pool of entry 6 beside each candle foot and a one-row contact shadow. | the tongue-shaped wall stains and the blotchy halos are gone (image) |
+| 12 | done | `flat_window`: the share of entry 15 over a 1.6 px neighbourhood is drawn as flat 15 / 14 with a checkerboard only in the transition; on the snow field a medium share becomes the checkerboard. Entry 3 is not used (the capture check expects flakes only over 0, 14 and 15). | isolated entry-15 dots in the window 295 -> 4 |
+| 13 | done | `tree_side_light`: needle brightness 0.78 at the far side to 1.22 at the fire side, slightly warmer to the right; LEDs only where both pixels of their byte are at least 2 px inside the needles. | tree luminance right/left x1.03 -> x1.11 |
+| 15 | done | `BURN_SPAN` 12 -> 20 (generated `burn_span` in the engine tables); entries 4-6 follow the burn as well. | |
+| 16 | done | Snow: 1 gust in 64 (about once per song) doubles the wind target (`sn_wind`, `Snow.step`, identical, tested). | |
+| 17 | partly | Only the partial measure: candle flames use at most 3 px of entry 11. | |
+| 18 | not done | Needs palette entries or per-frame pixels the engine does not have. | |
+
+Also in round 2: the candle wax is drawn as solid vertical tone bands with at most a one-column blend (the
+round-1 quarter-step dither read as grain), and the tree LEDs are 2 pixels wide (both pixels of a byte;
+`led_switch` writes the whole byte).
+
+Timing: no hardware run was made. Per frame the engine now copies 4,037 fire bytes (round 1: 4,088; the 1.0.2
+master: 4,620), 342 candle bytes (master: 228) and 24 palette bytes in two transfers instead of 15 in one,
+about 400 REU bytes less than the master, whose longest frame used 2,461 of 2,770 system-clock cycles. The
+added CPU work (candle walk, `seg_avoid`, a second level lookup, the gust test) is a few hundred CPU cycles at
+the turbo clock, under 10 system-clock cycles. `late_irq`, `pal_late`, `fire_skipped` and the overruns must be
+confirmed on the C64U.
+
 ## Numbers
 
 All values are in `numbers.json`; iteration 2's values come from its commit (402ad55).

@@ -672,6 +672,92 @@ def shade_wax(idx):
     return out, bodies
 
 
+TREE_SIDE = (0.78, 1.22)            # round 2 (item 13): needle brightness at the tree's far and fire side
+WALL_RECT = (96, 4, 296, 69)        # round 2 (item 11): the wall above the mantel, softened
+WALL_SIGMA = 6.0
+HALO_RADIUS = 7.0                   # candle halo on the wall: radius (px) and added linear light
+HALO_LIGHT = np.array([0.11, 0.055, 0.02])
+WALL_CONTRAST = 0.12                # dither contrast there: a fine mix instead of flat shapes
+
+
+def tree_side_light(lin, foliage):
+    """Realism review item 13: the tree stands in the fire's light, which comes from its right: the needles get
+    brighter and a little warmer towards the fire side and darker on the far side."""
+    xs = np.nonzero(foliage.any(0))[0]
+    u = np.clip((np.arange(lin.shape[1]) - xs.min()) / max(1, xs.max() - xs.min()), 0, 1)
+    g = TREE_SIDE[0] + (TREE_SIDE[1] - TREE_SIDE[0]) * u
+    gain = np.stack([g * (1 + 0.06 * u), g, g * (1 - 0.04 * u)], -1)[None]
+    m = ndimage.gaussian_filter(foliage.astype(float), 1.0)[..., None]
+    return np.clip(lin * (1 + m * (gain - 1)), 0, 1)
+
+
+WINDOW_GROUND = 130                 # first picture row of the snow field in the window
+
+
+def flat_window(idx, glass):
+    """Realism review item 12: the moon's halo and the snow field were a regular lattice of moonlit dots (15) on the
+    sky (14), which reads as frozen flakes. The share of 15 is measured over a small neighbourhood and drawn
+    again as flat areas: 15 where it is dense, 14 where it is sparse, and a checkerboard only in the narrow
+    transition; on the snow field (from WINDOW_GROUND) a medium share becomes the checkerboard, a flat mid tone
+    on the CRT. The firs (black) are unchanged."""
+    sky = glass & np.isin(idx, sc.OUTDOOR)
+    d = ndimage.gaussian_filter(((idx == sc.OUTDOOR[1]) & sky).astype(float), 1.6) / np.maximum(ndimage.gaussian_filter(sky.astype(float), 1.6), 1e-3)
+    yy, xx = np.mgrid[0:idx.shape[0], 0:idx.shape[1]]
+    out = idx.copy()
+    lo, hi = np.where(yy >= WINDOW_GROUND, 0.15, 0.4), np.where(yy >= WINDOW_GROUND, 0.55, 0.6)
+    new = np.where(d > hi, sc.OUTDOOR[1], np.where(d < lo, sc.OUTDOOR[0], np.where((xx + yy) % 2 == 0, sc.OUTDOOR[1], sc.OUTDOOR[0])))
+    out[sky] = new[sky]
+    return out
+
+
+def soft_wall(idx, lin, dith, sets, thresh):
+    """Realism review item 11: the wall above the mantel was two flat browns in hard-edged tongue shapes (the
+    strongest banding of the picture), and the candle halos were blotches. The wall is blurred (WALL_SIGMA, the
+    flames' light included, so the halos become soft glows) and dithered with a fine mix of the static room
+    tones; a feathered edge joins it to the rest of the picture. The firelight and flame entries are not used."""
+    x0, y0, x1, y1 = WALL_RECT
+    # the wall alone (normalised convolution without the wax and the flames), then a soft glow round each flame
+    src = np.ones(idx.shape, bool)
+    for bx0, by0, bx1, by1 in wax_bodies(idx):
+        src[by0 - 1:by1 + 1, bx0 - 1:bx1 + 1] = False
+    for cx, cy in CANDLE_CENTRES:
+        src[cy - 9:cy + 7, cx - 4:cx + 5] = False
+    m = src.astype(float)
+    blur = np.stack([ndimage.gaussian_filter(lin[..., c] * m, WALL_SIGMA) for c in range(3)], -1)
+    blur /= np.maximum(ndimage.gaussian_filter(m, WALL_SIGMA), 1e-3)[..., None]
+    yy, xx = np.mgrid[0:lin.shape[0], 0:lin.shape[1]]
+    for cx, cy in CANDLE_CENTRES:
+        blur += np.exp(-(((xx - cx) / HALO_RADIUS) ** 2 + ((yy - cy) / (1.2 * HALO_RADIUS)) ** 2))[..., None] * HALO_LIGHT
+    yy, xx = np.mgrid[0:lin.shape[0], 0:lin.shape[1]]
+    edge = np.minimum.reduce([xx - x0, x1 - 1 - xx, yy - y0, y1 - 1 - yy]).astype(float)
+    wgt = np.clip(edge / 6.0, 0, 1)[..., None]
+    soft = lin * (1 - wgt) + blur * wgt
+    room = dith.room_contrast
+    dith.room_contrast, dith.tables = WALL_CONTRAST, {}
+    wall_idx = dith.apply(soft, np.ones(idx.shape[:2], np.int8), {1: sets[1]}, thresh)
+    dith.room_contrast, dith.tables = room, {}
+    m = wgt[..., 0] > 0
+    for bx0, by0, bx1, by1 in wax_bodies(idx):           # not the wax bodies (shaded later)
+        m[by0:by1, bx0:bx1] = False
+    out = idx.copy()
+    out[m] = wall_idx[m]
+    return out
+
+
+def candle_pools(idx, bodies, thresh):
+    """Realism review item 11: each candle lights a short pool on the mantel beside its foot and leaves a
+    one-row contact shadow under it."""
+    out = idx.copy()
+    for x0, y0, x1, y1 in bodies:
+        out[y1, x0:x1] = 2
+        for k in range(1, 6):
+            for x in (x0 - k, x1 - 1 + k):
+                for dy, fall in ((0, 6.0), (1, 4.0)):
+                    if thresh[y1 + dy, x] < 1 - k / fall:
+                        out[y1 + dy, x] = sc.LIGHT
+    return out
+
+
 GLOW_SOFT = 2.5                     # firelight (entry 7) edge: blur radius of its area, pixels
 
 
@@ -732,36 +818,56 @@ def candle_mask(h, w, cx_local, wick):
     return m
 
 
-def candle_frames(lin, dith, region, thresh, centre, rng):
+# Round 2 (realism review items 10 and 17): the candle flames are drawn, not warped from the painting: a teardrop
+# on the wick, widest in its lower quarter, with a bright base (at most CANDLE_CORE_PX pixels of the white entry
+# 11, whose colour swings most with the hearth), a yellow body (10), orange (9) and dark orange (8) edges and tip,
+# and a dark wick pixel. Each candle has its own height and lean.
+CANDLE_HEIGHT = [10.5, 12.0, 11.0]       # flame height at the middle height step (rows)
+CANDLE_LEAN = [-0.3, 0.0, 0.4]          # tip offset at rest (px; + = right)
+CANDLE_WIDTH = 3.0                      # half width at the widest point (px)
+CANDLE_CORE_PX = 3
+
+
+def draw_flame(h, w, cxl, wick, height, lean, s_up=4):
+    """Coverage and intensity (h, w) of a teardrop flame whose base sits on row `wick` (exclusive)."""
+    yy, xx = np.mgrid[0:h * s_up, 0:w * s_up].astype(float)
+    y = (yy + 0.5) / s_up
+    x = (xx + 0.5) / s_up
+    s = (wick - y) / height                                  # 0 at the base, 1 at the tip
+    r = np.where(s < 0.25, np.sqrt(np.clip(s, 0, None) / 0.25), np.clip((1 - s) / 0.75, 0, 1) ** 1.3) * CANDLE_WIDTH
+    d = np.abs(x - (cxl + lean * np.clip(s, 0, 1) ** 2)) / np.maximum(r, 1e-3)
+    inside = (s >= 0) & (s <= 1) & (d < 1)
+    inten = np.where(inside, (1 - d ** 2) * (1.05 - 0.75 * np.clip(s, 0, 1)), 0)
+    cover = inside.reshape(h, s_up, w, s_up).mean((1, 3))
+    inten = inten.reshape(h, s_up, w, s_up).sum((1, 3)) / np.maximum(inside.reshape(h, s_up, w, s_up).sum((1, 3)), 1)
+    return cover, inten
+
+
+def candle_frames(still, mask_soft, centre, c):
+    """32 frames (sway j % 8, height j // 8) of candle c drawn over the still's patch `still`; pixels outside
+    the flame mask stay the still's."""
     cx, cy = centre
     x0 = (cx + CANDLE_RECT[0]) & ~1
-    x1 = x0 + (CANDLE_RECT[2] - CANDLE_RECT[0])
-    y0, y1 = cy + CANDLE_RECT[1], cy + CANDLE_RECT[3]
-    patch = lin[y0:y1, x0:x1]
-    h, w = patch.shape[:2]
-    wick = cy + 5 - y0                               # flame base row inside the patch
-    mask = candle_mask(h, w, cx - x0, wick)[..., None]
-    yy, xx = np.mgrid[0:h, 0:w].astype(float)
+    h, w = still.shape
+    wick = cy + 5 - (cy + CANDLE_RECT[1])
     frames = []
-    params = []
     for j in range(CANDLE_FRAMES):
         sway = (j % 8 - 3.5) / 3.5 * 1.3            # -1.3 .. 1.3 px at the tip
         hs = 0.82 + 0.12 * (j // 8)                  # 0.82 .. 1.18
-        u = np.clip((wick - yy) / 11.0, 0, 1.3)
-        sx = xx - sway * u ** 2
-        sy = wick - (wick - yy) / hs
-        warped = np.stack([ndimage.map_coordinates(patch[..., c], [sy, sx], order=1, mode="nearest")
-                           for c in range(3)], -1)
-        core = np.clip((sc.oklab(patch)[..., 0] - 0.55) / 0.3, 0, 1)
-        core_w = ndimage.map_coordinates(core, [sy, sx], order=1, mode="nearest")
-        bright = 0.9 + 0.1 * hs
-        out = patch + mask * (warped * (1 + (bright - 1) * core_w[..., None]) - patch)
-        full = lin.copy()
-        full[y0:y1, x0:x1] = np.clip(out, 0, 1)
-        idx = dith.apply(full[y0:y1, x0:x1], region[y0:y1, x0:x1], dith_sets, thresh[y0:y1, x0:x1])
-        frames.append(idx)
-        params.append((sway, hs))
-    return (x0, y0, x1, y1), frames, mask[..., 0] > 0
+        cover, inten = draw_flame(h, w, cx - x0 + 0.5, wick, CANDLE_HEIGHT[c] * hs, CANDLE_LEAN[c] + sway)
+        fr = still.copy()
+        draw = (cover > 0.3) & (mask_soft > 0)
+        e = np.where(inten > 0.62, 10, np.where(inten > 0.36, 9, 8))
+        e = np.where(cover < 0.6, np.minimum(e, 9), e)
+        core = np.argsort(-(inten * draw).ravel())[:CANDLE_CORE_PX]
+        core = core[(inten.ravel()[core] > 0.8)]
+        e.ravel()[core] = 11
+        fr[draw] = e[draw]
+        cxi = cx - x0
+        if mask_soft[wick - 1, cxi] > 0:
+            fr[wick - 1, cxi] = 2                   # the wick, dark in the flame's base
+        frames.append(fr)
+    return frames
 
 
 dith_sets = None
@@ -835,10 +941,14 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     lights = pick_lamps(lin, masks)
     lin = paint_out_lights(lin, masks, lights)
     thresh = sc.threshold_map()
+    lin = tree_side_light(lin, masks["foliage"])
     idx = dith.apply(lin, region, sets, thresh)
     idx = no_black_off_glass(idx, masks["glass"])
+    idx = flat_window(idx, masks["glass"])
     idx = despeckle(idx, pal, np.isin(region, [1, 4]))        # far room, chair and needles
+    idx = soft_wall(idx, lin, dith, sets, thresh)
     idx, wax = shade_wax(idx)                                 # the candle bodies' cylindrical form
+    idx = candle_pools(idx, wax_bodies(idx), thresh)
     keep_out = np.zeros(idx.shape, bool)                       # fire texture and candle patches: drawn later
     keep_out[fy0:fy1, fx0 & ~1:(fx1 + 1) & ~1] = True
     for cx, cy in CANDLE_CENTRES:
@@ -904,16 +1014,27 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     fire_bytes = sum(n for _, _, n in columns)
 
     # candles
-    rng = np.random.default_rng(5)
     candle_rects, candle_blob, candle_all, candle_moving = [], bytearray(), [], []
     for c, centre in enumerate(CANDLE_CENTRES):
-        rect, frames, moving = candle_frames(lin, dith, region, thresh, centre, rng)
+        cx, cy = centre
+        x0 = (cx + CANDLE_RECT[0]) & ~1
+        x1 = x0 + (CANDLE_RECT[2] - CANDLE_RECT[0])
+        y0, y1 = cy + CANDLE_RECT[1], cy + CANDLE_RECT[3]
+        rect = (x0, y0, x1, y1)
         px0, py0, px1, py1 = sc.CANDLE_PATCHES[c]                # the flame entries' region (upic_scene)
         assert rect[0] <= px0 and rect[1] <= py0 and px1 <= rect[2] and py1 <= rect[3]
+        mask = candle_mask(y1 - y0, x1 - x0, cx - x0, cy + 5 - y0)
+        # the painted flame is removed from the still's patch: inside the mask the wall's halo tones
+        base = idx[y0:y1, x0:x1].copy()
+        flame_px = np.isin(base, sc.FIRE) & (mask > 0)
+        for yy_, xx_ in zip(*np.nonzero(flame_px)):
+            win = base[max(0, yy_ - 2):yy_ + 3, max(0, xx_ - 2):xx_ + 3].ravel()
+            win = win[~np.isin(win, sc.FIRE)]
+            base[yy_, xx_] = np.bincount(win).argmax() if len(win) else sc.LIGHT
+        idx[y0:y1, x0:x1] = base
+        frames = candle_frames(base, mask, centre, c)
+        moving = mask > 0
         candle_moving.append(moving)
-        x0, y0, x1, y1 = rect
-        for fr in frames:                            # outside the flame mask every frame is the still
-            fr[~moving] = idx[y0:y1, x0:x1][~moving]
         candle_rects.append(rect)
         candle_all.append(np.stack(frames))
         x0, y0, x1, y1 = rect
