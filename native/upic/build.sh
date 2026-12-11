@@ -13,8 +13,8 @@ import sys
 
 with Path(sys.argv[1]).open("rb") as image:
     header = image.read(256)
-if len(header) != 256 or header[:9] != b"SIDNOEL1\x01":
-    sys.exit("Expected a complete SIDNOEL1 v1 header")
+if len(header) != 256 or header[:8] != b"SIDNOEL1" or header[8] not in (1, 2):
+    sys.exit("Expected a complete SIDNOEL1 v1 or v2 header")
 if header[29:33] != b"UPC1":
     sys.exit("Expected a UPC1 uPic image (art/upic.py)")
 graphics_offset = int.from_bytes(header[18:21], "little")

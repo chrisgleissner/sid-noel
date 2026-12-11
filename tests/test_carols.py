@@ -35,6 +35,8 @@ def test_known_melodic_facts():
     """Independent of the golden file: the openings that every listener knows."""
     jb = CAROLS["jingle_bells"]["intervals"]
     assert jb[:5] == [0, 0, 0, 0, 0] and jb[6] == 3  # "jin-gle bells" repeated, then the leap up a minor third
+    verse = CAROLS["jingle_bells_verse"]["intervals"]
+    assert verse[:4] == [9, -2, -2, -5]  # "Dash-ing through the snow": up a sixth, then down the scale
     sn = CAROLS["silent_night"]["intervals"]
     assert sn[:4] == [2, -2, -3, 3]  # "Si-lent night, ho-ly"
     assert CAROLS["the_first_noel"]["intervals"][:2] == [-2, -2]

@@ -57,6 +57,17 @@ def mini_doc(*grooves, length=1.0):
 
 def test_clash_counts_detect_an_injected_minor_second():
     assert sc.clash_counts(mini_doc("C4 ~ ~ ~", "Db4 ~ ~ ~"), [(0, 4)]) == [1]
+
+
+def test_unpitched_drums_take_no_part_in_clashes():
+    """A noise drum's written note is only a trigger (its wavetable fixes the sound): C3 on a brush is no clash
+    with a Db; the same C3 on a pitched instrument still is."""
+    doc = mini_doc("C3@brush ~ ~ ~", "Db4 ~ ~ ~")
+    doc["instruments"] = {"brush": {"waveform": "noise", "wavetable": [{"wave": "noise", "note": "A6"}]}}
+    assert sc.clash_counts(doc, [(0, 4)]) == [0]
+    doc["instruments"]["brush"] = {"waveform": "pulse", "wavetable": [{"wave": "noise", "note": "+24", "frames": 1},
+                                                                       {"wave": "pulse", "note": "+0"}]}
+    assert sc.clash_counts(doc, [(0, 4)]) == [1]
     assert sc.clash_counts(mini_doc("C4 ~ ~ ~", "D4 ~ ~ ~"), [(0, 4)]) == [0]  # a major second is accepted
 
 
@@ -76,6 +87,13 @@ def test_grid_check_flags_an_off_grid_duration():
     assert sc.check_grid([_note(0, 1.0, 60), _note(1.0, 1.75, 62)]) == []
     problems = sc.check_grid([_note(0, 1.0, 60), _note(1.0, 1.7, 62)])
     assert problems and "off the 0.25-beat grid" in problems[0]
+
+
+def test_grid_check_accepts_written_swing_and_nothing_between():
+    """Swung eighths (18 + 10 frames at 28 frames per beat, idiom.swing) are on the frame grid; a fifth of a beat is
+    not."""
+    assert sc.check_grid([_note(0, 9 / 14, 60), _note(9 / 14, 1.0, 62), _note(1.0, 1 + 9 / 28, 64)]) == []
+    assert sc.check_grid([_note(0, 0.2, 60)])
 
 
 def test_range_check_flags_notes_the_sid_cannot_play():

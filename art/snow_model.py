@@ -57,7 +57,7 @@ LAND_HIGH = (0, 0, 7, 0)
 AMPLITUDE = 12                         # sine table: wind units (1/64 px per frame, near layer)
 GLASS_LO, FIR, HAZE, SNOW = 14, 0, 3, 15
 CALM_BELOW, SWIRL_FROM = 14, 18        # gustiness thresholds
-CYCLE_FRAMES = 134052                  # frames of build/cycle.reu (recomposed cycle, 2026-12-05)
+CYCLE_FRAMES = 137292                  # frames of build/cycle.reu (release 1.0.2, 2026-12-10)
 SAVE_MAX = 180
 
 
@@ -173,6 +173,8 @@ class Snow:
             self.gust_timer = (self.rand() >> 1) + 100
             self.wind_t = ((self.wb >> 8) + self.scale(self.rand(), gu) - (gu >> 1)) & 0xFF
             self.eddy_rate = 0x40 + (self.rand() & 0x7F)
+            if (self.rand() & 63) == 0 and -64 <= signed(self.wind_t) < 64:   # 1 gust in 64: twice the target
+                self.wind_t = (self.wind_t << 1) & 0xFF
         d = ((self.wind_t << 8) - self.wind) & 0xFFFF
         d = (d - 0x10000 if d & 0x8000 else d) >> 6
         self.wind = (self.wind + d) & 0xFFFF

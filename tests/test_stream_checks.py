@@ -27,7 +27,7 @@ def test_header_fields_parse():
 
 @pytest.mark.parametrize("mutate, message", [
     (lambda b: b"XIDNOEL1" + b[8:], "bad magic"),
-    (lambda b: b[:8] + b"\x02" + b[9:], "unsupported version"),
+    (lambda b: b[:8] + b"\x03" + b[9:], "unsupported version"),
     (lambda b: b[:100], "shorter than the 256-byte header"),
     (lambda b: b[:-5], "outside the image"),
     (lambda b: b[:24] + bytes([b[24] ^ 1]) + b[25:], "additive checksum"),

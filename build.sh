@@ -137,6 +137,10 @@ do_render() {
     TRACE_TIMEOUT_MS="${TRACE_TIMEOUT_MS:-15000}" run_cmd node tools/render_stream.mjs build/master.yaml \
         -o build/cycle.reu --window-bars 4 --pre-bars 2 --post-bars 2 --voice-delay "$delay" \
         --stats build/cycle-stats.json
+    if [[ -f build/cycle.ua.json ]]; then
+        # render_stream.mjs wrote the sampler records ($FD, version 2) and SIDWave's bank (cycle.ua.bin/.json)
+        run_cmd "$py" tools/stream_checks.py build/cycle.reu --stats build/cycle-stats.json
+    fi
     log "rendered build/cycle.reu"
 }
 

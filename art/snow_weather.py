@@ -2,7 +2,7 @@
 """Derive the snow's mood table from the music: one value 0-15 per 1,024 engine frames (20.4 s) of the cycle.
 
 The value is the music's energy at that point, from the emulation of one cycle (tools/preview.py output,
-build/final/full-cycle-reference.wav): loudness and onset activity (spectral flux in six bands), each ranked
+build/final102/full-cycle-reference.wav): loudness and onset activity (spectral flux in six bands), each ranked
 over the cycle, averaged, and smoothed with a Gaussian of 75 s, so it follows sections, not phrases. The
 engine indexes the table by frames_left >> 10 (frames left in the cycle), so entry b covers cycle frames
 N - 1024 (b + 1) .. N - 1024 b. The snow uses it only as a small bias on the density target
@@ -20,7 +20,7 @@ from scipy.ndimage import gaussian_filter1d
 
 ROOT = Path(__file__).resolve().parents[1]
 FPS = 985248 / 19656
-CYCLE_FRAMES = 134052                  # frames of build/cycle.reu (recomposed cycle, 2026-12-05)
+CYCLE_FRAMES = 137292                  # frames of build/cycle.reu (release 1.0.2, 2026-12-10)
 BLOCK = 1024
 OUT = ROOT / "art/out/upic/snow-mood.bin"
 
@@ -62,7 +62,7 @@ def mood_table(db, flux, cycle=CYCLE_FRAMES, smooth_s=75.0):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("reference", type=Path, nargs="?", default=ROOT / "build/final/full-cycle-reference.wav")
+    ap.add_argument("reference", type=Path, nargs="?", default=ROOT / "build/final102/full-cycle-reference.wav")
     ap.add_argument("--out", type=Path, default=OUT)
     args = ap.parse_args()
     table = mood_table(*features(args.reference))

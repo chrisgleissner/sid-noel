@@ -65,4 +65,10 @@ def test_crt_export_selects_the_intro_head_then_the_rest_of_the_cycle():
     assert not stdin
     assert vf.startswith("select='between(n,200,800)+between(n,1501,5899)'")
     _, _, plain = release_export.video_input(crt, 5000)
-    assert plain.startswith("trim=start_frame=900:end_frame=5900")
+    assert plain.startswith("select='between(n,900,5899)'")
+    # two duplicated recorded frames (after cycle frames 1000 and 3000) are not selected
+    crt["match"] = dict(offset_runs=[[0, 900], [1001, 901], [3001, 902]])
+    _, _, mapped = release_export.video_input(crt, 5000, with_intro=True)
+    assert mapped.startswith("select='between(n,200,800)+between(n,1501,1900)+between(n,1902,3901)+"
+                             "between(n,3903,5901)'")
+    assert release_export.crt_recorded_index(crt, 1000) == 1900 and release_export.crt_recorded_index(crt, 3001) == 3903

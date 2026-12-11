@@ -14,9 +14,10 @@ dma_r   = $1c                        ; REU address, 3 bytes
 dma_n   = $1f                        ; length, 1-256 (0 = 256)
 fire_cur = $20                       ; 16-bit REU page of the current fire frame
 fire_next = $22
-fire_hdr = $3c                       ; level, next page (2), successor a page (2), b page (2), 0
-lamp_p  = $28                        ; LED phase, low byte: one step every second frame (art/upic_build.py
-lamp_q  = $51                        ; led_channel); lamp_q counts the frames, lamp_hi is bit 8 of the phase
+fire_hdr = $3c                       ; level, next page (2), successor a page (2), b page (2), room level
+                                     ; (byte 7 = $43 = kk: read right after fire_choose, before the snow)
+lamp_p  = $28                        ; LED phase, low byte: one step every frame (art/upic_build.py
+lamp_q  = $51                        ; led_channel); lamp_q is unused since 1.0.2, lamp_hi is bit 8 of the phase
 lamp_hi = $52
 out_q   = $29                        ; 16-bit, high byte indexes the outdoor table
 wind    = $2b                        ; signed 8.8
@@ -31,7 +32,6 @@ pix_x   = $35
 pix_y   = $36
 pix_c   = $37
 work_frame = $38
-cand_i  = $39
 
 ; RAM. Snow layout (art/snow_model.py): 104 flakes, haze 0-43, far 44-75, mid 76-91, near 92-103.
 save_lo  = $0400                     ; snow save list: one entry per pixel written (at most 180)
@@ -55,10 +55,12 @@ sine     = $0d00                     ; 256 signed bytes, amplitude 12 (wind unit
 snow_mood = $0e00                    ; 133 entries 0-15, indexed by frames_left >> 10
 frank    = $0e90                     ; 104 ranks: a flake is active while its rank is below the density
 fland    = $0f00                     ; 104 landing rows (art/snow_model.py LAND_BASE), set by flake_spawn
-fire_burn = $0f80                    ; 128 entries 0-24, indexed by the frame counter >> 9 (art/upic_build.py)
-burn_span = 12
+fire_burn = $0f80                    ; 128 entries 0-2*burn_span, indexed by the frame counter >> 9 (art/upic_build.py)
 cand_sway = $0940
 cand_h    = $0943
+cand_g    = $0938                    ; 3: draught frames left per candle (free bytes after led_bits)
+cand_last = $0946                    ; 3: image number last drawn per candle (cd_draw)
+seg_hist  = $093b                    ; 3: start page high bytes of the current fire segment and the two before
 pal_pending = $0950
 eddy      = $0952                    ; 16-bit: mean-wind displacement, 1/64 px (near layer)
 eddy_t    = $0954                    ; slow change of the eddy field
@@ -167,6 +169,14 @@ effects_init:
     sta cand_sway,x
     lda #1
     sta cand_h,x
+    lda #0
+    sta cand_g,x
+    sta cand_last,x                  ; image 0 is never a start image (sway 3), so all three are drawn first
+    dex
+    bpl -
+    lda #$ff                         ; no previous fire segments yet
+    ldx #2
+-   sta seg_hist,x
     dex
     bpl -
     ; weather and wind (art/snow_model.py Snow.__init__)
@@ -382,13 +392,15 @@ fw_wait:
 +   clc
     rts
 
-; ---- palette: entries 0-6 static, 7-11 fire level, 12-13 lamp phase, 14-15 outdoor ----
-palette_compose:
-    lda out_q+1                      ; fire vigour over minutes: level + burn - span, kept in 0-63
+; ---- palette: entries 0-3 static, 4-7 smoothed fire level (room light), 8-11 fire level, 12-13 lamp
+; phase, 14-15 outdoor ----
+burn_level:                          ; A = level byte of the fire frame; returns level + burn - span in 0-63
+    and #63
+    sta tmp
+    lda out_q+1                      ; fire vigour over minutes
     lsr a
     tax
-    lda fire_hdr
-    and #63
+    lda tmp
     clc
     adc fire_burn,x
     sec
@@ -398,33 +410,54 @@ palette_compose:
 +   cmp #64
     bcc +
     lda #63
-+   pha
++   rts
+
+level_row:                           ; dma_r = row A of a 16-byte table at $01xx00 (high byte in Y)
+    sta tmp
     asl a
     asl a
     asl a
     asl a
     sta dma_r
-    pla
+    lda tmp
     lsr a
     lsr a
     lsr a
     lsr a
-    ora #$d0
+    sty tmp
+    ora tmp
     sta dma_r+1
     lda #$01
     sta dma_r+2
-    lda #<(sm_cmd+2+21)
+    rts
+
+palette_compose:
+    lda fire_hdr                     ; flame entries 8-11 from the fire level
+    jsr burn_level
+    ldy #$d0
+    jsr level_row
+    inc dma_r                        ; skip entry 7 of the row
+    inc dma_r
+    inc dma_r
+    lda #<(sm_cmd+2+24)
     sta dma_c
-    lda #>(sm_cmd+2+21)
+    lda #>(sm_cmd+2+24)
     sta dma_c+1
-    lda #15
+    lda #12
     sta dma_n
     jsr dma_go
-    inc lamp_q                       ; LED phase (0-511): one step every second frame
-    lda lamp_q
-    lsr a
-    bcs lp_fetch
-    inc lamp_p
+    lda fire_hdr+7                   ; room entries 4-7 from the smoothed level (art/upic_build.py smooth_levels)
+    jsr burn_level
+    ldy #room_table_mid
+    jsr level_row
+    lda #<(sm_cmd+2+12)
+    sta dma_c
+    lda #>(sm_cmd+2+12)
+    sta dma_c+1
+    lda #12
+    sta dma_n
+    jsr dma_go
+    inc lamp_p                       ; LED phase (0-511): one step every frame
     bne +
     lda lamp_hi
     eor #1
@@ -593,6 +626,7 @@ fire_choose:
     asl a
     adc #2
     tax
+    jsr seg_avoid                    ; not the segment played two or three segments ago
     inc jumps_taken
     bne +
     inc jumps_taken+1
@@ -600,6 +634,28 @@ fire_choose:
     sta fire_next
     lda fire_hdr+2,x
     sta fire_next+1
+    rts
+
+; X = 2 or 4 (successor a or b). If its start page is that of the segment before the current one or the one
+; before that, take the other successor (no 2- or 3-segment loops; realism review item 8). The segments' start
+; pages differ in their high bytes (art/upic_build.py asserts it), so only those are kept: seg_hist = current,
+; previous, the one before. art/upic_build.py fire_sequence.
+seg_avoid:
+    lda fire_hdr+2,x
+    cmp seg_hist+1
+    beq +
+    cmp seg_hist+2
+    bne sa_keep
++   txa
+    eor #6
+    tax
+sa_keep:
+    lda seg_hist+1
+    sta seg_hist+2
+    lda seg_hist
+    sta seg_hist+1
+    lda fire_hdr+2,x
+    sta seg_hist
     rts
 
 fire_dma:
@@ -634,44 +690,11 @@ fire_dma:
     plp
     rts
 
-; ---- candles: sway 0-7 and height 0-3 random walks; frame = height*8 + sway ----
-candles:
-    ldx #2
-cd_loop:
-    stx cand_i
-    jsr rand_fx
-    sta tmp
-    and #3
-    bne cd_height
-    lda tmp
-    and #4
-    beq cd_left
-    lda cand_sway,x
-    cmp #7
-    beq cd_height
-    inc cand_sway,x
-    bne cd_height
-cd_left:
-    lda cand_sway,x
-    beq cd_height
-    dec cand_sway,x
-cd_height:
-    lda tmp
-    and #$70
-    bne cd_draw
-    lda tmp
-    bmi cd_down
-    lda cand_h,x
-    cmp #3
-    beq cd_draw
-    inc cand_h,x
-    bne cd_draw
-cd_down:
-    lda cand_h,x
-    beq cd_draw
-    dec cand_h,x
+; ---- candles: the walk is native/upic/candles.s, copied into the zero page (upic.s candles_image) ----
+; cd_draw: DMA the frame of candle X, REU = candle_base + (candle*32 + h*8 + sway) * 128, only when it differs
+; from the image last drawn and no other candle was drawn in this frame (cd_busy), so a frame copies at most one
+; candle (114 bytes; round 2 copied all three every frame). A change that waits is drawn on the next frame. Keeps X.
 cd_draw:
-    ; REU = candle_base + (candle*32 + h*8 + sway) * 128
     lda cand_h,x
     asl a
     asl a
@@ -685,27 +708,23 @@ cd_draw:
     asl a
     asl a
     ora tmp                          ; frame number 0-95
-    sta tmp
+    cmp cand_last,x
+    beq cd_done
+    ldy cd_busy
+    beq cd_done
+    sta cand_last,x
+    lsr a                            ; *128 = (n >> 1) pages + (n & 1) * $80
+    tay
     lda #0
-    sta tmp2
-    lsr tmp                          ; *128 = (n >> 1) pages + (n & 1) * $80
-    ror tmp2
-    lda tmp2
-    sta dma_r
-    lda tmp
-    clc
-    adc #candle_base_mid
-    sta dma_r+1
-    lda #candle_base_bank
-    adc #0
-    sta dma_r+2
+    ror a                            ; carry is clear afterwards
     php
     sei
-    lda dma_r
     sta $df04
-    lda dma_r+1
+    tya
+    adc #candle_base_mid
     sta $df05
-    lda dma_r+2
+    lda #candle_base_bank
+    adc #0
     sta $df06
     lda #0
     sta $df08
@@ -723,10 +742,9 @@ cd_draw:
     inc pix_c
     dey
     bne -
+    sty cd_busy                      ; Y = 0
     plp
-    ldx cand_i
-    dex
-    bpl cd_loop
+cd_done:
     rts
 
 ; ---- snow: restore, weather, wind, move, draw (art/snow_model.py Snow.step, bit for bit) ----
@@ -807,6 +825,14 @@ sn_flags:
     clc
     adc #$40
     sta eddy_rate
+    jsr rand_fx                      ; 1 gust in 64 (about once a song): twice the wind target
+    and #63
+    bne sn_wind
+    lda wind_t
+    clc
+    adc #64
+    bmi sn_wind                      ; only targets in -64..63
+    asl wind_t
 sn_wind:
     ; wind += (target - wind) / 64
     sec
@@ -1139,18 +1165,8 @@ ls_led:
     asl a
     ora pix_y                        ; in both nybbles
     sta pix_y
-    lda led_bits,x
-    and #$40
-    beq +
-    lda #$f0                         ; odd pixel: high nybble
-    .byte $2c
-+   lda #$0f
-    sta tmp
-    ldy #0
-    lda (ptr),y
-    eor pix_y
-    and tmp
-    eor (ptr),y
+    ldy #0                           ; an LED is both pixels of its byte (1.0.2: 2 px wide)
+    lda pix_y
     sta (ptr),y
     inx
     inx

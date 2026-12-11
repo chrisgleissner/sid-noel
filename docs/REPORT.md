@@ -1,5 +1,8 @@
 # Christmas After Dark: final report
 
+Release 1.0.2 (music re-arranged, sampler, regraded picture) is described in the last section, "Release 1.0.2". The
+sections before it describe release 1.0.0 and are kept as written.
+
 Status 2026-12-04: done. The full cycle was recorded on the C64U and exported as the 4 h 26 min 20 s 4K UHD
 YouTube master and a single-cycle edition, both verified frame by frame (results under "Measured hardware
 results" and "Video master"). The files are in `capture/out/release/`. The hardware-verified release files are
@@ -335,3 +338,129 @@ archival pixel-exact edition until the new one is verified.
 Hardware verification of the new engine is pending: on 2026-12-04 the C64U's SID addressing and mixer settings
 differed from the playback baseline, so `upic_play.py` refused to start.
 
+
+## Release 1.0.2
+
+Status: finished on the C64U (run `final-20261211-103`, the update after the first export: Hark! recomposed and picture rounds 1 to 3; first run `final-20261210-102`); the user watches the video and merges. Full notes: `docs/RELEASE-NOTES-1.0.2.md`. Briefs and verdicts: `docs/briefs/release-1.0.2.md`,
+`docs/DIRECTION.md` ("Release 1.0.2"). Branch `release-1.0.2`; the user merges after watching the video.
+
+### Root causes found in 1.0.1
+
+Music (`docs/reviews/multisid-1.0.1.md`, measured on the 1.0.1 build, nobody listened): few independent lines (median
+3.5 per carol); one SID carrying a median 50 % of the mix (SID 4); SID 10 never sounding and SID 9 a detuned copy of SID 8;
+pan applied per UltiSID so the loud SID 4 sat left (left channel median 2.9 dB louder); static timbres (49 % of notes plain,
+no looping wave table in 92 instruments, only low-pass filtering); orchestral imitation and hymn harmony instead of C64
+idiom.
+
+Picture (`docs/reviews/picture-1.0.2/README.md`): flame palette entries usable in the room (4,024 pixels), the firelight
+entry overwritten with the flame core, all room entries on one orange hue line, flame entries fitted to painted flames
+and clipped, and a global chroma gain of 1.15.
+
+### Musical improvements per carol
+
+| Carol | Change |
+| --- | --- |
+| Jingle Bells | Swinging sleigh ride at 107 BPM, quarter-note walking bass, IV on "sleigh", two sleigh-bell samples |
+| Deck the Halls | Renaissance dance band at 125 BPM, PWM shawm, trill wave table, drone flipping a fifth, tambourine sample |
+| Good King Wenceslas | Folk band; verse 2 dialogue in octaves, verse 3 a 19-bar canon; guitar sample |
+| O Tannenbaum | Chamber waltz; written dulcimer tremolo, legato cello with glide |
+| The First Noel | Canons and stretto kept; bow-bite viols, own filters |
+| Hark! The Herald Angels Sing | Festive town band (recomposed after the first export): cornet, two horns, tuba oom-pah, glockenspiel broken chords, flute descant, sleigh bells |
+| We Wish You a Merry Christmas | 5/4 hocket kept, rebalanced for volume 15; lighter arpeggios after the first export |
+| Jolly Old Saint Nicholas | Toy-shop 4/4, toy piano, whispered lines, bassoon glides; wood block sample |
+| Carol of the Bells | Bell tower with a left-right hocket and one continuous build; bell and handbell samples |
+| Ding Dong Merrily on High | Change ringing (Plain Hunt panned odd and even), slurred clarion Gloria |
+| God Rest Ye Merry, Gentlemen | Deep plucked bass and hard-synced reed kept; noise wind, interlocking off-beat chords; chime sample |
+| I Saw Three Ships | 6/8 jig, PWM accordion, tin whistle, Irish cuts; tambourine sample |
+| O Holy Night | Form kept; harp on SID 8, six lines in refrain 2 |
+| Angels We Have Heard on High | Radiant counterpoint, Gloria canon, timpani following the harmony; crotale sample |
+| O Come, All Ye Faithful | Terraced organ and two choirs, trumpets, choir "ooh" afterglow |
+| Away in a Manger | Chamber trio with harp; voices exchanged in the second half; harp sample |
+| Silent Night | Lullaby with legato turns and plucked harp strings, no decoration of the tune |
+| Joy to the World | New: restrained 2/4 hymn after Silent Night, ends in the music-box goodnight; glockenspiel sample |
+
+### Multi-SID orchestration
+
+All eight UltiSIDs at volume 15 with one filter each; SIDs 1-4 left and 5-8 right; sockets optional. Measured on the
+reference carols (1.0.1 to 1.0.2): loudest SID share 61 % to 44 % (Jingle Bells), 34 % to 28 % (Carol of the Bells), 59 % to
+31 % (O Holy Night), 61 % to 54 % (Silent Night); effective number of SIDs 2.0 to 3.3, 4.1 to 5.1, 2.6 to 4.6 and 2.1 to 2.8; left
+minus right +5.9, +2.0, +4.8, +6.6 dB to +0.6, -2.2, -1.6, -1.9 dB. The other 14 carols were verified per region (0
+discrepancies, 0 routing problems, 0 harsh starts, at most 32 harmony clashes) but not measured with the balance tool. The balance numbers of the 14 non-reference carols were not measured.
+
+### Samples: provenance and memory
+
+28 recordings are in `music/samples/` (CC0 from Freesound and Wikimedia Commons, and the University of Iowa Musical
+Instrument Samples, whose page allows use "for any projects, without restrictions"); `music/samples/PROVENANCE.md` lists source,
+author, licence, date and edits of each. Excluded: Philharmonia (no redistribution as is) and CC BY-SA. 12
+recordings and 15 hits are used. The bank is 1,262,286 bytes at REU `$C00000`; the music stream is 1,602,890 bytes and ends
+below it (asserted by the build). Hit volumes are 30-36 of 63 with `Vol Sampler L/R = -6 dB`.
+
+### Architecture decisions
+
+- The samples live in the REU, not on the file system and not streamed (the user's first preference), at the fixed offset
+  `$C00000`, so that the music stream's size does not move the bank.
+- Sampler writes are stream records `$FD offset value` in stream version 2, executed by the existing player. A hit
+  costs under 100 us at 64 MHz, and the stream already gives frame-exact timing.
+- The sampler is optional: detection at start, and the player skips the records when it is absent. Every carol is
+  complete on the SIDs alone.
+- SIDWave 0.12 (language 1.7) compiles the sampler hits and the bank, so the score is the single source (user decision,
+  2026-12-07). `music/digi.py` writes hits into the score; the earlier separate merge step was removed from the build.
+- The picture is a relighting of the painting by the fire, with one palette entry per material (`art/upic_build.py`).
+
+### Visual comparison references
+
+`docs/reviews/picture-1.0.2/` holds side-by-side images of 1.0.1 and 1.0.2 at the same fire frame, level, LED phase and
+outdoor step: `low-fire.png`, `mid-fire.png`, `high-fire.png`, `dusk-window.png`, `night-window.png`, the zooms of
+fireplace, tree and window, `crt-model-mid-fire.png`, `tree-versions.png` and `left-chair-versions.png`, with
+`numbers.json` and `leaks.py`. They were not compared with frames of the C64U recording; the recording passed the frame-by-frame picture check.
+
+### Regression and hardware results
+
+Host: the render of the whole cycle (137,292 frames, 2,739.02 s) has 0 score discrepancies, 0 routing problems and 0
+sustain retriggers. `./build.sh ci`: 526 tests passed, coverage 93.38%. Scene and package checksums are under Artefact locations.
+
+Hardware, test scenes (2026-12-07): all sampler hits sounded; onset errors 0.74-2.07 ms; `late_irq 0`, `overruns 0`
+with 484 records in 80 s; the mixer calibration is in `docs/STATE.md`. C64U probe, 60 s: 13 of 13 checks pass, `late_irq` 0, `overruns` 0, sampler detected, 21 records. Full-cycle
+recording (277,875 frames): `late_irq` 0, `overruns` 0, skipped 0, `render_late` 22, 715 sampler records, 0 missing or late
+packets, 0 alignment mismatches. Two one-frame glitches (frames 115901 and 168684): the CPU stalled about 12 us during the
+picture, so one row was drawn 96 dots late and the rest of that frame shifted one line. The player code and the sampler
+records are not involved (no hit nearby). Suspected cause: an external bus stall (a REST memory read by a client, or
+firmware or FPGA behaviour such as the newly enabled Ultimate Audio mapping); not established without hardware.
+`capture/repair_capture.py` replaced each bad frame by a repeat of the previous frame (`master-repaired`); only 168684
+lies in the exported cycle. Export: 4:33:54, 823,752 frames; details in `docs/RELEASE-NOTES-1.0.2.md`.
+
+The updated build (`build/final103`, build id 6d3223fd) was recorded again on 2026-12-11. Its master has 277,873
+engine frames with `late_irq` 0, `overruns` 0, skipped 0, `render_late` 19, 715 sampler records, `effects_peak`
+2,204 and 0 missing audio packets. 19 video packets were lost on the network and 1 frame (204580) is a one-frame
+glitch; all 20 were replaced by a repeat of the previous frame. The CRT export matched 137,292 of 137,292 frames
+(3 duplicated and 4 substituted OBS frames). Most of that run directory was deleted by accident after both 4K
+encodes had finished, so the 6x audio was rebuilt from the AAC track of the encoded cycle (decoded, trimmed to
+131,472,842 samples, encoded again); the A/V and join checks give the same results as the first export.
+
+### Artefact locations
+
+Run directory `capture/out/upic/final-20261211-103/` (`export-crt`, `package`; the capture directories were deleted
+by accident, see above). CRT export: `christmas-after-dark-6x.mp4` (16,405,694,934 bytes, sha256 026bb085e9662abbda0b56479afc5873085bbf0c3fa2f7419129623b65ba7365),
+`christmas-after-dark-single-cycle.mp4` (2,726,005,456 bytes, sha256 cab544dc27b64db7c04ba90bb797ff5575e2764cca6bca1c06e12c0c517c8965), `thumbnail.png` (sha256 170de32b7158da46874cf2745b537d72a4b9f1d450150e4b63a71c229dddd4e8).
+Package `package/christmas-after-dark.zip` (3,014,505 bytes, sha256
+0b0a6b4f168bc6d56c66dbfa90f332c8ab134fd359622142ea9074d35c094af2). Candidate: `scene.reu`
+6b9040fa607da58c977f19ce77fe89cc5a3a7d7461dbd5a58135d1977970cba5, `scene.prg`
+55166df85e01f24c0d32a47a4289689ec666fd76bf44a67b8703b0d7097a616f, `sidnoel.cfg`
+9bb5d33ed655ba292a6d5422b40fc1aa12d9e54c33e6be994929c9b1410ac26b, build id 6d3223fd. Candidate files: `build/final103/`.
+
+The first 1.0.2 run (`capture/out/upic/final-20261210-102/`, build id db83fd15, `build/final102/`) is superseded:
+6x video sha256 f69c5b1a6f458abbfab51b9f4b3025101d41bcba01898d76fde03a37f2c2fe84, package
+ffecba75119e904dc573e6f1d98e196b7f1f6ef9b09f880192d8ff9348700759.
+
+### Limitations
+
+C64U and PAL only. Freesound samples are lossy previews. Socket SIDs are not level-calibrated against the UltiSIDs.
+Firmware 1.2.1 or later is needed for voice 5 of the sampler. Sampler detection can fail if an earlier program left an
+interrupt pending (not verified). Details in `docs/RELEASE-NOTES-1.0.2.md`.
+
+### Items needing human judgement
+
+Nobody has listened to the 1.0.2 music or seen the 1.0.2 picture on the C64U. The open questions (swing, kicks and
+comping in Jingle Bells; bell character in Carol of the Bells; grandeur of O Holy Night's refrain 2; slurs in Silent
+Night; character and happiness of each carol; audibility of the samples; ten-SID balance; warmth, material separation and
+tree density in the picture; the CRT export; fatigue over 4.5 hours) are listed in `docs/RELEASE-NOTES-1.0.2.md`.

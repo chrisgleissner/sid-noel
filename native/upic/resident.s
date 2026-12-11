@@ -51,6 +51,10 @@ vol_target   = vars+$32          ; 10
 warmed       = vars+$3c
 fire_frame   = vars+$3d          ; 2
 render_late  = vars+$50          ; 24-bit count of unexpected final raster lines
+sampler_ok   = vars+$60          ; $80 when the Ultimate Audio sampler was detected at start, else 0 ($0280-$029f is effects.s telemetry)
+sampler_n    = vars+$61          ; 16-bit count of $FD records executed (telemetry)
+sampler_code = vars+$63          ; detect_sampler and sampler_off (sampler.s), copied here by resident_init;
+                                 ; free up to skip_dir (vars+$b0)
 skip_dir     = vars+$b0          ; song skip (keys.s, skip.s): $08 next, $10 previous, 0 none running
 skip_phase   = vars+$b2
 skip_level   = vars+$b3
@@ -67,7 +71,17 @@ scratch      = $0e00             ; 512 bytes, U1 hook fetch target
 
 ; ---- code ----
 resident_init:
+    ldx #$bf
+    lda #0
+-   sta vars,x
+    dex
+    bpl -
 .if upic_test == 0
+    ldx #sampler_size-1              ; detection and silencing code, into the variables page (sampler.s)
+-   lda sampler_image,x
+    sta sampler_code,x
+    dex
+    bpl -
     ldx #0                           ; snow code while the PRG image is still intact (upic.s)
 -   lda low_image,x
     sta low_start,x
@@ -87,12 +101,13 @@ resident_init:
     dex
     cpx #$ff
     bne -
-.endif
-    ldx #$bf
-    lda #0
--   sta vars,x
+    ldx #candles_size-1
+-   lda candles_image,x
+    sta candles_start,x
     dex
-    bpl -
+    cpx #$ff
+    bne -
+.endif
     ; picture: REU $010000 -> $1000, 48 KiB; low block: REU $01c000 -> $0c00, 1 KiB
     lda #$00
     sta $df02
@@ -138,6 +153,9 @@ resident_init:
     sta $d020
     sta $d015
 
+.if upic_test == 0
+    jsr detect_sampler               ; at 1 MHz, with the display off as it stays; silences the voices if found
+.endif
     jsr wait_turbo
 .if upic_test != 0
     jsr measure_blocking
@@ -677,6 +695,7 @@ value_read:
 write_sid:
     sta $ffff
     iny
+count_write:
     inc write_count
     bne frame_index
     dec write_pages
@@ -695,6 +714,8 @@ value_boundary:
 frame_token:
     cpx #$fe
     beq loop_stream
+    cpx #$fd
+    beq sampler_record
     cpx #$ff
     bne bad_frame
     lda frames_left
@@ -710,6 +731,48 @@ frame_low:
     dec frames_left
     clc
     rts
+; $fd offset value: write value to $df20 + offset. Executed only when the sampler was detected, else the two
+; bytes are skipped. X and Y are kept (Y is the stream cursor); the record counts as one write of the frame.
+sampler_record:
+    jsr fd_byte
+    bcs sr_bad
+    tax                              ; offset
+    jsr fd_byte
+    bcs sr_bad
+    bit sampler_ok
+    bpl count_write                  ; no sampler: the record is skipped
+    sta $df20,x
+    inc sampler_n
+    bne +
+    inc sampler_n+1
++   jmp count_write
+sr_bad:
+    jmp bad_frame
+
+; The next stream byte in A, carry clear; carry set at the end of the stream. Keeps X. Same page logic as the
+; index read in stream_frame (its operands are copied, they change at every page).
+fd_byte:
+    lda index_limit+1
+    sta fd_limit+1
+    lda index_read+2
+    sta fd_page+2
+fd_limit:
+    cpy #0
+    beq fd_boundary
+fd_page:
+    lda ring,y
+    iny
+    clc
+    rts
+fd_boundary:
+    jsr next_page
+    bcs fd_end
+    lda index_read+2
+    sta fd_page+2
+    jmp fd_page
+fd_end:
+    rts
+
 loop_stream:
     bit page_final
     bpl bad_frame
@@ -771,6 +834,9 @@ route_live_volume:
     rts
 
 res_mute:
+.if upic_test == 0
+    jsr sampler_off
+.endif
     ldx #9
 -   lda res_sid_lo,x
     sta zp_a

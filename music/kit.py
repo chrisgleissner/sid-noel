@@ -15,6 +15,7 @@ Idiom helpers (all return note strings or event lists that Block.line accepts):
 - augment(), sequence(), transpose(), octave(), place(), pedal(), split_at().
 """
 import os
+import re
 import sys
 from fractions import Fraction as F
 from pathlib import Path
@@ -34,13 +35,20 @@ for role in ROLES:
         S.voice_opts(role, instrument="plain", level=LEVELS[role], role="drums")
     else:
         S.voice_opts(role, instrument="plain", level=LEVELS.get(role, 10))
-for i in (1, 2, 3):  # optional socket SID 9: detuned doubling of SID 8
-    S.voice_opts(f"padR{i}", unison={"voice": ROLES[f"padL{i}"], "detune": 3 if i != 2 else -3})
+# Socket SID 9 (padR1-3) is no longer a detuned unison of SID 8 (release 1.0.2, docs/reviews/multisid-1.0.1.md: it
+# added nothing independent); regions score it with optional lines of its own.
 # No automatic echo voices (2026-12-05, docs/reviews/timbre-lab.md): delayed, detuned copies of a vibrato lead beat
 # against it. Regions write echoes as ordinary delayed lines where they want them (kit.delayed).
 
 P = Piece(FPB, seed=1225)
 st = {}
+SONG_BLOCKS = []   # index (in P.blocks) of the first block of every song; the cycle loop marks it (mark_song)
+
+
+def mark_song():
+    """Called before a region (song) adds its blocks: its first block is a song start, which sampler hits may
+    not sound across (music/digi.py) and the song skip seeks to (tools/seek_table.py)."""
+    SONG_BLOCKS.append(len(P.blocks))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -84,6 +92,9 @@ def split_at(line, beats):
 def _map_notes(line, fn):
     out = []
     for tok in line.split():
+        if ":" not in tok:              # slur marks "(" and ")" (resolved by idiom.slur)
+            out.append(tok)
+            continue
         n, d = tok.rsplit(":", 1)
         if n in ("r", "~", "-"):
             out.append(tok)
@@ -364,15 +375,31 @@ def lint_instruments(doc):
         raise ValueError(f"harsh attack on an unfiltered voice: {sorted(bad)}")
 
 
+def _instruments_in_region_order(instruments: dict) -> dict:
+    """Shared instruments first, then each region's own ("rNN_...") in region order, each group in definition order.
+
+    Region modules register their instruments when they are imported, so the plain dictionary order depended on which
+    module a process imported first (a test that reads a melody constant imports Region 10 before Region 2). The
+    score must not depend on that."""
+    def region(key):
+        m = re.match(r"r(\d\d)_", key)
+        return int(m.group(1)) if m else 0
+    return dict(sorted(instruments.items(), key=lambda kv: region(kv[0])))
+
+
 def emit(out_name="master.yaml"):
     P.emit(S)
     build_dir = os.environ.get("SIDNOEL_BUILD_DIR") or Path(__file__).resolve().parent.parent / "build"
     out = Path(build_dir) / out_name
     out.parent.mkdir(exist_ok=True)
     doc = S.document()
+    doc["instruments"] = _instruments_in_region_order(doc["instruments"])
     lint_instruments(doc)
+    import digi
+    digi.add_to_score(doc, P, SONG_BLOCKS)
     out.write_text(yaml.safe_dump(doc, sort_keys=False, width=200, allow_unicode=True))
     seconds = sum(float(b.frames) for b in P.blocks) / (985248 / 19656)
     delays = {ROLES[r]: d for r, d in VOICE_DELAY.items()}
     (out.parent / "voice-delay.txt").write_text(",".join(f"{v}:{d}" for v, d in sorted(delays.items())) + "\n")
     print(f"{out}: {len(S.timeline)} sections, ~{seconds:.0f} s")
+    digi.emit(out.parent, out_name, P, SONG_BLOCKS)

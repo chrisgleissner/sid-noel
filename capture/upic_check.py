@@ -137,7 +137,7 @@ def main():
 
 def meta_lamp_dim(meta):
     import upic_scene as sc
-    return sc.LAMP_OFF
+    return meta.get("led_off", sc.LAMP_OFF)
 
 
 def load_candle_frames(scene, meta):
@@ -199,6 +199,8 @@ def frame_palettes(meta, work, replay):
     lamp_pal = np.array(meta["lamp_palette"], np.uint8)
     out_pal = np.array(meta["outdoor_palette"], np.uint8)
     levels = np.array(meta["levels"])
+    room_pal = np.array(meta["room_palette"], np.uint8) if "room_palette" in meta else None
+    room_levels = np.array(meta.get("room_levels", meta["levels"]))
     burn = np.array(meta.get("fire_burn", [0] * 128))
     span = meta.get("fire_burn_span", 0)
     pals = np.repeat(base[None], len(work), 0)
@@ -206,7 +208,10 @@ def frame_palettes(meta, work, replay):
         w = work[i]
         level = min(63, max(0, levels[replay[w]] + burn[(w >> 9) & 127] - span))
         pals[i, 7:12] = fire_pal[level]
-        pals[i, 12:14] = lamp_pal[((w + 1) >> 1) % len(lamp_pal)]   # one LED step every second frame
+        if room_pal is not None:                                   # entries 4-7 from the smoothed level (1.0.2)
+            rl = min(63, max(0, room_levels[replay[w]] + burn[(w >> 9) & 127] - span))
+            pals[i, 4:8] = room_pal[rl]
+        pals[i, 12:14] = lamp_pal[(w + 1) % len(lamp_pal)]          # one LED step every frame (1.0.2)
         pals[i, 14:16] = out_pal[((w + 1) >> 8) & 255]
     return pals
 

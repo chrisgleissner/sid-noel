@@ -12,7 +12,9 @@ appear, and there is a glossary at the end.
   "UltiSIDs") besides two real SID sockets.
 - **The music** is written as Python scores, rendered offline into a list of SID register writes per video frame
   (50.12 per second), and stored in the REU. On the C64 a small player copies one frame of register writes to the
-  sound chips every frame. Nothing is synthesised on a PC: the C64's own sound chips make every sound.
+  sound chips every frame. Nothing is synthesised on a PC: the C64's own sound chips make every sound. Since
+  release 1.0.2 a few records in the same stream also trigger short recordings that the C64U's Ultimate Audio
+  sampler plays from a bank in the REU.
 - **The picture** is 384 x 256 pixels in 16 colours, drawn with Aleksi Eeben's [uPic](https://csdb.dk/release/?id=263889) technique: the normal display is
   switched off, and the CPU, at 64 MHz, changes the screen border colour once per pixel, in step with the TV beam.
 - **The animation** (fire, candles, falling snow, tree lights, the light outside) is computed on the C64 in the
@@ -67,28 +69,40 @@ without physical SID chips.
    joins are inaudible. The first window starts with the end of the cycle, so the loop from the end back to the
    start is ordinary musical continuation.
 4. **Stream format.** Per frame: pairs of (register index 0-249, value), ended by `$FF`. `$FE` means "restart at
-   frame 0". The REU image starts with a 256-byte header (magic, frame count, offsets, checksum, build id).
-   Details: `docs/STATE.md`.
+   frame 0". Version 2 adds the record `$FD offset value`, which writes `value` to the Ultimate Audio sampler
+   register `$DF20 + offset`; the records come from SIDWave's sampler events (`sidwaveSamplerEvents`) for the score's
+   `sampler:` block, written by `tools/render_stream.mjs`, and the header is version 2 only when there are any. The REU
+   image starts with a 256-byte header (magic, frame count, offsets, checksum,
+   build id). SIDWave's sample bank (`<stream>.ua.bin`, `.ua.json`) sits in the REU at `$C00000`, packed by `art/upic.py`. Details: `docs/STATE.md`, section "Ultimate Audio sampler".
 5. **Playback.** Once per frame, after the picture is drawn, the player reads the next frame of writes from a
    512-byte ring buffer in RAM and writes them to the ten SIDs. The ring is refilled from the REU one page
    (256 bytes) at a time.
 
 | Region | Style | Featured SID technique | Tempo and metre |
 | --- | --- | --- | --- |
-| 1 Embers | nocturne on a cantus firmus | morphing glass arpeggios, ring-modulated bell | 62.5 BPM, 4/4 |
-| 2 Hearth | passacaglia over Good King Wenceslas | resonant gliding bass drone, recorder and viol consort | 68.2 BPM 4/4, 57.7 BPM 3/4 |
-| 3 Noel | consort of canons | pulse-width-modulated viols, crossing unison | 75 BPM, 3/4 and 4/4 |
-| 4 Window | clockwork hocket | single-gate sixteenth arpeggios, drum programs on melodic voices | 93.75 BPM, 5/4 |
-| 5 Bells | phasing bell minimalism | ring bells, arpeggios that accelerate into a timbre | 83.3 BPM, 3/4 against 4 and 5 |
-| 6 Wassail | dark procession over a drone | hard-sync fiddle with a pitch sweep | 57.7 BPM, 4/4 then 6/8 |
-| 7 Holy Night | aria to massed choir | harp arpeggio, 8-SID choir over a very deep (32-foot) organ pedal | 6/8 |
-| 8 Gloria | still, airy chorale | breath, pulse-width and band-pass swells only | 53.6 BPM, 4/4 |
-| 9 Faithful | cathedral organ hymn, then organ trio | organ ranks (32- and 16-foot pedal and above), two choirs | 75 BPM 4/4, 62.5 BPM 3/4 |
-| 10 Return | Silent Night over a pedal point | hard-synced pulse comb, opening resonant low-pass | 68.2 BPM, 3/4 |
+| 1 Embers | sleigh ride; Renaissance dance band | shawm with fast PWM and a grace frame, trill wave table, pulse drone flipping a fifth, sackbut walk | 107 BPM swing; 125 BPM, 4/4 |
+| 2 Hearth | folk band; chamber waltz | concertina and whistle in octaves, 19-bar canon, one-frame glint arpeggios, written dulcimer tremolo, legato cello with glide | 83 BPM 4/4; 94 BPM 3/4 |
+| 3 Noel | consort of canons; chorale with a gospel lilt | bow-bite filter envelopes, late vibrato; Leslie organ as a one-frame chord with fast vibrato, scooped singer | 75 BPM 3/4; 94 BPM 4/4 |
+| 4 Window | clockwork hocket; toy shop | hocket across 8 SIDs, resonant arpeggios; toy piano hammer frame, whisper through a high-pass, bassoon glides | 94 BPM 5/4; 83 BPM 4/4 |
+| 5 Bells | carillon; change ringing | bells and arpeggio machine panned left and right; Plain Hunt peal panned odd and even, triangle-sawtooth clang, slurred clarion | 125 BPM 3/4; 94 BPM 4/4 |
+| 6 Wassail | march over a very deep bass; Irish jig | hard-synced reed with fixed formant, band-pass noise wind, interlocking one-frame off-beat chords, resonant plucked bass; grace-note cuts, PWM accordion | 94-125 BPM; 6/8 jig |
+| 7 Holy Night | aria to massed choir | harp arpeggio, 8-SID choir over a very deep (32-foot) organ pedal | 68 BPM, 6/8 |
+| 8 Gloria | radiant counterpoint and dialogue | breathing square through a high-pass, band-pass viola, narrowing cornett, Gloria canon, one-frame halo chords, timpani | 83 then 94 BPM, 4/4 |
+| 9 Faithful | organ and two choirs; chamber trio with harp | organ ranks (32-foot triangle to mixture arpeggio), trumpets with a rip, low-pass that opens on every note; legato cello, harp | 75 BPM 4/4; 75 BPM 3/4 |
+| 10 Return | lullaby; restrained hymn | reed pipe with opening low-pass, flugelhorn with swelling low-pass, glass bell canon, one-frame shining chord | 2.4 s per 6/8 bar; 83 BPM 2/4 |
+
+All eight UltiSIDs play at chip volume 15 and each has its own filter. SIDs 1-4 are panned left and SIDs 5-8 right (the
+mixer pans per UltiSID). The sockets (SIDs 9 and 10) carry optional lines only. Samples are used for 15 accents in the
+cycle (list in `docs/RELEASE-NOTES-1.0.2.md`), never for a melody, bass or harmony.
+
+The Python score in `music/regions/` is the source of truth. `music/cycle.py` generates the SIDWave score from it at
+build time (`build/master.yaml`); the generated YAML is not kept in the repository.
 
 `music/ROADMAP.md` has keys and details; `music/VOCABULARY.md` lists the shared instrument techniques and the
-limits of the SIDWave player. The scores use SIDWave 0.11.1 or later, which fixes a player timing bug found in
-this project (`docs/reviews/sidwave-player-bug.md`).
+limits of the SIDWave player. The scores use SIDWave 0.12 or later (language 1.7, with Ultimate Audio sampler support; the cycle is rendered with
+0.12.1). SIDWave 0.11.1 fixed a player timing bug found in this project (`docs/reviews/sidwave-player-bug.md`).
+The sampler hits are compiled by SIDWave from the score's `sampler:` block; the SID writes are the same as for the
+score without them.
 
 The SID chips sit at `$D400 $D480 $D500 $D580 $D420 $D4A0 $D520 $D5A0` (UltiSIDs) and `$D440 $D460` (sockets).
 
@@ -117,14 +131,23 @@ this way, without touching a single pixel.
 
 | Palette entry | Used for | Changes per frame? |
 | --- | --- | --- |
-| 0-6 | Black, room tones, wood | No |
-| 7 | Firelight on the room | Yes: fire level and slow burn |
-| 8-11 | Flames: deep red to white-hot | Yes: fire level and slow burn |
+| 0-6 | Black; shadow, dark and mid tones of wood and stone (1, 2, 4); needle green (5); light colour of fabrics and wax (6) | No |
+| 7 | Firelight on the surfaces near the fire | Yes: fire level and slow burn |
+| 8-11 | Flames: dark red, orange, amber, yellow-white core | Yes: fire level and slow burn |
 | 12-13 | Tree LED string (two channels fading in turn, two colours each) | Yes |
 | 14 | Sky and shadowed snow outside | Slow drift towards night and back |
 | 15 | Moonlit snow and falling flakes | Slow drift |
 
 The dim haze snowflakes use entry 3, a dusky blue-grey of the room, which never changes.
+
+Each entry has one role, and each part of the picture may use only the entries that belong there: the flame
+entries appear only in the fire, the candle flames and the glints on the baubles; the firelight entry only on
+the surfaces near the fire; the needle green only on the needles; the cool grey 3 only in the snow. The tree's whole
+silhouette draws from black, the warm dark, the warm mid tone and a dark needle green, so the boughs layer from black
+gaps through dark olive-green shade to warm-lit tips. The left chair takes no firelight entry and no LEDs, and single static pixels much lighter than all their
+neighbours are removed in the far room, the chair and the tree. The flame entries are
+points on the fire simulation's own colour ramp, and the fire level moves them along it, so a low fire is dimmer
+and redder and a high fire brighter and whiter.
 
 ## 4. One frame: what happens in 1/50 second
 
@@ -152,6 +175,15 @@ flowchart LR
 The longest frame of the previous master used 2,461 of the 2,770 available system-clock cycles of the vertical
 blank. The snow's cost is measured in an emulator for every change (section 7).
 
+Two telemetry values measure the frame time. `effects_peak` is the frame work itself: palette, fire, candles and
+snow. `work_peak` adds the wait for the palette reply from the UCI. When a reply does not arrive in the frame
+(`pal_missed`), the wait ends at the deadline, raster line `$0C`, about 2,690-2,700 cycles after the work began;
+the palette update of that frame is then skipped, and nothing overruns. So a single missed reply sets
+`work_peak` near 2,700 whatever the frame work is. The 92-minute 1.0.2 master shows `work_peak` 2,699 with 22
+missed replies and `effects_peak` 2,365; the picture round 3 probe (180 s) shows 2,693 with 1 missed reply and
+`effects_peak` 2,144. `tests/test_frame_budget.py` bounds the REU bytes of a frame and checks that the engine
+copies at most one candle per frame.
+
 ## 5. The scene
 
 The still image is a photographic dark cabin with a fireplace, a Christmas tree, candles and a window into a snowy
@@ -160,24 +192,46 @@ lamplight.
 
 ### Fire
 
-The fire is a procedural flame simulation (`art/upic_fire.py`, `HearthFire`), rendered on a PC into 1,024 frames
-and stored in the REU as a "video texture". Only the 83 picture columns that change are stored for each frame.
+The fire is a procedural flame simulation (`art/upic_fire.py`, `HearthFire`), rendered on a PC into 2,048 frames
+(1,024 until picture round 3) and stored in the REU as a "video texture". Only the 83 picture columns that change are stored for each frame.
 
-- The frames form 8 segments of 128 frames (about 2.5 s). Segments start and end at one of 4 "keyframe" flame
-  states, so any segment that starts at the state where another ends can follow it seamlessly.
+- The frames form 16 segments of 128 frames (about 2.5 s, 41 s of material). Segments start and end at one of 8
+  "keyframe" flame states, so any segment that starts at the state where another ends can follow it seamlessly.
+  From keyframe k the two segments lead to keyframes k + 2 and k + 3. In a simulation of the engine's choice a
+  segment comes back within 15 s in 3 % of its showings (round 2, 4 keyframes with steps 1 and 2: 26 %).
+- Each segment varies the rise speed of the flame turbulence in its own way (amplitude, sign and 1-3 half waves),
+  so the segments do not swell and slow down together.
+- The engine copies the same rows of the same 83 byte columns in every frame. The build fixes the rarest end rows
+  of a column to one value until the copy is at most 4,037 bytes per frame, the size of picture round 2
+  (`trim_fire_columns`).
 - At the end of each segment a random number chooses one of two possible next segments. The flames therefore never
   play in a fixed loop.
-- Each frame also stores its brightness ("fire level", 0-63). The level picks the colours of palette entries 7-11,
-  so the room's firelight flickers together with the flames.
-- **Slow burn.** On top of the flicker, a 128-step table shifts the fire level by up to 12 steps over periods of
+- Each frame also stores its brightness ("fire level", 0-63). The level picks the colours of the flame entries
+  8-11. A second level, smoothed over three frames, picks the room's firelight (entry 7) and the room's mid tones
+  (entries 4 and 6, gain 0.94-1.06), so about a quarter of the room breathes softly with the fire.
+- A segment is not followed by the segment played two or three segments earlier (`seg_avoid`).
+- **Slow burn.** On top of the flicker, a 128-step table shifts the fire level by up to 14 steps (20 in picture round 2, which
+  flat-topped the room light at the top of the burn table) over periods of
   7 to 22 minutes, so the fire settles and revives as a real fire does. It is independent of the music.
 
 ### Candles, tree lights, outside light
 
-- Three candle flames are small images in the REU. Two random walks (sway and height) choose the image each frame.
-- The tree carries a string of 56 single-pixel LEDs, at least 5 pixels apart on the lit needles and clear of
+- Three candle flames are small images in the REU (drawn pale yellow teardrops with a white core in the middle, a
+  dark wick and an orange tip, 12 x 19 pixels). Sway and height choose the image: the flame mostly rests near the
+  centre for a second or more and stirs now and then; a rare draught (about every 41 s per candle) lets it sway
+  further (`native/upic/candles.s`). The engine copies an image only when it changed and at most one candle per
+  frame (`effects.s` `cd_draw`), at most 114 bytes per frame.
+- The wax bodies are drawn as lit cylinders in the static tones 6, 4 and 2: a lit top rim with a small molten pool
+  of flame tones under the wick, a lip, bands across the body that are lighter on the side facing the fire, a
+  highlight stripe, a dark terminator with reflected light inside the shadow edge, a darker foot and a dark
+  outline. Round each flame the wall has a small solid aura of entry 4, a ring of 4 and 2, and a dim pool of
+  entry 2 that falls off into the darkest warm tone (`candle_halos`).
+- The tree carries a string of 56 LEDs (2 pixels wide since 1.0.2), at least 5 pixels apart on the lit needles and clear of
   the baubles and straw stars. They form two channels, as on a real controller's slow-fade mode: palette
-  entries 12 and 13 fade in turn, one step every second frame (a 10.2 s glow per channel). Each channel holds
+  entries 12 and 13 fade in turn, one step every frame, from
+  the darkest warm tone (entry 1) to the lit colour. A glow lasts 256 frames (5.1 s); each entry repeats after
+  512 frames (10.2 s, the period measured on the C64U), one glow for each of its two colours, so a single LED
+  glows once every 10.2 s (glows of 10.2 s and a 20.5 s period before 1.0.2). Each channel holds
   LEDs of two colours. While a channel is fully dark, the engine (`effects.s` `led_switch`) gives the channel's
   palette entry to its LEDs of the other colour and the unlit colour to the rest, so red, yellow, warm white and
   orange glow in turn, two at a time, and no change is ever visible as a jump.
@@ -246,15 +300,21 @@ about 24,000 CPU cycles per frame in typical weather and 39,000 at most in dense
 
 | Address | Size | Content |
 | --- | --- | --- |
-| `$0002-$00FF` | 254 | Zero page: fast variables (wind, pointers, snow loop state at `$43-$50`, lamp phase) |
-| `$0100-$01FF` | 256 | CPU stack |
+| `$0002-$0052` | 81 | Zero page: fast variables (wind, pointers, snow loop state at `$43-$50`, lamp phase) |
+| `$0053-$00EE` | 156 | Zero page: candle walk code (`candles.s`, 153 bytes, copied by `resident_init`) |
+| `$00EF` | 1 | Zero page: `cd_busy`, non-zero while a candle image may still be drawn in this frame |
+| `$00F0-$00FF` | 16 | Zero page: copy pointers `zp_a`-`zp_d`, player pointers `$FB-$FE` |
+| `$0100-$01BF` | 192 | Song skip key scan (`keys.s`) |
+| `$01C0-$01FF` | 64 | CPU stack (SP starts at `$FF`) |
 | `$0200-$023F` | 64 | Copy of the REU image header |
 | `$0240-$02FF` | 192 | Engine variables (frames left in the cycle, music pointers) |
 | `$0280-$029F` | 32 | Effect counters (late palette, skipped fire/snow, peak work time) |
-| `$0340-$03FF` | 192 | Telemetry, read by the host before and after a recording |
+| `$02A0-$02E6` | 71 | Sampler: detection flag (`$02A0`), executed-record count, 68 bytes of detection and silencing code (`sampler.s`) |
+| `$0300-$033F` | 64 | Reserved: KERNAL vectors (`$0314-$0319` IRQ, BRK, NMI) and the start of the cassette buffer, used by the loader while the KERNAL is on |
+| `$0340-$03FF` | 192 | Telemetry, read and written by the host over REST (`capture/upic_play.py` `TELEMETRY`, stop flag at `$034A`) |
 | `$0400-$061B` | 540 | Snow save list: row, column page and old byte of every pixel drawn (up to 180) |
 | `$061C-$08F3` | 728 | Snow flakes: x, y, fall speed, flutter phase and step (104 each) |
-| `$0900-$0951` | 82 | LED column bytes (56, copied from the REU at start), candle state, palette request flag |
+| `$0900-$0951` | 82 | LED column bytes (56, copied from the REU at start), candle state and last drawn images, fire segment history, palette request flag |
 | `$0952-$0965` | 20 | Snow wind, eddies and weather |
 | `$0966-$09FF` | 154 | Snow drawing code, part B (far and mid flakes) and per-layer tables |
 | `$0A00-$0BFF` | 512 | Snow helper code: new flakes, weather, near-flake drawing |
@@ -268,11 +328,26 @@ about 24,000 CPU cycles per frame in typical weather and 39,000 at most in dense
 | `$ED00-$FFF9` | ~4.8 KB | Resident code: interrupt, music player, effects, snow main loop |
 | `$FFFA-$FFFF` | 6 | CPU vectors |
 
+The sampler's registers are at `$DF20-$DFFF` (7 voices of 32 bytes), mapped by `Map Ultimate Audio $DF20-DFFF`. The
+player reads sample data itself from the REU at address `$1000000 + REU offset`, so the bank never passes through C64 RAM.
+The `$FD offset value` stream record writes one such register; the player skips the record when detection at start
+found no sampler (`$02A0`).
+
 The KERNAL and BASIC ROMs are switched off while the picture runs, so the RAM under them (`$E000-$FFFF`) holds
 code. The loader at `$0801` runs first with the KERNAL on: it checks the REU and UCI, loads the files, tests all
 ten SIDs, and then copies the resident code and the snow code to their places before the picture data
 overwrites the loader. Assembly-time checks (`.cerror` in `native/upic/upic.s`) stop the build if any two of
-these areas would overlap.
+these areas would overlap. `tests/test_memory_map.py` assembles the engine and checks that every copied block of
+code (resident, renderer, snow parts A and B, snow helpers, song skip, keys, sampler, candle walk) stays in its own
+area and clear of the reserved areas in the table: zero-page variables, stack, header copy, engine variables, the
+KERNAL vectors, the telemetry, the snow and LED buffers, the low block, the picture, I/O, the nybble table and the
+CPU vectors.
+
+The 1.0.2 round-2 build placed the candle code at `$0300-$03FD`. It covered the telemetry, so the engine's state
+writes landed in the candle code and the host read code as telemetry; the C64U probe failed at startup. The py65
+tests did not catch it: they copy only the blocks they exercise (resident, keys, sampler, snow) into RAM themselves
+instead of running the loader's copy loops, and none of them compared a block's range with the telemetry. The
+candle walk now runs in the zero page and its DMA draw (`cd_draw`) is resident.
 
 ### REU (16 MB)
 
@@ -281,15 +356,17 @@ these areas would overlap.
 | `$000000` | 256-byte header |
 | `$010000` | The still picture (48 KB), loaded to `$1000` |
 | `$01C000` | Low block (1 KB), loaded to `$0C00` |
-| `$01D000` | Fire palette table: 64 levels x 16 bytes (entries 7-11) |
+| `$01D000` | Fire palette table: 64 levels x 16 bytes (entries 7-11; the engine uses 8-11) |
 | `$01D400` | LED palette table: 512 phases x 8 bytes (entries 12-13) |
 | `$01E400` | Outdoor palette table: 256 steps x 8 bytes (entries 14-15) |
 | `$01EC00` | Song skip: one 256-byte seek record per song (`tools/seek_table.py`) |
 | `$01F800` | Song skip: the skip code, two pages, fetched into the music ring during a skip |
 | `$01FA00` | LED column and colour bytes, copied to `$0900` at start |
-| `$020000` | Fire frames, `$2000` bytes each: level, next-segment links, changed columns |
+| `$01FC00` | Room light table: 64 smoothed levels x 16 bytes (entries 4-7) |
+| `$020000` | Fire frames, 2,048 frames of `$1000` bytes (16 pages): level, next-segment links, room level, changed columns |
 | after the fire | Candle frames, 128 bytes each |
-| after the graphics | Music stream, 64 KB aligned |
+| after the graphics | Music stream, 64 KB aligned (picture round 3: from `$830000`, 1,635,416 bytes); the build asserts that it ends below `$C00000` |
+| `$C00000` | Sampler bank (1.0.2: 1,262,286 bytes, 12 recordings, limit 4 MB up to `$FFFFFF`), packed by `art/upic.py` from SIDWave's `<stream>.ua.bin`; 8 or 16 bit signed PCM, each sample aligned to 256 bytes |
 
 ## 7. How we know it is right
 

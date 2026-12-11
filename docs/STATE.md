@@ -33,7 +33,7 @@ running natively from the REU on a C64 Ultimate. Phase A (capability proof) in p
 4. **Graphics**: JPEG-derived art converted to a native VIC-II mode (to be chosen after the art exists);
    animation frames stored in the REU and copied into place by DMA.
 
-## Register stream format (REU image, version 1)
+## Register stream format (REU image, versions 1 and 2)
 
 | REU offset | Content |
 | --- | --- |
@@ -47,6 +47,302 @@ redundant writes (same value as the SID's current register) removed. The first f
 that writes every register in a safe order. After the last frame comes `$FE`: the player resets its
 pointer to the stream start and reads frame 0 in the same tick. All REU fetches use 256-byte pages
 aligned to 256 bytes, so no transfer crosses a 512 KB boundary.
+
+## Ultimate Audio sampler (release 1.0.2)
+
+Status labels: **documented** = stated by Ultimate documentation or firmware sources, **source-derived** = read from
+the FPGA or firmware source, **hardware-verified** = measured on the C64U (192.168.1.146, firmware 1.2.1, FPGA 126,
+2026-12-07) with `capture/upic_play.py` and `tools/digi_check.py`.
+
+Stream format version 2 adds the record `$FD offset value` in a frame, anywhere among the `(index, value)` pairs.
+It writes `value` to `$DF20 + offset` (voice n at offset `32 n`, voices 0-6). Index `$FD` was unused: SID indices are
+0-249 and `$FE`/`$FF` end a frame or the stream. The record is written by `encodeSamplerWrites` in
+`tools/render_stream.mjs` (the only encoder in the build) and read by `tools/digi_merge.py` (`parse_stream`,
+`encode_stream`), `tools/stream_checks.py`, `tools/decode_stream.py` and `tools/seek_table.py`. The header is version 2
+only when the stream has sampler records; a score without hits renders a version 1 stream, byte for byte as before.
+Players that do not know version 2 must reject it; the native loader accepts 1 and 2.
+
+Pipeline (SIDWave 0.12.0, language 1.7; `docs/DIRECTION.md`, "Release 1.0.2"). `music/digi.py: digi()` records a hit;
+`kit.emit` writes the hits into the score (`build/master.yaml`, region yaml) through `add_to_score`: `sidwave: 1.7`, a
+`sampler:` block (definitions from `music/samples/library.json`, bank base `$C00000`, `load: external`, target `c64u`)
+and one sampler voice `u<n>` per hardware voice `n-1` that has a hit. Each score voice owns exactly one hardware voice;
+`digi.Schedule` still chooses the hardware voice of an unpinned hit (round robin, never over a voice that sounds),
+because a pool shared by several score voices alternates by sixteenth and cannot express that. A hit is a groove note
+of its section: frame-exact rests, `vol`, `pan`, `note` (pitched) or `kitNote: true` (unpitched), and a volume ramp
+`{from, to: 0}` over a note whose `len` is the `fade`. A fade or a hit that would sound across a song start is an error
+(`add_to_score`). `tools/render_stream.mjs` traces the SID registers from the score without its sampler voices (the SID
+writes are byte for byte those of the SID-only score; Region 7 renders to the same image with SIDWave 0.11 and 0.12) and takes the sampler writes from
+`sidwaveSamplerEvents` for the whole document (one allocation, merged by absolute frame after splicing; windows would
+need `samplerOriginBeats`). It writes SIDWave's bank as `<stream>.ua.bin` and `<stream>.ua.json`; `art/upic.py`
+packs it at `$C00000` (`digi_bank.read_ua`, bounds in `digi_bank.check`). The stream carries no SIDWave all-stop
+writes: the native player silences the sampler at start, stop, mute and song skip (`sampler_off`, same writes), and
+SIDWave also stops every owned voice at the last frame of the document, which is in the event list. `build/digi.json` is only the hit
+manifest for `tools/digi_check.py`. `music/digi.py: emit_harness`, `digi_merge.merge` and the Python bank layout are
+kept for the hardware-proof scenes (`tools/digi_scene.py`, `tools/digi_calibrate.py`) only.
+
+Open: SIDWave 0.12.0 limits one sampler definition to 98,304 samples (`MAX_SAMPLES` in `sidwavePcm.ts`, meant for the CIA digis), so `choir_ooh` (108,800 samples, Region 9) fails to convert; the cycle render needs that limit raised for sampler definitions (checked with a local copy at 0x400000: Region 9 renders, bank 281,678 bytes).
+
+SIDWave's PCM conversion replaces `digi.pcm`: tail of 16 zero samples (was 64 bytes), TPDF dither for 8 bit, its own
+resampler, so lengths and sample values differ slightly from the earlier bank (region 1: length `$0089C0` became
+`$00896E`); dividers, start addresses, volume, pan and frames are the same.
+
+Sample bank: signed PCM (8 bit, or 16 bit little endian) packed by `tools/digi_bank.py` into the REU at `$C00000`,
+aligned to 256 bytes with a zero tail of 64 bytes per sample. The sampler addresses the REU memory at
+`$1000000 + REU offset` (source-derived, hardware-verified: a hit at address `$1C00000` plays the bank). The bank
+is part of the image identity (CRC of graphics and bank).
+
+Register write sequence of one hit (SIDWave `samplerStartWrites`; `music/digi.py: start_writes` for the harness), all in one frame, in this order. The order follows
+the FPGA source (`sampler_regs.vhd`, `sampler.vhd`; source-derived) and was verified on the C64U:
+
+1. Control 0, unconditionally. A finished one-shot stays `finished` with enable set; its position only resets on the
+   idle to enable transition, so without this write a re-trigger of the same voice is silent.
+2. Start address, length, repeat A and B, divider (SIDWave's order; the hardware verification wrote the divider before
+   the repeats, the registers are independent, the new order is not separately verified). Repeat A and B are always written: `$FFFFFF` for a one-shot (a
+   stale repeat B equal to the new length would play past the sample end); for a loop the loop bounds, asserted
+   `a <= b < length` (`start_writes` raises otherwise).
+3. Control with enable (and repeat for loops, 16 bit).
+4. Volume, then pan, after control (a volume written before the enable multiplies the held last sample and ticks).
+
+| Offset in voice | Register | Value |
+| --- | --- | --- |
+| +0 | control | bit 0 enable, bit 1 repeat, bits 5-4 `01` for 16 bit |
+| +1 | volume | 0-63 (32 = unity) |
+| +2 | pan | 0 left .. 15 right |
+| +4..+7 | start address, 26 bit, big endian byte order in the record list | `$1000000 + REU offset` |
+| +9..+B | length in bytes | |
+| +E, +F | divider | rate = 6.25 MHz / (divider + 1.5) for 8 bit, `(divider + 2)` for 16 bit |
+| +$11..+$13, +$15..+$17 | repeat A and B (bytes) | `$FFFFFF` for a one-shot |
+| +$1F | clear IRQ | `$FF` clears every voice's end-of-sample IRQ |
+
+Stop (`stop_writes`): control 0, then volume 0 (a stopped or finished voice holds its last level: documented, so
+the volume write is part of the stop). A fade is a series of volume writes. A hit never sounds across a song start
+(seek table region start) or the stream wrap; its stop is written before.
+
+Initialise, seek and stop (`sampler_off` in the native player): control 0 and volume 0 on all 7 voices, then `$FF` to
+`$DF3F` (+$1F) to clear pending IRQs. Detection can miss when an earlier program left an end-of-sample IRQ pending
+(the even offsets read non-zero), so nothing writes the sampler before detection; this case is not verified.
+
+Detection (documented in the c64bridge notes, hardware-verified): 256 reads of `$DF21` and `$DF23` must all return `$10`
+and `$DF20`, `$DF22` must read `$00`. The pattern was read from the CPU at 1 MHz and, with the turbo set, through
+REST. With the mapping disabled (`Map Ultimate Audio $DF20-DFFF=Disabled`) the player reports `sampler_ok = 0`,
+skips every `$FD` record and the SID music is unchanged (envelope correlation 0.89 between the two runs, music rms
+0.0887 and 0.0894; the real SIDs differ from run to run at sample level).
+
+Native player (`native/upic/sampler.s`, `sampler_record` in `resident.s`): detection runs in `resident_init`
+before the turbo wait; `sampler_off` (control 0 and volume 0 on voices 0-6) runs after detection, in `res_mute`
+(start, stop and every mute) and at the frame-8 gate-off of a song skip. Telemetry `$02A0` is `sampler_ok` ($80 found)
+and `$02A1` the number of executed records. The sampler variables and the 63-byte code live at `$02A0-$02E2`; the
+range `$0280-$029F` belongs to the effects telemetry that `effects_init` clears (the first version put them there
+and detection silently failed on hardware; regression tests in `tests/test_native_sampler.py`). Cost per record:
+about 129 cycles when skipped and 15 more when executed, so a 19-write hit adds under 100 us at 64 MHz
+(py65 count); on hardware `late_irq 0`, `overruns 0`, `music_peak 425` PHI2 ticks with 484 records in 80 s.
+
+Mixer (`native/sidnoel.cfg`, applied in RAM by the loader): `Pan Sampler L = Left 3`, `Pan Sampler R = Right 3`
+(the sampler is a stereo pair, panned like the UltiSIDs), `Vol Sampler L/R = -6 dB`, and the mapping enabled. At
+`-6 dB` the measured levels are in "Calibration" below. The composer chooses hit volumes (`digi(..., vol=)`).
+
+Hardware-verified (80 s capture of an excerpt plus a silent-SID lab, 28 hits, `tools/digi_scene.py`):
+- All 16 lab hits sound; onset errors 0.74 to 2.07 ms against the 50.12 Hz frame grid fitted from the capture (limit
+  one frame, 19.95 ms). One frame later or earlier would be visible; none occurred.
+- Pitch of the test bell at three dividers (564, 281, 140): measured 220.348, 440.696, 878.288 Hz against 220.347,
+  440.695, 878.286 Hz predicted from `6.25 MHz / (divider + 2)` (under 3 ppm).
+- Volume 16, 32, 63 give rms 0.0196, 0.0392, 0.0773 (linear in the volume register: 1 : 2.0 : 3.94).
+- Pan 0 / 4 / 8 / 12 / 15: left rms 0.0372 / 0.0440 / 0.0490 / 0.0278 / 0.0118 against right 0.0118 / 0.0331 /
+  0.0490 / 0.0423 / 0.0373. Monotone and symmetric; the mixer's pan setting leaks about a third into the other
+  channel, so the pan law cannot be read off ideal ratios.
+- Voice reuse without a stop between hits (frames 3300-3600, voice 0, final stop kept): a looped hit (440.1 Hz tone,
+  faded out over 40 frames), then three one-shots of the same noise sample at volume 40, pan 8, then a 16 bit bell
+  between them. The one-shots measure rms 0.0490, 0.0491 and 0.0491 (equal, so the re-trigger after a finished
+  one-shot works), last 245 ms against 253 ms of sample (no run past the end after the loop), the 16 bit bell after
+  the 8 bit noise has the right pitch (440.696 Hz). No separate tick was measured before the onsets of the
+  re-triggers; the old order (volume before control) was not measured, so its tick is source-derived only.
+- Four voices in one frame (chord): all four sound (peak 0.34, no missing records).
+- After the last hit the capture is silent (rms 0.0002, the capture noise floor) and no voice holds a DC level
+  (mean level after each hit within 0.0005 of the level before it).
+- Stop during a sounding hit (`stop` requested at 54.6 s, a bell at volume 63): sound ends within 0.3 s with
+  nothing after. The 10 ms click at the stop (peak 1.0) is also present when no sample is playing, so it comes
+  from the engine's existing mute and not from the sampler.
+- `$FD` records on a 12.6 MB image: loader and engine start (the loader compared the version byte with 1; fixed to
+  accept 1 and 2, regression test).
+- Firmware 1.2.1 contains the fix for GideonZ/1541ultimate issue #1032 (writes to voice 5, `$DFC0`, broke USB on
+  firmware up to 1.1.0 and FPGA 122). The test schedule uses all seven voices, voice 5 included; the USB stick
+  stayed usable afterwards (the next uploads and the loader's USB reads worked). Do not rely on voice 5 on older
+  firmware.
+
+### Calibration
+
+Measured 2026-12-07 on the C64U (firmware 1.2.1, FPGA 126, UltiSID filter curve 8580 Lo, CPU 64 MHz), replacing the
+earlier excerpt-based estimate. Scene: `tools/digi_calibrate.py` (28 segments of 2 s, 0.7 s apart, leading silence
+of 9 s because the capture starts about 5.5 s after the stream); measurement: `tools/calibrate_levels.py` on the
+audio stream (47983 Hz, 16 bit); SID reference render: `tools/sid_reference_render.mjs` (libsidplayfp-wasm reSIDfp,
+the engine of SIDWave's `render`) and pyresidfp (`tools/preview.py`). Every capture ran the whole scene; shipped three
+times, neutral twice (a third neutral run failed with a REST timeout before the engine started). The mixer settings
+are applied in RAM by `capture/upic_play.py --cfg ... --temporary-baseline` and restored afterwards (verified).
+
+Settings. shipped = `native/sidnoel.cfg` (Vol UltiSid 1/2 and Socket 1/2 -2 dB, Vol Sampler L/R -6 dB, Pan UltiSID 1 and
+Pan Sampler L = Left 3, Pan UltiSID 2 and Pan Sampler R = Right 3, sockets Center). neutral = every SID and sampler
+channel 0 dB and Center. Mixer indexes (SIDWave `SamplerMixerSetting`): volume 0 = OFF, 1 = -42 dB, ... 18 = -6 dB,
+24 = 0 dB, 30 = +6 dB; pan 0 = Left 5, 2 = Left 3, 5 = Center, 8 = Right 3, 10 = Right 5. The C64U names a one-digit dB
+value with a leading space (" 0 dB"); `capture/prove.py` now adds it (regression test).
+
+Stimuli. SID: one voice at 440 Hz (PAL register 7493), `$18` = 15, filter off, attack 0, sustain 15, triangle,
+sawtooth and pulse 50 %, on UltiSID 1 (`$D400`), UltiSID 2 (`$D420`) and the first socket SID (`$D440`, a real chip in
+the socket). Sampler: 8 and 16 bit sine (exact peak 127 and 32767, 440 Hz at divider 280) and square, volume 63, 32,
+16, pan 0, 4, 8, 12, 15, voices 0 and 3. Measure: rms (mean removed) per channel over frames 10-90 of each 100 frame
+segment; idle = the gaps and the 9 s before the first segment.
+
+Raw numbers (rms per channel, left / right, mean of the repeats; the spread over repeats is at most 2e-5, 0.02 %):
+
+| Segment | shipped | neutral |
+| --- | --- | --- |
+| UltiSID 1 triangle / sawtooth / pulse | 0.0872 / 0.0281, 0.0868 / 0.0282, 0.1504 / 0.0486 | 0.0817, 0.0814, 0.1410 (both channels) |
+| UltiSID 2 triangle | 0.0281 / 0.0872 | 0.0817 |
+| socket SID 1 triangle / sawtooth / pulse | 0.1096, 0.1076, 0.1875 | 0.1370, 0.1345, 0.2344 |
+| sine 16 bit, volume 63, pan 8 | 0.1879 / 0.1879 | 0.4280 |
+| sine 8 bit, volume 63, pan 8 | 0.1864 / 0.1864 | 0.4247 |
+| sine 16 bit, volume 63, pan 0 / 4 / 12 / 15 | 0.1427 / 0.0452, 0.1685 / 0.1267, 0.1063 / 0.1620, 0.0452 / 0.1427 | 0.2140, 0.3363, 0.3057, 0.2140 |
+| sine 16 bit, volume 32 / 16, pan 8 | 0.0954, 0.0477 | 0.2174, 0.1087 |
+| square over sine, rms | 1.409 (both widths; the ideal is 1.414) | 1.409 |
+| idle voices, mean level and rms | mean at most 1.2e-4, rms 1.4e-4 | mean at most 1.8e-4, rms 1.8e-4 |
+
+Reference SID tone in the host engines (rms, 1.0 = 16-bit full scale): libsidplayfp-wasm reSIDfp 8580 0.0627
+triangle, 0.0618 sawtooth, 0.1076 pulse (6581: 0.0833, 0.0821, 0.1440); pyresidfp (`tools/preview.py`) 8580 0.0652,
+0.0643, 0.1119. The two engines differ by 4 % (the 6581 render is 33 % louder than the 8580 render).
+
+Findings.
+- SID path gain, hardware capture rms over emulated rms (pyresidfp 8580): UltiSID 1 shipped 1.343 left, 0.434 right;
+  UltiSID 2 mirrored; socket 1.676; neutral 1.259 (UltiSIDs), 2.094 (socket). The three waveforms agree within 1 %,
+  so the reSIDfp level is consistent with the UltiSID for these tones (sawtooth over triangle 0.996 on hardware, 0.986
+  emulated; pulse over triangle 1.726 and 1.716). The shipped left/right ratio 3.09 is the firmware pan law
+  (`pan_ctrl[8] / pan_ctrl[2]` = 3.08).
+- Sampler matrix (capture amplitude per unit of the sampler channel value, s * volume / 32 * pan gain): shipped left to
+  left and right to right 0.1171, crosstalk 0.0371 (ratio 3.16, firmware 3.08); neutral all four 0.1757. The neutral/
+  shipped ratio 0.667 equals the firmware model (-6 dB at Left 3 against 0 dB at Center: 0.671).
+- Volume law is linear: rms ratio to volume 32 is 0.5000 (volume 16) and 1.9687 (volume 63, 63/32 = 1.96875), within
+  1e-4. Voice 3 equals voice 0 (ratio 1.000001). 16 bit against 8 bit: 1.0078, exactly the peak ratio of the two
+  reference samples (32767 / 32768 over 127 / 128), so `sixteenBitDb` is -0.001 dB.
+- Pan law: pan 0 plays only the sampler's left channel, pan 15 only the right; at neutral pan 0 and pan 15 give half the
+  level of pan 8 on both outputs. The shipped crosstalk is the mixer's Left 3 / Right 3 pan, not the register.
+- DC: an idle or stopped voice adds no measurable level (mean below 2e-4, the noise floor of the capture); the
+  one-shot samples end on a zero tail.
+- Relative level: a full-scale 16 bit sine at volume 63 and pan 8 against the UltiSID 1 triangle of the same mixer
+  setting is 2.155 times (left, +6.7 dB) and 6.67 times (right) shipped, 5.24 times (+14.4 dB) neutral. At volume 32
+  (unity) it is half of that: 2.66 times (+8.5 dB) neutral. The socket SID is louder than an UltiSID on hardware
+  (neutral triangle 0.137 against 0.082).
+
+Constants for a renderer. Sampler contribution at output channel o: `sum over voices of s * volume / 32 * pan gain` for the
+sampler's left and right channel values (pan gain: pan < 8: left 7/8, right pan/8; else left (7 - (pan - 8))/8, right
+7/8) multiplied by the matrix above, in capture units. In the units of SIDWave's render, where 1.0 is the full
+scale of the libsidplayfp-wasm SID render, divide by kappa = capture rms of a SID triangle (rms over both channels of
+UltiSID 1 and 2) divided by the render rms of the same tone: kappa 1.0333 shipped, 1.3037 neutral (reSIDfp 8580;
+for the 6581 render multiply the matrix by 0.752, the ratio of the renders; kappa assumes the UltiSID plays like the
+engine's 8580, filter curve 8580 Lo). Uncertainty: repeats 0.02 %; the engine difference between the two reSIDfp builds
+4 %; the 8580 against 6581 reference 33 %; the capture and the C64U mixer are digital, so no analogue error.
+SIDWave calibration entries (mixer indexes as above, matrix in render units, `volumeLaw` points `[register volume, gain
+relative to volume 32]`, the point at volume 0 is source-derived):
+
+```json
+{
+ "calibrations": [
+  {
+   "id": "c64u-shipped",
+   "target": "c64u",
+   "evidence": "measured",
+   "mixer": {
+    "volume": 18,
+    "panLeft": 2,
+    "panRight": 8
+   },
+   "matrix": {
+    "leftToLeft": 0.11336,
+    "leftToRight": 0.035896,
+    "rightToLeft": 0.035897,
+    "rightToRight": 0.11336
+   },
+   "volumeLaw": [
+    [
+     0,
+     0.0
+    ],
+    [
+     16,
+     0.50001
+    ],
+    [
+     32,
+     1.0
+    ],
+    [
+     63,
+     1.9687
+    ]
+   ],
+   "sixteenBitDb": -0.00059443,
+   "provenance": {
+    "device": "C64 Ultimate",
+    "firmware": "1.2.1, FPGA 126",
+    "date": "2026-12-07",
+    "method": "tools/digi_calibrate.py scene: 440 Hz full-scale sine samples (8 and 16 bit) at volume 63, 32, 16 and pan 0, 4, 8, 12, 15 against a one-voice triangle on UltiSID 1 and 2 ($18 = 15, filter off, sustain 15), captured from the audio stream (tools/calibrate_levels.py), 2 or more repeats per setting; SID render reference: libsidplayfp-wasm reSIDfp 8580, same tone, left channel rms",
+    "conditions": "UltiSID filter curve 8580 Lo, CPU 64 MHz turbo; shipped = Vol UltiSid/Socket -2 dB, Vol Sampler -6 dB, Pan UltiSID 1 / Sampler L = Left 3, UltiSID 2 / Sampler R = Right 3; neutral = all 0 dB, Center",
+    "kappa": 1.0333
+   }
+  },
+  {
+   "id": "c64u-neutral",
+   "target": "c64u",
+   "evidence": "measured",
+   "mixer": {
+    "volume": 24,
+    "panLeft": 5,
+    "panRight": 5
+   },
+   "matrix": {
+    "leftToLeft": 0.13476,
+    "leftToRight": 0.13476,
+    "rightToLeft": 0.13477,
+    "rightToRight": 0.13477
+   },
+   "volumeLaw": [
+    [
+     0,
+     0.0
+    ],
+    [
+     16,
+     0.50001
+    ],
+    [
+     32,
+     1.0
+    ],
+    [
+     63,
+     1.9687
+    ]
+   ],
+   "sixteenBitDb": -0.00067833,
+   "provenance": {
+    "device": "C64 Ultimate",
+    "firmware": "1.2.1, FPGA 126",
+    "date": "2026-12-07",
+    "method": "tools/digi_calibrate.py scene: 440 Hz full-scale sine samples (8 and 16 bit) at volume 63, 32, 16 and pan 0, 4, 8, 12, 15 against a one-voice triangle on UltiSID 1 and 2 ($18 = 15, filter off, sustain 15), captured from the audio stream (tools/calibrate_levels.py), 2 or more repeats per setting; SID render reference: libsidplayfp-wasm reSIDfp 8580, same tone, left channel rms",
+    "conditions": "UltiSID filter curve 8580 Lo, CPU 64 MHz turbo; shipped = Vol UltiSid/Socket -2 dB, Vol Sampler -6 dB, Pan UltiSID 1 / Sampler L = Left 3, UltiSID 2 / Sampler R = Right 3; neutral = all 0 dB, Center",
+    "kappa": 1.3037
+   }
+  }
+ ]
+}
+```
+
+`tools/preview.py` uses these measured constants (`tools/sampler_model.py` `CALIBRATION`, `--mixer shipped|neutral`,
+output in capture units, default `shipped`, which is SIDWave's `c64u-shipped`: `--sampler-volume 18 --sampler-pan 2,8`)
+and a test checks that it reproduces the measured rms. Region 1, first hit (frame 512), sampler contribution alone
+(render with minus render without sampler, one SID voice set, `sidwave render` with `c64u-shipped` against
+`preview.py --absolute`): rms ratio SIDWave / preview 0.966 on both channels, within 5 %.
+
+Not verified: song skip while a hit sounds (the frame-8 gate-off calls `sampler_off`; the cut can click, accepted),
+all 7 voices at once, loops (`repeat` registers are written as documented), sample rates above the divider
+limit `MIN_DIVIDER = 100` (a conservative choice from the DMA bandwidth, not measured).
 
 ## Musical vocabulary
 

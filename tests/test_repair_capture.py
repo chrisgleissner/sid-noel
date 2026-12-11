@@ -74,7 +74,7 @@ def test_repeats_the_last_frame_and_conceals_audio(tmp_path, scene):
     src, works = write_capture(tmp_path, scene, drop={5, 12}, zero_packet=9)
     dst = tmp_path / "dst"
     result = rc.repair(src, dst, SCENE)
-    assert result == dict(frames=20, repeated=2, concealed_audio_packets=1)
+    assert result == dict(frames=20, repeated=2, replaced=0, concealed_audio_packets=1)
     pals = np.load(dst / "palettes.npy")
     assert pals.shape == (20, 16, 3)
     for i in range(20):
@@ -106,3 +106,36 @@ def test_audio_packet_count_must_match_the_report(tmp_path, scene):
     (src / "report.json").write_text(json.dumps(report))
     assert rc.main([str(src), str(tmp_path / "dst")]) == 1
     assert not (tmp_path / "dst").exists()
+
+
+def test_replaces_a_bad_frame_by_the_frame_before_it(tmp_path, scene):
+    src, works = write_capture(tmp_path, scene, drop={5}, zero_packet=9)
+    # capture frame 8 (output frame 9) is corrupt: the picture is one line lower from row 90 on
+    path = src / "frames" / "000008.png"
+    img = Image.open(path)
+    pixels = np.array(img)
+    pixels[91:] = pixels[90:-1]
+    pixels[90] = 0
+    bad = Image.fromarray(pixels, mode="P")
+    bad.putpalette(img.getpalette())
+    bad.save(path)
+    check = json.loads((src / "check.json").read_text())
+    check.update(bad_frames=1, first_bad=[dict(frame=8, static=12000)])
+    (src / "check.json").write_text(json.dumps(check))
+    dst = tmp_path / "dst"
+    assert rc.repair(src, dst, SCENE) == dict(frames=20, repeated=1, replaced=1, concealed_audio_packets=1)
+    pals = np.load(dst / "palettes.npy")
+    for i in range(20):
+        got = np.array(Image.open(dst / "frames" / f"{i:06d}.png"))
+        shown = i - 1 if i in (5, 9) else i
+        assert np.array_equal(got, frame(scene, BASE + shown, snow=(BASE + shown) % 7))
+    assert np.array_equal(pals[9], pals[8])
+    expected = [dict(frame=9, capture_frame=8, work_counter=works[8], repeats=8)]
+    assert json.loads((dst / "check.json").read_text())["replaced_bad_frames"] == expected
+    assert json.loads((dst / "report.json").read_text())["repair"]["replaced_bad_frames"] == expected
+
+
+def test_refuses_a_truncated_bad_frame_list():
+    with pytest.raises(ValueError):
+        rc.bad_frames(dict(bad_frames=31, first_bad=[dict(frame=i) for i in range(30)]))
+    assert rc.bad_frames(dict(bad_frames=2, first_bad=[dict(frame=9), dict(frame=3)])) == [3, 9]

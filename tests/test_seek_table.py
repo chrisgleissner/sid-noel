@@ -30,6 +30,8 @@ def _full_decode(stream):
         if stream[i] == 0xFF:
             states.append(bytes(regs))
             i += 1
+        elif stream[i] == st.SAMPLER:
+            i += 3
         else:
             regs[stream[i]] = stream[i + 1]
             i += 2
@@ -76,9 +78,17 @@ def test_bad_inputs_fail_loudly():
         with pytest.raises(ValueError, match="region starts"):
             st.records(stream, nframes, base, starts)
     late = [list(f) for f in frames]
-    late[20].append((49, 15))                                  # a volume write after the start ramp
+    first = dict(frames[0])[49]
+    late[20].append((49, first ^ 0x01))                        # a volume nibble change after the start ramp
     with pytest.raises(ValueError, match="volume register"):
         st.build(synth.make_image(late), starts=[0], total=50)
+    mode = [list(f) for f in frames]                           # filter-mode bits only: allowed, and in the snapshot
+    mode[20].append((49, first ^ 0x10))
+    image_mode = synth.make_image(mode)
+    stream_m, n_m, base_m = st.read_image(image_mode)
+    data = st.records(stream_m, n_m, base_m, [0, 30])
+    assert data[256 + 49] == first ^ 0x10
+    assert st.replay(image_mode, data[:256])[0][49] == first ^ 0x10
     with pytest.raises(ValueError, match="header says"):
         st.walk(stream, nframes + 1, [0])
     with pytest.raises(ValueError, match="bad token"):

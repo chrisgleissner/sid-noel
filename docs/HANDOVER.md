@@ -176,10 +176,15 @@ Read first: `docs/DIRECTION.md` ("Revision 5"), `docs/briefs/recompose-tradition
   The cycle is about 44.6 minutes (44 min 34.4 s, 134,052 frames in `build/cycle-stats.json`).
   The six-repeat master length of 4 h 26 min 20 s (and the 1.0.0 export in `capture/out/upic/final-20261205-rc8`)
   is obsolete; the revision 5 export (`capture/out/upic/final-20261206-rc10/export-crt`) is 4 h 27 min 26 s.
-- Tree lights (1.0.1): 56 single-pixel LEDs on two channels, four colours, 10.2 s glow per channel, colour
+- Tree lights (1.0.1, faster in 1.0.2): 56 LEDs (2 pixels wide since 1.0.2) on two channels, four colours. Each glow
+  lasts 256 frames (5.1 s); each channel's palette entry repeats after 512 frames (10.2 s, measured on the C64U),
+  one glow for each of its two colours, so one LED glows once every 10.2 s (20.5 s until 1.0.2). Dark LEDs in
+  entry 1, colour
   switched while a channel is dark (`art/upic_build.py` `place_leds`/`led_string`, `native/upic/effects.s`
-  `led_switch`). Palette grade: `source_grade` (spruce-green needles, half the orange cast taken out of the
-  dark room) and `grade` (OKLab chroma x1.15, mid-tone lift 0.06). Song skip: `native/upic/keys.s`, `skip.s`. The committed scene outputs
+  `led_switch`). Palette grade (1.0.2): `source_grade` relights the painting (its warm light divided out, firelight
+  the only light: amber near it, the same warm light further away; warm ivory wax, warm grey stone, evergreen needles),
+  one palette entry per material role (`upic_scene.fit_palette`), flame entries 8-11 on the fire ramp, and
+  `grade` (no chroma gain, mid-tone lift 0.06). Review: `docs/reviews/picture-1.0.2/`. Song skip: `native/upic/keys.s`, `skip.s`. The committed scene outputs
   in `art/out/upic/` must be rebuilt with the final cycle.
 - Revision 5 is rendered (a full render of `build/cycle.reu` was running when this was written; check
   `build/cycle-stats.json`: `windowsVerified` true, 0 discrepancies, and note `frames`).
@@ -196,3 +201,34 @@ Read first: `docs/DIRECTION.md` ("Revision 5"), `docs/briefs/recompose-tradition
      Mickey, lock `/tmp/sid-noel-c64u.lock`).
   5. (Done 2026-12-06) Fill every TODO-CYCLE in `docs/YOUTUBE.md`, `README.md`, `docs/DIRECTION.md`, `music/ROADMAP.md` and this file
      from the final cycle length and the export's sync sidecar.
+
+## State 2026-12-10: release 1.0.2 (branch `release-1.0.2`)
+
+Read `docs/briefs/release-1.0.2.md`, `docs/DIRECTION.md` "Release 1.0.2" and the PROGRESS log first. User goal:
+continue until the 1.0.2 release is published and the YouTube master is ready for the user to upload.
+Remaining, in order: (1) SIDWave 0.12.0 release and the main sidwave checkout rebuilt; (2) composer phase 2 (14
+carols) with the review principles; (3) move `music/digi.py` from the `build/digi.json` bridge to SIDWave sampler
+voices / `sidwaveSamplerEvents`, encode `samplerWrites` as `$FD` records in `tools/render_stream.mjs`, remove the
+bridge; (4) picture iteration 5 (tree depth), scene rebuild; (5) full render, CI green, set cycle constants
+(HANDOVER-FINAL-RUN.md steps), host references; (6) C64U probe, full recording, checks, CRT export (6 cycles),
+single cycle, thumbnail, README screenshot; (7) version 1.0.2, docs, release notes, package, checksums, PR, GitHub
+release (publishing authorised by the user, 2026-12-10).
+
+## State 2026-12-11 (evening): updated 1.0.2 build released
+
+After the user reviewed the first export, Hark! was recomposed, the We Wish You arpeggios were made lighter, and
+the picture went through three rounds (candle shading, flame mask, steady fire back wall, calmer motion). The
+updated candidate `build/final103` (build id 6d3223fd) was recorded, exported and packaged in
+`capture/out/upic/final-20261211-103/` (artefacts and checksums: `docs/REPORT.md` "Artefact locations"). The tag
+1.0.2 and the GitHub release assets point to this build. Remaining: the user uploads the new video
+(`docs/YOUTUBE.md`, "Replacing the first upload"), removes the old one, and merges PR #4. Announcement drafts are
+local only in `build/final103/announcements.md`.
+
+## State 2026-12-11: release 1.0.2 final run finished
+
+Steps (1) to (6) of the list above are done. The candidate (`build/final102`, build id db83fd15) was recorded on the
+C64U, exported and packaged in `capture/out/upic/final-20261210-102/`; checksums are in `docs/REPORT.md` "Artefact
+locations". Two one-frame glitches (frames 115901 and 168684) appeared in the master. Their cause is not known; frame
+168684 lies in the exported cycle and was replaced by a repeat of the previous frame. Remaining: the user watches the
+video, merges the PR (`build/final102/pr-body.md`) and publishes the release (`build/final102/release-body.md`, with
+the package zip). Nobody has listened to the music; subjective review is open.

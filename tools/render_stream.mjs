@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Render a circular SIDWave master score into a per-frame ten-SID register stream (docs/STATE.md, version 1).
+// Render a circular SIDWave master score into a per-frame ten-SID register stream (docs/STATE.md, version 1; version 2
+// when the score has a `sampler:` block, see below).
 //
 // The master score is too long to compile as one PRG, so its timeline is cut into windows. Each window is
 // compiled by the unmodified SIDWave compiler together with pre-roll entries (taken cyclically, so window 0's
@@ -25,9 +26,75 @@ import { dirname, resolve } from "node:path";
 const SIDWAVE = resolve(process.env.SIDWAVE_DIR ?? new URL("../../sidwave/sidwave", import.meta.url).pathname);
 const { parseSidwave } = await import(`${SIDWAVE}/dist/sidwave.js`);
 const { traceDocument } = await import(`${SIDWAVE}/dist/compose/trace.js`);
-const { compileSidwaveToPrg } = await import(`${SIDWAVE}/dist/sidwaveCompiler.js`);
+const { compileSidwaveToPrg, sidwaveSamplerEvents } = await import(`${SIDWAVE}/dist/sidwaveCompiler.js`);
 const { Cpu6502 } = await import(`${SIDWAVE}/dist/sidwaveEmulator.js`);
-const { parse: yamlParse } = await import(`${SIDWAVE}/../node_modules/yaml/dist/index.js`);
+const { parse: yamlParse, stringify: yamlStringify } = await import(`${SIDWAVE}/../node_modules/yaml/dist/index.js`);
+
+// Sampler (Ultimate Audio, SIDWave 1.7). The SID registers are traced from the score without its sampler voices, so
+// they are the bytes the SID-only score always gave. The sampler register writes come from sidwaveSamplerEvents for
+// the whole document (one allocation; a window would have to be given samplerOriginBeats), and are merged by absolute
+// frame, after splicing, as `$FD offset value` records after the SID writes of their frame.
+const SAMPLER_RECORD = 0xfd;
+const SAMPLER_MAX_OFFSET = 0xdf;   // $DF20 + $DF = $DFFF
+const SAMPLER_VOICES = 7;
+const isSamplerId = (id) => typeof id === "string" && /^u[1-9][0-9]*$/.test(id);
+
+/** The score as the SID render sees it: no sampler block, no sampler voices, no sampler layers. */
+function withoutSampler(master) {
+  if (!master.sampler) return master;
+  const sid = { ...master, sidwave: 1.6, voices: master.voices.filter((v) => !isSamplerId(v.id)) };
+  delete sid.sampler;
+  sid.timeline = master.timeline.map((e) => {
+    if (typeof e !== "object" || !e.layers) return e;
+    return { ...e, layers: Object.fromEntries(Object.entries(e.layers).filter(([k]) => !isSamplerId(k))) };
+  });
+  return sid;
+}
+
+/** The score reduced to its sampler: the SID voices of the whole cycle exceed SIDWave's limit of 255 voice/pattern
+ *  combinations, the sampler voices alone are few. Timeline entries keep their length, meter and tempo. */
+function samplerOnly(master) {
+  const doc = { sidwave: 1.7, title: master.title, tempo: master.tempo, mode: master.mode, meter: master.meter, sampler: master.sampler,
+    voices: master.voices.filter((v) => isSamplerId(v.id)) };
+  doc.timeline = master.timeline.map((e) => {
+    const { section, bars, meter, tempo } = e;
+    return { section, bars, ...(meter === undefined ? {} : { meter }), ...(tempo === undefined ? {} : { tempo }),
+      layers: Object.fromEntries(Object.entries(e.layers ?? {}).filter(([k]) => isSamplerId(k))) };
+  });
+  return doc;
+}
+
+/** The only encoder of sampler writes into stream records: [offset, value] pairs -> $FD offset value bytes. */
+function encodeSamplerWrites(writes, out) {
+  for (const [offset, value] of writes) {
+    if (!(Number.isInteger(offset) && offset >= 0 && offset <= SAMPLER_MAX_OFFSET && Math.floor(offset / 32) < SAMPLER_VOICES)
+        || !(Number.isInteger(value) && value >= 0 && value <= 255)) throw new Error(`bad sampler write offset ${offset} value ${value}`);
+    out.push(SAMPLER_RECORD, offset, value);
+  }
+}
+
+/** Sampler writes of the whole document as Map(frame -> writes) for the stream frames [base, base + totalFrames), plus the bank. */
+function samplerEvents(full, base, totalFrames, entryTotal) {
+  const doc = parseSidwave(samplerOnly(full), { readFile: (f) => readFileSync(resolve(REPO, "music", f)) });
+  const ev = sidwaveSamplerEvents(doc, { loop: false });
+  if (ev.totalFrames !== entryTotal) throw new Error(`sampler timeline has ${ev.totalFrames} frames, the stream ${entryTotal}`);
+  const frames = new Map();
+  let writes = 0;
+  for (const [f, w] of ev.frames) {
+    if (f < base || f >= base + totalFrames || !w.length) continue;
+    frames.set(f - base, w);
+    writes += w.length;
+  }
+  return { frames, writes, bank: ev.bank, spans: ev.spans };
+}
+
+/** The bank next to the stream, in the files `sidwave compile` writes for `load: external`. */
+function writeBank(out, sampler, config) {
+  const stem = out.replace(/\.[^./]+$/, "");
+  writeFileSync(`${stem}.ua.bin`, sampler.bank.bytes);
+  writeFileSync(`${stem}.ua.json`, `${JSON.stringify({ base: config.base, load: config.load, target: config.target ?? "c64u", size: sampler.bank.bytes.length, entries: sampler.bank.entries }, null, 2)}\n`);
+}
+
 
 const PAL_FPS = 985248 / 19656;
 const BASES = [0xd400, 0xd480, 0xd500, 0xd580, 0xd420, 0xd4a0, 0xd520, 0xd5a0, 0xd440, 0xd460];
@@ -293,7 +360,12 @@ for (let sid = 0; sid < 10; sid++) {
 
 function main() {
   const o = args(process.argv.slice(2));
-  const master = yamlParse(readFileSync(o.input, "utf8"));
+  const full = yamlParse(readFileSync(o.input, "utf8"));
+  const master = withoutSampler(full);
+  let sidYaml = o.input;   // the score the Python oracle reads: the same SID-only score
+  let sidDir = null;
+  if (full.sampler) { sidDir = mkdtempSync(`${tmpdir()}/sidnoel-sid-`); sidYaml = `${sidDir}/sid.yaml`; writeFileSync(sidYaml, yamlStringify(master, { lineWidth: 0 })); }
+  process.on("exit", () => { if (sidDir) rmSync(sidDir, { recursive: true, force: true }); });
   const all = master.timeline;
   const circular = o.from === null;
   const lo = o.from ?? 0, hi = o.to ?? all.length;
@@ -313,11 +385,16 @@ function main() {
   let acc = 0;
   for (let i = lo; i <= hi; i++) { globalStart[i] = acc; if (i < hi) acc += frames[i]; }
   const totalFrames = acc;
+  let sampler = null;
+  if (full.sampler) {
+    const base = frames.slice(0, lo).reduce((a, b) => a + b, 0);
+    sampler = samplerEvents(full, base, totalFrames, frames.reduce((a, b) => a + b, 0));
+  }
 
   const forced = forcedRegisters(master);
   // Notes tied across section boundaries: the pre-roll must start at or before the entry where a note sounding at the
   // window start began, or the player has nothing to continue and the tie is silent.
-  const needLen = tieNeeds(o.input, all.length);
+  const needLen = tieNeeds(sidYaml, all.length);
   const retryLog = [];
   const traced = [];
   for (let w = 0; w < windows.length; w++) {
@@ -471,7 +548,7 @@ function main() {
 
   let noteStarts = {};
   if (o.sustainFix && circular && o.verify) {
-    const result = spawnSync(pythonBin(), [`${REPO}/tools/render_fidelity.py`, "--yaml", o.input, "--note-onsets"],
+    const result = spawnSync(pythonBin(), [`${REPO}/tools/render_fidelity.py`, "--yaml", sidYaml, "--note-onsets"],
       { encoding: "utf8" });
     if (result.status !== 0) throw new Error(`could not read score onsets: ${result.stderr || result.error}`);
     noteStarts = Object.fromEntries(Object.entries(JSON.parse(result.stdout)).map(([voice, frames]) =>
@@ -522,6 +599,7 @@ function main() {
       emit(base + 3, (mix & 0xf0) | (fallback ? 0x10 : 0) | (overrides[sid]?.volume ?? (mix & 15)));
     }
     if (g === 0) firstFrame.set(emitted);
+    if (sampler?.frames.has(g)) encodeSamplerWrites(sampler.frames.get(g), out);
     out.push(0xff);
     frameBytes[g] = out.length - startLen;
   }
@@ -548,7 +626,7 @@ function main() {
   const image = new Uint8Array(STREAM_OFFSET + stream.length);
   const header = image.subarray(0, 256);
   header.set([..."SIDNOEL1"].map((c) => c.charCodeAt(0)), 0);
-  header[8] = 1;
+  header[8] = sampler && sampler.writes ? 2 : 1;   // version 2 only when the stream has sampler records
   const put24 = (off, v) => { header[off] = v & 255; header[off + 1] = (v >> 8) & 255; header[off + 2] = (v >> 16) & 255; };
   put24(9, totalFrames); put24(12, STREAM_OFFSET); put24(15, stream.length); put24(18, 0x100); put24(21, 0);
   header[24] = stream.reduce((s, b) => (s + b) & 255, 0);
@@ -561,6 +639,9 @@ function main() {
   if (stream.length > 0xf00000) throw new Error(`stream ${stream.length} bytes exceeds 15 MB`);
   mkdirSync(dirname(o.out), { recursive: true });
   writeFileSync(o.out, image);
+  const stem = o.out.replace(/\.[^./]+$/, "");
+  for (const ext of [".ua.bin", ".ua.json"]) rmSync(`${stem}${ext}`, { force: true });   // no stale bank beside a stream
+  if (sampler && sampler.writes) writeBank(o.out, sampler, full.sampler.bank);
 
   const sorted = Array.from(frameBytes).sort((x, y) => x - y);
   const stats = {
@@ -569,6 +650,7 @@ function main() {
     windows: traced.map((t) => ({ entries: [t.a, t.b], prgBytes: t.trace.compile.prg.length, worstCycles: Math.max(...t.trace.cycles.slice(t.preFrames, t.preFrames + globalStart[t.b] - globalStart[t.a])) })),
     splices: spliceReport, wrapStateDiff: wrapDiff,
   };
+  if (sampler) stats.sampler = { writes: sampler.writes, frames: sampler.frames.size, hits: sampler.spans.length, bankBytes: sampler.bank.bytes.length };
   stats.sustainRetriggers = sustainFixes.length;
   stats.sustainRetriggerEvents = sustainFixes.slice(0, 200);
   stats.windowRetries = retryLog;
@@ -581,7 +663,7 @@ function main() {
     try {
       writeFileSync(`${dir}/stats.json`, JSON.stringify(stats));
       const delaySpec = Object.entries(o.voiceDelay).map(([v, d]) => `${v}:${d}`).join(",");
-      const r = spawnSync(pythonBin(), [`${REPO}/tools/render_fidelity.py`, "--reu", o.out, "--yaml", o.input, "--stats", `${dir}/stats.json`,
+      const r = spawnSync(pythonBin(), [`${REPO}/tools/render_fidelity.py`, "--reu", o.out, "--yaml", sidYaml, "--stats", `${dir}/stats.json`,
         "--delay-spec", delaySpec, "--summary", `${dir}/summary.json`], { encoding: "utf8", maxBuffer: 1 << 28 });
       if (!existsSync(`${dir}/summary.json`)) throw new Error(`fidelity gate failed to run: ${r.stderr}`);
       stats.fidelity = JSON.parse(readFileSync(`${dir}/summary.json`, "utf8"));

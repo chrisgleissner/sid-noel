@@ -22,6 +22,7 @@ def main():
     for mod in REGIONS:
         if want and int(mod[1:3]) not in want:
             continue
+        kit.mark_song()
         importlib.import_module(mod).build()
     kit.emit("master.yaml" if not want else "region-" + "-".join(f"{w:02d}" for w in want) + ".yaml")
 

@@ -26,14 +26,29 @@ def bar_beats(meter):
 
 
 def silent_instruments(doc):
-    """Instruments that never sound: ring or sync modulators whose every wavetable step has no waveform."""
+    """Instruments that never sound (ring or sync modulators whose every wavetable step has no waveform) or whose
+    pitch does not follow the written note (unpitched drums)."""
     out = set()
     for key, ins in (doc.get("instruments") or {}).items():
         wt = ins.get("wavetable")
         steps = wt.get("steps", []) if isinstance(wt, dict) else (wt or [])
         if steps and all(st.get("wave") == "none" for st in steps):
             out.add(key)
+        elif unpitched(ins, steps):
+            out.add(key)
     return out
+
+
+def unpitched(ins, steps):
+    """A drum whose sound ignores the written note: noise without a wavetable, or a wavetable whose every step is
+    noise or sets an absolute pitch (music/regions/r01_embers.py brushes, kick, snare). Its written note is only a
+    trigger, so it takes no part in the harmony checks."""
+    if not steps:
+        return str(ins.get("waveform", "")) == "noise"
+    def fixed(st):
+        n = st.get("note")
+        return st.get("wave") == "noise" or (n is not None and str(n)[:1] not in "+-")
+    return all(fixed(st) for st in steps)
 
 
 def events(doc):
@@ -45,6 +60,8 @@ def events(doc):
         bb = bar_beats(sec.get("meter", doc.get("meter", 4)))
         length = sec["bars"] * bb
         for layer, pname in sec.get("layers", {}).items():
+            if layer.startswith("u"):
+                continue    # sampler voice (music/digi.py): no SID notes
             vid = int(layer[1:])
             pat = voices[vid]["patterns"][pname]
             step = pat.get("length", 1)

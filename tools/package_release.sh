@@ -21,6 +21,7 @@ mkdir -p -- "$stage"
 cp -- "$prg" "$stage/sidnoel.prg"
 cp -- "$reu" "$stage/sidnoel.reu"
 cp -- "$cfg" "$stage/sidnoel.cfg"
+cp -- "$root/music/samples/PROVENANCE.md" "$stage/PROVENANCE.md"
 
 # Describe the image from its 256-byte header (magic, frame count). A file without a
 # valid header (for example a dummy) is packaged with a warning.
@@ -31,7 +32,7 @@ path = Path(sys.argv[1])
 with path.open("rb") as f:
     h = f.read(256)
 size = path.stat().st_size
-if len(h) == 256 and h[:9] == b"SIDNOEL1\x01":
+if len(h) == 256 and h[:8] == b"SIDNOEL1" and h[8] in (1, 2):
     frames = int.from_bytes(h[9:12], "little")
     seconds = frames / 50.124542
     print(f"ok {size} {frames} {seconds:.0f} {int.from_bytes(h[25:29], 'little'):08x}")
@@ -44,7 +45,7 @@ if [ "$status" = ok ]; then
     duration=$(printf '%d min %02d s' $((seconds / 60)) $((seconds % 60)))
     image_line="This REU image holds $frames music frames ($duration at 50.125 Hz). Build id: $build_id."
 else
-    echo "warning: REU has no SIDNOEL1 v1 header; packaging anyway" >&2
+    echo "warning: REU has no SIDNOEL1 v1/v2 header; packaging anyway" >&2
     duration="unknown"
     image_line="This REU image has no valid SIDNOEL1 header (dummy or damaged file); it will not play."
 fi
@@ -59,7 +60,9 @@ A calm Christmas evening for a Commodore 64 Ultimate. It is a circular carol cyc
 for ten SID sound chips, played live by the C64 while a full-screen fireplace picture is animated on the
 same machine: flames, flickering candles, falling snow and gently glowing tree lights. The picture uses the
 uPic technique (384x256 pixels, 16 colours, no border), PAL 50 Hz only. The music loops without a seam and
-runs until you stop it. No host computer is needed.
+runs until you stop it. No host computer is needed. Release 1.0.2 adds a few real recorded sounds
+(bells, a harp, a choir), played by the Ultimate's built-in sampler from the REU; without the sampler the
+music is complete as it is.
 
 $image_line
 
@@ -97,12 +100,17 @@ With older firmware, set items 1 and 2 in the Ultimate menu (F2):
    | Audio Mixer | Pan UltiSID 2 | Right 3 |
    | Audio Mixer | Pan Socket 1 / Socket 2 | Center |
    | Audio Mixer | Vol UltiSid 1 / 2, Vol Socket 1 / 2 | -2 dB |
+   | Audio Mixer | Pan Sampler L / R | Left 3 / Right 3 |
+   | Audio Mixer | Vol Sampler L / R | -6 dB |
+   | C64 and Cartridge Settings | Map Ultimate Audio \$DF20-DFFF | Enabled (optional) |
 
    The two UltiSIDs provide eight SIDs by range split (\$D400 to \$D5A0). The two socket SIDs are the
    ninth and tenth.
 
 The eight UltiSIDs alone are a complete performance. The two socket SIDs only add stereo width and echo.
-If you have no physical SIDs in the sockets, nothing essential is missing.
+If you have no physical SIDs in the sockets, nothing essential is missing. The same holds for the sampler:
+the program checks for it at start; if the Ultimate Audio mapping is off or the firmware has no sampler, the
+recordings are skipped and the SID music plays unchanged.
 
 ## Load and run
 
@@ -134,23 +142,24 @@ While a joystick in port 1 or 2 is moved or its button held, the keys are ignore
 | Song | Starts at | Carols |
 | --- | --- | --- |
 | 1 Embers | 0:00 | Jingle Bells, Deck the Halls |
-| 2 Hearth | 3:17 | Good King Wenceslas, O Tannenbaum |
-| 3 Noel | 8:02 | The First Noel, Hark! The Herald Angels Sing |
-| 4 Window | 13:13 | We Wish You a Merry Christmas, Jolly Old St Nicholas |
-| 5 Bells | 18:07 | Carol of the Bells, Ding Dong Merrily on High |
-| 6 Wassail | 22:53 | God Rest Ye Merry Gentlemen, I Saw Three Ships |
-| 7 Holy Night | 27:32 | O Holy Night |
-| 8 Gloria | 32:32 | Angels We Have Heard on High |
-| 9 Faithful | 37:17 | O Come All Ye Faithful, Away in a Manger |
-| 10 Return | 42:11 | Silent Night, Joy to the World |
+| 2 Hearth | 3:25 | Good King Wenceslas, O Tannenbaum |
+| 3 Noel | 7:58 | The First Noel, Hark! The Herald Angels Sing |
+| 4 Window | 13:25 | We Wish You a Merry Christmas, Jolly Old St Nicholas |
+| 5 Bells | 18:27 | Carol of the Bells, Ding Dong Merrily on High |
+| 6 Wassail | 23:02 | God Rest Ye Merry Gentlemen, I Saw Three Ships |
+| 7 Holy Night | 27:40 | O Holy Night |
+| 8 Gloria | 32:41 | Angels We Have Heard on High |
+| 9 Faithful | 37:14 | O Come All Ye Faithful, Away in a Manger |
+| 10 Return | 42:10 | Silent Night, Joy to the World |
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
 | sidnoel.prg | Player and uPic engine |
-| sidnoel.reu | Music stream and picture data, loaded into the REU |
+| sidnoel.reu | Music stream, picture data and the sample bank, loaded into the REU |
 | sidnoel.cfg | Machine, SID and mixer settings listed above |
+| PROVENANCE.md | Source, licence and edits of every recorded sound |
 | SHA256SUMS | Checksums; verify with \`sha256sum -c SHA256SUMS\` |
 
 ## Credits
@@ -158,7 +167,12 @@ While a joystick in port 1 or 2 is moved or its button held, the keys are ignore
 - Arrangements, composition and C64 programming: the author of this release.
 - uPic full-screen picture technique: Aleksi Eeben (https://csdb.dk/release/?id=263889). The engine here is an
   independent implementation of the published timing description.
-- SIDWave music toolchain.
+- SIDWave music toolchain (version 0.12, which also compiles the sampler hits).
+- Recorded sounds (sources, licences and edits are listed in PROVENANCE.md in this folder):
+  University of Iowa Electronic Music Studios, Musical Instrument Samples (free to use without restrictions):
+  crotale, glockenspiel, guitar, tambourine, wood block. Freesound, CC0 1.0: HMTSCCSound (low bell), brittgym98
+  (handbell), PhonosUPF (harp pluck), ShangusBurger (choir "ooh"). Wikimedia Commons, CC0 1.0: gsb1039 (clock
+  chime), The Midnite Wolf (sleigh bells).
 - Carols (all traditional or public domain): Jingle Bells (J. Pierpont), Deck the Halls, Good King Wenceslas,
   O Tannenbaum, The First Noel, Hark! The Herald Angels Sing (Mendelssohn), We Wish You a Merry Christmas,
   Jolly Old St Nicholas, Carol of the Bells / Shchedryk (Leontovych), Ding Dong Merrily on High,
@@ -167,7 +181,7 @@ While a joystick in port 1 or 2 is moved or its button held, the keys are ignore
   Silent Night (Gruber), Joy to the World. The arrangements are original.
 README
 
-( cd -- "$stage" && sha256sum sidnoel.prg sidnoel.reu sidnoel.cfg README.md > SHA256SUMS && sha256sum -c --quiet SHA256SUMS )
+( cd -- "$stage" && sha256sum sidnoel.prg sidnoel.reu sidnoel.cfg README.md PROVENANCE.md > SHA256SUMS && sha256sum -c --quiet SHA256SUMS )
 
 python3 - "$out" "$zipfile" <<'PY'
 import sys, zipfile

@@ -3,7 +3,7 @@
 ; This file is an independent implementation of the published timing.
 ;
 ; Memory while the picture is shown ($01 = $35, KERNAL and BASIC banked out):
-;   $0002-$00ff zero page        $0100 stack ($0100-$01bf: song skip keys, keys.s; SP starts at $ff)
+;   $0002-$0052 zero page, $0053-$00ef candle walk code (candles.s)   $0100 stack ($0100-$01bf: song skip keys, keys.s; SP starts at $ff)
 ;   $0200-$023f header copy  $0240-$02ff engine variables  $0340-$03ff telemetry (REST)
 ;   (the loader runs with the KERNAL: only $0334-$03ff may be cleared before the switch)
 ;   $0400-$0fff effect tables and state (loaded from the REU)
@@ -67,6 +67,8 @@ write_count = $fb
 write_pages = $fc
 msg_ptr   = $fd
 zp_a      = $f0
+cand_zp   = $53                    ; candle walk code (candles.s), $53 up to cd_busy; effects.s zero page ends at $52
+cd_busy   = zp_a-1                 ; non-zero while a candle image may still be drawn in this frame (candles.s, cd_draw)
 zp_b      = $f2
 zp_c      = $f4
 zp_d      = $f6
@@ -698,13 +700,19 @@ read_header:
     ldy #>header
     jsr loader_dma_page
     plp
-    ldx #8
+    ldx #7
 compare_magic:
     lda header,x
     cmp magic,x
     bne magic_done
     dex
     bpl compare_magic
+    lda header+8                      ; stream version 1, or 2 with $FD sampler records
+    cmp #1
+    beq magic_ok
+    cmp #2
+    bne magic_done
+magic_ok:
     lda #0
 magic_done:
     rts
@@ -931,7 +939,7 @@ not_pal_msg:    .null "UPIC NEEDS PAL"
 no_turbo_msg:   .null "SELECT C64U TURBO REGISTERS"
 keys_next_msg:  .null "NEXT SONG:     SPACE  F7  CRSR RIGHT"
 keys_prev_msg:  .null "PREVIOUS SONG: F1  ", $5f, "  SHIFT+CRSR LEFT"   ; $5f: the left-arrow key
-magic:          .text "SIDNOEL1", 1
+magic:          .text "SIDNOEL1"
 usb_digits: .text "0123"
 usb_dir:    .text "/USB0/sid-noel/"
 sd_dir:     .text "/SD/sid-noel/"
@@ -997,6 +1005,13 @@ draw_start:
 draw_size = * - draw_start
     .cerror * > ring, "Snow drawing A too large: ", *
     .here
+sampler_image:
+    .logical sampler_code
+sampler_start:
+    .include "sampler.s"
+sampler_size = * - sampler_start
+    .cerror * > vars+$b0, "Sampler code overlaps the skip variables: ", *
+    .here
 keys_image:
     .logical $0100
 keys_start:
@@ -1016,6 +1031,13 @@ key_settle = 64
 key_inject_test = 0                  ; build.sh SIDNOEL_KEY_INJECT=1: hardware test variant (keys.s)
 .endweak
 skip_weather = 12                    ; snow steps from a skip request to new weather targets (keys.s)
+candles_image:
+    .logical cand_zp
+candles_start:
+    .include "candles.s"
+candles_size = * - candles_start
+    .cerror * > cd_busy, "Candle walk too large for the zero page below cd_busy: ", *
+    .here
 drawb_image:
     .logical wtimer+2
 drawb_start:

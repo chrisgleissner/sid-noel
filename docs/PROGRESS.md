@@ -2,7 +2,7 @@
 
 Updated after every completed step. Legend: [x] done and verified, [~] in progress, [ ] open, [!] blocked or decision needed.
 
-Last update: 2026-12-07 (Claude)
+Last update: 2026-12-07 (Claude, release 1.0.2)
 
 ## Phase A: capability proof
 
@@ -71,6 +71,49 @@ user's listening when available. I cannot hear the music: verdicts on mood and b
 and are labelled as such.
 
 ## Log
+
+- 2026-12-11 (evening): Updated 1.0.2 build (`build/final103`, build id 6d3223fd: Hark! recomposed, We Wish You
+  lighter, picture rounds 1 to 3, `music/sidwave/` removed again at the user's request) recorded on the C64U and
+  exported (`capture/out/upic/final-20261211-103`). Master: `late_irq` 0, `overruns` 0, 19 network-lost frames and 1
+  glitch frame repaired; export 137,292/137,292 frames matched. The capture directories were deleted by accident
+  after the encodes; the 6x audio was rebuilt from the encoded cycle. Package zip 0b0a6b4f...; the tag 1.0.2 and the
+  release assets are updated. Open: the user uploads the new video, removes the old one, and merges PR #4.
+
+- 2026-12-11: Release 1.0.2 final run done on the C64U (`capture/out/upic/final-20261210-102`). Probe 13/13, master
+  277,875 frames with `late_irq` 0, `overruns` 0, 0 missing packets; two one-frame glitches (115901, 168684), cause not
+  pinned down, repaired by `capture/repair_capture.py` (only 168684 lies in the exported cycle). CRT export: 137,292 of
+  137,292 frames matched with a frame map (4 duplicated and 1 substituted OBS frame), 6x video 4:33:54. Package zip
+  2,339,415 bytes. Tooling fixed on the way (5b1d76a, ab497b9, 44269e1, 9f78441, f2dda69). All `TODO(1.0.2-final)`
+  markers filled. PR body and release notes drafted in `build/final102/`. Open: the user watches the video and merges.
+
+- 2026-12-10: User: "Continue and do not stop until we have a new release published and a new youtube video is
+  ready to be uploaded" (authorises publishing the 1.0.2 GitHub release; the user uploads the video). State:
+  SIDWave PR #92 (Ultimate Audio sampler, sidwave 1.7) merged, release 0.12.0 in progress; sampler calibrated on the
+  C64U (docs/STATE.md); reference carols revision 2 done (Jingle Bells, Carol of the Bells, O Holy Night, Silent
+  Night; review docs/reviews/reference-1.0.2-review.md); picture iteration 5 (tree depth) in progress; composer
+  phase 2 (remaining 14 carols) started; test_song_skip hang being root-caused. Work stopped 2026-12-07 to
+  2026-12-10 on the account's spend limit.
+
+- 2026-12-07: Ultimate Audio sampler proven on the C64U (fw 1.2.1, FPGA 126): stream `$FD` records, sampler
+  detection, REU bank at `$C00000`; 21 lab hits on the frame grid, pitch within 3 ppm of the divider formula,
+  linear volume, pan, re-trigger and voice reuse verified, 0 late IRQs, 0 overruns; mapping disabled plays the SID
+  music unchanged. Mixer: sampler -6 dB, Left 3 / Right 3; volume 63 sits 1.2 dB under the full SID mix. Details in
+  docs/STATE.md "Ultimate Audio sampler". SIDWave 0.12.0 with full sampler support is being implemented (user
+  request) after an independent design review. Note: the hardware runs replaced /USB2/sid-noel/ on the C64U.
+
+- 2026-12-07: Ultimate Audio sampler (release 1.0.2): score API `digi()`, stream version 2 with `$FD` records, REU bank
+  at `$C00000`, native detection/records/silencing, host preview and tests done. Hardware proof on the C64U
+  (firmware 1.2.1): 16 lab hits on the 50.12 Hz frame grid within 2.1 ms, pitch within 3 ppm, volume linear, pan
+  monotone, silence after the last hit, music unchanged with the mapping disabled. Two bugs found on hardware and
+  fixed with regression tests: the loader rejected version 2 headers, and the sampler variables sat inside the effects
+  telemetry that `effects_init` clears. Details: `docs/STATE.md` "Ultimate Audio sampler".
+
+- 2026-12-07: Release 1.0.2 started on branch `release-1.0.2` (brief docs/briefs/release-1.0.2.md, DIRECTION
+  "Release 1.0.2"). Diagnostics (docs/reviews/multisid-1.0.1.md): median 3.5 independent lines per carol, the
+  loudest SID holds 50% of the power (SID 4 in 12 of 18 carols), SID 10 never gated, SID 9 a detuned copy of SID 8,
+  stereo pan is per UltiSID mixer channel (SIDs 1-4 left, 5-8 right), 49% of notes on static instruments, no looping
+  wavetables, low-pass only. Running: sampler engine (Sonnet), sample library (Sonnet), picture regrade (Opus),
+  reference carols Jingle Bells, Carol of the Bells, O Holy Night, Silent Night (Opus).
 
 - 2026-12-07: Release 1.0.1 prepared (PR #2): 56-LED tree string in four colours, fire glints on the baubles,
   natural colour grade, CRT export at scanline strength 0.2 / blur 0.25, song skip (SPACE/F7/CRSR RIGHT next,

@@ -109,6 +109,62 @@ warmth" and "reharmonised carols" where they conflict.
   whiter, the fade curve exponent is 0.6 (was 1.6) so lamps stay bright for most of the cycle, the fade cycle is
   5.1 s (was 6.8 s), and an unlit lamp is dark amber (palette entry 4) instead of the blue-grey needle tone.
 
+### Release 1.0.2 (2026-12-07): the C64 sound multiplied
+
+User verdicts on 1.0.1 (brief: `docs/briefs/release-1.0.2.md`):
+
+- Music: repetitive, mechanically phrased and emotionally cold; generic synthesizer or MIDI sound instead of
+  authentic C64 music; many passages sound as if one SID were playing; too little difference between carols; too
+  little genuine happiness. Earlier revisions were too unconventional, revision 5 overcorrected towards conservative
+  simplicity. Traditional SID and digi techniques are under-used.
+- Picture: 1.0.0 too dark (brown tree, scanlines); 1.0.1 brighter but too orange, especially around the fireplace;
+  material colours, tonal separation and photographic balance are missing.
+
+Direction for 1.0.2, which supersedes earlier items where they conflict:
+
+- **Multiply the C64 sound, do not replace it.** Ten expertly programmed SIDs, each with the inventiveness of the
+  best traditional SID music: chord arpeggios even where voices would allow block chords, waveform sequencing and
+  characteristic attacks, PWM and evolving wavetables, melodic articulate bass lines, delayed vibrato and
+  portamento, resonant filter motion, SID percussion, voice reassignment, interlocking arpeggios, spatial dialogue.
+  Not a 30-voice synthesizer, tracker, MIDI soundfont or sampled orchestra.
+- **Melodies stay traditional and singable** (kept from revision 5); sophistication comes from harmony,
+  accompaniment, counterpoint, orchestration and development. Successive verses develop; they are not only
+  re-instrumented. This replaces revision 5's "variety comes from instrumentation and texture, not from structure".
+- **Every carol has its own personality** (table in the brief), with real emotional contrast including happiness.
+  Relaxing, not uniform or sleepy. No kitsch, no elevator music, no conspicuous cleverness.
+- **Tempo and percussion:** the revision-3 range of 62-84 BPM and "soft percussion only" no longer bind; each carol
+  takes the tempo and rhythm its character needs (for example a gently swinging Jingle Bells, a dance for Deck the
+  Halls). Revision 5's sound rules from the timbre lab stay binding (no ring modulation on melodic voices, no swept
+  hard sync on a lead, no narrow pulse on high leads, no unison doubling or beating of a lead, no undetuned echoes of
+  vibrato leads, leads swell rather than jump).
+- **Keep:** The First Noel's canons and stretto, the 5/4 hocket of We Wish You, O Holy Night's structure, the very
+  deep bass under God Rest Ye.
+- **Digitised audio, moderately:** real recorded bells, acoustic percussion, natural attacks, subtle vocal texture
+  and possibly sparse fireplace crackle, through the Ultimate Audio sampler from the REU. Samples add warmth and
+  transients that synthesis cannot; they never carry an essential part, and some carols use none. No MOD/tracker
+  aesthetic. All audio comes from the C64 Ultimate; nothing is added on the host.
+- **SIDWave carries the samples (user, 2026-12-07):** "I would like SIDWave to be used for the songs that you create.
+  So it should be extended with truly exhaustive digisample support, including what the Ultimate sound gives us."
+  SIDWave gains full Ultimate Audio sampler support (branch `ultimate-sampler` in the sidwave repository); the
+  score's sample hits go through SIDWave's compiler and trace. `music/digi.py` with `build/digi.json` is only a
+  temporary bridge until then.
+- **Picture, user verdict on the first 1.0.2 regrade (2026-12-07):** "you appear to have overcompensated towards
+  neutral tones. I want the scene to be warm. The only source of illumination is the fireplace." The whole room is
+  firelit: brightness falls off with distance from the fire while the light stays warm; shadows are deep warm
+  darks, not grey or blue. The window view is the only cool element. Materials stay distinguishable under the warm
+  light, without a monochrome orange cast.
+- **Picture, user verdict on regrade iteration 3 (2026-12-07):** the tree "seems to be quite spindly, lacking color
+  depth, whereas in earlier iterations the tree had some nice darker areas"; "various spurious bright dots in the
+  left chair". Keep the tree dense with dark inner shadows and tonal depth; no stray bright pixels in furniture.
+- **User verdicts on the released 1.0.2 export (2026-12-11):** the candles looked two-dimensional (their curvature
+  must show through shading); the firebox showed a dark-brown patch that came and went with the flames; the
+  candle flicker showed its bounding box; Hark! sounded menacing and was recomposed (the new town-band version is
+  "much better"); grade every part of the picture and its animations for realism and fix what is found.
+- **Tree LEDs, user verdict on picture round 2 (2026-12-11):** the 2-pixel LEDs with a 5.1 s glow are right as
+  they are; do not make them more prominent. The candles should still be more three-dimensional.
+- **Picture:** warmth from local illumination and natural material colours, not a global orange cast; preserved
+  tree visibility; subtle CRT look without darkening.
+
 ## Picture
 
 The user's verdicts:

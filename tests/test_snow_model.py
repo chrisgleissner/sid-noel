@@ -145,6 +145,7 @@ def _engine(tmp_path):
         start = mpu.processorCycles
         while mpu.pc != 0xFFF0:
             mpu.step()
+            assert mpu.processorCycles - start < 50_000_000, f"no return from ${addr:04x}: pc ${mpu.pc:04x}"
         return mpu.processorCycles - start
 
     def picture():

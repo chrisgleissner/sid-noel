@@ -6,6 +6,7 @@ from configparser import ConfigParser
 from contextlib import contextmanager
 import fcntl
 import json
+import re
 import os
 import signal
 from pathlib import Path
@@ -65,7 +66,14 @@ def snapshot(host, keys):
     return settings
 
 
+def device_value(value):
+    """The C64U lists a one-digit dB value with a leading space (" 0 dB") and rejects it without; a cfg file
+    read by ConfigParser has the space stripped."""
+    return f" {value}" if re.fullmatch(r"\d dB", str(value)) else value
+
+
 def set_configs(host, settings):
+    settings = {store: {name: device_value(value) for name, value in items.items()} for store, items in settings.items()}
     rest(host, "configs", "POST", json.dumps(settings).encode(), "application/json")
 
 

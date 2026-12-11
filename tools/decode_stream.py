@@ -31,12 +31,15 @@ class Stream:
     wrap_marker: bool
     bad_index: list            # (frame, index) of any index >= 250 or malformed byte
     trailing: int
+    sampler: list = None       # per frame, list of (offset, value) sampler writes ($FD records, version 2 streams)
 
 
 def decode(path) -> Stream:
     raw = Path(path).read_bytes()
     if raw[:8] != b"SIDNOEL1":
         raise ValueError("bad magic")
+    if raw[8] not in (1, 2):
+        raise ValueError(f"unsupported version {raw[8]}")
     nframes = int.from_bytes(raw[9:12], "little")
     off = int.from_bytes(raw[12:15], "little")
     length = int.from_bytes(raw[15:18], "little")
@@ -51,6 +54,7 @@ def decode(path) -> Stream:
     n = len(buf)
     b = buf.tolist()
     wrap = False
+    sampler = [[] for _ in range(nframes)]
     while i < n:
         c = b[i]
         if c == 0xFE:
@@ -67,6 +71,11 @@ def decode(path) -> Stream:
                     i += 1
                 break
             continue
+        if c == 0xFD:                  # version 2: $FD offset value, a sampler write
+            if f < nframes:
+                sampler[f].append((b[i + 1], b[i + 2]))
+            i += 3
+            continue
         if c >= NREG:
             bad.append((f, c))
             i += 2
@@ -75,7 +84,7 @@ def decode(path) -> Stream:
         written[f, c] = True
         nw[f] += 1
         i += 2
-    return Stream(f, state[:f], written[:f], nw[:f], wrap, bad, n - i)
+    return Stream(f, state[:f], written[:f], nw[:f], wrap, bad, n - i, sampler[:f])
 
 
 def voice_regs(voice: int):
