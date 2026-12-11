@@ -1029,6 +1029,13 @@ key_settle = 64
 key_inject_test = 0                  ; build.sh SIDNOEL_KEY_INJECT=1: hardware test variant (keys.s)
 .endweak
 skip_weather = 12                    ; snow steps from a skip request to new weather targets (keys.s)
+candles_image:
+    .logical $0300
+candles_start:
+    .include "candles.s"
+candles_size = * - candles_start
+    .cerror * > $0400, "Candle code too large for $0300-$03ff: ", *
+    .here
 drawb_image:
     .logical wtimer+2
 drawb_start:

@@ -101,6 +101,12 @@ resident_init:
     dex
     cpx #$ff
     bne -
+    ldx #candles_size-1
+-   lda candles_image,x
+    sta candles_start,x
+    dex
+    cpx #$ff
+    bne -
 .endif
     ; picture: REU $010000 -> $1000, 48 KiB; low block: REU $01c000 -> $0c00, 1 KiB
     lda #$00
