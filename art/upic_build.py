@@ -811,9 +811,10 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     # The palette is fitted to what the screen shows: the firebox holds a simulated fire frame, not the
     # painted flames. The fire model only reads the firebox, which the grade leaves as painted.
     graded = source_grade(sc.load_source())
-    fm = uf.HearthFire(graded, sc.scene_masks(graded), n=n_frames)
     fx0, fy0, fx1, fy1 = sc.FIREBOX
-    shown = fm.frame(uf.SEGMENT // 2)[0]
+    # the palette is fitted to the round-1 fire (legacy), so the round-2 fire does not change the still
+    shown = uf.HearthFire(graded, sc.scene_masks(graded), n=n_frames, legacy=True).frame(uf.SEGMENT // 2)[0]
+    fm = uf.HearthFire(graded, sc.scene_masks(graded), n=n_frames)
 
     def fitting_grade(src):
         g = source_grade(src)
@@ -845,8 +846,7 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     idx = soften_glow(idx, np.isin(region, [r for r, e in sets.items() if sc.GLOW in e]) & ~keep_out, thresh)
     idx = lone_glow(idx, ~keep_out)
 
-    # fire: the back wall stays the same dark soot in every frame (upic_fire steady_wall)
-    fm.steady_wall = True
+    # fire: the back wall stays the same in every frame (upic_fire steady_wall)
     bx0 = fx0 & ~1
     bx1 = (fx1 + 1) & ~1
     fire_idx = np.zeros((n_frames, fy1 - fy0, bx1 - bx0), np.uint8)

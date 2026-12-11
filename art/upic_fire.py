@@ -221,8 +221,17 @@ class FlameModel:
         self.v1, self.v2, self.vw = 4.0, 6.0, 3.0   # rows per frame; v * SEGMENT = 0 mod PERIOD_Y
 
     def _sample(self, field, t, y, x, v):
-        rows = (y + v * t) % PERIOD_Y
+        rows = (y + v * t + self._wobble(t, v)) % PERIOD_Y
         return ndimage.map_coordinates(field[t], [rows, x % self.w], order=1, mode="grid-wrap")
+
+    def _wobble(self, t, v):
+        """Round 2 (realism review item 7): a constant rise speed passes the 128-row periodic field by a column
+        an integer number of times per segment, a spectral line in the flame area (0.64 s at 4 rows per frame).
+        The rise speed now varies slowly within each segment (the offset is the same at every segment start,
+        so the keyframe joins hold), which spreads that line."""
+        if getattr(self, "legacy", True):
+            return 0.0
+        return WOBBLE_ROWS * np.sin(2 * np.pi * ((t % SEGMENT) / SEGMENT + 0.37 * v))
 
     def frame(self, t):
         Y, X = self.Y, self.X
@@ -254,6 +263,13 @@ class FlameModel:
 
 
 WALL_STEADY = 0.9                   # steady back wall: the top row's soot tone x 0.9, on every row
+WALL_GLOW = np.array([0.026, 0.0075, 0.002])   # round 2: firelight on the steady wall at the flame base (linear)
+FLAME_NOISE = (12, 22, 4)           # round 2 turbulence scale (time, rows, columns): taller, narrower tongues
+FLAME_SPEEDS = (5.0, 7.0)           # round 2 rise speeds of the two turbulence layers (rows per frame)
+WOBBLE_ROWS = 40.0                  # round 2: amplitude of the slow rise-speed variation (rows; +/- 2 rows per frame)
+CORE_TAPER = 0.9                    # round 2: the intensity cap falls by this per tongue height
+DETACHED_DIM = 0.55                 # round 2: intensity of flame parts not joined to the base
+LOG_TOP_LIGHT = 0.5                 # round 2: flame light on the front logs' tops
 
 
 class HearthFire(FlameModel):
@@ -273,15 +289,25 @@ class HearthFire(FlameModel):
             (164, 70, 116, 61, 8.5, 1),      # short thick front-right log, steeper
             (58, 78, 106, 74, 3.2, 1)]       # thin branch low in front
 
-    def __init__(self, lin, masks, n=N_FRAMES):
+    def __init__(self, lin, masks, n=N_FRAMES, legacy=False):
+        """legacy: the fire of 1.0.2 round 1, still used for the palette fit so the palette (and the still) do
+        not change. Otherwise the realism review's round 2 (items 4, 5, 7, 14): taller, streakier turbulence, rise
+        speeds whose advection does not repeat within a segment (no 0.64 s beat), the white core only in the
+        lower third of a tongue, detached blobs dimmed, a steady lit back wall and log tops lit by the flames."""
         super().__init__(lin, masks, n)
+        self.legacy = legacy
         S = self.SCALE
         h, w = self.h, self.w
         Y, X = self.Y + 0.5 / S, self.X + 0.5 / S
         shape = (n, PERIOD_Y, w)
         kshape = (KEYS * 128, PERIOD_Y, w)
-        # rounder turbulence (less vertical stretch) so wisps are blobs, not strips
-        self.n1 = bridge(periodic_noise(shape, (12, 11, 5), 31), periodic_noise(kshape, (12, 11, 5), 41))
+        # rounder turbulence (less vertical stretch) so wisps are blobs, not strips; round 2: taller and narrower
+        # (streaks), and rise speeds 5 and 7 rows per frame: 4 and 6 repeated the advected field every 32 and
+        # 64 frames, a measurable 0.64 s beat; odd speeds repeat only after the 128-frame segment
+        sc1 = (12, 11, 5) if legacy else FLAME_NOISE
+        self.n1 = bridge(periodic_noise(shape, sc1, 31), periodic_noise(kshape, sc1, 41))
+        if not legacy:
+            self.v1, self.v2 = FLAME_SPEEDS
         cx = w / 2 + 4
         xs = np.arange(w)
         self.bottom = 64 - 8 * np.exp(-((xs - cx) / 45) ** 2)
@@ -297,7 +323,12 @@ class HearthFire(FlameModel):
         # upper wall (WALL_STEADY x the base). Without it the wall follows the fire level and its lower rows cross
         # from the darkest warm entry into a dither with the next brown, a brown patch that switches on and off
         # as the fire rises. The flames and logs carry the fire's light. Off for the palette fit (upic_build).
-        self.steady_wall = False
+        self.steady_wall = not legacy
+        # round 2 (item 4): the steady wall is lit by the fire, warmest just above the flame base, so the
+        # flames burn in a lit cavity instead of on black; it is the same in every frame
+        yy = np.arange(h)[:, None]
+        lit = np.exp(-((xs[None, :] - cx) / 52.0) ** 2 - ((yy - 56.0) / 20.0) ** 2)
+        self.wall_lit = lit[..., None] * WALL_GLOW
         self.log_layers = []
         bark = periodic_noise((1, 64, 256), (1, 1.5, 10), 51)[0]
         crack = periodic_noise((1, 64, 256), (1, 1.2, 16), 52)[0]
@@ -360,11 +391,23 @@ class HearthFire(FlameModel):
         v *= self.fuel[xi]
         v = np.where(hgt < 0, np.clip(v, 0, 1.1) * np.clip(1 + hgt * 2.5, 0, 1), v)
         inten = np.clip(v, 0, 1.35)
+        if not self.legacy:
+            # the white-yellow core stays in the lower third of a tongue; above it the tongue tapers through
+            # yellow and orange to dark red tips
+            inten = np.minimum(inten, 1.35 - CORE_TAPER * np.clip(hgt, 0, 1.5))
+            # wisps and droplets that are not joined to the burning base are dimmed to dark red
+            lab, nlab = ndimage.label(inten > 0.35)
+            if nlab:
+                joined = np.zeros(nlab + 1, bool)
+                joined[np.unique(lab[(hgt < 0.3) & (lab > 0)])] = True
+                joined[0] = True
+                inten = np.where(joined[lab], inten, inten * DETACHED_DIM)
         alpha = np.clip(inten / 0.35, 0, 1)
         alpha = alpha * alpha * (3 - 2 * alpha)
         level = float(np.clip(0.75 + 0.25 * self.level_noise[t] + 0.5 * inten.mean(), 0.4, 1.4))
         if self.steady_wall:
-            img = np.repeat(np.repeat(np.minimum(self.base, self.base[0] * WALL_STEADY), S, 0), S, 1)
+            wall = np.minimum(self.base, self.base[0] * WALL_STEADY) + (0 if self.legacy else self.wall_lit)
+            img = np.repeat(np.repeat(wall, S, 0), S, 1)
         else:
             img = np.repeat(np.repeat(self.base, S, 0), S, 1) * (0.8 + 0.25 * level)
         fl = ndimage.zoom(self.bed_flick[t], (self.h * S / 4, self.w * S / 8), order=1)[:img.shape[0], :img.shape[1]]
@@ -373,12 +416,18 @@ class HearthFire(FlameModel):
         bw = np.clip(self.bed * 1.2, 0, 1)[..., None]
         img = img * (1 - bw) + ember * bw
         flame = flame_colour(inten)
+        # round 2 (item 14): flame light on the log tops just below a tongue
+        above = np.zeros_like(alpha)
+        if not self.legacy:
+            above[2 * S:] = ndimage.maximum_filter(alpha, size=(3 * S, S))[:-2 * S]
 
         def put_log(img, lg):
             a = lg["alpha"][..., None]
             lv = level * (1 + 0.15 * np.sin(2 * np.pi * (3 * (t % SEGMENT) / SEGMENT + lg["phase"])))   # periodic per segment: seamless joins
             col = lg["wood"] + (lg["rim"] * 0.35 * lv)[..., None] * np.array([1.0, 0.24, 0.025])
             col = col + (lg["glow"] * (0.6 + 0.4 * lv))[..., None] * np.array([1.0, 0.30, 0.03])
+            if lg["layer"] == 1:
+                col = col + (lg["top"] * above * LOG_TOP_LIGHT)[..., None] * np.array([1.0, 0.34, 0.05])
             en = lg["ends"][..., None]
             ring = lg["ring"][..., None] * (0.25 + 0.2 * lv)
             col = col * (1 - en) + np.array([0.012, 0.006, 0.003]) * en
