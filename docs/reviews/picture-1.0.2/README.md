@@ -155,6 +155,32 @@ The changes are in `art/upic_build.py` and `art/upic_scene.py`.
   does not change as the fire level moves. The grade's chroma gain is 1.0 instead of 1.15, and the 1.0.1
   mid-tone lift of 0.06 is kept.
 
+## Final-export fixes (user review of the 1.0.2 export)
+
+Four changes after the user watched the final export. The palette, the fire levels and the jump links are
+unchanged; outside the candles, the firebox and the 56 LED pixels the still is byte-identical (0 pixels changed).
+
+- **Candle wax form** (`candles-before-after.png`). The bodies were one flat ivory tone. `shade_wax`
+  (`art/upic_build.py`) now draws each body as a lit cylinder on the static tones 6, 4 and 2: a centre stripe
+  lit from the flame and the fire (turned towards the fire), darkening to both edges, a darker foot, a glow band
+  under the flame and a lit rim. Quarter steps use one pixel in four on every row and half steps a checkerboard,
+  so the scanlines show no horizontal lines.
+- **Candle flicker without a visible rectangle** (`candle-flicker-before-after.png`). The flame frames used to
+  warp the whole patch, halo included, so the patch outline changed from frame to frame. The frames now differ
+  from the still only inside a feathered ellipse around the flame (`candle_mask`); the border ring, the wick row
+  and the wax are the still's pixels in every frame (asserted in the build, tested in `tests/test_candle_wax.py`).
+  The patch is 12 x 19 pixels instead of 8 x 19 (6 x 19 = 114 bytes per frame, stride 128).
+- **Fire background** (`fire-background-before-after.png`). The back wall of the fire model followed the fire
+  level, so its lower rows crossed from entry 1 into a dither with the brown entry 2 as the fire rose: a dotted
+  brown patch that appeared and vanished. The rendered frames now use a steady wall (`HearthFire.steady_wall`,
+  the upper wall's soot tone on every row); the palette fit still sees the previous wall, so the palette is
+  unchanged. Brown pixels on wall positions: at most 309 per frame instead of 1222 (flame fringes and logs).
+  The fire records are smaller (16 instead of 19 REU pages per frame), so the music starts at $430000.
+- **Tree lights** (`tree-lights-before-after.png`). One LED step every frame instead of every second frame
+  (5.1 s glow per channel instead of 10.2 s), dark LEDs in the darkest warm tone (33, 21, 11) instead of the
+  warm mid tone (129, 71, 34), and a level curve raised to the power 0.7 so an LED stays lit longer. Peak
+  colours are unchanged; LEDs stay single pixels with smooth fades.
+
 ## Numbers
 
 All values are in `numbers.json`; iteration 2's values come from its commit (402ad55).

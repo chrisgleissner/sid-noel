@@ -253,6 +253,9 @@ class FlameModel:
         return np.clip(out, 0, 1), e
 
 
+WALL_STEADY = 0.9                   # steady back wall: the top row's soot tone x 0.9, on every row
+
+
 class HearthFire(FlameModel):
     """Procedural fire with procedural logs.
 
@@ -290,6 +293,11 @@ class HearthFire(FlameModel):
         wall = periodic_noise((1, h, w), (1, 2.0, 3.0), 59)[0]
         rows = np.linspace(0.8, 1.15, h)[:, None]
         self.base = np.array([0.030, 0.0105, 0.0035]) * (rows * (1 + 0.0 * wall))[..., None]
+        # steady_wall (user, 1.0.2 final): the back wall is drawn the same in every frame, at the soot tone of the
+        # upper wall (WALL_STEADY x the base). Without it the wall follows the fire level and its lower rows cross
+        # from the darkest warm entry into a dither with the next brown, a brown patch that switches on and off
+        # as the fire rises. The flames and logs carry the fire's light. Off for the palette fit (upic_build).
+        self.steady_wall = False
         self.log_layers = []
         bark = periodic_noise((1, 64, 256), (1, 1.5, 10), 51)[0]
         crack = periodic_noise((1, 64, 256), (1, 1.2, 16), 52)[0]
@@ -355,7 +363,10 @@ class HearthFire(FlameModel):
         alpha = np.clip(inten / 0.35, 0, 1)
         alpha = alpha * alpha * (3 - 2 * alpha)
         level = float(np.clip(0.75 + 0.25 * self.level_noise[t] + 0.5 * inten.mean(), 0.4, 1.4))
-        img = np.repeat(np.repeat(self.base, S, 0), S, 1) * (0.8 + 0.25 * level)
+        if self.steady_wall:
+            img = np.repeat(np.repeat(np.minimum(self.base, self.base[0] * WALL_STEADY), S, 0), S, 1)
+        else:
+            img = np.repeat(np.repeat(self.base, S, 0), S, 1) * (0.8 + 0.25 * level)
         fl = ndimage.zoom(self.bed_flick[t], (self.h * S / 4, self.w * S / 8), order=1)[:img.shape[0], :img.shape[1]]
         e = np.clip(0.58 + 0.22 * self.bed_tex + 0.12 * fl, 0, 1.0) * self.bed
         ember = flame_colour(e * 0.85)

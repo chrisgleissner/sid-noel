@@ -15,8 +15,8 @@ dma_n   = $1f                        ; length, 1-256 (0 = 256)
 fire_cur = $20                       ; 16-bit REU page of the current fire frame
 fire_next = $22
 fire_hdr = $3c                       ; level, next page (2), successor a page (2), b page (2), 0
-lamp_p  = $28                        ; LED phase, low byte: one step every second frame (art/upic_build.py
-lamp_q  = $51                        ; led_channel); lamp_q counts the frames, lamp_hi is bit 8 of the phase
+lamp_p  = $28                        ; LED phase, low byte: one step every frame (art/upic_build.py
+lamp_q  = $51                        ; led_channel); lamp_q is unused since 1.0.2, lamp_hi is bit 8 of the phase
 lamp_hi = $52
 out_q   = $29                        ; 16-bit, high byte indexes the outdoor table
 wind    = $2b                        ; signed 8.8
@@ -420,11 +420,7 @@ palette_compose:
     lda #15
     sta dma_n
     jsr dma_go
-    inc lamp_q                       ; LED phase (0-511): one step every second frame
-    lda lamp_q
-    lsr a
-    bcs lp_fetch
-    inc lamp_p
+    inc lamp_p                       ; LED phase (0-511): one step every frame
     bne +
     lda lamp_hi
     eor #1

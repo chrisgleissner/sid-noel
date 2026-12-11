@@ -197,7 +197,8 @@ and stored in the REU as a "video texture". Only the 83 picture columns that cha
 - Three candle flames are small images in the REU. Two random walks (sway and height) choose the image each frame.
 - The tree carries a string of 56 single-pixel LEDs, at least 5 pixels apart on the lit needles and clear of
   the baubles and straw stars. They form two channels, as on a real controller's slow-fade mode: palette
-  entries 12 and 13 fade in turn, one step every second frame (a 10.2 s glow per channel). Each channel holds
+  entries 12 and 13 fade in turn, one step every frame (a 5.1 s glow per channel; 10.2 s before 1.0.2), from
+  the darkest warm tone (entry 1) to the lit colour. Each channel holds
   LEDs of two colours. While a channel is fully dark, the engine (`effects.s` `led_switch`) gives the channel's
   palette entry to its LEDs of the other colour and the unlit colour to the rest, so red, yellow, warm white and
   orange glow in turn, two at a time, and no change is ever visible as a jump.

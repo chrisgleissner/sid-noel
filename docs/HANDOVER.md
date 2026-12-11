@@ -176,7 +176,8 @@ Read first: `docs/DIRECTION.md` ("Revision 5"), `docs/briefs/recompose-tradition
   The cycle is about 44.6 minutes (44 min 34.4 s, 134,052 frames in `build/cycle-stats.json`).
   The six-repeat master length of 4 h 26 min 20 s (and the 1.0.0 export in `capture/out/upic/final-20261205-rc8`)
   is obsolete; the revision 5 export (`capture/out/upic/final-20261206-rc10/export-crt`) is 4 h 27 min 26 s.
-- Tree lights (1.0.1): 56 single-pixel LEDs on two channels, four colours, 10.2 s glow per channel, colour
+- Tree lights (1.0.1, faster in 1.0.2): 56 single-pixel LEDs on two channels, four colours, 5.1 s glow per channel
+  (10.2 s until 1.0.2), dark LEDs in entry 1, colour
   switched while a channel is dark (`art/upic_build.py` `place_leds`/`led_string`, `native/upic/effects.s`
   `led_switch`). Palette grade (1.0.2): `source_grade` relights the painting (its warm light divided out, firelight
   the only light: amber near it, the same warm light further away; warm ivory wax, warm grey stone, evergreen needles),
