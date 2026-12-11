@@ -44,8 +44,8 @@ the other 14 (`docs/reviews/carols-1.0.2-review.md`, an independent review that 
 | Good King Wenceslas | 2 (3:25) | Folk band at 83 BPM: fiddle, then concertina and whistle in octaves with one-frame glint arpeggios, then a 19-bar canon; guitar sample |
 | O Tannenbaum | 2 (3:25) | Chamber waltz at 94 BPM: written dulcimer tremolo, legato cello with a glide, violin |
 | The First Noel | 3 (7:58) | Canons and stretto kept; viols with their own low-pass and a bow bite, sackbut blat |
-| Hark! The Herald Angels Sing | 3 (7:58) | Chorale with a gospel lilt at 94 BPM: scooped singer, backing singers, Leslie organ as a one-frame chord, walking bass, claps |
-| We Wish You a Merry Christmas | 4 (13:25) | 5/4 clockwork hocket kept and rebalanced; resonant arpeggios across SIDs 1, 5 and 8 |
+| Hark! The Herald Angels Sing | 3 (7:58) | Festive town band at 94 BPM (recomposed after the first 1.0.2 export): cornet tune, two-horn chorale, tuba oom-pah, glockenspiel broken chords, flute descant in the last eight bars, sleigh bells; plain diatonic harmony. The 1.0.2 export had a Leslie organ as a one-frame (50 Hz) arpeggio chord in F3-D4 with diminished passing chords, which the user found menacing |
+| We Wish You a Merry Christmas | 4 (13:25) | 5/4 clockwork hocket kept and rebalanced; arpeggios across SIDs 1, 5 and 8, made lighter after the first export (PWM pulse, open low-pass with resonance 2 instead of 9 and 11, dominant ninths instead of b9s) |
 | Jolly Old Saint Nicholas | 4 (13:25) | Toy-shop 4/4 at 83 BPM: toy piano, whispered lines through a high-pass, bassoon glides, tick-tock; wood block sample |
 | Carol of the Bells | 5 (18:27) | Carillon in 3/4 at 125 BPM, bells and a hocket panned between the sides; three bell hits and a handbell as samples |
 | Ding Dong Merrily on High | 5 (18:27) | Change ringing: Plain Hunt peal panned odd and even, clarion with slurred Gloria, Gloria canon a bar later |

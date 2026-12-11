@@ -13,19 +13,17 @@ up), while the sackbut's filter swells. 1.0.2 refinements: every viol on a filte
 notes reach, and a bow that bites (the low-pass opens on the stroke); the sackbut blats; the opening solo of 1.0.1
 was cut so that Hark! fits (Canon I already opens with the tune alone).
 
-Hark! the Herald Angels Sing, one verse of 20 bars with a 2-bar intro and a 3-bar "amen":
-- an organ whose one-frame chord carries a fast vibrato (the Leslie), its low-pass swelling with the phrases;
-- a walking bass with chromatic approach notes; soft organ "chops" on two and four;
-- the tune on a singing pulse that scoops into its long notes from a tone below; glides into leaps;
-- "Joyful all ye nations rise" is answered by the backing singers (left, in thirds) with "join the triumph of the
-  skies" (call and response); from "with angelic host" the backing sings thirds below the tune and soft hand claps
-  join on two and four; gospel colours (a passing B diminished, the flat-seventh E-flat 9);
-- the last "glory to the newborn King" again, slower, with a plagal amen, ending on F7, the dominant of Region 4.
+Hark! the Herald Angels Sing, one verse of 20 bars with a 2-bar intro and a 3-bar "amen", recomposed after the first
+1.0.2 export (the user found its one-frame Leslie organ chord and diminished passing chords menacing): a festive
+town band with bells. The cornet sings the tune, two horns hold the chorale, the tuba plays oom-pah, a glockenspiel
+rings broken chords in the middle-high register under the tune (quarter notes, then eighths), a flute descant rises
+above the last eight bars, sleigh bells on two and four. Plain diatonic harmony with Mendelssohn's secondary
+dominants; the last "glory to the newborn King" again, slower, with a plagal amen, ending on F7 for Region 4.
 See NOTES-r03.md."""
 from kit import *  # noqa: F401,F403
 from kit import F, P, INSTRUMENTS, place, octave, with_inst, delayed, counter_line, inner_voices, split_at  # noqa: F401
-from instruments import inst, pwm, pw_sweep, fenv, vib, breath, grace
-from idiom import walking, chord_arp, stabs, tag
+from instruments import inst, pwm, pw_sweep, fenv, vib, breath  # noqa: F401
+from idiom import walking, tag
 from trad import drums
 
 FPB3 = 40
@@ -96,24 +94,26 @@ INSTRUMENTS.update({
     # sweep across each other (one opens, one narrows) over the held note.
     "r03_uniA": inst("pulse", [8, 4, 13, 12], pulse=pw_sweep(0.14, 0.5, 600), vibrato=vib(0.07, 0.45, 0, 0)),
     "r03_uniB": inst("pulse", [9, 4, 12, 12], pulse=pw_sweep(0.5, 0.14, 600), vibrato=vib(0.07, 0.75, 0, 0)),
-    # --- Hark! ---
-    # The singer (right, SID 6 filter on channel 3): a pulse whose width breathes slowly, late vibrato; the scoop
-    # twin rises into the note from a tone below over three frames (the gospel lift on long notes).
-    "r03_singer": inst("pulse", [3, 6, 12, 8], pulse=pwm(0.40, 0.50, 80, start=0.44), filt=fenv("3000Hz", 2, "lowpass"),
-                       vibrato=vib(0.10, 5.2, 18, 20)),
-    "r03_scoop": inst("pulse", [3, 6, 12, 8], pulse=pwm(0.40, 0.50, 80, start=0.44), table=grace("pulse", -2, 3),
-                      filt=fenv("3000Hz", 2, "lowpass"), vibrato=vib(0.10, 5.2, 18, 20)),
-    # Backing singers (left, SID 2 filter on channel 3 and SID 2 voice 1): a soft square, slow attack.
-    "r03_backing": inst("pulse", [5, 6, 11, 8], pulse=pwm(0.44, 0.50, 120), filt=fenv("1400Hz", 3, "lowpass")),
-    "r03_backing2": inst("triangle", [5, 6, 11, 8]),
-    # Organ (SID 8 filter): a one-frame chord with a fast vibrato (the Leslie), a low-pass that the phrases swell.
-    "r03_organ": inst("pulse", [4, 0, 15, 8], pw=0.5, vibrato=vib(0.10, 6.5), filt=fenv("1100Hz", 4, "lowpass")),
-    # Organ chops on two and four (SID 5 filter): a one-frame chord that the low-pass shuts at once.
-    "r03_chop": inst("pulse", [0, 5, 0, 4], pw=0.5, filt=fenv("2200Hz", 6, "lowpass", (-30, 8))),
-    # Walking bass (SID 4 filter): a round square, phase reset.
-    "r03_gbass": inst("pulse", [0, 8, 7, 7], pw=0.5, filt=fenv("700Hz", 6, "lowpass", (-3, 30)), hr=("test", 2)),
-    # Hand claps (SID 7 voice 2): a short noise burst.
-    "r03_clap": inst("noise", [1, 4, 0, 4], table=[{"wave": "noise", "note": "D6"}]),
+    # --- Hark! (1.0.3: a festive town band with bells) ---
+    # Cornet (the tune, right, SID 6 filter on channel 3): a wide pulse that swells in, its width breathing slowly,
+    # a late gentle vibrato; an open low-pass without resonance.
+    "r03_cornet": inst("pulse", [3, 6, 12, 8], pulse=pwm(0.42, 0.50, 90, start=0.46), filt=fenv("3200Hz", 1, "lowpass"),
+                       vibrato=vib(0.08, 5.0, 24, 24)),
+    # Horns (the held chorale): a soft square through an open low-pass, slow swell (SID 2 filter, channel 3); the
+    # second horn a plain triangle.
+    "r03_horn": inst("pulse", [6, 6, 11, 9], pulse=pwm(0.44, 0.50, 140, start=0.48), filt=fenv("1800Hz", 1, "lowpass")),
+    "r03_horn2": inst("triangle", [6, 6, 11, 9]),
+    # Glockenspiel (SID 8 filter left wide open): a triangle struck an octave up for one frame, each note its own
+    # gate, ringing out.
+    "r03_glock": inst("triangle", [0, 8, 0, 8], table=[{"wave": "tri", "note": "+12", "frames": 1}, {"wave": "tri", "note": "+0"}],
+                      filt=fenv("6000Hz", 0, "lowpass"), hr=("test", 2)),
+    # Descant flute (SID 5 filter left open): a triangle with a breath and a late vibrato.
+    "r03_flute": inst("triangle", [4, 6, 11, 8], table=[{"wave": "noise", "note": "+12", "frames": 1}, {"wave": "tri", "note": "+0"}],
+                      filt=fenv("6000Hz", 0, "lowpass"), vibrato=vib(0.07, 5.4, 30, 30)),
+    # Tuba (SID 4 filter): oom-pah, a round pulse under a gentle low-pass, no resonance; phase reset.
+    "r03_tuba": inst("pulse", [1, 7, 9, 6], pw=0.5, filt=fenv("900Hz", 1, "lowpass"), hr=("test", 2)),
+    # Sleigh bells (SID 7 voice 2): a very short, high noise.
+    "r03_jingle": inst("noise", [1, 3, 0, 3], table=[{"wave": "noise", "note": "A7"}]),
 })
 
 V = {"A": ("pluckL1", "r03_violA"), "B": ("pluckR1", "r03_violB"), "C": ("pluckL2", "r03_violC"),
@@ -203,77 +203,107 @@ def build():
 FPB3_H = 32         # 94 BPM
 F_MAJ = F_MAJOR
 
-H_INTRO = "F:1 F7/Eb:1 Bb/D:1 Bbm6/Db:1 F/C:1 D7:1 Gm7:1 C7:1"
+# Plain diatonic hymn harmony in F with Mendelssohn's secondary dominants (A7 - Dm7 - G7 - C), added sixths and a
+# major seventh for colour; no diminished chords, no flat-side borrowing. Ends on F7 for Region 4's B-flat.
+H_INTRO = "F:2 Bb/F:1 F:1 Gm7:1 F/A:1 Bb6:1 C7:1"
 H1 = "F:2 F/A:2 Dm7:1 F/A:1 Bbmaj7:1 C7:1 F:2 Dm7:1 Gm7:1 F/C:1 C7:1 F:2"
-H2 = "F:2 Dm9:2 Bb:1 F/A:1 Gm7:1 C7:1 Am7:1 C/E:1 Em7:1 A7:1 Dm7:1 G7:1 C:2"
-H3 = "F/C:1 Am7:1 F7:1 Bb:1 Gm7:1 F/A:1 Dm7:1 C:1 Dm7:1 F/A:1 F7/Eb:1 Bb/D:1 Gm7:1 F/A:1 Dm7:1 C7:1"
-H4 = "Bb:2 Bdim7:1 F/C:1 Gm7:1 F/A:1 Bb:2 C7/E:1 F:1 Dm7:2 Bb6:1 C7:1 F:2"
-H5 = "Gm:2 Bdim7:1 F/C:1 Gm7:1 F/A:1 Bb:1 Eb9:1 C7/E:1 F:1 Dm7:2 F/C:1 C7:1 F:2"
+H2 = "F:2 F6:2 Bb:1 F/A:1 Gm7:1 C7:1 Am7:1 C/E:1 Em7:1 A7:1 Dm7:1 G7:1 C:2"
+H3 = "F/C:1 Am7:1 F7:1 Bb:1 Gm7:1 F/A:1 Dm7:1 C:1 F/A:1 Dm7:1 F7:1 Bb:1 Gm7:1 F/A:1 Dm7:1 C7:1"
+H4 = "Bb:2 Bb6:1 F/C:1 Gm7:1 F/A:1 Bb:2 C7/E:1 F:1 Dm7:2 Bb6:1 C7:1 F:2"
+H5 = "Gm7:2 Bb6:1 F/C:1 Gm7:1 F/A:1 Bb:2 C7/E:1 F:1 Dm7:2 F/C:1 C7:1 F:2"
 H_TAG = "Bbmaj7:1 F/A:1 Dm7:2 Bb/C:1 C7:1 Bb/F:2 F:2 F7:2"
 HARK = " ".join([HARK_1, HARK_2, HARK_3, HARK_3, HARK_4, HARK_5])          # 80 beats
 H_PROG = " ".join([H1, H2, H3, H4, H5])
 H_TAG_TUNE = GLORY + " F4:4"
-# The singer's ad-libs above the backing singers' tune (bars 13-20), in the held notes and the line ends.
-HARK_ADLIB = place(32, (6, "D6:0.5 F6:0.5 D6:1"), (14, "C6:0.5 D6:0.5 C6:1"), (22, "D6:0.5 F6:0.5 D6:1"),
-                   (30, "A5:0.5 C6:0.5 F6:1"))                                              # 12 beats
+# The flute's descant over bars 13-20 (H4, H5), above the tune.
+H_DESCANT = ("F6:2 G6:1 A6:1 Bb6:1 A6:1 F6:2 E6:1 F6:1 A6:1 F6:1 D6:1 E6:1 F6:2 "
+             "Bb6:2 G6:1 A6:1 G6:1 A6:1 Bb6:2 G6:1 A6:1 F6:2 A6:1 G6:1 F6:2")                 # 32 beats
 
 
-def _sing(line):
-    """The singer's line: long notes (a dotted quarter or more) scoop up from a tone below; leaps of a fourth or more
-    glide."""
-    out, prev = [], None
-    for tok in line.split():
-        n, d = tok.rsplit(":", 1)
-        if n == "r":
-            out.append(tok)
-            continue
-        m = midi(n)
-        g = "/" if prev is not None and abs(m - prev) >= 5 else ""
-        ins = "r03_scoop" if F(d) >= F(3, 2) and not g else "r03_singer"
-        out.append(f"{g}{n}@{ins}:{d}")
-        prev = m
+def _bells(prog, lo, hi, pattern, unit, key, against=(), inst="r03_glock"):
+    """Glockenspiel broken chords: per chord the voiced tones (low to high) in `pattern` order (indices, "-" a rest),
+    one struck note every `unit` beats, each with its own gate; voicings keep clear of semitones against the tune."""
+    avoid = sounding_per_chord(prog, [parse_line(a) for a in against]) if against else None
+    out = []
+    for sym, d, notes in voiced(prog, 3, lo, hi, key=key, avoid=avoid):
+        n = int(F(d) / F(unit))
+        for j in range(n):
+            s = pattern[j % len(pattern)]
+            out.append(f"r:{unit}" if notes is None or s == "-" else f"{name(notes[int(s)])}@{inst}:{unit}")
+        rem = F(d) - n * F(unit)
+        if rem:
+            out.append(f"r:{rem}")
     return " ".join(out)
 
 
 def _hark():
-    # Intro, 2 bars: the organ and the walking bass, a plagal walk down (F F7/Eb Bb/D Bbm6/Db) and a turnaround.
+    """Hark! the Herald Angels Sing, 1.0.3: a festive town band in the snow. The cornet sings the tune (all 20
+    bars), two horns hold the chorale underneath, the tuba plays oom-pah (root on one, fifth on three), sleigh
+    bells shake on two and four, and a glockenspiel rings broken chords above the horns in the middle-high
+    register: quarter notes in the first half, eighths from "joyful all ye nations", always under the tune. From
+    "with angelic host" a flute descant rises above the tune. The amen
+    slows; the bells ring the last chord. No fast arpeggios and no resonant filters anywhere in the carol."""
+    # Intro, 2 bars: a horn fanfare chord, the tuba and the bells.
     b = P.block("n-hark-in", 2, fpb=FPB3_H)
-    b.line("padL1", chord_arp(H_INTRO, "F3", "D4", n=3, speed=1, key="horg", inst="r03_organ"))
-    b.line("bass", walking(H_INTRO, 29, inst="r03_gbass", unit=1, pattern=("R",), approach=False))
-    b.dyn("padL1", (0, 6), (2, 8)).dyn("bass", (0, 9), (2, 10))
-    b.fcurve("sid8", (0, -80), (2, 40))
+    hi_, lo_ = inner_voices(H_INTRO, 2, "A3", "F4", key="hhorn")
+    b.line("wind", tag(hi_, "r03_horn")).line("pluckL1", tag(lo_, "r03_horn2"))
+    b.line("padL1", _bells(H_INTRO, "A4", "A5", "0122", F(1, 2), "hglock"))
+    b.line("bass", walking(H_INTRO, 33, inst="r03_tuba", unit=1, pattern=("R", "-", "5", "-"), approach=False))
+    b.dyn("wind", (0, 7), (2, 9)).dyn("pluckL1", (0, 7), (2, 8)).dyn("padL1", (0, 7), (2, 8)).dyn("bass", (0, 9), (2, 10))
 
     # The verse, 20 bars.
     T = 80
     b = P.block("n-hark", 20, fpb=FPB3_H)
     tune = octave(HARK, 1)
-    # From bar 13 the backing singers take the tune and the singer ad-libs above it in the held notes, four levels
-    # under them (the call-and-response turned round).
-    lead = place(T, (0, _sing(octave(" ".join([HARK_1, HARK_2, HARK_3]), 1))), (48, HARK_ADLIB))
-    b.line("brass", lead)
-    # Backing: "join the triumph of the skies" (bars 11-12) in two voices; then the tune with thirds below (13-20).
-    resp = octave(HARK_3, 1)
-    late = octave(HARK_4 + " " + HARK_5, 1)
-    b.line("wind", place(T, (40, resp), (48, late)), inst="r03_backing")
-    b.line("pluckL1", place(T, (40, modal(resp, -2)), (48, modal(late, -2))), inst="r03_backing2")
-    b.line("padL1", chord_arp(H_PROG, "F3", "D4", n=3, speed=1, key="horg", inst="r03_organ",
-                              avoid=sounding_per_chord(H_PROG, [parse_line(tune)])))
-    b.line("bass", walking(H_PROG, 29, inst="r03_gbass", unit=1, pattern=("R", "3", "5", "6")))
-    b.line("keysR1", stabs(H_PROG, (1, 3), "A3", "F4", n=3, speed=1, length=F(1, 2), key="chop", inst="r03_chop",
-                           avoid=sounding_per_chord(H_PROG, [parse_line(tune)])))
-    b.line("percR", drums("..x...x." * 20, T, note="C3", unit=F(1, 2), inst="r03_clap"))     # claps from the start
-    b.dyn("brass", (0, 11), (8, 12), (10, 12), (11, 8), (12, 8), (20, 8))
-    b.dyn("wind", (10, 11), (12, 12), (16, 13), (20, 12)).dyn("pluckL1", (10, 9), (12, 9), (16, 10), (20, 9))
-    b.dyn("padL1", (0, 7), (12, 8), (16, 9), (20, 8)).dyn("bass", (0, 10), (12, 11))
-    b.dyn("keysR1", (0, 5), (12, 6), (20, 7)).dyn("percR", (0, 3), (12, 4), (20, 5))
-    b.fcurve("sid8", (0, 0), (4, 60), (8, 0), (12, 60), (16, 140), (20, 80))
+    b.line("brass", with_inst(tune, "r03_cornet"))
+    # Horns: the held chorale in two voices under everything.
+    hi_, lo_ = inner_voices(H_PROG, 2, "A3", "F4", against=(tune,), key="hhorn")
+    b.line("wind", tag(hi_, "r03_horn"))
+    b.line("pluckL1", tag(lo_, "r03_horn2"))
+    # Bells: quarter-note broken chords (bars 1-8), eighths from bar 9.
+    p1 = progression(H_PROG)
+    first = " ".join(f"{s}:{d}" for s, d in p1[:sum(1 for _ in _upto(p1, 32))])
+    rest_ = " ".join(f"{s}:{d}" for s, d in p1[len(first.split()):])
+    b.line("padL1", _bells(first, "A4", "A5", "012-", F(1), "hglock", against=(tune,)) + " "
+           + _bells(rest_, "A4", "A5", "0121", F(1, 2), "hglock", against=(cut_from(tune, 32),)))
+    # Descant (bars 13-20): a flute above the tune, in contrary motion, climbing to a high B-flat in bar 18.
+    b.line("keysR1", "r:48 " + with_inst(H_DESCANT, "r03_flute"))
+    b.line("bass", walking(H_PROG, 33, inst="r03_tuba", unit=1, pattern=("R", "-", "5", "-"), approach=False))
+    b.line("percR", drums("..x...x." * 8 + "..x.x.x." * 12, T, note="C3", unit=F(1, 2), inst="r03_jingle"))
+    b.dyn("brass", (0, 11), (8, 12), (12, 12), (20, 12))
+    b.dyn("wind", (0, 7), (8, 8), (12, 8), (13, 9), (20, 9)).dyn("pluckL1", (0, 7), (12, 8), (20, 8))
+    b.dyn("padL1", (0, 6), (8, 7), (12, 7), (20, 7)).dyn("bass", (0, 10), (12, 10), (20, 11))
+    b.dyn("keysR1", (12, 7), (16, 8), (20, 8)).dyn("percR", (0, 3), (8, 4), (20, 4))
 
     # Amen, 3 bars: the last "glory to the newborn King" again, slower; plagal Bb/F - F; F7 for Region 4's B-flat.
     b = P.block("n-hark-amen", 3, fpb=FPB3_H)
-    b.line("brass", _sing(octave(H_TAG_TUNE, 1)))
-    b.line("wind", modal(octave(H_TAG_TUNE, 1), -2), inst="r03_backing")
-    b.line("padL1", chord_arp(H_TAG, "F3", "D4", n=3, speed=1, key="horg", inst="r03_organ"))
-    b.line("bass", walking(H_TAG, 29, inst="r03_gbass", unit=1, pattern=("R",), approach=False))
-    b.dyn("brass", (0, 12), (3, 10)).dyn("wind", (0, 8), (3, 7)).dyn("padL1", (0, 9), (3, 7)).dyn("bass", (0, 10), (3, 9))
-    b.fcurve("sid8", (0, 100), (3, -40))
+    b.line("brass", with_inst(octave(H_TAG_TUNE, 1), "r03_cornet"))
+    b.line("wind", modal(octave(H_TAG_TUNE, 1), -2), inst="r03_horn")
+    lo_ = inner_voices(H_TAG, 1, "A3", "E4", against=(octave(H_TAG_TUNE, 1),), key="hhorn")[0]
+    b.line("pluckL1", tag(lo_, "r03_horn2"))
+    b.line("padL1", _bells(H_TAG, "A4", "A5", "012-", F(1), "hglock", against=(octave(H_TAG_TUNE, 1),)))
+    b.line("bass", walking(H_TAG, 33, inst="r03_tuba", unit=1, pattern=("R",), approach=False))
+    b.dyn("brass", (0, 12), (3, 10)).dyn("wind", (0, 8), (3, 7)).dyn("pluckL1", (0, 7), (3, 6))
+    b.dyn("padL1", (0, 7), (3, 6)).dyn("bass", (0, 10), (3, 9))
     b.tempo((1, FPB3_H + 4), (2, FPB3_H + 12))
+
+
+def _upto(items, beats):
+    """The leading chords of a progression that fill exactly `beats` beats."""
+    t = F(0)
+    for s, d in items:
+        if t >= beats:
+            return
+        yield s, d
+        t += F(d)
+
+
+def cut_from(line, beats):
+    """A note string from beat `beats` on (whole tokens)."""
+    out, t = [], F(0)
+    for tok in line.split():
+        d = F(tok.rsplit(":", 1)[1])
+        if t >= beats:
+            out.append(tok)
+        t += d
+    return " ".join(out)

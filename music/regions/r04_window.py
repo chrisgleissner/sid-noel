@@ -7,8 +7,8 @@ accents land somewhere new every bar; one statement (pickup and eight 3/4 bars) 
 Underneath, sixteenth-note arpeggios that are one gate per chord (8 frames per step), filter-blip bass on the 3 + 2,
 noise ticks and a wood-block triangle program instead of drums. The user loves this hocket; 1.0.2 keeps it and only
 rebalances it: with every SID at volume 15 the arpeggios on SIDs 1 and 5 are 9.5 dB louder than in 1.0.1, so their
-levels drop by three steps (the centre arpeggio on SID 8 by two), and the right arpeggio has its own darker, more
-resonant filter.
+levels drop by three steps (the centre arpeggio on SID 8 by two). 1.0.3 made the arpeggios friendlier: a lighter
+pulse with a gentle width drift, open low-pass filters with low resonance, and major-mode chords (no b9s).
 
 Form: the clock assembles itself one voice at a time; the hocket enters (We Wish four times); then Jolly Old Saint
 Nicholas, a childhood memory in 4/4 at 83 BPM (36 frames per beat), two verses:
@@ -64,11 +64,12 @@ FPB4_J = 36        # Jolly, 83 BPM
 
 VERSE = WISH_PICKUP + " " + WISH       # 25 beats = five 5/4 bars
 # Harmony of a statement (pickup, then one chord per 3/4 bar of the tune). H1: the tune's own fifths
-# (I - VI7 - ii - V - III7 - vi - ii V - I) with b9s; H2: modal mixture (IV#11 on "Christmas", bVI, the bII-like
-# Gbmaj7#11 before the last note); TID: E-flat minor under the repeated F of "tidings for Christmas".
-H1 = "F7sus4:1 Bb69:3 G7b9:3 Cm9:3 F13:3 D7b9:3 Gm9:3 Cm9:2 F13:1 Bb69:3"
-H2 = "F9sus4:1 Bbmaj9:3 Ebmaj7#11:3 Abmaj9:3 Dm7:3 Ebmaj9/G:3 Eb6:3 Cm9:2 F13:1 Gbmaj7#11:1.5 Bb69:1.5"
-TID = "F13sus4:1 Bb69:3 Dm7/A:3 Gm9:3 Dm7:3 Ebmaj9:3 Ebm6:3 Cm9:2 F13:1 Bb69:3"
+# (I - VI9 - ii - V - III7 - vi - ii V - I); H2: IVmaj9 on "Christmas", the borrowed bVII, IVmaj9 before the last
+# note; TID: E-flat with an added sixth under the repeated F of "tidings for Christmas". 1.0.3 removed the b9s,
+# the #11s and the minor iv that made the arpeggios sound dark.
+H1 = "F7sus4:1 Bb69:3 G9:3 Cm9:3 F13:3 D7:3 Gm9:3 Cm9:2 F13:1 Bb69:3"
+H2 = "F9sus4:1 Bbmaj9:3 Ebmaj9:3 Abmaj9:3 Dm7:3 Ebmaj9/G:3 Eb6:3 Cm9:2 F13:1 Ebmaj9:1.5 Bb69:1.5"
+TID = "F13sus4:1 Bb69:3 Dm7/A:3 Gm9:3 Dm7:3 Ebmaj9:3 Eb6:3 Cm9:2 F13:1 Bb69:3"
 
 CLOCK = ("Bbmaj9:3 Ebmaj9/Bb:2 Bbmaj9:3 Ebmaj9/Bb:2 Gm9:3 Ebmaj9:2 Gm9:3 Ebmaj9:2 Cm9:3 Ebmaj9/F:2 "
          "Cm9:3 F13sus4:2 Bbmaj9:3 Ebmaj9/Bb:2 Bbmaj9:3 Gm9:2 Ebmaj9:3 Cm9:2 Ebmaj9/F:3 F13sus4:2")
@@ -76,13 +77,13 @@ DORIAN = "Gm9:5 Ebmaj9:5 Cm9:5 Gm9/D:5 " * 3
 OUTRO = ("Bbmaj9:5 Gm9:5 Ebmaj9:5 Cm9:5 Gm9:5 Ebmaj9:5 Cm9:5 Am7b5:5 D7sus4:5 D7b9:5 Gm9:5 Ebmaj9/G:5 "
          "Cm9/G:5 Am7b5/G:5 D7b9:15")
 
-# The ladder: "we wish you a merry Christmas" (6 beats) over Imaj9 -> VI7b9, then again a whole tone higher,
+# The ladder: "we wish you a merry Christmas" (6 beats) over Imaj9 -> VI9, then again a whole tone higher,
 # six times: Bb C D E Gb Ab, reached through G A B Db Eb F. The last dominant (F) returns to B-flat.
 MOTIF = "Bb4:1 Bb4:0.5 C5:0.5 Bb4:0.5 A4:0.5 G4:1 G4:1 G4:1"
 ROOTS = ["Bb", "C", "D", "E", "Gb", "Ab"]
 DOMS = ["G", "A", "B", "Db", "Eb", "F"]
 LADDER = " ".join(transpose(MOTIF, 2 * k) for k in range(6))
-LADDER_H = " ".join(f"{r}maj9:3 {d}7b9:3" for r, d in zip(ROOTS, DOMS))
+LADDER_H = " ".join(f"{r}maj9:3 {d}9:3" for r, d in zip(ROOTS, DOMS))
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Instruments (this region only): everything short and dry; no vibrato, no pads.
@@ -96,8 +97,9 @@ INSTRUMENTS.update({
                        hr=("test", 2)),
     # The augmented tune: a dry square with a slow width drift, no vibrato.
     "r04_long": inst("pulse", [2, 9, 6, 7], pulse=pwm(0.38, 0.5, 100, start=0.44)),
-    # Sixteenth arpeggios: square through a resonant low-pass that falls over each chord.
-    "r04_arp": inst("pulse", [0, 9, 7, 6], pw=0.5, filt=fenv("2400Hz", 9, "lowpass", (-12, 60))),
+    # Sixteenth arpeggios (1.0.3): a lighter pulse with a gentle width drift through an open low-pass that closes a
+    # little over each chord, low resonance (1.0.2 had a resonant square: it growled).
+    "r04_arp": inst("pulse", [0, 9, 7, 6], pulse=pwm(0.30, 0.42, 140, start=0.36), filt=fenv("3000Hz", 2, "lowpass", (-5, 60))),
     # Eighth-note arpeggio in the centre (SID 8): triangle, a gentle fixed low-pass.
     "r04_arpC": inst("triangle", [0, 8, 8, 8], filt=fenv("1500Hz", 4, "lowpass")),
     # Bass: a square blip through a resonant low-pass that snaps shut in half a second.
@@ -113,8 +115,9 @@ INSTRUMENTS.update({
     # Region 5's bell, heard through the window: a ring-modulated triangle (its modulator is pluckR1, silent).
     "r04_farbell": inst("triangle", [0, 10, 0, 11], table=ring("tri", up=12)),
     "r04_mod": inst("triangle", [0, 0, 0, 0], table=[{"wave": "none"}]),
-    # The right arpeggio (SID 5): darker and more resonant than the left one, so the two sides differ.
-    "r04_arpR": inst("pulse", [0, 9, 7, 6], pw=0.5, filt=fenv("1800Hz", 11, "lowpass", (-8, 60))),
+    # The right arpeggio (SID 5): a little softer than the left one and on its own width drift, so the two sides
+    # differ (1.0.2: darker, resonance 11).
+    "r04_arpR": inst("pulse", [0, 9, 7, 6], pulse=pwm(0.26, 0.40, 110, start=0.34), filt=fenv("2600Hz", 2, "lowpass", (-4, 60))),
     # --- Jolly Old Saint Nicholas ---
     # Toy piano (left, SID 3 filter): the hammer lands a semitone sharp for two frames (a cheap toy), then a square
     # that dies away under a closing low-pass.
