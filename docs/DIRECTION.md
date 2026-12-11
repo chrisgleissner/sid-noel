@@ -156,6 +156,12 @@ Direction for 1.0.2, which supersedes earlier items where they conflict:
 - **Picture, user verdict on regrade iteration 3 (2026-12-07):** the tree "seems to be quite spindly, lacking color
   depth, whereas in earlier iterations the tree had some nice darker areas"; "various spurious bright dots in the
   left chair". Keep the tree dense with dark inner shadows and tonal depth; no stray bright pixels in furniture.
+- **User verdicts on the released 1.0.2 export (2026-12-11):** the candles looked two-dimensional (their curvature
+  must show through shading); the firebox showed a dark-brown patch that came and went with the flames; the
+  candle flicker showed its bounding box; Hark! sounded menacing and was recomposed (the new town-band version is
+  "much better"); grade every part of the picture and its animations for realism and fix what is found.
+- **Tree LEDs, user verdict on picture round 2 (2026-12-11):** the 2-pixel LEDs with a 5.1 s glow are right as
+  they are; do not make them more prominent. The candles should still be more three-dimensional.
 - **Picture:** warmth from local illumination and natural material colours, not a global orange cast; preserved
   tree visibility; subtle CRT look without darkening.
 
