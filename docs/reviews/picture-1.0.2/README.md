@@ -249,6 +249,13 @@ peak was 2,621. Round 3 removes up to 228 REU bytes and 12 column transfers from
 instructions at the turbo clock), so the expected peak is about 2,380-2,390, a margin of about 380 cycles against
 the master's 309. This is an estimate; the C64U probe has to confirm it.
 
+C64U probe of round 3 (`capture/out/upic/final-20261211-103r3`, 180 s): `work_peak` 2,693, `effects_peak`
+2,144, `pal_missed` 1, no late interrupts, overruns or skipped frames. `work_peak` includes the wait for the
+palette reply; the one missed reply made the engine wait until the deadline at raster line `$0C`, which is
+2,690-2,700 cycles after the start of the work in every build (1.0.2 master, 92 min: `work_peak` 2,699 with 22
+missed replies, `effects_peak` 2,365). The frame work itself, `effects_peak`, fell from 2,288 in round 2 to
+2,144 (1.0.2 master: 2,365), so no further cut was made. The 2,461 quoted above is from the earlier 4.5-hour master.
+
 ## Numbers
 
 All values are in `numbers.json`; iteration 2's values come from its commit (402ad55).

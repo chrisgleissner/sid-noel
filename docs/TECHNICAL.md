@@ -175,6 +175,15 @@ flowchart LR
 The longest frame of the previous master used 2,461 of the 2,770 available system-clock cycles of the vertical
 blank. The snow's cost is measured in an emulator for every change (section 7).
 
+Two telemetry values measure the frame time. `effects_peak` is the frame work itself: palette, fire, candles and
+snow. `work_peak` adds the wait for the palette reply from the UCI. When a reply does not arrive in the frame
+(`pal_missed`), the wait ends at the deadline, raster line `$0C`, about 2,690-2,700 cycles after the work began;
+the palette update of that frame is then skipped, and nothing overruns. So a single missed reply sets
+`work_peak` near 2,700 whatever the frame work is. The 92-minute 1.0.2 master shows `work_peak` 2,699 with 22
+missed replies and `effects_peak` 2,365; the picture round 3 probe (180 s) shows 2,693 with 1 missed reply and
+`effects_peak` 2,144. `tests/test_frame_budget.py` bounds the REU bytes of a frame and checks that the engine
+copies at most one candle per frame.
+
 ## 5. The scene
 
 The still image is a photographic dark cabin with a fireplace, a Christmas tree, candles and a window into a snowy
