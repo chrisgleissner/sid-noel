@@ -387,7 +387,7 @@ def _instruments_in_region_order(instruments: dict) -> dict:
     return dict(sorted(instruments.items(), key=lambda kv: region(kv[0])))
 
 
-def emit(out_name="master.yaml", header=""):
+def emit(out_name="master.yaml"):
     P.emit(S)
     build_dir = os.environ.get("SIDNOEL_BUILD_DIR") or Path(__file__).resolve().parent.parent / "build"
     out = Path(build_dir) / out_name
@@ -397,7 +397,7 @@ def emit(out_name="master.yaml", header=""):
     lint_instruments(doc)
     import digi
     digi.add_to_score(doc, P, SONG_BLOCKS)
-    out.write_text(header + yaml.safe_dump(doc, sort_keys=False, width=200, allow_unicode=True))
+    out.write_text(yaml.safe_dump(doc, sort_keys=False, width=200, allow_unicode=True))
     seconds = sum(float(b.frames) for b in P.blocks) / (985248 / 19656)
     delays = {ROLES[r]: d for r, d in VOICE_DELAY.items()}
     (out.parent / "voice-delay.txt").write_text(",".join(f"{v}:{d}" for v, d in sorted(delays.items())) + "\n")

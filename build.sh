@@ -24,7 +24,7 @@ Commands:
   lint       ruff check, node --check on tools/*.mjs, bash -n on shell scripts
   test       pytest (marker-filtered; see below)
   coverage   pytest with branch coverage report (coverage.xml, terminal)
-  render     Full cycle: music/cycle.py (+ export to music/sidwave/) -> tools/render_stream.mjs -> build/cycle.reu (needs ../sidwave and node)
+  render     Full cycle: music/cycle.py -> tools/render_stream.mjs -> build/cycle.reu (needs ../sidwave and node)
   preview    Host emulation of build/cycle.reu to build/cycle.wav (needs the render extra)
   package    tools/package_release.sh (PRG + REU + cfg + checksums + zip)
   clean      Remove build/, dist/, coverage output and caches (never capture/out or art/out)
@@ -132,8 +132,6 @@ do_render() {
     local py; py="$(python_cmd)"
     mkdir -p "$ROOT_DIR/build"
     run_cmd "$py" music/cycle.py
-    # keep the committed SIDWave scores (music/sidwave/, linked from README.md) in step with the Python score
-    run_cmd "$py" music/cycle.py --export music/sidwave
     local delay=0
     [[ -f build/voice-delay.txt ]] && delay="$(cat build/voice-delay.txt)"
     TRACE_TIMEOUT_MS="${TRACE_TIMEOUT_MS:-15000}" run_cmd node tools/render_stream.mjs build/master.yaml \

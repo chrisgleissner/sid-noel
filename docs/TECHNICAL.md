@@ -95,8 +95,8 @@ All eight UltiSIDs play at chip volume 15 and each has its own filter. SIDs 1-4 
 mixer pans per UltiSID). The sockets (SIDs 9 and 10) carry optional lines only. Samples are used for 15 accents in the
 cycle (list in `docs/RELEASE-NOTES-1.0.2.md`), never for a melody, bass or harmony.
 
-The generated SIDWave scores of all regions and of the whole cycle are committed in `music/sidwave/` (guide: `music/sidwave/README.md`;
-regenerate with `python3 music/cycle.py --export music/sidwave`, checked by `tests/test_sidwave_export.py`).
+The Python score in `music/regions/` is the source of truth. `music/cycle.py` generates the SIDWave score from it at
+build time (`build/master.yaml`); the generated YAML is not kept in the repository.
 
 `music/ROADMAP.md` has keys and details; `music/VOCABULARY.md` lists the shared instrument techniques and the
 limits of the SIDWave player. The scores use SIDWave 0.12 or later (language 1.7, with Ultimate Audio sampler support; the cycle is rendered with

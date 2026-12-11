@@ -134,9 +134,6 @@ carol keeps its traditional tune, so you can sing along. One round lasts about 4
 Eight of the ten SIDs are the Ultimate's built-in UltiSIDs, and they carry the whole performance. If you have real
 SIDs in the two sockets, they add extra width and echo.
 
-**The music source.** The complete SIDWave score of every part, readable and generated from the Python in
-`music/regions/`, is in [`music/sidwave/`](music/sidwave/README.md), with an explanation of how it is made and how to read it.
-
 How can a Commodore 64 do all of this at once? Let us peek behind the curtain.
 
 ## ✨ How the Magic Works

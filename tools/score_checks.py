@@ -78,7 +78,7 @@ def build_cycle(out_dir) -> list:
                 raise ValueError(f"{module}: {frames} frames is not a whole number")
             regions.append(Region(module, beats, start, float(frames) / FPS, int(frames)))
             start += beats
-        kit.emit("master.yaml", cycle.header([]))
+        kit.emit("master.yaml")
     finally:
         if previous is None:
             os.environ.pop("SIDNOEL_BUILD_DIR")
