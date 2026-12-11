@@ -3,6 +3,8 @@ dist/
 capture/out/
 *.reu
 *.wav
+# The sampler library is source: every file is listed in music/samples/PROVENANCE.md.
+!music/samples/*.wav
 *.mp4
 *.mkv
 node_modules/
