@@ -346,6 +346,8 @@ def warm_window_frame(lin, glass):
 
 
 PIXEL_ASPECT = 1456 / 1536          # PAL pixel width / height on the display (capture/crt_render.py PIXEL_ASPECT)
+MOON_PLAIN_TOP = False
+MOON_SKY_TOP = 22                   # first glass-box row in which the glass spans the whole width
 MOON_RADIUS = 4.2                   # display radius of the moon in rows; in columns it is MOON_RADIUS / PIXEL_ASPECT
 
 
@@ -354,7 +356,12 @@ def window_moon(glass, local=False):
     coordinates of the glass bounding box (blue_hour_window)."""
     ys, xs = np.nonzero(glass)
     x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
-    mx, my = 0.36 * (x1 - x0), 0.80 * (y1 - y0) - 30
+    # after 1.0.2: the moon sits on the golden sections of the view, 1/phi^2 of the glass width from the left and
+    # 1/phi^2 of the sky from its top, where the glass spans the whole width (MOON_SKY_TOP rows below the box
+    # top), down to the horizon (0.80 of the box height). It was 30 rows above the horizon (0.36 / 0.80 - 30).
+    gs = 1 - 1 / ((1 + 5 ** 0.5) / 2)
+    mx, my = gs * (x1 - x0), MOON_SKY_TOP + gs * (0.80 * (y1 - y0) - MOON_SKY_TOP)
+    mx, my = np.floor(mx) + 0.5, np.floor(my) + 0.5        # on a pixel centre: the disc is mirror-symmetric
     return (mx, my, MOON_RADIUS) if local else (x0 + mx, y0 + my, MOON_RADIUS)
 
 
@@ -368,6 +375,7 @@ def moon_disc(shape, glass):
 
 SNOW_GLINT = 0.08                   # share of entry 15 in snow lit by the moon, looking down; up to 1.55 x that
                                     # towards the horizon (forward scattering); shadowed snow has none
+SNOW_GLINT_Z = 60.0                 # distance (m) at which the glint share is SNOW_GLINT
 SNOW_FOV = 40.0                     # vertical field of view of the window view (degrees)
 SNOW_EYE = 2.5                      # height of the window above the snow (m)
 
@@ -406,7 +414,10 @@ def moonlit_snow(Y, X, horizon, moon, firs, size):
     gph = 0.35
     hg = (1 - gph ** 2) / (1 + gph ** 2 - 2 * gph * -(view @ light)) ** 1.5
     share = np.zeros(Y.shape)
-    share[g] = SNOW_GLINT * (0.75 + 0.25 * hg) * lit
+    # after 1.0.2: each pixel covers more snow towards the horizon, so it holds more glints: the share grows with
+    # the distance (square root, SNOW_GLINT at SNOW_GLINT_Z metres), sparse at the viewer's feet
+    depth = np.clip(np.sqrt(wz / SNOW_GLINT_Z), 0.35, 1.8)
+    share[g] = SNOW_GLINT * depth * (0.75 + 0.25 * hg) * lit
     c14, c15 = (sc.srgb_to_linear(np.array(c) / 255.0) for c in OUTDOOR_SRGB)
     return c14 + share[..., None] * (c15 - c14)
 
@@ -486,7 +497,8 @@ def blue_hour_window(lin, glass):
     silhouette = np.array([0.002, 0.003, 0.009])
     img = np.where(tree[..., None], silhouette + rim[..., None] * np.array([0.30, 0.34, 0.42]), img)
     out = img.reshape(y1 - y0, S, x1 - x0, S, 3).mean((1, 3))
-    out[plain.reshape(y1 - y0, S, x1 - x0, S).all((1, 3))] = 0.0
+    if MOON_PLAIN_TOP:
+        out[plain.reshape(y1 - y0, S, x1 - x0, S).all((1, 3))] = 0.0
     res = lin.copy()
     box = res[y0:y1, x0:x1]
     m = glass[y0:y1, x0:x1]
@@ -777,6 +789,7 @@ def tree_side_light(lin, foliage):
 
 
 WINDOW_GROUND = 130                 # first picture row of the snow field in the window
+SPECK_MAX = 4                       # largest detached black speck in the window sky that flat_window removes
 MOON_NEAR = 12.0                    # display radius round the moon centre in which flat_window draws the disc on 14
 
 
@@ -803,6 +816,12 @@ def flat_window(idx, glass):
     # dithered; the threshold at 0.15 made a bright column of solid 15 under the moon
     new = np.where(yy >= WINDOW_GROUND, idx, new)
     out[sky] = new[sky]
+    # after 1.0.2: a fir tip that dithers to a few black pixels detached from the tree (the moon moved up, so the
+    # rim light thins the tips) is sky: black specks of up to SPECK_MAX pixels in the sky become entry 14
+    black = glass & (idx == 0) & (yy < WINDOW_GROUND)
+    lab, n = ndimage.label(black, np.ones((3, 3), int))
+    size = ndimage.sum(black, lab, np.arange(1, n + 1))
+    out[np.isin(lab, np.nonzero(size <= SPECK_MAX)[0] + 1)] = sc.OUTDOOR[0]
     return out
 
 

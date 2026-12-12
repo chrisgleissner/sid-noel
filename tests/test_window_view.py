@@ -1,5 +1,5 @@
-"""Window view of the packaged still (art/out/upic/scene.indices.npy) after 1.0.2: fir top (fix A)."""
-import json
+"""Window view of the packaged still (art/out/upic/scene.indices.npy) after 1.0.2: sky (fix A), moon (fix B and its
+placement on the golden sections), snow field and shadows (fix B2)."""
 import sys
 from pathlib import Path
 
@@ -14,13 +14,19 @@ def still():
     return np.load(OUT / "scene.indices.npy")
 
 
-def test_fir_top_nearest_the_moon_is_black():
-    """Fix A: the 2 x 2 dot of entry 15 at picture (349-350, 85-86) came from the snow-ledge light of the fir's top
-    tier. Every pixel the fir covers fully in picture rows 74-95 is black."""
-    pixels = np.array(json.loads((ROOT / "tests/fixtures/window_fir_top.json").read_text())["pixels"])
-    assert len(pixels) >= 50
-    assert pixels[:, 0].min() >= 74 and pixels[:, 0].max() <= 95
-    assert (still()[pixels[:, 0], pixels[:, 1]] == 0).all()
+def test_sky_has_no_stray_light_or_specks():
+    """Fix A: the fir top nearest the moon carried a lone 2 x 2 dot of entry 15 (snow-ledge light). Above the snow
+    field the window sky holds entry 15 only in the moon disc, and no black speck of up to 4 pixels stands apart
+    from the firs (a thin fir tip dithered to a detached dot once the moon moved up)."""
+    import upic_build as ub
+    from scipy import ndimage
+    idx = still()
+    glass = glass_box()
+    upper = glass.copy()
+    upper[ub.WINDOW_GROUND:] = False
+    assert ((idx == 15) & upper & ~ub.moon_disc(idx.shape, glass)).sum() == 0
+    lab, n = ndimage.label((idx == 0) & upper, np.ones((3, 3), int))
+    assert (ndimage.sum((idx == 0) & upper, lab, np.arange(1, n + 1)) > ub.SPECK_MAX).all()
 
 
 GLASS_BOX = (319, 14, 382, 158)     # bounding box of the window glass (scene_masks), x0, y0, x1, y1
@@ -46,11 +52,26 @@ def test_moon_is_the_rasterised_round_disc():
     near = np.hypot((xx - mx) * ub.PIXEL_ASPECT, yy - my) < ub.MOON_NEAR
     sky = near & (idx != 0)
     assert (idx[sky & disc] == 15).all() and (idx[sky & ~disc] == 14).all()
-    assert disc.sum() == 58 and disc.any(0).sum() == 9 and disc.any(1).sum() == 8
+    assert disc.sum() == 61 and disc.any(0).sum() == 9 and disc.any(1).sum() == 9
+    ys, xs = np.nonzero(disc)
+    box = disc[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    assert (box == box[::-1]).all() and (box == box[:, ::-1]).all()
     edge = disc & ~ndimage.binary_erosion(disc)
     ex, ey = (xx[edge] - mx) * ub.PIXEL_ASPECT, yy[edge] - my
     fit = optimize.least_squares(lambda p: np.hypot(ex - p[0], ey - p[1]) - p[2], [0, 0, mr]).x
     assert np.sqrt(np.mean((np.hypot(ex - fit[0], ey - fit[1]) - fit[2]) ** 2)) <= 0.5
+
+
+def test_moon_sits_on_the_golden_sections():
+    """After 1.0.2: the moon centre lies on the golden sections of the view (1/phi^2 of the glass width from the left,
+    1/phi^2 of the sky from where the glass spans the whole width down to the horizon), snapped to a pixel centre."""
+    import upic_build as ub
+    x0, y0, x1, y1 = GLASS_BOX
+    mx, my, _ = ub.window_moon(glass_box())
+    gs = (3 - 5 ** 0.5) / 2
+    top, horizon = y0 + ub.MOON_SKY_TOP, y0 + 0.80 * (y1 - y0)
+    assert abs(mx - (x0 + gs * (x1 - x0))) <= 0.5 and abs(my - (top + gs * (horizon - top))) <= 0.5
+    assert mx % 1 == 0.5 and my % 1 == 0.5
 
 
 def test_pixel_aspect_matches_the_crt_export():
@@ -100,7 +121,8 @@ def snow_field(idx):
 def test_snow_field_is_mostly_14_and_even():
     """Fix B2: the ground was 54 % entry 15, brightest in a column under the moon. It is now entry 14 with a sparse
     sprinkle of 15 where the moon lights it: at most 25 % of 15 on the ground rows, and the share among lit snow
-    pixels in the 20 px band under the moon within 10 % of the share outside the band. Shadows carry no 15."""
+    pixels in the 20 px band under the moon within 30 % of the share outside the band in the same rows (dither noise),
+    and the rendered share within 10 %. Shadows carry no 15."""
     import upic_build as ub
     _, _, horizon, (mx, _), firs, _ = snow_geometry()
     idx = still()
@@ -109,15 +131,32 @@ def test_snow_field_is_mostly_14_and_even():
     field = snow_field(idx)
     shadow = full_shadow(firs)
     lit = field & ~shadow
-    band = np.abs(np.arange(384)[None, :] + 0.5 - (GLASS_BOX[0] + mx)) <= 10
-    s_in, s_out = (idx[lit & band] == 15).mean(), (idx[lit & ~band] == 15).mean()
-    assert abs(s_in - s_out) <= 0.10 * s_out
+    band = np.broadcast_to(np.abs(np.arange(384)[None, :] + 0.5 - (GLASS_BOX[0] + mx)) <= 10, idx.shape)
+    # the share grows with the distance (SNOW_GLINT_Z), so the band is compared with the rest of the same rows
+    rows_lit = [y for y in range(256) if (lit[y] & band[y]).any() and (lit[y] & ~band[y]).any()]
+    s_in = np.mean([(idx[y][lit[y] & band[y]] == 15).mean() for y in rows_lit])
+    s_out = np.mean([(idx[y][lit[y] & ~band[y]] == 15).mean() for y in rows_lit])
+    assert abs(s_in - s_out) <= 0.30 * s_out           # about 40 glints in the band: the dither's count noise
+    # the rendered share itself (before the dither) is even within 10 %: only the mild forward-scattering lobe
+    import upic_scene as sc
+    Y, X, horizon, moon, firs, size = snow_geometry()
+    rgb = ub.moonlit_snow(Y, X, horizon, moon, firs, size)
+    c14, c15 = (sc.srgb_to_linear(np.array(c) / 255.0) for c in ub.OUTDOOR_SRGB)
+    share = ((rgb - c14) @ (c15 - c14)) / ((c15 - c14) @ (c15 - c14))
+    share = share.reshape(share.shape[0] // 3, 3, share.shape[1] // 3, 3).mean((1, 3))
+    near = np.abs(np.arange(share.shape[1]) + 0.5 - moon[0]) <= 10
+    ys = [y for y in range(ub.WINDOW_GROUND - GLASS_BOX[1], share.shape[0])
+          if (share[y][near] > 0).any() and (share[y][~near] > 0).any()]
+    m_in = np.mean([share[y][near & (share[y] > 0)].mean() for y in ys])
+    m_out = np.mean([share[y][~near & (share[y] > 0)].mean() for y in ys])
+    assert abs(m_in - m_out) <= 0.10 * m_out
     assert (idx[field & shadow] == 15).sum() == 0
 
 
 def test_fir_shadows_radiate_from_the_point_below_the_moon():
     """Fix B2: each visible fir shadow's axis, fitted through its trunk to its 14 pixels, passes within 3 px of the
-    horizon point below the moon, and the shadow widens away from the trunk."""
+    horizon point below the moon, and the shadow widens away from the trunk. With the moon on the golden section
+    (16 degrees up) the shadows of firs 31 and 47 reach into the glass; the others end within a few pixels."""
     from scipy import optimize
     Y, X, horizon, (mx, my), firs, _ = snow_geometry()
     idx = still()
@@ -140,4 +179,4 @@ def test_fir_shadows_radiate_from_the_point_below_the_moon():
         widths = [np.ptp(across[(along >= b) & (along < b + 3)]) + 1 for b in range(0, int(along.max()) + 1, 3)
                   if ((along >= b) & (along < b + 3)).sum()]
         assert max(widths[1:]) > widths[0]
-    assert seen == 3
+    assert seen == 2
