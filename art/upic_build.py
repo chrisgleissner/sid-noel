@@ -344,6 +344,27 @@ def warm_window_frame(lin, glass):
     return out
 
 
+PIXEL_ASPECT = 1456 / 1536          # PAL pixel width / height on the display (capture/crt_render.py PIXEL_ASPECT)
+MOON_RADIUS = 4.2                   # display radius of the moon in rows; in columns it is MOON_RADIUS / PIXEL_ASPECT
+
+
+def window_moon(glass, local=False):
+    """Moon centre and radius of the window view: (x, y, r), in picture coordinates or, with local, in the
+    coordinates of the glass bounding box (blue_hour_window)."""
+    ys, xs = np.nonzero(glass)
+    x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+    mx, my = 0.36 * (x1 - x0), 0.80 * (y1 - y0) - 30
+    return (mx, my, MOON_RADIUS) if local else (x0 + mx, y0 + my, MOON_RADIUS)
+
+
+def moon_disc(shape, glass):
+    """Fix B (after 1.0.2): the moon as the rasterised ideal disc, round on the display: the pixels whose centre
+    lies inside the circle of radius MOON_RADIUS rows, measured with the display pixel aspect."""
+    mx, my, mr = window_moon(glass)
+    yy, xx = np.mgrid[0:shape[0], 0:shape[1]] + 0.5
+    return np.hypot((xx - mx) * PIXEL_ASPECT, yy - my) < mr
+
+
 def blue_hour_window(lin, glass):
     """Replace the window view with a late blue-hour scene: indigo sky with a faint band
     on the horizon, a low veiled moon with a soft halo behind fir silhouettes, silver rim
@@ -355,7 +376,7 @@ def blue_hour_window(lin, glass):
     h, w = (y1 - y0) * S, (x1 - x0) * S
     Y, X = (np.mgrid[0:h, 0:w] + 0.5) / S
     horizon = 0.80 * (y1 - y0)
-    mx, my, mr = 0.36 * (x1 - x0), horizon - 30, 4.2
+    mx, my, mr = window_moon(glass, local=True)
     sky_top = sc.srgb_to_linear(np.array(OUTDOOR_SRGB[0]) / 255.0)
     sky_band = sky_top * 1.9
     u = np.clip(Y / horizon, 0, 1) ** 2.2
@@ -366,7 +387,8 @@ def blue_hour_window(lin, glass):
     veil = ndimage.gaussian_filter(rng.standard_normal((h, w)), (4 * S, 12 * S))
     veil = 0.75 + 0.25 * veil / (np.abs(veil).max() + 1e-9)          # thin cloud across the moon
     img = img + (halo * veil)[..., None] * np.array([0.75, 0.85, 1.0])
-    moon = np.clip((mr - d) * S * 0.5 + 0.5, 0, 1) * (0.55 + 0.45 * veil)
+    d_disc = np.hypot((X - mx) * PIXEL_ASPECT, Y - my)                 # round on the display (fix B)
+    moon = np.clip((mr - d_disc) * S * 0.5 + 0.5, 0, 1) * (0.55 + 0.45 * veil)
     img = img * (1 - moon[..., None]) + moon[..., None] * np.array([0.60, 0.65, 0.75])
     # ground: dim sky-lit snow, slightly brighter towards the moon, with long shadows
     g = Y > horizon
@@ -698,6 +720,7 @@ def tree_side_light(lin, foliage):
 
 
 WINDOW_GROUND = 130                 # first picture row of the snow field in the window
+MOON_NEAR = 12.0                    # display radius round the moon centre in which flat_window draws the disc on 14
 
 
 def flat_window(idx, glass):
@@ -713,6 +736,12 @@ def flat_window(idx, glass):
     # round 3 (realism review 2, item 10): no checkerboard: the moon is a solid disc with a plain edge, the snow
     # field flat moonlit snow (15) with its own irregular edge and flat shadows (14)
     new = np.where(d > np.where(yy >= WINDOW_GROUND, 0.15, 0.5), sc.OUTDOOR[1], sc.OUTDOOR[0])
+    # fix B (after 1.0.2): the halo dithers to about half 15 next to the disc, so the threshold merged it into a
+    # 15 x 12 px blob with flat top, bottom and left edge. Near the moon the sky is now 14 and the disc exactly
+    # the rasterised circle; the fir pixels in front of it (black) stay as they are.
+    mx, my, _ = window_moon(glass)
+    near = np.hypot((xx + 0.5 - mx) * PIXEL_ASPECT, yy + 0.5 - my) < MOON_NEAR
+    new = np.where(near, np.where(moon_disc(idx.shape, glass), sc.OUTDOOR[1], sc.OUTDOOR[0]), new)
     out[sky] = new[sky]
     return out
 
