@@ -106,8 +106,8 @@ def lags(series, lean, max_lag=150):
 
 def test_the_lean_follows_the_air_at_the_window_from_the_nearest_candle_inwards(states, levels):
     """The draught passes the window frame and then candle 2 (nearest the window), 1 and 0, 8 frames per stage:
-    the cross-correlation of the air at the frame with each lean peaks first for candle 2, about 16 frames
-    (0.3 s) after the air, then for candle 1 and candle 0."""
+    the cross-correlation of the mean wind with each lean peaks first for candle 2, then for candle 1 and
+    candle 0. The mean wind changes over seconds, so this is a slow lean in windy spells, not a reply to a gust."""
     lean, _, _, air, _ = run(states, levels)
     peaks = lags(air, lean)
     assert peaks[2] < peaks[1] < peaks[0], peaks
@@ -126,10 +126,11 @@ def test_a_draught_makes_the_flame_flicker_more(states, levels):
     assert dh[i > 0].mean() > dh[i == 0].mean()
 
 
-def test_the_window_air_is_the_snow_s_wind_with_the_eddies():
-    """Without eddies the air is |wind|; the eddy field at the frame point moves it by at most 6 units."""
+def test_the_window_air_is_the_snow_s_mean_wind_only():
+    """After the user's review: the eddies made each visible gust bend the flames about 0.3 s later. The air is
+    |wind| alone, whatever the eddy field does."""
     c = cm.Candles()
     for w in (-20, -3, 0, 5, 17):
-        k = (cm.FRAME_POINT << 1) & 0xFF
-        c.step(w, 30, 0, 0)
-        assert abs(c.air - abs(w + (cm.SIN[k] >> 1))) <= 1
+        for off, et in ((0, 0), (37, 200), (255, 91)):
+            c.step(w, 30, off, et)
+            assert c.air == (w if w >= 0 else ~w & 0xFF)

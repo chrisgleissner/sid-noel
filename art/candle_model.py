@@ -7,21 +7,19 @@ index) and height 0-7, image number height * 16 + lean (art/upic_build.py candle
 The flames answer the weather seen through the window, a moment later:
 
 - Draught. Wind along the facade lowers the pressure outside the window (Bernoulli), so room air leaks out
-  through the window frame at a speed that grows with the air speed there, whatever its direction. That air is
-  what the flakes show: the snow's mean wind plus its eddy field (taken at half weight, as the frame spans about
-  one eddy wavelength and the eddies cancel along it in part). The draught passes the window frame and then the
-  candles from the nearest (candle 2, x 254) inwards, through first-order lags of 2^LAG = 8 frames each, seven
-  eighths as strong at each step as it spreads into the room. A gust that sweeps the snow sideways bends the
-  nearest flame towards the window about 0.3 s later, the middle one about 0.16 s after that, the far one less
-  and later again; an eddy passing the frame shows the same way, smaller.
+  through the window frame at a speed that grows with the wind speed, whatever its direction. Only the snow's
+  mean wind drives it: the gusts and eddies the flakes show do not
+  reach the candles (the frame and the room smooth them away), so no visible gust is followed by a flame
+  movement a fixed moment later. The draught passes the window frame and then the candles from the nearest
+  (candle 2, x 254) inwards, through first-order lags of 2^LAG = 8 frames each, seven eighths as strong at each
+  step: when the wind rises over several seconds, the flames lean slowly towards the window, the nearest most.
 - Turbulence. The faster the draught, the more the flame flickers, and the faster: a quick phase (10-12 Hz in
   still air, a candle's own flicker frequency, faster with a higher fire and with the draught, as vortex
   shedding scales with the flow speed) shakes the height and the lean with an amplitude that doubles at each
   8 units of draught (intensity 0-2). In still air the flicker stays small.
 - A bent flame is shorter: the height falls by one step per 8 units of draught.
 - Lean and height move at most one step per frame towards their targets, so the flames never jump.
-No random numbers and no free-running sway: all motion beyond the small flicker in still air comes from the
-air the snow shows.
+No random numbers: the flicker is the candles' own; the slow lean comes from the mean wind.
 """
 import sys
 from pathlib import Path
@@ -35,7 +33,6 @@ LAG = 3                              # draught += (source - draught) >> 3 per st
 SHIMMER = (53, 58, 51)               # quick phase step per frame (1/256 turn), plus level >> 4
 PHASE0 = (0x00, 0x55, 0xAA)
 HEIGHT_BASE = 2
-FRAME_POINT = 2 + 140 // 2               # window x + y / 2 of the reference point (x 2, y 140)
 
 SIN = [snow_model.signed(v) for v in snow_model.sine_table()]   # the engine's table at $0d00, +-12
 
@@ -53,13 +50,11 @@ class Candles:
         wind; eddy_off, the near layer's eddy displacement (eddy >> 6, eddy_off+3); eddy_t, the eddy field's
         own phase. level: smoothed fire level 0-63. Returns the three image numbers (candle 0, 1, 2)."""
         lv = level >> 4
-        # the air along the window frame: the mean wind plus half the eddy field at FRAME_POINT (a near-layer point
-        # by the lower left of the frame; the frame spans about one eddy wavelength, so along it the eddies cancel
-        # in part)
-        k = (((FRAME_POINT - eddy_off) << snow_model.EDDY_SHIFT[3]) + eddy_t) & 0xFF
-        w = (wind_hi + (SIN[k] >> 1)) & 0xFF
-        air = w if w < 0x80 else w ^ 0xFF                # |air speed| (one's complement, as EOR #$FF), 0-50
-        self.air = air                                   # for plots and tests only
+        # the air along the window frame: the snow's mean wind only (after the user's review: the eddies made the
+        # candles answer each visible gust about 0.3 s later, a link a viewer learns within minutes)
+        w = wind_hi & 0xFF
+        air = w if w < 0x80 else w ^ 0xFF               # |wind|, as the 6502's one's complement
+        self.air = air
         src = (air << 2) | 3                            # +3 and +4 below: the floor of >> 3 then rounds
         out = [0, 0, 0]
         for k in (3, 2, 1, 0):                           # window frame, then the candles from the window inwards

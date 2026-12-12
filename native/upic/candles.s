@@ -1,13 +1,12 @@
 ; Candle motion (fix C, after 1.0.2): runs in the zero page at cand_zp ($53-$ee, unused by the engine), copied
 ; there by resident_init (upic.s candles_image); the lean and height steps are cd_step (effects.s, resident).
 ; Bit for bit the model art/candle_model.py, which explains the physics. Per frame:
-;   src = |wind + eddy / 2| * 4 + 3: the air along the window frame, from last frame's snow state, 1/4 units
+;   src = |wind| * 4 + 3: the snow's mean wind along the window frame, from last frame's snow state, 1/4 units
 ;   for stage 3 (the window frame), then candles 2, 1, 0 (from the window into the room):
 ;     draught += (src - draught) >> 3 (9-bit difference); src = draught - draught >> 3 + 4
 ;     intensity i = min(2, draught >> 5); quick phase += rate + level >> 4 + draught >> 3
 ;     lean -> 3 + draught >> 3 + cos >> (4 - i), one step per frame
 ;     height -> 2 + level >> 4 + sin >> (4 - i) - draught >> 5, one step per frame (cd_step)
-cd_frame_point = 2 + 140 / 2         ; art/candle_model.py FRAME_POINT
 cd_lean_rest = 3
 cd_sh     = kk                       ; 4 - intensity (the flake loop's zero page is free until the snow runs)
 candles:
@@ -18,18 +17,7 @@ candles:
     lsr a
     lsr a
     sta cd_lv                        ; level >> 4
-    lda #cd_frame_point              ; the air along the window frame
-    sec
-    sbc eddy_off+3
-    asl a
-    clc
-    adc eddy_t
-    tay
-    lda sine,y
-    cmp #$80
-    ror a                            ; eddy / 2
-    clc
-    adc wind+1
+    lda wind+1                       ; the air along the window frame: the snow's mean wind only
     bpl +
     eor #$ff
 +   asl a
