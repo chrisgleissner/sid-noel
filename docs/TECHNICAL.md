@@ -218,14 +218,15 @@ The fire is a procedural flame simulation (`art/upic_fire.py`, `HearthFire`), re
 
 - Three candle flames are small images in the REU (drawn pale yellow teardrops with a white core in the middle, a
   dark wick and an orange tip): 128 images per candle, 16 leans by 8 heights, each 10 x 12 pixels (the rows and
-  columns any image changes). Since fix C (after 1.0.2) the flames answer the air the snow shows, a moment later
+  columns any image changes). Since fix C (after 1.0.2) the flames lean with the wind the snow shows
   (`art/candle_model.py` describes the physics; `native/upic/candles.s` and `cd_step` in `effects.s` match it frame
-  for frame). Wind along the facade draws room air out through the window frame at a speed that follows the air
-  there: the snow's mean wind plus half its eddy field at a point by the frame. The draught passes a stage for the
-  frame and then the candles from the nearest to the window inwards, a first-order lag of 8 frames per stage and
-  seven eighths as strong at each, so the nearest flame bends towards the window about 0.3 s after a gust drifts
-  the snow and the others follow. The faster the draught, the more and the faster the flame flickers (a quick
-  phase of 10-12 Hz in still air, amplitude doubling at 8 and 16 units of draught), and a bent flame is shorter.
+  for frame). Wind along the facade draws room air out through the window frame at a speed that follows the
+  snow's mean wind; its gusts and eddies do not reach the candles, so no visible gust is answered by a flame a
+  fixed moment later. The draught passes a stage for the frame and then the candles from the nearest to the
+  window inwards, a first-order lag of 8 frames per stage and seven eighths as strong at each: in windy spells
+  the flames lean slowly towards the window, the nearest most. The faster the draught, the more and the faster
+  the flame flickers (a quick phase of 10-12 Hz in still air, amplitude doubling at 8 and 16 units of draught),
+  and a bent flame is shorter.
   Lean and height move one step per frame at most. The engine copies a candle image when it changed, all three
   in one frame if need be (`cd_draw`), at most 3 x 60 = 180 bytes per frame.
 - The wax bodies are drawn as lit cylinders in the static tones 6, 4 and 2: a lit top rim with a small molten pool
@@ -308,7 +309,7 @@ about 24,000 CPU cycles per frame in typical weather and 39,000 at most in dense
 | Address | Size | Content |
 | --- | --- | --- |
 | `$0002-$0052` | 81 | Zero page: fast variables (wind, pointers, snow loop state at `$43-$50`, lamp phase) |
-| `$0053-$00EE` | 156 | Zero page: candle motion code (`candles.s`, 155 bytes, copied by `resident_init`) |
+| `$0053-$00EE` | 156 | Zero page: candle motion code (`candles.s`, 136 bytes, copied by `resident_init`) |
 | `$00EF` | 1 | Zero page: spare (`cd_busy` until 1.0.2; since fix C the candle draw needs no flag) |
 | `$00F0-$00FF` | 16 | Zero page: copy pointers `zp_a`-`zp_d`, player pointers `$FB-$FE` |
 | `$0100-$01BF` | 192 | Song skip key scan (`keys.s`) |

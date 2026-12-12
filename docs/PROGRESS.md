@@ -72,6 +72,13 @@ and are labelled as such.
 
 ## Log
 
+- 2026-12-12: Scene fixes after 1.0.2 on branch `scene-fix-after-1.0.2` (not released; music unchanged): fir
+  dot (A), round moon (B), moonlit snow (B2), moon raised high in the sky at the user's choice, candles that change
+  on most frames and lean with the snow's mean wind (C), calmer fire motion with even turbulence strength (F0).
+  C64U probe of fix C: strict check passed over 6,015 frames, candles matched the model in every frame. The user
+  asked for decisions without review gates; F1/F2 (fire realism study and prototypes) were dropped. Final C64U
+  recording and CRT export follow from `build/final103/scene-fix/hw3`.
+
 - 2026-12-11 (evening): Updated 1.0.2 build (`build/final103`, build id 6d3223fd: Hark! recomposed, We Wish You
   lighter, picture rounds 1 to 3, `music/sidwave/` removed again at the user's request) recorded on the C64U and
   exported (`capture/out/upic/final-20261211-103`). Master: `late_irq` 0, `overruns` 0, 19 network-lost frames and 1
