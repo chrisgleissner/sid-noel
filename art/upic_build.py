@@ -389,6 +389,12 @@ def blue_hour_window(lin, glass):
         tree |= inside | trunk
         patch = ndimage.gaussian_filter(rng.standard_normal((h, w)), S) > 0.15   # snow on some branches
         ledge = np.maximum(ledge, (inside & (frac > 0.82) & patch).astype(float))
+        if fx == 31:
+            # fix A (after 1.0.2): the top ledge of the fir nearest the moon, lit by the ledge and rim terms, was a
+            # lone 2 x 2 dot of entry 15 at picture (349-350, 85-86). The fir's top (picture rows 74-95) is a plain
+            # black silhouette in the pixels it covers fully: no ledge, no rim, and no silhouette blue, which
+            # dithers to some 14. Pixels it covers in part keep their light.
+            plain = (inside | trunk) & (t > 0.60)
         # long shadow towards the viewer (down the picture, away from the moon)
         sx = fx + (fx - mx) * 0.35 * (Y - fb) / 20
         shadow = (Y > fb) & (np.abs(X - sx) < fw * 0.35 * np.exp(-(Y - fb) / 18)) & g
@@ -401,6 +407,7 @@ def blue_hour_window(lin, glass):
     silhouette = np.array([0.002, 0.003, 0.009])
     img = np.where(tree[..., None], silhouette + rim[..., None] * np.array([0.30, 0.34, 0.42]), img)
     out = img.reshape(y1 - y0, S, x1 - x0, S, 3).mean((1, 3))
+    out[plain.reshape(y1 - y0, S, x1 - x0, S).all((1, 3))] = 0.0
     res = lin.copy()
     box = res[y0:y1, x0:x1]
     m = glass[y0:y1, x0:x1]
