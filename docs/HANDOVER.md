@@ -214,6 +214,14 @@ bridge; (4) picture iteration 5 (tree depth), scene rebuild; (5) full render, CI
 single cycle, thumbnail, README screenshot; (7) version 1.0.2, docs, release notes, package, checksums, PR, GitHub
 release (publishing authorised by the user, 2026-12-10).
 
+## State 2026-12-12: scene fixes after 1.0.2 (branch `scene-fix-after-1.0.2`)
+
+The picture and animation fixes A, B, B2, C and F0 (`docs/RELEASE-NOTES-1.0.2.md`, "After 1.0.2 (unreleased)") are
+committed on the branch, one commit per fix plus follow-ups; the music is unchanged. The candidate for the C64U run
+is `build/final103/scene-fix/hw3` (scene.reu, scene.prg, sidnoel.cfg, references linked from `build/final103`).
+F1/F2 were dropped at the user's request. Remaining: record and export on the C64U, open the PR against main; the
+user watches the video and merges.
+
 ## State 2026-12-11 (evening): updated 1.0.2 build released
 
 After the user reviewed the first export, Hark! was recomposed, the We Wish You arpeggios were made lighter, and

@@ -62,10 +62,17 @@ def test_candle_frames_join_the_still_without_a_seam():
     frames = np.load(out / "candles.npy")
     rects = json.loads((out / "scene.json").read_text())["candle_rects"]
     for (cx, cy), (x0, y0, x1, y1), fr in zip(ub.CANDLE_CENTRES, rects, frames):
+        # the mask and the border ring belong to the full candle rectangle; fix C stores only the rows and byte
+        # columns of it that change, so cut them to the stored rectangle
+        fx0 = (cx + ub.CANDLE_RECT[0]) & ~1
+        fx1, fy0, fy1 = fx0 + ub.CANDLE_RECT[2] - ub.CANDLE_RECT[0], cy + ub.CANDLE_RECT[1], cy + ub.CANDLE_RECT[3]
+        assert fx0 <= x0 and fy0 <= y0 and x1 <= fx1 and y1 <= fy1
+        cut = (slice(y0 - fy0, y1 - fy0), slice(x0 - fx0, x1 - fx0))
         s = still[y0:y1, x0:x1]
-        ring = np.ones(s.shape, bool)
+        ring = np.ones((fy1 - fy0, fx1 - fx0), bool)
         ring[1:-1, 1:-1] = False
-        ring[cy + 5 - y0:] = True
+        ring[cy + 5 - fy0:] = True
+        ring = ring[cut]
         assert (fr[:, ring] == s[ring]).all()
-        mask = ub.candle_mask(y1 - y0, x1 - x0, cx - x0, cy + 5 - y0)
+        mask = ub.candle_mask(fy1 - fy0, fx1 - fx0, cx - fx0, cy + 5 - fy0)[cut]
         assert (fr[:, mask == 0] == s[mask == 0]).all()

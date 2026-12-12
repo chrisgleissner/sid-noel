@@ -13,7 +13,7 @@ REU layout (UPC1, see art/upic.py):
   $01F800  song skip: the loader stores the skip code here, two pages (native/upic/skip.s)
   $01FA00  LED column/colour bytes, copied to $0900 at start (effects.s)
   $020000  fire frames, $2000 bytes each: level, jump lo, jump hi, 0, column data
-  CANDLE   candle frames, 128 bytes each, candle c frame j at CANDLE + (c*32+j)*128
+  CANDLE   candle frames, 128 bytes each, candle c image n (height * 16 + lean) at CANDLE + (c*128+n)*128
   music    after the graphics, 64 KiB aligned
 """
 
@@ -30,6 +30,7 @@ import upic as pk
 import upic_fire as uf
 import upic_scene as sc
 import snow_model
+import candle_model
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import seek_table  # noqa: E402
@@ -52,7 +53,7 @@ def align64k(x):
 
 
 def candle_bytes():
-    return len(CANDLE_CENTRES) * 32 * CANDLE_STRIDE
+    return len(CANDLE_CENTRES) * CANDLE_FRAMES * CANDLE_STRIDE
 
 
 DMA_BLOCK_PAGES = 0x80000 // 256       # the C64U REU DMA does not carry across 512 KiB
@@ -88,7 +89,7 @@ def choose_frames(music_len, requested):
             return n
     raise SystemExit(f"music stream of {music_len} bytes does not fit in the 16 MB REU even with "
                      f"{step} fire frames (capacity {music_capacity(step, bound)} bytes)")
-CANDLE_FRAMES = 32
+CANDLE_FRAMES = candle_model.LEANS * candle_model.HEIGHTS   # fix C: 16 leans x 8 heights (32 images until 1.0.2)
 CANDLE_STRIDE = 128
 LEVELS = 64
 JUMP_MASK = 1                       # at a segment end, bit 0 of the PRNG picks the successor
@@ -344,6 +345,86 @@ def warm_window_frame(lin, glass):
     return out
 
 
+PIXEL_ASPECT = 1456 / 1536          # PAL pixel width / height on the display (capture/crt_render.py PIXEL_ASPECT)
+MOON_PLAIN_TOP = False
+MOON_SKY_AT = 0.09                  # moon height as a share of the sky, from the top (user's choice, option C)
+MOON_SKY_TOP = 22                   # first glass-box row in which the glass spans the whole width
+MOON_RADIUS = 4.2                   # display radius of the moon in rows; in columns it is MOON_RADIUS / PIXEL_ASPECT
+
+
+def window_moon(glass, local=False):
+    """Moon centre and radius of the window view: (x, y, r), in picture coordinates or, with local, in the
+    coordinates of the glass bounding box (blue_hour_window)."""
+    ys, xs = np.nonzero(glass)
+    x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+    # after 1.0.2: the moon sits on the golden section of the view's width, 1/phi^2 of the glass width from the
+    # left, and high in the sky: MOON_SKY_AT of the way from where the glass spans the whole width (MOON_SKY_TOP
+    # rows below the box top) down to the horizon (0.80 of the box height). At the golden section of the sky
+    # (0.382) it lined up with the top of the mantel; the user chose the highest of three heights. It was 30 rows
+    # above the horizon (0.36 / 0.80 - 30).
+    gs = 1 - 1 / ((1 + 5 ** 0.5) / 2)
+    mx, my = gs * (x1 - x0), MOON_SKY_TOP + MOON_SKY_AT * (0.80 * (y1 - y0) - MOON_SKY_TOP)
+    mx, my = np.floor(mx) + 0.5, np.floor(my) + 0.5        # on a pixel centre: the disc is mirror-symmetric
+    return (mx, my, MOON_RADIUS) if local else (x0 + mx, y0 + my, MOON_RADIUS)
+
+
+def moon_disc(shape, glass):
+    """Fix B (after 1.0.2): the moon as the rasterised ideal disc, round on the display: the pixels whose centre
+    lies inside the circle of radius MOON_RADIUS rows, measured with the display pixel aspect."""
+    mx, my, mr = window_moon(glass)
+    yy, xx = np.mgrid[0:shape[0], 0:shape[1]] + 0.5
+    return np.hypot((xx - mx) * PIXEL_ASPECT, yy - my) < mr
+
+
+SNOW_GLINT = 0.08                   # share of entry 15 in snow lit by the moon, looking down; up to 1.55 x that
+                                    # towards the horizon (forward scattering); shadowed snow has none
+SNOW_GLINT_Z = 60.0                 # distance (m) at which the glint share is SNOW_GLINT
+SNOW_FOV = 40.0                     # vertical field of view of the window view (degrees)
+SNOW_EYE = 2.5                      # height of the window above the snow (m)
+
+
+def moonlit_snow(Y, X, horizon, moon, firs, size):
+    """Fix B2 (after 1.0.2): the snow field under a moon about 8 degrees above the horizon, as in the reference
+    render build/final103/window-reference/moon_reference.py. Snow reflects diffusely, so the lit field is even,
+    with a mild forward-scattering lobe (Henyey-Greenstein, g 0.35) towards the horizon; the firs, seen as cones
+    standing on the ground, cast shadows found by marching from each snow point towards the moon, so the shadows
+    radiate from the point on the horizon below the moon and widen towards the viewer. The window has only two
+    outdoor entries, and the flakes are drawn in entry 15, so the snow is entry 14 with a sparse sprinkle of 15
+    in the lit parts (share SNOW_GLINT times the lobe) and none in the shadows. Returns linear RGB as a mix of the
+    two outdoor colours, which the dither turns into that share of 15 (flat_window keeps it)."""
+    mx, my = moon
+    w, h = size
+    f = (h / 2) / np.tan(np.radians(SNOW_FOV / 2))
+    cx = w / 2
+    el, az = np.arctan((horizon - my) / f), np.arctan((mx - cx) / f)
+    light = np.array([np.sin(az) * np.cos(el), np.sin(el), np.cos(az) * np.cos(el)])
+    cones = []
+    for fx, fb, fh, fw in firs:
+        z = SNOW_EYE * f / (fb - horizon)
+        cones.append(((fx - cx) * z / f, z, fh * z / f, fw * z / f))
+    g = Y > horizon + 0.02
+    gy, gx = Y[g], X[g]
+    wz = SNOW_EYE * f / (gy - horizon)
+    wx = (gx - cx) * wz / f
+    lit = np.ones(wx.shape, bool)
+    for s in np.geomspace(0.5, 600, 260):
+        px, py, pz = wx + light[0] * s, light[1] * s, wz + light[2] * s
+        for tx, tz, th, tr in cones:
+            rad = tr * (1 - np.clip(py / th, 0, 1))
+            lit &= ~((py >= 0) & (py <= th) & ((px - tx) ** 2 + (pz - tz) ** 2 < rad ** 2))
+    view = -np.stack([wx, -SNOW_EYE * np.ones_like(wx), wz], -1)
+    view /= np.linalg.norm(view, axis=-1, keepdims=True)
+    gph = 0.35
+    hg = (1 - gph ** 2) / (1 + gph ** 2 - 2 * gph * -(view @ light)) ** 1.5
+    share = np.zeros(Y.shape)
+    # after 1.0.2: each pixel covers more snow towards the horizon, so it holds more glints: the share grows with
+    # the distance (square root, SNOW_GLINT at SNOW_GLINT_Z metres), sparse at the viewer's feet
+    depth = np.clip(np.sqrt(wz / SNOW_GLINT_Z), 0.35, 1.8)
+    share[g] = SNOW_GLINT * depth * (0.75 + 0.25 * hg) * lit
+    c14, c15 = (sc.srgb_to_linear(np.array(c) / 255.0) for c in OUTDOOR_SRGB)
+    return c14 + share[..., None] * (c15 - c14)
+
+
 def blue_hour_window(lin, glass):
     """Replace the window view with a late blue-hour scene: indigo sky with a faint band
     on the horizon, a low veiled moon with a soft halo behind fir silhouettes, silver rim
@@ -355,7 +436,7 @@ def blue_hour_window(lin, glass):
     h, w = (y1 - y0) * S, (x1 - x0) * S
     Y, X = (np.mgrid[0:h, 0:w] + 0.5) / S
     horizon = 0.80 * (y1 - y0)
-    mx, my, mr = 0.36 * (x1 - x0), horizon - 30, 4.2
+    mx, my, mr = window_moon(glass, local=True)
     sky_top = sc.srgb_to_linear(np.array(OUTDOOR_SRGB[0]) / 255.0)
     sky_band = sky_top * 1.9
     u = np.clip(Y / horizon, 0, 1) ** 2.2
@@ -366,7 +447,8 @@ def blue_hour_window(lin, glass):
     veil = ndimage.gaussian_filter(rng.standard_normal((h, w)), (4 * S, 12 * S))
     veil = 0.75 + 0.25 * veil / (np.abs(veil).max() + 1e-9)          # thin cloud across the moon
     img = img + (halo * veil)[..., None] * np.array([0.75, 0.85, 1.0])
-    moon = np.clip((mr - d) * S * 0.5 + 0.5, 0, 1) * (0.55 + 0.45 * veil)
+    d_disc = np.hypot((X - mx) * PIXEL_ASPECT, Y - my)                 # round on the display (fix B)
+    moon = np.clip((mr - d_disc) * S * 0.5 + 0.5, 0, 1) * (0.55 + 0.45 * veil)
     img = img * (1 - moon[..., None]) + moon[..., None] * np.array([0.60, 0.65, 0.75])
     # ground: dim sky-lit snow, slightly brighter towards the moon, with long shadows
     g = Y > horizon
@@ -389,10 +471,27 @@ def blue_hour_window(lin, glass):
         tree |= inside | trunk
         patch = ndimage.gaussian_filter(rng.standard_normal((h, w)), S) > 0.15   # snow on some branches
         ledge = np.maximum(ledge, (inside & (frac > 0.82) & patch).astype(float))
-        # long shadow towards the viewer (down the picture, away from the moon)
+        if fx == 31:
+            # fix A (after 1.0.2): the top ledge of the fir nearest the moon, lit by the ledge and rim terms, was a
+            # lone 2 x 2 dot of entry 15 at picture (349-350, 85-86). The fir's top (picture rows 74-95) is a plain
+            # black silhouette in the pixels it covers fully: no ledge, no rim, and no silhouette blue, which
+            # dithers to some 14. Pixels it covers in part keep their light.
+            plain = (inside | trunk) & (t > 0.60)
+        # long shadow towards the viewer (down the picture, away from the moon); from WINDOW_GROUND down it remains
+        # only in the pixels a fir covers in part (fix B2 below)
         sx = fx + (fx - mx) * 0.35 * (Y - fb) / 20
         shadow = (Y > fb) & (np.abs(X - sx) < fw * 0.35 * np.exp(-(Y - fb) / 18)) & g
         img = np.where(shadow[..., None], img * 0.55, img)
+    # fix B2 (after 1.0.2): from picture row WINDOW_GROUND down, moonlit snow with the fir shadows of a low moon
+    # (moonlit_snow). The pixels a fir covers in part keep the ground above, so the dither leaves the fir
+    # silhouettes as they were; the first ground row, above WINDOW_GROUND, keeps it too.
+    # Glass pixels next to the frame get no glint: the room's despeckle compares frame pixels with them.
+    cover = tree.reshape(y1 - y0, S, x1 - x0, S).any((1, 3)).repeat(S, 0).repeat(S, 1)
+    new_ground = (Y >= WINDOW_GROUND - y0) & ~cover
+    snow = moonlit_snow(Y, X, horizon, (mx, my), firs, (x1 - x0, y1 - y0))
+    rim_px = ndimage.binary_dilation(~glass, np.ones((3, 3), bool))[y0:y1, x0:x1].repeat(S, 0).repeat(S, 1)
+    snow[rim_px] = snow[0, 0]                                        # entry 14: no ground in the top row
+    img = np.where(new_ground[..., None], snow, img)
     # silver rim light where the tree edge faces the moon glow
     dist_out = ndimage.distance_transform_edt(tree) / S
     edge = np.clip(1 - dist_out / 0.9, 0, 1) * tree
@@ -401,6 +500,8 @@ def blue_hour_window(lin, glass):
     silhouette = np.array([0.002, 0.003, 0.009])
     img = np.where(tree[..., None], silhouette + rim[..., None] * np.array([0.30, 0.34, 0.42]), img)
     out = img.reshape(y1 - y0, S, x1 - x0, S, 3).mean((1, 3))
+    if MOON_PLAIN_TOP:
+        out[plain.reshape(y1 - y0, S, x1 - x0, S).all((1, 3))] = 0.0
     res = lin.copy()
     box = res[y0:y1, x0:x1]
     m = glass[y0:y1, x0:x1]
@@ -691,6 +792,8 @@ def tree_side_light(lin, foliage):
 
 
 WINDOW_GROUND = 130                 # first picture row of the snow field in the window
+SPECK_MAX = 4                       # largest detached black speck in the window sky that flat_window removes
+MOON_NEAR = 12.0                    # display radius round the moon centre in which flat_window draws the disc on 14
 
 
 def flat_window(idx, glass):
@@ -706,7 +809,22 @@ def flat_window(idx, glass):
     # round 3 (realism review 2, item 10): no checkerboard: the moon is a solid disc with a plain edge, the snow
     # field flat moonlit snow (15) with its own irregular edge and flat shadows (14)
     new = np.where(d > np.where(yy >= WINDOW_GROUND, 0.15, 0.5), sc.OUTDOOR[1], sc.OUTDOOR[0])
+    # fix B (after 1.0.2): the halo dithers to about half 15 next to the disc, so the threshold merged it into a
+    # 15 x 12 px blob with flat top, bottom and left edge. Near the moon the sky is now 14 and the disc exactly
+    # the rasterised circle; the fir pixels in front of it (black) stay as they are.
+    mx, my, _ = window_moon(glass)
+    near = np.hypot((xx + 0.5 - mx) * PIXEL_ASPECT, yy + 0.5 - my) < MOON_NEAR
+    new = np.where(near, np.where(moon_disc(idx.shape, glass), sc.OUTDOOR[1], sc.OUTDOOR[0]), new)
+    # fix B2 (after 1.0.2): the snow field is a sparse blue-noise sprinkle of 15 on 14 (moonlit_snow), kept as
+    # dithered; the threshold at 0.15 made a bright column of solid 15 under the moon
+    new = np.where(yy >= WINDOW_GROUND, idx, new)
     out[sky] = new[sky]
+    # after 1.0.2: a fir tip that dithers to a few black pixels detached from the tree (the moon moved up, so the
+    # rim light thins the tips) is sky: black specks of up to SPECK_MAX pixels in the sky become entry 14
+    black = glass & (idx == 0) & (yy < WINDOW_GROUND)
+    lab, n = ndimage.label(black, np.ones((3, 3), int))
+    size = ndimage.sum(black, lab, np.arange(1, n + 1))
+    out[np.isin(lab, np.nonzero(size <= SPECK_MAX)[0] + 1)] = sc.OUTDOOR[0]
     return out
 
 
@@ -878,13 +996,13 @@ CANDLE_CORE_AT = 0.4                     # the core's height in the flame (0 bas
 CANDLE_TIP_ROWS = 2                      # rows of entry 8 at the tip
 
 
-def draw_flame(h, w, cxl, wick, height, lean, s_up=4):
+def draw_flame(h, w, cxl, wick, height, lean, s_up=4, width=CANDLE_WIDTH):
     """Coverage and intensity (h, w) of a teardrop flame whose base sits on row `wick` (exclusive)."""
     yy, xx = np.mgrid[0:h * s_up, 0:w * s_up].astype(float)
     y = (yy + 0.5) / s_up
     x = (xx + 0.5) / s_up
     s = (wick - y) / height                                  # 0 at the base, 1 at the tip
-    r = np.where(s < 0.25, np.sqrt(np.clip(s, 0, None) / 0.25), np.clip((1 - s) / 0.75, 0, 1) ** 1.3) * CANDLE_WIDTH
+    r = np.where(s < 0.25, np.sqrt(np.clip(s, 0, None) / 0.25), np.clip((1 - s) / 0.75, 0, 1) ** 1.3) * width
     d = np.abs(x - (cxl + lean * np.clip(s, 0, 1) ** 2)) / np.maximum(r, 1e-3)
     inside = (s >= 0) & (s <= 1) & (d < 1)
     inten = np.where(inside, (1 - d ** 2) * (1.05 - 0.75 * np.clip(s, 0, 1)), 0)
@@ -893,18 +1011,33 @@ def draw_flame(h, w, cxl, wick, height, lean, s_up=4):
     return cover, inten
 
 
+# Fix C (after 1.0.2): 16 lean x 8 height images with sub-pixel steps, chosen every frame by a smooth motion
+# (art/candle_model.py, native/upic/candles.s) instead of a random walk over 8 x 4 whole-pixel steps. The flame bends
+# from the wick (the offset grows with the square of the height in the flame, draw_flame), and stretches and narrows
+# a little as it leans.
+CANDLE_SWAY = 0.3                       # tip offset per lean step (px), towards the window for a higher index:
+                                        # (lean - LEAN_REST) * CANDLE_SWAY, -0.9 to +3.6 px
+CANDLE_SCALE = (0.88, 0.035)            # flame height: CANDLE_HEIGHT * (0.88 + 0.035 * height step 0-7)
+CANDLE_STRETCH = (0.06, 0.08)           # at full lean: 6 % taller, 8 % narrower
+CANDLE_NUDGES = [(0, 0)] + [(dl * k, ds * k) for k in (1, 2, 3) for dl, ds in ((0.12, 0), (-0.12, 0), (0, 0.03),
+                                                                      (0, -0.03), (0.12, 0.03), (-0.12, -0.03))]
+CANDLE_REST = 3 * candle_model.LEANS + candle_model.LEAN_REST   # the image in the still: height 3, still air
+
+
 def candle_frames(still, mask_soft, centre, c):
-    """32 frames (sway j % 8, height j // 8) of candle c drawn over the still's patch `still`; pixels outside
-    the flame mask stay the still's."""
+    """CANDLE_FRAMES frames (lean j % 16, height j // 16) of candle c drawn over the still's patch `still`; pixels
+    outside the flame mask stay the still's."""
     cx, cy = centre
     x0 = (cx + CANDLE_RECT[0]) & ~1
     h, w = still.shape
     wick = cy + 5 - (cy + CANDLE_RECT[1])
-    frames = []
-    for j in range(CANDLE_FRAMES):
-        sway = (j % 8 - 3.5) / 3.5 * 1.3            # -1.3 .. 1.3 px at the tip
-        hs = 0.82 + 0.12 * (j // 8)                  # 0.82 .. 1.18
-        cover, inten = draw_flame(h, w, cx - x0 + 0.5, wick, CANDLE_HEIGHT[c] * hs, CANDLE_LEAN[c] + sway)
+
+    def render(li, hi, nudge_lean, nudge_scale):
+        sway = (li - candle_model.LEAN_REST) * CANDLE_SWAY + nudge_lean
+        bend = abs(sway) / ((candle_model.LEANS - 1 - candle_model.LEAN_REST) * CANDLE_SWAY)
+        hs = (CANDLE_SCALE[0] + CANDLE_SCALE[1] * hi + nudge_scale) * (1 + CANDLE_STRETCH[0] * bend)
+        cover, inten = draw_flame(h, w, cx - x0 + 0.5, wick, CANDLE_HEIGHT[c] * hs, CANDLE_LEAN[c] + sway, s_up=8,
+                                  width=CANDLE_WIDTH * (1 - CANDLE_STRETCH[1] * bend))
         fr = still.copy()
         draw = (cover > 0.3) & (mask_soft > 0)
         # round 3 (realism review 2, item 3): a pale yellow candle flame, not a small hearth flame: body entry 10,
@@ -930,6 +1063,20 @@ def candle_frames(still, mask_soft, centre, c):
             fr[wick - 1, cxi] = 1                   # the wick
         if mask_soft[wick - 2, cxi] > 0 and draw[wick - 2, cxi]:
             fr[wick - 2, cxi] = 2                   # the dark base of the flame round the wick
+        return fr
+
+    # fix C: the engine moves lean and height by one step per frame, so an image that equals a neighbour one step
+    # away (lean, height or both) would show no change in that frame. Such an image is drawn again with a small
+    # sub-pixel nudge until it differs from every neighbour drawn before it.
+    frames = []
+    for j in range(CANDLE_FRAMES):
+        li, hi = j % candle_model.LEANS, j // candle_model.LEANS
+        near = [frames[(hi + dh) * candle_model.LEANS + li + dl] for dh, dl in ((0, -1), (-1, -1), (-1, 0), (-1, 1))
+                if 0 <= hi + dh and 0 <= li + dl < candle_model.LEANS]
+        for nudge in CANDLE_NUDGES:
+            fr = render(li, hi, *nudge)
+            if not any((fr == f).all() for f in near):
+                break
         frames.append(fr)
     return frames
 
@@ -1137,8 +1284,21 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
         candle_rects.append(rect)
         candle_all.append(np.stack(frames))
         x0, y0, x1, y1 = rect
-        idx[y0:y1, x0:x1] = frames[12]               # neutral sway, middle height
-        for fr in frames:
+        idx[y0:y1, x0:x1] = frames[CANDLE_REST]
+    # fix C: the engine copies only the rows in which some image differs from the still, so all three candles fit
+    # in one frame (tests/test_frame_budget.py); the same rows for every candle
+    moved = np.zeros(candle_all[0].shape[1:], bool)
+    for frames, rect in zip(candle_all, candle_rects):
+        x0, y0, x1, y1 = rect
+        moved |= (frames != idx[y0:y1, x0:x1]).any(0)
+    r0, r1 = np.nonzero(moved.any(1))[0][[0, -1]]
+    c0, c1 = np.nonzero(moved.any(0))[0][[0, -1]]
+    c0, c1 = c0 & ~1, c1 | 1                                  # whole byte columns
+    for k, (x0, y0, x1, y1) in enumerate(candle_rects):
+        candle_rects[k] = (x0 + int(c0), y0 + int(r0), x0 + int(c1) + 1, y0 + int(r1) + 1)
+        candle_all[k] = candle_all[k][:, r0:r1 + 1, c0:c1 + 1]
+        candle_moving[k] = candle_moving[k][r0:r1 + 1, c0:c1 + 1]
+        for fr in candle_all[k]:
             data = pack_columns(fr)
             assert len(data) <= CANDLE_STRIDE
             candle_blob += pk.padded(data, CANDLE_STRIDE)
@@ -1222,6 +1382,9 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
         low[offset:offset + len(table)] = table
     burn = burn_table()
     low[0x380:0x380 + BURN_STEPS] = bytes(burn)
+    for offset, table in candle_model.low_tables().items():          # fix C: candle tables and start state
+        assert not any(low[offset:offset + len(table)])
+        low[offset:offset + len(table)] = table
     # LED tables (native/upic/effects.s led_switch): the rows at $0c30 (low block); one byte per LED in the
     # data area (copied to led_bits at $0900 at start; $0cc0 is the blocking UCI command buffer): bits 0-5
     # byte column, bit 6 odd pixel (high nybble), bit 7 colour; the channel is the index parity
@@ -1240,8 +1403,9 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     rows.append(f"fire_start_page = ${pages[fire_start]:04x}")
     rows.append(f"fire_stride_pages = {stride_pages}")
     rows.append(f"fire_columns = {len(columns)}")
-    rows.append(f"candle_base_bank = ${candle_base >> 16:02x}")
-    rows.append(f"candle_base_mid = ${(candle_base >> 8) & 0xFF:02x}")
+    bases = [candle_base + k * CANDLE_FRAMES * CANDLE_STRIDE for k in range(len(CANDLE_CENTRES))]
+    rows.append("cd_base_mid:   .byte " + ",".join(f"${(b >> 8) & 0xFF:02x}" for b in bases))
+    rows.append("cd_base_bank:  .byte " + ",".join(f"${b >> 16:02x}" for b in bases))
     rows.append(f"glint_colour = {sc.FIRE[3]}")
     rows.append(f"burn_span = {BURN_SPAN}")
     rows.append(f"room_table_mid = ${(ROOM_TABLE >> 8) & 0xFF:02x}")

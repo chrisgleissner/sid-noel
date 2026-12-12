@@ -56,10 +56,18 @@ snow_mood = $0e00                    ; 133 entries 0-15, indexed by frames_left 
 frank    = $0e90                     ; 104 ranks: a flake is active while its rank is below the density
 fland    = $0f00                     ; 104 landing rows (art/snow_model.py LAND_BASE), set by flake_spawn
 fire_burn = $0f80                    ; 128 entries 0-2*burn_span, indexed by the frame counter >> 9 (art/upic_build.py)
-cand_sway = $0940
-cand_h    = $0943
-cand_g    = $0938                    ; 3: draught frames left per candle (free bytes after led_bits)
-cand_last = $0946                    ; 3: image number last drawn per candle (cd_draw)
+cd_lean   = $0e87                    ; 3: candle lean 0-15 (free low-block bytes between snow_mood and frank)
+cd_h      = cd_lean+3                ; 3: candle height 0-7 (cd_step relies on the offset)
+cand_last = $0e8d                    ; 3: image number last drawn per candle (cd_draw)
+cd_dr     = $0f68                    ; 4: draught, 1/4 units: candles 0-2 and the window frame (free after fland)
+cd_srate  = $0f6c                    ; 3: quick phase rates
+cd_ps     = $0f6f                    ; 3: quick phase ($0f72-$0f7f free)
+; All candle state starts as the low block holds it (art/candle_model.py low_tables, written by art/upic_build.py):
+; effects_init runs once, right after the low block is loaded, and needs no candle code.
+cd_lv     = pix_x                    ; candles.s: smoothed fire level of the frame
+cd_src    = pix_y                    ; candles.s: draught source (the wind, then the previous candle's draught)
+cd_half   = pix_c                    ; candles.s: draught of the candle, 1/4 units (cd_draw uses pix_c afterwards)
+cd_h3     = hh                       ; candles.s: draught >> 3 (the flake loop's zero page is free until the snow runs)
 seg_hist  = $093b                    ; 3: start page high bytes of the current fire segment and the two before
 pal_pending = $0950
 eddy      = $0952                    ; 16-bit: mean-wind displacement, 1/64 px (near layer)
@@ -164,16 +172,6 @@ effects_init:
     lda #led_count
     sta dma_n
     jsr dma_go
-    ldx #2
--   lda #3
-    sta cand_sway,x
-    lda #1
-    sta cand_h,x
-    lda #0
-    sta cand_g,x
-    sta cand_last,x                  ; image 0 is never a start image (sway 3), so all three are drawn first
-    dex
-    bpl -
     lda #$ff                         ; no previous fire segments yet
     ldx #2
 -   sta seg_hist,x
@@ -394,24 +392,6 @@ fw_wait:
 
 ; ---- palette: entries 0-3 static, 4-7 smoothed fire level (room light), 8-11 fire level, 12-13 lamp
 ; phase, 14-15 outdoor ----
-burn_level:                          ; A = level byte of the fire frame; returns level + burn - span in 0-63
-    and #63
-    sta tmp
-    lda out_q+1                      ; fire vigour over minutes
-    lsr a
-    tax
-    lda tmp
-    clc
-    adc fire_burn,x
-    sec
-    sbc #burn_span
-    bcs +
-    lda #0
-+   cmp #64
-    bcc +
-    lda #63
-+   rts
-
 level_row:                           ; dma_r = row A of a 16-byte table at $01xx00 (high byte in Y)
     sta tmp
     asl a
@@ -690,27 +670,49 @@ fire_dma:
     plp
     rts
 
-; ---- candles: the walk is native/upic/candles.s, copied into the zero page (upic.s candles_image) ----
-; cd_draw: DMA the frame of candle X, REU = candle_base + (candle*32 + h*8 + sway) * 128, only when it differs
-; from the image last drawn and no other candle was drawn in this frame (cd_busy), so a frame copies at most one
-; candle (114 bytes; round 2 copied all three every frame). A change that waits is drawn on the next frame. Keeps X.
-cd_draw:
-    lda cand_h,x
-    asl a
-    asl a
-    asl a
-    ora cand_sway,x
+; ---- candles: the motion is native/upic/candles.s, copied into the zero page (upic.s candles_image) ----
+; cd_step: X = candle, A = lean target 0-15; moves the lean one step towards it, the height one step towards
+; 2 + level >> 4 + sin(ps) >> (4 - i) - draught >> 3 (0-7), and goes on into cd_draw with the image number
+; height * 16 + lean.
+; cd_draw: A = image number n (0-127) of candle X; DMA it to the picture when it differs from the image last
+; drawn: REU = candle_base + candle * 128 images * 128 bytes + n * 128. All three candles may be drawn in one
+; frame (3 x candle_cols x candle_rows bytes; tests/test_frame_budget.py). Keeps X.
+cd_step:
+    jsr cd_move                      ; lean
+    ldy cd_ps,x
+    lda sine,y
+    jsr cd_sar                       ; sin >> (4 - i)
+    clc
+    adc cd_lv
+    clc
+    adc #2
     sta tmp
-    txa
+    lda cd_h3
+    lsr a
+    lsr a
+    eor #$ff
+    sec
+    adc tmp                          ; - draught >> 5: a bent flame is shorter
+    bpl +
+    lda #0
++   cmp #8
+    bcc +
+    lda #7
++   inx                              ; cd_h = cd_lean + 3
+    inx
+    inx
+    jsr cd_move
+    lda cd_lean,x                    ; the height
+    dex
+    dex
+    dex
     asl a
     asl a
     asl a
     asl a
-    asl a
-    ora tmp                          ; frame number 0-95
+    ora cd_lean,x                    ; image number height * 16 + lean; on into cd_draw
+cd_draw:
     cmp cand_last,x
-    beq cd_done
-    ldy cd_busy
     beq cd_done
     sta cand_last,x
     lsr a                            ; *128 = (n >> 1) pages + (n & 1) * $80
@@ -721,9 +723,9 @@ cd_draw:
     sei
     sta $df04
     tya
-    adc #candle_base_mid
+    adc cd_base_mid,x
     sta $df05
-    lda #candle_base_bank
+    lda cd_base_bank,x
     adc #0
     sta $df06
     lda #0
@@ -742,9 +744,16 @@ cd_draw:
     inc pix_c
     dey
     bne -
-    sty cd_busy                      ; Y = 0
     plp
 cd_done:
+    rts
+cd_move:                             ; one step of cd_lean,x towards A
+    cmp cd_lean,x
+    beq +
+    bcc ++
+    inc cd_lean,x
++   rts
++   dec cd_lean,x
     rts
 
 ; ---- snow: restore, weather, wind, move, draw (art/snow_model.py Snow.step, bit for bit) ----

@@ -181,8 +181,8 @@ snow. `work_peak` adds the wait for the palette reply from the UCI. When a reply
 the palette update of that frame is then skipped, and nothing overruns. So a single missed reply sets
 `work_peak` near 2,700 whatever the frame work is. The 92-minute 1.0.2 master shows `work_peak` 2,699 with 22
 missed replies and `effects_peak` 2,365; the picture round 3 probe (180 s) shows 2,693 with 1 missed reply and
-`effects_peak` 2,144. `tests/test_frame_budget.py` bounds the REU bytes of a frame and checks that the engine
-copies at most one candle per frame.
+`effects_peak` 2,144. `tests/test_frame_budget.py` bounds the REU bytes of a frame (all three candles may change
+in one frame since fix C, after 1.0.2) and runs the candle code in py65 against `art/candle_model.py`.
 
 ## 5. The scene
 
@@ -217,10 +217,18 @@ The fire is a procedural flame simulation (`art/upic_fire.py`, `HearthFire`), re
 ### Candles, tree lights, outside light
 
 - Three candle flames are small images in the REU (drawn pale yellow teardrops with a white core in the middle, a
-  dark wick and an orange tip, 12 x 19 pixels). Sway and height choose the image: the flame mostly rests near the
-  centre for a second or more and stirs now and then; a rare draught (about every 41 s per candle) lets it sway
-  further (`native/upic/candles.s`). The engine copies an image only when it changed and at most one candle per
-  frame (`effects.s` `cd_draw`), at most 114 bytes per frame.
+  dark wick and an orange tip): 128 images per candle, 16 leans by 8 heights, each 10 x 12 pixels (the rows and
+  columns any image changes). Since fix C (after 1.0.2) the flames lean with the wind the snow shows
+  (`art/candle_model.py` describes the physics; `native/upic/candles.s` and `cd_step` in `effects.s` match it frame
+  for frame). Wind along the facade draws room air out through the window frame at a speed that follows the
+  snow's mean wind; its gusts and eddies do not reach the candles, so no visible gust is answered by a flame a
+  fixed moment later. The draught passes a stage for the frame and then the candles from the nearest to the
+  window inwards, a first-order lag of 8 frames per stage and seven eighths as strong at each: in windy spells
+  the flames lean slowly towards the window, the nearest most. The faster the draught, the more and the faster
+  the flame flickers (a quick phase of 10-12 Hz in still air, amplitude doubling at 8 and 16 units of draught),
+  and a bent flame is shorter.
+  Lean and height move one step per frame at most. The engine copies a candle image when it changed, all three
+  in one frame if need be (`cd_draw`), at most 3 x 60 = 180 bytes per frame.
 - The wax bodies are drawn as lit cylinders in the static tones 6, 4 and 2: a lit top rim with a small molten pool
   of flame tones under the wick, a lip, bands across the body that are lighter on the side facing the fire, a
   highlight stripe, a dark terminator with reflected light inside the shadow edge, a darker foot and a dark
@@ -301,8 +309,8 @@ about 24,000 CPU cycles per frame in typical weather and 39,000 at most in dense
 | Address | Size | Content |
 | --- | --- | --- |
 | `$0002-$0052` | 81 | Zero page: fast variables (wind, pointers, snow loop state at `$43-$50`, lamp phase) |
-| `$0053-$00EE` | 156 | Zero page: candle walk code (`candles.s`, 153 bytes, copied by `resident_init`) |
-| `$00EF` | 1 | Zero page: `cd_busy`, non-zero while a candle image may still be drawn in this frame |
+| `$0053-$00EE` | 156 | Zero page: candle motion code (`candles.s`, 136 bytes, copied by `resident_init`) |
+| `$00EF` | 1 | Zero page: spare (`cd_busy` until 1.0.2; since fix C the candle draw needs no flag) |
 | `$00F0-$00FF` | 16 | Zero page: copy pointers `zp_a`-`zp_d`, player pointers `$FB-$FE` |
 | `$0100-$01BF` | 192 | Song skip key scan (`keys.s`) |
 | `$01C0-$01FF` | 64 | CPU stack (SP starts at `$FF`) |
@@ -314,11 +322,11 @@ about 24,000 CPU cycles per frame in typical weather and 39,000 at most in dense
 | `$0340-$03FF` | 192 | Telemetry, read and written by the host over REST (`capture/upic_play.py` `TELEMETRY`, stop flag at `$034A`) |
 | `$0400-$061B` | 540 | Snow save list: row, column page and old byte of every pixel drawn (up to 180) |
 | `$061C-$08F3` | 728 | Snow flakes: x, y, fall speed, flutter phase and step (104 each) |
-| `$0900-$0951` | 82 | LED column bytes (56, copied from the REU at start), candle state and last drawn images, fire segment history, palette request flag |
+| `$0900-$0951` | 82 | LED column bytes (56, copied from the REU at start), fire segment history, palette request flag (`$0938-$093A` and `$093E-$094F` free since fix C) |
 | `$0952-$0965` | 20 | Snow wind, eddies and weather |
 | `$0966-$09FF` | 154 | Snow drawing code, part B (far and mid flakes) and per-layer tables |
 | `$0A00-$0BFF` | 512 | Snow helper code: new flakes, weather, near-flake drawing |
-| `$0C00-$0FFF` | 1 KB | "Low block" loaded from the REU: base palette, UCI command buffers, sine table (`$0D00`), music mood (`$0E00`), flake ranks (`$0E90`), landing rows (`$0F00`, set at run time), fire burn table (`$0F80`) |
+| `$0C00-$0FFF` | 1 KB | "Low block" loaded from the REU: base palette, UCI command buffers, sine table (`$0D00`), music mood (`$0E00`), candle lean, height and last image (`$0E87-$0E8F`), flake ranks (`$0E90`), landing rows (`$0F00`, set at run time), candle draughts, flicker rates and phases (`$0F68-$0F71`, start values from `art/candle_model.py` `low_tables`), fire burn table (`$0F80`) |
 | `$1000-$CFFF` | 48 KB | The picture: byte column c (two pixels) at `$1000 + 256 c`, one byte per row |
 | `$D000-$DFFF` | 4 KB | I/O: VIC, SIDs, REU and UCI registers |
 | `$E000-$E985` | 2,437 | Generated line renderer |
@@ -364,7 +372,7 @@ candle walk now runs in the zero page and its DMA draw (`cd_draw`) is resident.
 | `$01FA00` | LED column and colour bytes, copied to `$0900` at start |
 | `$01FC00` | Room light table: 64 smoothed levels x 16 bytes (entries 4-7) |
 | `$020000` | Fire frames, 2,048 frames of `$1000` bytes (16 pages): level, next-segment links, room level, changed columns |
-| after the fire | Candle frames, 128 bytes each |
+| after the fire | Candle images, 128 bytes each: candle c, image n (height x 16 + lean) at `(c x 128 + n) x 128` |
 | after the graphics | Music stream, 64 KB aligned (picture round 3: from `$830000`, 1,635,416 bytes); the build asserts that it ends below `$C00000` |
 | `$C00000` | Sampler bank (1.0.2: 1,262,286 bytes, 12 recordings, limit 4 MB up to `$FFFFFF`), packed by `art/upic.py` from SIDWave's `<stream>.ua.bin`; 8 or 16 bit signed PCM, each sample aligned to 256 bytes |
 

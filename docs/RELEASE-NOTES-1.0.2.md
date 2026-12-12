@@ -1,5 +1,26 @@
 # Release 1.0.2: the C64 sound multiplied
 
+## After 1.0.2 (unreleased)
+
+These changes are on the branch `scene-fix-after-1.0.2` and are not yet released. The music and the cycle length
+are unchanged; only the picture and the animation change.
+
+- Window, fir: a lone 2 x 2 dot of moonlight on the fir top nearest the moon is gone (fix A). Detached black
+  specks of up to 4 pixels in the window sky become sky.
+- Window, moon: the moon is the rasterised ideal disc, round on the display (9 x 9 pixels, mirror-symmetric), on
+  plain sky instead of a 15 x 12 pixel blob (fix B). It sits high in the sky, on the golden section of the
+  window's width, above the line of the mantel (the user chose the highest of three heights).
+- Window, snow: the ground under the moon no longer reads as a bright lake (fix B2). It is dark snow with a sparse
+  sprinkle of moonlit glints, denser towards the horizon, and fir shadows that radiate from the point on the
+  horizon below the moon.
+- Candles: each candle changes its image on most frames instead of 2.6-6.8 % of them, and the three flames lean
+  together towards the window in windy spells (fix C). Only the snow's slow mean wind moves them; its gusts and
+  eddies do not, so the link to the weather is not a fixed reply to each gust. All three can be redrawn in one
+  frame, at most 180 REU bytes.
+- Fire: calmer motion (F0). The rise speed changes smoothly within each 2.56 s segment (by at most 0.5 rows per
+  frame), and the turbulence keeps the same strength throughout each segment instead of swelling in the middle,
+  so the flicker no longer speeds up and slows down every few seconds.
+
 ## Summary
 
 Release 1.0.2 is an artistic revision of 1.0.1. It changes the music, adds an optional digitised-sound layer and
