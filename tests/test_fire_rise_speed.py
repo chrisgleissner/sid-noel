@@ -64,3 +64,17 @@ def test_one_faster_and_one_slower_phase_per_segment(layer):
         signs = np.sign(np.round(sp, 9))
         signs = signs[signs != 0]
         assert (np.diff(signs) != 0).sum() <= 1
+
+
+def test_noise_strength_is_even_within_a_segment():
+    """After 1.0.2: bridge() made the turbulence about 25 % stronger in the middle of each 2.56 s segment than at its
+    keyframes (RMS 1.16 at the ends, 1.46 in the middle, by eighths), so the flames grew busier and calmer again
+    every segment. even_strength keeps the RMS within 2 % of the keyframe value at every phase, and the keyframe
+    frames unchanged."""
+    shape, ks = (uf.N_FRAMES, uf.PERIOD_Y, 40), (uf.KEYS * 128, uf.PERIOD_Y, 40)
+    raw = uf.bridge(uf.periodic_noise(shape, uf.FLAME_NOISE, 31), uf.periodic_noise(ks, uf.FLAME_NOISE, 41))
+    ev = uf.even_strength(raw)
+    rms = np.sqrt((ev.reshape(-1, uf.SEGMENT, raw[0].size).astype(float) ** 2).mean(axis=(0, 2)))
+    assert np.abs(rms / rms[0] - 1).max() <= 0.02
+    assert (ev[::uf.SEGMENT] == raw[::uf.SEGMENT]).all()
+    assert uf.EVEN_BRIDGE

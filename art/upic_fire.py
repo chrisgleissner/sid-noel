@@ -55,6 +55,18 @@ def bridge(g, keys):
     return out
 
 
+def even_strength(f):
+    """After 1.0.2: bridge() adds to the free noise the correction towards both keyframes, so in the middle of a
+    segment the field is the free noise plus about half of two independent differences: its std grows from 1 at
+    the keyframes to about 1.45 (1.16 to 1.46 averaged over eighths of the segment), and the flames grew busier and
+    calmer again every 2.56 s. Each frame of a segment is divided by the field's RMS at that phase (over all
+    segments and positions), relative to the RMS at the keyframe, so the keyframe frames stay exactly the keyframe
+    states and the strength is the same throughout the segment."""
+    ph = f.reshape(len(f) // SEGMENT, SEGMENT, -1).astype(np.float64)
+    rms = np.sqrt((ph ** 2).mean(axis=(0, 2)))
+    return (ph / (rms / rms[0])[None, :, None]).reshape(f.shape).astype(f.dtype)
+
+
 def periodic_noise(shape, scale, seed, power=2.0):
     """Smooth periodic noise (T, Y, X) with a power-law spectrum, unit std."""
     rng = np.random.default_rng(seed)
@@ -277,7 +289,9 @@ WALL_GLOW = np.array([0.026, 0.0075, 0.002])   # round 2: firelight on the stead
 FLAME_NOISE = (18, 22, 4)           # turbulence scale (time, rows, columns): taller, narrower tongues (round 2);
                                     # time 12 -> 18 in round 3 (item 8) so a tongue keeps its shape longer
 FLAME_SPEEDS = (5.0, 7.0)           # round 2 rise speeds of the two turbulence layers (rows per frame)
-SPEED_DEV = 1.5                     # F0 (after 1.0.2): largest rise-speed deviation, rows per frame
+EVEN_BRIDGE = True                  # after 1.0.2: the same noise strength throughout each segment (even_strength)
+SPEED_DEV = 0.5                     # F0 (after 1.0.2): largest rise-speed deviation, rows per frame (1.5 in the
+                                    # first F0 version; 0.5 with even_strength swings the flicker tempo least)
 CORE_TAPER = 0.9                    # round 2: the intensity cap falls by this per tongue height
 DETACHED_DIM = 0.40                 # intensity of flame parts not joined to the base (0.55 in round 2)
 DETACHED_MIN = 20 * 9               # round 3 (item 8): detached parts smaller than 20 screen pixels are removed
@@ -394,6 +408,9 @@ class HearthFire(FlameModel):
                                 periodic_noise((KEYS * 128, 4, 8), (40, 1.5, 2), 55))
         self.level_noise = bridge(periodic_noise((n, 1, 1), (8, 1, 1), 56),
                                   periodic_noise((KEYS * 128, 1, 1), (8, 1, 1), 57))[:, 0, 0]
+        if not legacy and EVEN_BRIDGE:
+            self.n1, self.n2, self.nw, self.nb = (even_strength(f) for f in (self.n1, self.n2, self.nw, self.nb))
+            self.bed_flick, self.level_noise = even_strength(self.bed_flick), even_strength(self.level_noise)
 
     def frame(self, t):
         S = self.SCALE
