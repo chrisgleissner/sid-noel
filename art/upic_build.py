@@ -365,6 +365,51 @@ def moon_disc(shape, glass):
     return np.hypot((xx - mx) * PIXEL_ASPECT, yy - my) < mr
 
 
+SNOW_GLINT = 0.08                   # share of entry 15 in snow lit by the moon, looking down; up to 1.55 x that
+                                    # towards the horizon (forward scattering); shadowed snow has none
+SNOW_FOV = 40.0                     # vertical field of view of the window view (degrees)
+SNOW_EYE = 2.5                      # height of the window above the snow (m)
+
+
+def moonlit_snow(Y, X, horizon, moon, firs, size):
+    """Fix B2 (after 1.0.2): the snow field under a moon about 8 degrees above the horizon, as in the reference
+    render build/final103/window-reference/moon_reference.py. Snow reflects diffusely, so the lit field is even,
+    with a mild forward-scattering lobe (Henyey-Greenstein, g 0.35) towards the horizon; the firs, seen as cones
+    standing on the ground, cast shadows found by marching from each snow point towards the moon, so the shadows
+    radiate from the point on the horizon below the moon and widen towards the viewer. The window has only two
+    outdoor entries, and the flakes are drawn in entry 15, so the snow is entry 14 with a sparse sprinkle of 15
+    in the lit parts (share SNOW_GLINT times the lobe) and none in the shadows. Returns linear RGB as a mix of the
+    two outdoor colours, which the dither turns into that share of 15 (flat_window keeps it)."""
+    mx, my = moon
+    w, h = size
+    f = (h / 2) / np.tan(np.radians(SNOW_FOV / 2))
+    cx = w / 2
+    el, az = np.arctan((horizon - my) / f), np.arctan((mx - cx) / f)
+    light = np.array([np.sin(az) * np.cos(el), np.sin(el), np.cos(az) * np.cos(el)])
+    cones = []
+    for fx, fb, fh, fw in firs:
+        z = SNOW_EYE * f / (fb - horizon)
+        cones.append(((fx - cx) * z / f, z, fh * z / f, fw * z / f))
+    g = Y > horizon + 0.02
+    gy, gx = Y[g], X[g]
+    wz = SNOW_EYE * f / (gy - horizon)
+    wx = (gx - cx) * wz / f
+    lit = np.ones(wx.shape, bool)
+    for s in np.geomspace(0.5, 600, 260):
+        px, py, pz = wx + light[0] * s, light[1] * s, wz + light[2] * s
+        for tx, tz, th, tr in cones:
+            rad = tr * (1 - np.clip(py / th, 0, 1))
+            lit &= ~((py >= 0) & (py <= th) & ((px - tx) ** 2 + (pz - tz) ** 2 < rad ** 2))
+    view = -np.stack([wx, -SNOW_EYE * np.ones_like(wx), wz], -1)
+    view /= np.linalg.norm(view, axis=-1, keepdims=True)
+    gph = 0.35
+    hg = (1 - gph ** 2) / (1 + gph ** 2 - 2 * gph * -(view @ light)) ** 1.5
+    share = np.zeros(Y.shape)
+    share[g] = SNOW_GLINT * (0.75 + 0.25 * hg) * lit
+    c14, c15 = (sc.srgb_to_linear(np.array(c) / 255.0) for c in OUTDOOR_SRGB)
+    return c14 + share[..., None] * (c15 - c14)
+
+
 def blue_hour_window(lin, glass):
     """Replace the window view with a late blue-hour scene: indigo sky with a faint band
     on the horizon, a low veiled moon with a soft halo behind fir silhouettes, silver rim
@@ -417,10 +462,21 @@ def blue_hour_window(lin, glass):
             # black silhouette in the pixels it covers fully: no ledge, no rim, and no silhouette blue, which
             # dithers to some 14. Pixels it covers in part keep their light.
             plain = (inside | trunk) & (t > 0.60)
-        # long shadow towards the viewer (down the picture, away from the moon)
+        # long shadow towards the viewer (down the picture, away from the moon); from WINDOW_GROUND down it remains
+        # only in the pixels a fir covers in part (fix B2 below)
         sx = fx + (fx - mx) * 0.35 * (Y - fb) / 20
         shadow = (Y > fb) & (np.abs(X - sx) < fw * 0.35 * np.exp(-(Y - fb) / 18)) & g
         img = np.where(shadow[..., None], img * 0.55, img)
+    # fix B2 (after 1.0.2): from picture row WINDOW_GROUND down, moonlit snow with the fir shadows of a low moon
+    # (moonlit_snow). The pixels a fir covers in part keep the ground above, so the dither leaves the fir
+    # silhouettes as they were; the first ground row, above WINDOW_GROUND, keeps it too.
+    # Glass pixels next to the frame get no glint: the room's despeckle compares frame pixels with them.
+    cover = tree.reshape(y1 - y0, S, x1 - x0, S).any((1, 3)).repeat(S, 0).repeat(S, 1)
+    new_ground = (Y >= WINDOW_GROUND - y0) & ~cover
+    snow = moonlit_snow(Y, X, horizon, (mx, my), firs, (x1 - x0, y1 - y0))
+    rim_px = ndimage.binary_dilation(~glass, np.ones((3, 3), bool))[y0:y1, x0:x1].repeat(S, 0).repeat(S, 1)
+    snow[rim_px] = snow[0, 0]                                        # entry 14: no ground in the top row
+    img = np.where(new_ground[..., None], snow, img)
     # silver rim light where the tree edge faces the moon glow
     dist_out = ndimage.distance_transform_edt(tree) / S
     edge = np.clip(1 - dist_out / 0.9, 0, 1) * tree
@@ -742,6 +798,9 @@ def flat_window(idx, glass):
     mx, my, _ = window_moon(glass)
     near = np.hypot((xx + 0.5 - mx) * PIXEL_ASPECT, yy + 0.5 - my) < MOON_NEAR
     new = np.where(near, np.where(moon_disc(idx.shape, glass), sc.OUTDOOR[1], sc.OUTDOOR[0]), new)
+    # fix B2 (after 1.0.2): the snow field is a sparse blue-noise sprinkle of 15 on 14 (moonlit_snow), kept as
+    # dithered; the threshold at 0.15 made a bright column of solid 15 under the moon
+    new = np.where(yy >= WINDOW_GROUND, idx, new)
     out[sky] = new[sky]
     return out
 
