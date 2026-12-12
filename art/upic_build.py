@@ -347,6 +347,7 @@ def warm_window_frame(lin, glass):
 
 PIXEL_ASPECT = 1456 / 1536          # PAL pixel width / height on the display (capture/crt_render.py PIXEL_ASPECT)
 MOON_PLAIN_TOP = False
+MOON_SKY_AT = 0.09                  # moon height as a share of the sky, from the top (user's choice, option C)
 MOON_SKY_TOP = 22                   # first glass-box row in which the glass spans the whole width
 MOON_RADIUS = 4.2                   # display radius of the moon in rows; in columns it is MOON_RADIUS / PIXEL_ASPECT
 
@@ -356,11 +357,13 @@ def window_moon(glass, local=False):
     coordinates of the glass bounding box (blue_hour_window)."""
     ys, xs = np.nonzero(glass)
     x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
-    # after 1.0.2: the moon sits on the golden sections of the view, 1/phi^2 of the glass width from the left and
-    # 1/phi^2 of the sky from its top, where the glass spans the whole width (MOON_SKY_TOP rows below the box
-    # top), down to the horizon (0.80 of the box height). It was 30 rows above the horizon (0.36 / 0.80 - 30).
+    # after 1.0.2: the moon sits on the golden section of the view's width, 1/phi^2 of the glass width from the
+    # left, and high in the sky: MOON_SKY_AT of the way from where the glass spans the whole width (MOON_SKY_TOP
+    # rows below the box top) down to the horizon (0.80 of the box height). At the golden section of the sky
+    # (0.382) it lined up with the top of the mantel; the user chose the highest of three heights. It was 30 rows
+    # above the horizon (0.36 / 0.80 - 30).
     gs = 1 - 1 / ((1 + 5 ** 0.5) / 2)
-    mx, my = gs * (x1 - x0), MOON_SKY_TOP + gs * (0.80 * (y1 - y0) - MOON_SKY_TOP)
+    mx, my = gs * (x1 - x0), MOON_SKY_TOP + MOON_SKY_AT * (0.80 * (y1 - y0) - MOON_SKY_TOP)
     mx, my = np.floor(mx) + 0.5, np.floor(my) + 0.5        # on a pixel centre: the disc is mirror-symmetric
     return (mx, my, MOON_RADIUS) if local else (x0 + mx, y0 + my, MOON_RADIUS)
 

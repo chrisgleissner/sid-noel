@@ -1,5 +1,5 @@
 """Window view of the packaged still (art/out/upic/scene.indices.npy) after 1.0.2: sky (fix A), moon (fix B and its
-placement on the golden sections), snow field and shadows (fix B2)."""
+its high placement), snow field and shadows (fix B2)."""
 import sys
 from pathlib import Path
 
@@ -62,15 +62,17 @@ def test_moon_is_the_rasterised_round_disc():
     assert np.sqrt(np.mean((np.hypot(ex - fit[0], ey - fit[1]) - fit[2]) ** 2)) <= 0.5
 
 
-def test_moon_sits_on_the_golden_sections():
-    """After 1.0.2: the moon centre lies on the golden sections of the view (1/phi^2 of the glass width from the left,
-    1/phi^2 of the sky from where the glass spans the whole width down to the horizon), snapped to a pixel centre."""
+def test_moon_sits_high_on_the_golden_section():
+    """After 1.0.2: the moon centre lies on the golden section of the view's width (1/phi^2 of the glass width from
+    the left) and MOON_SKY_AT = 0.09 of the sky from where the glass spans the whole width down to the horizon,
+    above the mantel top (picture row 70), snapped to a pixel centre."""
     import upic_build as ub
     x0, y0, x1, y1 = GLASS_BOX
-    mx, my, _ = ub.window_moon(glass_box())
+    mx, my, mr = ub.window_moon(glass_box())
     gs = (3 - 5 ** 0.5) / 2
     top, horizon = y0 + ub.MOON_SKY_TOP, y0 + 0.80 * (y1 - y0)
-    assert abs(mx - (x0 + gs * (x1 - x0))) <= 0.5 and abs(my - (top + gs * (horizon - top))) <= 0.5
+    assert abs(mx - (x0 + gs * (x1 - x0))) <= 0.5 and abs(my - (top + 0.09 * (horizon - top))) <= 0.5
+    assert my + mr < 50
     assert mx % 1 == 0.5 and my % 1 == 0.5
 
 
@@ -155,8 +157,8 @@ def test_snow_field_is_mostly_14_and_even():
 
 def test_fir_shadows_radiate_from_the_point_below_the_moon():
     """Fix B2: each visible fir shadow's axis, fitted through its trunk to its 14 pixels, passes within 3 px of the
-    horizon point below the moon, and the shadow widens away from the trunk. With the moon on the golden section
-    (16 degrees up) the shadows of firs 31 and 47 reach into the glass; the others end within a few pixels."""
+    horizon point below the moon, and the shadow widens away from the trunk. With the moon
+    high in the sky the shadows are short; at least one reaches far enough into the glass to be measured."""
     from scipy import optimize
     Y, X, horizon, (mx, my), firs, _ = snow_geometry()
     idx = still()
@@ -179,4 +181,4 @@ def test_fir_shadows_radiate_from_the_point_below_the_moon():
         widths = [np.ptp(across[(along >= b) & (along < b + 3)]) + 1 for b in range(0, int(along.max()) + 1, 3)
                   if ((along >= b) & (along < b + 3)).sum()]
         assert max(widths[1:]) > widths[0]
-    assert seen == 2
+    assert seen >= 1
