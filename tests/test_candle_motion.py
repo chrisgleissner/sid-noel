@@ -64,11 +64,31 @@ def test_lean_and_height_move_at_most_one_step_per_frame(states, levels):
     assert lean.min() >= 0 and lean.max() < cm.LEANS and height.min() >= 0 and height.max() < cm.HEIGHTS
 
 
+CANDLES = ROOT / "art/out/upic/candles.npy"
+
+
 @pytest.mark.parametrize("calm", [False, True])
 def test_every_candle_changes_on_most_frames(states, levels, calm):
+    """Measured on the packaged images: the pixels of each candle change on at least 80 % of frames."""
     still = np.zeros_like(states)                  # no wind and a frozen eddy field
     _, _, img, _, _ = run(still if calm else states, levels)
     assert (np.diff(img, axis=0) != 0).mean(0).min() >= 0.80
+    images = np.load(CANDLES)
+    for k in range(3):
+        seq = img[:, k]
+        assert np.mean([(images[k, a] != images[k, b]).any() for a, b in zip(seq[:-1], seq[1:])]) >= 0.80
+
+
+def test_images_one_step_apart_differ():
+    """Lean and height move one step per frame, so no image may equal one a lean step, a height step or both
+    away (art/upic_build.py candle_frames nudges such an image by a fraction of a pixel)."""
+    images = np.load(CANDLES)
+    for k in range(3):
+        for n in range(cm.LEANS * cm.HEIGHTS):
+            li, hi = n % cm.LEANS, n // cm.LEANS
+            for dh, dl in ((0, 1), (1, -1), (1, 0), (1, 1)):
+                if hi + dh < cm.HEIGHTS and 0 <= li + dl < cm.LEANS:
+                    assert not (images[k, n] == images[k, (hi + dh) * cm.LEANS + li + dl]).all(), (k, n, dh, dl)
 
 
 def test_the_candles_lean_together_but_not_in_lockstep(states, levels):

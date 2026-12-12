@@ -997,6 +997,8 @@ CANDLE_SWAY = 0.3                       # tip offset per lean step (px), towards
                                         # (lean - LEAN_REST) * CANDLE_SWAY, -0.9 to +3.6 px
 CANDLE_SCALE = (0.88, 0.035)            # flame height: CANDLE_HEIGHT * (0.88 + 0.035 * height step 0-7)
 CANDLE_STRETCH = (0.06, 0.08)           # at full lean: 6 % taller, 8 % narrower
+CANDLE_NUDGES = [(0, 0)] + [(dl * k, ds * k) for k in (1, 2, 3) for dl, ds in ((0.12, 0), (-0.12, 0), (0, 0.03),
+                                                                      (0, -0.03), (0.12, 0.03), (-0.12, -0.03))]
 CANDLE_REST = 3 * candle_model.LEANS + candle_model.LEAN_REST   # the image in the still: height 3, still air
 
 
@@ -1007,12 +1009,11 @@ def candle_frames(still, mask_soft, centre, c):
     x0 = (cx + CANDLE_RECT[0]) & ~1
     h, w = still.shape
     wick = cy + 5 - (cy + CANDLE_RECT[1])
-    frames = []
-    for j in range(CANDLE_FRAMES):
-        li, hi = j % candle_model.LEANS, j // candle_model.LEANS
-        sway = (li - candle_model.LEAN_REST) * CANDLE_SWAY
+
+    def render(li, hi, nudge_lean, nudge_scale):
+        sway = (li - candle_model.LEAN_REST) * CANDLE_SWAY + nudge_lean
         bend = abs(sway) / ((candle_model.LEANS - 1 - candle_model.LEAN_REST) * CANDLE_SWAY)
-        hs = (CANDLE_SCALE[0] + CANDLE_SCALE[1] * hi) * (1 + CANDLE_STRETCH[0] * bend)
+        hs = (CANDLE_SCALE[0] + CANDLE_SCALE[1] * hi + nudge_scale) * (1 + CANDLE_STRETCH[0] * bend)
         cover, inten = draw_flame(h, w, cx - x0 + 0.5, wick, CANDLE_HEIGHT[c] * hs, CANDLE_LEAN[c] + sway, s_up=8,
                                   width=CANDLE_WIDTH * (1 - CANDLE_STRETCH[1] * bend))
         fr = still.copy()
@@ -1040,6 +1041,20 @@ def candle_frames(still, mask_soft, centre, c):
             fr[wick - 1, cxi] = 1                   # the wick
         if mask_soft[wick - 2, cxi] > 0 and draw[wick - 2, cxi]:
             fr[wick - 2, cxi] = 2                   # the dark base of the flame round the wick
+        return fr
+
+    # fix C: the engine moves lean and height by one step per frame, so an image that equals a neighbour one step
+    # away (lean, height or both) would show no change in that frame. Such an image is drawn again with a small
+    # sub-pixel nudge until it differs from every neighbour drawn before it.
+    frames = []
+    for j in range(CANDLE_FRAMES):
+        li, hi = j % candle_model.LEANS, j // candle_model.LEANS
+        near = [frames[(hi + dh) * candle_model.LEANS + li + dl] for dh, dl in ((0, -1), (-1, -1), (-1, 0), (-1, 1))
+                if 0 <= hi + dh and 0 <= li + dl < candle_model.LEANS]
+        for nudge in CANDLE_NUDGES:
+            fr = render(li, hi, *nudge)
+            if not any((fr == f).all() for f in near):
+                break
         frames.append(fr)
     return frames
 
