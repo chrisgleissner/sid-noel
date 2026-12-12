@@ -13,7 +13,7 @@ REU layout (UPC1, see art/upic.py):
   $01F800  song skip: the loader stores the skip code here, two pages (native/upic/skip.s)
   $01FA00  LED column/colour bytes, copied to $0900 at start (effects.s)
   $020000  fire frames, $2000 bytes each: level, jump lo, jump hi, 0, column data
-  CANDLE   candle frames, 128 bytes each, candle c frame j at CANDLE + (c*32+j)*128
+  CANDLE   candle frames, 128 bytes each, candle c image n (height * 16 + lean) at CANDLE + (c*128+n)*128
   music    after the graphics, 64 KiB aligned
 """
 
@@ -30,6 +30,7 @@ import upic as pk
 import upic_fire as uf
 import upic_scene as sc
 import snow_model
+import candle_model
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import seek_table  # noqa: E402
@@ -52,7 +53,7 @@ def align64k(x):
 
 
 def candle_bytes():
-    return len(CANDLE_CENTRES) * 32 * CANDLE_STRIDE
+    return len(CANDLE_CENTRES) * CANDLE_FRAMES * CANDLE_STRIDE
 
 
 DMA_BLOCK_PAGES = 0x80000 // 256       # the C64U REU DMA does not carry across 512 KiB
@@ -88,7 +89,7 @@ def choose_frames(music_len, requested):
             return n
     raise SystemExit(f"music stream of {music_len} bytes does not fit in the 16 MB REU even with "
                      f"{step} fire frames (capacity {music_capacity(step, bound)} bytes)")
-CANDLE_FRAMES = 32
+CANDLE_FRAMES = candle_model.LEANS * candle_model.HEIGHTS   # fix C: 16 leans x 8 heights (32 images until 1.0.2)
 CANDLE_STRIDE = 128
 LEVELS = 64
 JUMP_MASK = 1                       # at a segment end, bit 0 of the PRNG picks the successor
@@ -973,13 +974,13 @@ CANDLE_CORE_AT = 0.4                     # the core's height in the flame (0 bas
 CANDLE_TIP_ROWS = 2                      # rows of entry 8 at the tip
 
 
-def draw_flame(h, w, cxl, wick, height, lean, s_up=4):
+def draw_flame(h, w, cxl, wick, height, lean, s_up=4, width=CANDLE_WIDTH):
     """Coverage and intensity (h, w) of a teardrop flame whose base sits on row `wick` (exclusive)."""
     yy, xx = np.mgrid[0:h * s_up, 0:w * s_up].astype(float)
     y = (yy + 0.5) / s_up
     x = (xx + 0.5) / s_up
     s = (wick - y) / height                                  # 0 at the base, 1 at the tip
-    r = np.where(s < 0.25, np.sqrt(np.clip(s, 0, None) / 0.25), np.clip((1 - s) / 0.75, 0, 1) ** 1.3) * CANDLE_WIDTH
+    r = np.where(s < 0.25, np.sqrt(np.clip(s, 0, None) / 0.25), np.clip((1 - s) / 0.75, 0, 1) ** 1.3) * width
     d = np.abs(x - (cxl + lean * np.clip(s, 0, 1) ** 2)) / np.maximum(r, 1e-3)
     inside = (s >= 0) & (s <= 1) & (d < 1)
     inten = np.where(inside, (1 - d ** 2) * (1.05 - 0.75 * np.clip(s, 0, 1)), 0)
@@ -988,18 +989,32 @@ def draw_flame(h, w, cxl, wick, height, lean, s_up=4):
     return cover, inten
 
 
+# Fix C (after 1.0.2): 16 lean x 8 height images with sub-pixel steps, chosen every frame by a smooth motion
+# (art/candle_model.py, native/upic/candles.s) instead of a random walk over 8 x 4 whole-pixel steps. The flame bends
+# from the wick (the offset grows with the square of the height in the flame, draw_flame), and stretches and narrows
+# a little as it leans.
+CANDLE_SWAY = 0.3                       # tip offset per lean step (px), towards the window for a higher index:
+                                        # (lean - LEAN_REST) * CANDLE_SWAY, -0.9 to +3.6 px
+CANDLE_SCALE = (0.88, 0.035)            # flame height: CANDLE_HEIGHT * (0.88 + 0.035 * height step 0-7)
+CANDLE_STRETCH = (0.06, 0.08)           # at full lean: 6 % taller, 8 % narrower
+CANDLE_REST = 3 * candle_model.LEANS + candle_model.LEAN_REST   # the image in the still: height 3, still air
+
+
 def candle_frames(still, mask_soft, centre, c):
-    """32 frames (sway j % 8, height j // 8) of candle c drawn over the still's patch `still`; pixels outside
-    the flame mask stay the still's."""
+    """CANDLE_FRAMES frames (lean j % 16, height j // 16) of candle c drawn over the still's patch `still`; pixels
+    outside the flame mask stay the still's."""
     cx, cy = centre
     x0 = (cx + CANDLE_RECT[0]) & ~1
     h, w = still.shape
     wick = cy + 5 - (cy + CANDLE_RECT[1])
     frames = []
     for j in range(CANDLE_FRAMES):
-        sway = (j % 8 - 3.5) / 3.5 * 1.3            # -1.3 .. 1.3 px at the tip
-        hs = 0.82 + 0.12 * (j // 8)                  # 0.82 .. 1.18
-        cover, inten = draw_flame(h, w, cx - x0 + 0.5, wick, CANDLE_HEIGHT[c] * hs, CANDLE_LEAN[c] + sway)
+        li, hi = j % candle_model.LEANS, j // candle_model.LEANS
+        sway = (li - candle_model.LEAN_REST) * CANDLE_SWAY
+        bend = abs(sway) / ((candle_model.LEANS - 1 - candle_model.LEAN_REST) * CANDLE_SWAY)
+        hs = (CANDLE_SCALE[0] + CANDLE_SCALE[1] * hi) * (1 + CANDLE_STRETCH[0] * bend)
+        cover, inten = draw_flame(h, w, cx - x0 + 0.5, wick, CANDLE_HEIGHT[c] * hs, CANDLE_LEAN[c] + sway, s_up=8,
+                                  width=CANDLE_WIDTH * (1 - CANDLE_STRETCH[1] * bend))
         fr = still.copy()
         draw = (cover > 0.3) & (mask_soft > 0)
         # round 3 (realism review 2, item 3): a pale yellow candle flame, not a small hearth flame: body entry 10,
@@ -1232,8 +1247,21 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
         candle_rects.append(rect)
         candle_all.append(np.stack(frames))
         x0, y0, x1, y1 = rect
-        idx[y0:y1, x0:x1] = frames[12]               # neutral sway, middle height
-        for fr in frames:
+        idx[y0:y1, x0:x1] = frames[CANDLE_REST]
+    # fix C: the engine copies only the rows in which some image differs from the still, so all three candles fit
+    # in one frame (tests/test_frame_budget.py); the same rows for every candle
+    moved = np.zeros(candle_all[0].shape[1:], bool)
+    for frames, rect in zip(candle_all, candle_rects):
+        x0, y0, x1, y1 = rect
+        moved |= (frames != idx[y0:y1, x0:x1]).any(0)
+    r0, r1 = np.nonzero(moved.any(1))[0][[0, -1]]
+    c0, c1 = np.nonzero(moved.any(0))[0][[0, -1]]
+    c0, c1 = c0 & ~1, c1 | 1                                  # whole byte columns
+    for k, (x0, y0, x1, y1) in enumerate(candle_rects):
+        candle_rects[k] = (x0 + int(c0), y0 + int(r0), x0 + int(c1) + 1, y0 + int(r1) + 1)
+        candle_all[k] = candle_all[k][:, r0:r1 + 1, c0:c1 + 1]
+        candle_moving[k] = candle_moving[k][r0:r1 + 1, c0:c1 + 1]
+        for fr in candle_all[k]:
             data = pack_columns(fr)
             assert len(data) <= CANDLE_STRIDE
             candle_blob += pk.padded(data, CANDLE_STRIDE)
@@ -1317,6 +1345,9 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
         low[offset:offset + len(table)] = table
     burn = burn_table()
     low[0x380:0x380 + BURN_STEPS] = bytes(burn)
+    for offset, table in candle_model.low_tables().items():          # fix C: candle tables and start state
+        assert not any(low[offset:offset + len(table)])
+        low[offset:offset + len(table)] = table
     # LED tables (native/upic/effects.s led_switch): the rows at $0c30 (low block); one byte per LED in the
     # data area (copied to led_bits at $0900 at start; $0cc0 is the blocking UCI command buffer): bits 0-5
     # byte column, bit 6 odd pixel (high nybble), bit 7 colour; the channel is the index parity
@@ -1335,8 +1366,9 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     rows.append(f"fire_start_page = ${pages[fire_start]:04x}")
     rows.append(f"fire_stride_pages = {stride_pages}")
     rows.append(f"fire_columns = {len(columns)}")
-    rows.append(f"candle_base_bank = ${candle_base >> 16:02x}")
-    rows.append(f"candle_base_mid = ${(candle_base >> 8) & 0xFF:02x}")
+    bases = [candle_base + k * CANDLE_FRAMES * CANDLE_STRIDE for k in range(len(CANDLE_CENTRES))]
+    rows.append("cd_base_mid:   .byte " + ",".join(f"${(b >> 8) & 0xFF:02x}" for b in bases))
+    rows.append("cd_base_bank:  .byte " + ",".join(f"${b >> 16:02x}" for b in bases))
     rows.append(f"glint_colour = {sc.FIRE[3]}")
     rows.append(f"burn_span = {BURN_SPAN}")
     rows.append(f"room_table_mid = ${(ROOM_TABLE >> 8) & 0xFF:02x}")
