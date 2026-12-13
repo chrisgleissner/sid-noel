@@ -214,6 +214,13 @@ bridge; (4) picture iteration 5 (tree depth), scene rebuild; (5) full render, CI
 single cycle, thumbnail, README screenshot; (7) version 1.0.2, docs, release notes, package, checksums, PR, GitHub
 release (publishing authorised by the user, 2026-12-10).
 
+## State 2026-12-13 (later): calmer candles
+
+The user found the candles of that build too hectic (a flicker on every frame, even in still air). Commit adf0748:
+a slow sway (5.1 s) and a flicker only in a draught; the height no longer follows the fire level. Candidate
+`build/final103/candles4/hw6`; recorded in `capture/out/upic/candles4/master`; the CRT export goes to
+`capture/out/upic/candles4/export-crt/`. The `candles3` export was stopped and is superseded.
+
 ## State 2026-12-13: candles and colour after the review of the scene-fix video
 
 The user found the candles nearly still, their bodies no longer breathing with the fire, and the room brown. Fixed

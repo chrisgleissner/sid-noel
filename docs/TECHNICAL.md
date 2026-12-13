@@ -225,12 +225,13 @@ The fire is a procedural flame simulation (`art/upic_fire.py`, `HearthFire`), re
   fixed moment later. The draught passes a stage for the frame and then the candles from the nearest to the
   window inwards, a first-order lag of 8 frames per stage and seven eighths as strong at each: in windy spells
   the flames lean slowly towards the window, the nearest most. The faster the draught, the more and the faster
-  the flame flickers (a quick phase of 10-12 Hz, about one step in still air, amplitude doubling at 8 and 16
-  units of draught), and a bent flame is shorter. Each flame also sways on its own slow phase (candle + 1 +
-  level >> 4 per frame, about 1-1.7 s at a middle fire level), sin >> 2 = +-3 lean steps, so the three never sway
-  in step. One lean step moves the tip 0.5 px up to three steps from rest and 0.2 px beyond (-2.5 to +2.9 px);
-  each height step is 5 % of the flame. The intensity shift 3 - min(2, draught >> 5) is a table (`cd_shtab`,
-  `$0f75`) to fit the sway into the zero page. The wax bodies are shaded in flame entry 9 (lit), the firelight
+  the flame flickers: a quick phase of about 1 s in still air, faster with the fire level and the draught,
+  scaled by a shift from the table `cd_shtab` (`$0f75`) by draught >> 5 (4, 3, 2, ...: at most one step now and
+  then in still air, +-1 at 8 units of draught, +-3 from 16). A bent flame is shorter. Each flame also sways on
+  its own slow phase (rate from `cd_swtab`, `$0f7d`: one sway in 5.1 s, start phases a third of a turn apart),
+  sin >> 2 = +-3 lean steps. The height is 4 + flicker - draught >> 5 and does not follow the fire level. One
+  lean step moves the tip 0.5 px up to three steps from rest and 0.2 px beyond (-2.5 to +2.9 px); each height
+  step is 5 % of the flame. The wax bodies are shaded in flame entry 9 (lit), the firelight
   entry 7 (body) and the warm mid 4 (shade), with a dark outline, so they follow the fire level like the rug.
   Lean and height move one step per frame at most. The engine copies a candle image when it changed, all three
   in one frame if need be (`cd_draw`), at most 3 x 60 = 180 bytes per frame.

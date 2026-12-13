@@ -20,9 +20,12 @@ are unchanged; only the picture and the animation change.
 - Fire: calmer motion (F0). The rise speed changes smoothly within each 2.56 s segment (by at most 0.5 rows per
   frame), and the turbulence keeps the same strength throughout each segment instead of swelling in the middle,
   so the flicker no longer speeds up and slows down every few seconds.
-- Candles after the review of the scene-fix video: each flame sways slowly on its own (about 1-1.7 s, a different
-  rate per candle) and flickers in height and sideways even in still air; one lean step moves the tip 0.5 px
-  (0.3 px before), from -2.5 to +2.9 px, and the height varies by about +-18 % as in 1.0.1. The candle bodies are
+- Candles after the review of the scene-fix video: each flame sways slowly and gently on its own (one sway in
+  about 5 s, the three a third of a turn apart) and stands still otherwise; it flickers faster and harder, leans
+  towards the window and gets shorter only when the wind outside draws air through the window frame. One lean
+  step moves the tip 0.5 px (0.3 px before), from -2.5 to +2.9 px. A first version flickered on every frame even in
+  still air, which the user found too hectic ("as though the candles are standing in extremely turbulent air");
+  on the C64U the candle images now change on 11-16 % of frames (that version: 99.5 %). The candle bodies are
   flame orange on the lit side and the firelight colour across the body, so they brighten and dim with the fire
   like the rug (on the C64U: body brightness standard deviation 4.1, scene-fix video 1.1, 1.0.1 2.4), with a larger
   warm glow on the wall round each flame.

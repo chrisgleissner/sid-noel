@@ -72,6 +72,10 @@ and are labelled as such.
 
 ## Log
 
+- 2026-12-13 (later): The user found the swaying candles too hectic. Calmer model (commit adf0748): sway 5.1 s,
+  flicker shift by draught (at most one step in still air), height without the fire level. C64U probe:
+  effects_peak 2,067, candles matched the model in 5,500 of 5,500 frames, image changes on 11-16 % of frames
+  (99.5 % before). The user approved the probe clip. Full recording and CRT export from `build/final103/candles4/hw6`.
 - 2026-12-13: After watching the scene-fix export the user found the candles nearly still, their bodies sterile
   and the room brown, with 1.0.1 as the reference. Fixed: slow sway and still-air flicker (candles.s, cd_shtab),
   0.5 px lean steps, wax in flame entry 9 and firelight 7, larger halo, room exposure 1.2 and more chroma on the lit
