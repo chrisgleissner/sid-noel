@@ -105,8 +105,9 @@ export_video() {  # [crt]
             --preset "${PRESET:-Classic CRT}" ${CRT_ARGS---set scan_line_distance=1.0 $crt_look} "${reuse[@]}"
         crt=(--crt "$out/crt/crt.json")
     fi
-    # Two 4K encodes of the cycle, with and without the intro (capture/intro.py): the master is the intro copy
-    # followed by five plain copies; the intro copy is also the single-cycle edition.
+    # One 4K encode of the cycle, plus the intro head (capture/intro.py, 700 frames) encoded with the intro: the
+    # master is the intro copy (the head, then the plain encode from frame 700 by stream copy) followed by five
+    # plain copies; the intro copy is also the single-cycle edition.
     $py capture/release_export.py "$dir" "$out/christmas-after-dark-6x.mp4" "${crt[@]}" --intro \
         --start-frame "$start" --frames "$frames" --repeat 6 --verify --work "$out/work" \
         --single-output "$out/christmas-after-dark-single-cycle.mp4" --thumbnail "$out/thumbnail.png"

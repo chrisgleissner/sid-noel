@@ -394,8 +394,9 @@ def video_input(crt, nframes, with_intro=False):
     return ["-i", crt["recording"]], False, vf
 
 
-def encode(cap, sync, out, start, nframes, crt=None, with_intro=False):
-    """Encode one segment (video + audio) to out; with_intro opens it with capture/intro.py."""
+def encode(cap, sync, out, start, nframes, crt=None, with_intro=False, keyframe=None):
+    """Encode one segment (video + audio) to out; with_intro opens it with capture/intro.py. keyframe: a frame
+    number that must start a closed GOP, so the video can be cut there by stream copy."""
     af, _, _ = audio_filter(sync, start, nframes)
     if with_intro:
         af += f",afade=t=in:d={AUDIO_FADE_S}"
@@ -404,6 +405,7 @@ def encode(cap, sync, out, start, nframes, crt=None, with_intro=False):
            "-i", str(cap.dir / "audio.wav"),
            "-map", "0:v", "-map", "1:a",
            "-vf", vf, "-af", af, "-r", FPS, "-fps_mode", "cfr",
+           *(["-force_key_frames", f"expr:eq(n,{keyframe})"] if keyframe else []),
            "-c:v", "libx264", "-preset", os.environ.get("X264_PRESET", "slow"), "-crf", "16", "-g", "100", "-pix_fmt", "yuv420p",
            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
            "-video_track_timescale", str(PAL_CLOCK),
@@ -429,19 +431,39 @@ def run(cmd):
     subprocess.run(cmd, check=True)
 
 
+def head_frames():
+    """Length of the intro copy's own encode: the intro rounded up to whole GOPs (-g 100)."""
+    return -(-intro.INTRO_FRAMES // 100) * 100
+
+
 def encode_repeat(cap, sync, out, start, nframes, repeat, work, crt=None, with_intro=False):
-    """N copies of the cycle; with the intro, the first copy is segment-intro.mp4 (the single-cycle edition)."""
+    """N copies of the cycle; with the intro, the first copy is segment-intro.mp4 (the single-cycle edition).
+
+    The cycle is encoded once. With the intro, only the head (head_frames(), the intro rounded up to whole GOPs)
+    is encoded a second time with the intro applied; the intro copy is that head followed by the plain encode
+    from frame head_frames() on, cut at a forced keyframe by stream copy, so its later frames are the plain
+    copy's frames bit for bit (until December 2026 the whole cycle was encoded twice)."""
     seg = work / "segment.mp4"
-    encode(cap, sync, seg, start, nframes, crt)
+    k_head = head_frames() if with_intro else None
+    encode(cap, sync, seg, start, nframes, crt, keyframe=k_head)
     timescale = ["-video_track_timescale", str(PAL_CLOCK)]
-    vids = []
-    for name in (["segment-intro.mp4"] if with_intro else []) + ["segment.mp4"]:
-        if name == "segment-intro.mp4":
-            encode(cap, sync, work / name, start, nframes, crt, with_intro=True)
-        vid = work / name.replace(".mp4", "-video.mp4")
-        run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(work / name), "-map", "0:v", "-c", "copy", *timescale,
-             str(vid)])
-        vids.append(vid)
+
+    def video_only(src, dst):
+        run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-map", "0:v", "-c", "copy", *timescale,
+             str(dst)])
+        return dst
+    plain = video_only(seg, work / "segment-video.mp4")
+    vids = [plain]
+    if with_intro:
+        encode(cap, sync, work / "head-intro.mp4", start, k_head, crt, with_intro=True)
+        head = video_only(work / "head-intro.mp4", work / "head-intro-video.mp4")
+        hl = work / "intro-concat.txt"
+        hl.write_text(f"file '{head.name}'\nduration {k_head * T:.6f}\n"
+                      f"file '{plain.name}'\ninpoint {k_head * T:.6f}\n")
+        vid = work / "segment-intro-video.mp4"
+        run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(hl), "-c", "copy",
+             *timescale, str(vid)])
+        vids.insert(0, vid)
     order = [vids[0]] + [vids[-1]] * (repeat - 1)
     lst = work / "concat.txt"
     lst.write_text("".join(f"file '{v.name}'\nduration {nframes * T:.6f}\n" for v in order))
@@ -459,6 +481,10 @@ def encode_repeat(cap, sync, out, start, nframes, repeat, work, crt=None, with_i
         first = work / "segment-audio-intro.wav"
         run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(pcm), "-af", f"afade=t=in:d={AUDIO_FADE_S}",
              "-c:a", "pcm_s16le", str(first)])
+    if with_intro:                                  # the single-cycle edition: intro video and faded audio
+        run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(vids[0]), "-i", str(first), "-map", "0:v",
+             "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "320k", "-ar", str(OUT_RATE), "-ac", "2",
+             *timescale, "-movflags", "+faststart", str(work / "segment-intro.mp4")])
     alst = work / "audio-concat.txt"
     alst.write_text(f"file '{first.name}'\n" + f"file '{pcm.name}'\n" * (repeat - 1))
     run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(alst),
