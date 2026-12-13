@@ -1,16 +1,18 @@
 # YouTube upload kit
 
 The video file and thumbnail are produced by the release pipeline (`capture/final_run.sh crt`).
-Upload `christmas-after-dark-6x.mp4` from `capture/out/upic/scenefix-final/export-crt/`, the scene-fix run after
+Upload `christmas-after-dark-6x.mp4` from `capture/out/upic/candles4/export-crt/`, the calmer-candle run after
 1.0.2 (CRT edition, six cycles of 137,292 frames = 823,752 frames; duration 4:33:54 at 50.124542 frames per second;
-3840x2160 4K UHD; checksums in `export-crt/SHA256SUMS`). Size 16,115,144,053 bytes,
-SHA-256 ad2aefe09b09e9e04435ca6228771ae1928ce73814a777a7c4eb832ae9006fb7.
+3840x2160 4K UHD; checksums in `export-crt/SHA256SUMS`). Size 18,787,625,895 bytes,
+SHA-256 07ceedf7e52fa61bb1eed6927fcd2f5f92964fd7c543df0daa92ac2e8dca09a5. Thumbnail `export-crt/thumbnail.png`
+(SHA-256 5cc876b1...a1fd1f, crop 0,24,384: tree, candles, fireplace, window and both armchairs).
 
-This export replaces the updated 1.0.2 export (`capture/out/upic/final-20261211-103/export-crt/`, SHA-256
-026bb085...ba7365). The music is unchanged. The picture changes: the moon is a round disc high in the sky, the
-moonlit snow no longer reads as a bright lake, the candles lean together towards the window when the wind outside
-picks up, and the fire moves more calmly (`docs/RELEASE-NOTES-1.0.2.md`, "After 1.0.2 (unreleased)").
-The user uploads; nothing here is published automatically.
+This export replaces the updated 1.0.2 export (`capture/out/upic/final-20261211-103/export-crt/`). The music is
+unchanged. The picture changes: the moon is a round disc high in the sky, the moonlit snow no longer reads as a
+bright lake, the fire moves more calmly, the room is warmer and more orange, the candle wax glows with the fire,
+and the candles sway gently and flicker only when the wind draws air through the window
+(`docs/RELEASE-NOTES-1.0.2.md`, "After 1.0.2 (unreleased)"). The user uploads; nothing here is published
+automatically.
 
 ## Replacing the first upload
 
@@ -26,8 +28,8 @@ comments and likes stay with the old video.
    so. Deleting removes its comments and view count for good; making it private keeps them hidden but recoverable.
 5. Delete the old video (or make it private).
 
-The title, tags and chapters are the same as for the 1.0.2 upload. In the description, the scene sentences in
-"HOW IT WAS MADE" describe the calmer fire, the candles in the wind and the moon.
+The title, tags and chapters are the same as for the 1.0.2 upload. The description is new (user's request: fun,
+festive, in the first person, no name; the AI use is one plain sentence at the end).
 
 ## Title
 
@@ -35,33 +37,22 @@ Commodore 64 Christmas Music & Cozy Fireplace 🎄 4.5 Hours of Carols with Fall
 
 ## Description
 
-🎄 Merry Christmas! Four and a half hours of traditional Christmas carols played by a Commodore 64, with a crackling
-fireplace, candles, a decorated tree and snow falling outside the window. 🔥❄️
+Paste the text between the fences as it is (3,625 bytes, under YouTube's 5,000-byte limit).
 
-Put it on while you decorate, wrap presents, work, read, code or simply sit by the fire. It is calm, warm
-Christmas music with the unmistakable sound of the SID chip, for everyone who grew up with a C64 and for anyone
-discovering it now.
+```text
+🎄 What does Christmas sound like on a Commodore 64? To me it sounds like a SID chip playing carols while a fire crackles and the snow comes down outside. So I set out to build exactly that, and to see how far the C64 Ultimate can go. 🔥❄️
 
-✨ HOW IT WAS MADE
-• The music and the picture both come from a Commodore 64 Ultimate, a modern version of the classic C64.
-• Instead of one SID sound chip it uses ten, so 30 voices can play together like a small orchestra, choir and
-  church organ.
-• Every carol was newly arranged for these chips in the style of classic C64 music: fast chord arpeggios, sweeping
-  filters, pulse-width and vibrato, SID drums and phrases passed from chip to chip. The tunes stay traditional and
-  singable. Each part of the journey has its own style: a swinging sleigh ride and a Renaissance dance band, a folk
-  band and a waltz, canons and a festive town band, a 5/4 clockwork and a toy-shop march, a carillon and change
-  ringing, a march over a very deep bass and an Irish jig, an aria, radiant counterpoint, a cathedral organ with
-  two choirs, and a lullaby.
-• A few short recordings (bells, a tambourine, a wood block, a guitar and a harp note, a choir "ooh") are played by
-  the C64 Ultimate's own sampler from its memory, as sparse accents. Nothing is added on a computer.
-• While the music plays, the same machine draws the whole fireside scene: calm, flickering flames that light up
-  the room, candles whose flames dance quietly and lean together when the wind picks up outside, softly glowing
-  tree lights, and snow that drifts with the wind and settles among the firs under a high, round moon.
-• The picture is lit only by the fire: warm everywhere, darker the farther it is from the flames, with the snowy,
-  moonlit window as the only cool part.
-• The sound and picture were recorded straight from the machine, with a soft old-television look added to the
-  picture.
-• One journey through all the carols lasts about 45 minutes (45:39). This video plays it six times.
+Four and a half hours of traditional carols, played live by the C64 Ultimate, with a fireplace that lights up the room, candles on the mantel, a twinkling tree and snow drifting past the window. Put it on while you decorate, wrap presents, bake, read, work, code, or just sit by the fire.
+
+🎅 THE MUSIC
+I wanted the music to sound like something a C64 composer from the 1980s could have written, if they had been given far more SID voices. A normal C64 has one SID chip. This one plays ten at once: 30 voices. Every carol is newly arranged with the classic tricks: fast chord arpeggios, filter sweeps, shimmering pulse waves, SID drums and melodies passed from chip to chip. No MIDI-style orchestra sound. A handful of tiny real recordings (bells, a tambourine, a harp note, a choir "ooh") add sparkle, played by the C64 Ultimate's own sampler, and only now and then.
+
+Every part of the journey has its own character: a swinging sleigh ride, a Renaissance dance band, a waltz, a toy-shop march, ringing church bells, an Irish jig, a cathedral organ with two choirs, and a lullaby at the end.
+
+🔥 THE SCENE
+While the music plays, the same machine draws the whole room in 16 colours at 50 frames per second. The fire lights up the walls and the rug, the candles sway and flicker when a draught comes through the window, and the snow drifts with the wind. The fire is the only light in the room, so everything glows warm and golden except the cool, moonlit window.
+
+It took several weeks and many rounds of listening, watching and fine-tuning to get here.
 
 🎶 SONGS
 00:00 Embers: Jingle Bells, Deck the Halls
@@ -74,31 +65,28 @@ discovering it now.
 32:41 Gloria: Angels We Have Heard on High
 37:14 Faithful: O Come All Ye Faithful, Away in a Manger
 42:10 Return: Silent Night, Joy to the World
-45:39 The journey begins again (repeats every 45:39)
-
-Jingle Bells • Deck the Halls • Good King Wenceslas • O Tannenbaum (O Christmas Tree) • The First Noel •
-Hark! The Herald Angels Sing • We Wish You a Merry Christmas • Jolly Old Saint Nicholas • Carol of the Bells •
-Ding Dong Merrily on High • God Rest Ye Merry Gentlemen • I Saw Three Ships • O Holy Night •
-Angels We Have Heard on High (Gloria) • O Come, All Ye Faithful • Away in a Manger • Silent Night •
-Joy to the World
+45:39 And once more from the start (the journey repeats every 45:39, six times in this video)
 
 All melodies are traditional or in the public domain. The arrangements are new.
 
+💾 FREE DOWNLOAD
+Play it on your own C64 Ultimate (PAL, 16 MB REU): https://github.com/chrisgleissner/sid-noel
+
 ❤️ THANKS
-• Arrangements and production: [your name]
-• Sound recordings played by the sampler: University of Iowa Electronic Music Studios, Musical Instrument Samples
-  (crotale, glockenspiel, guitar, tambourine, wood block); Freesound, CC0: HMTSCCSound, brittgym98, PhonosUPF,
-  ShangusBurger; Wikimedia Commons, CC0: gsb1039 and The Midnite Wolf. Details: music/samples/PROVENANCE.md in the
-  repository.
+• Sound recordings for the sampler: University of Iowa Electronic Music Studios, Musical Instrument Samples; Freesound, CC0: HMTSCCSound, brittgym98, PhonosUPF, ShangusBurger; Wikimedia Commons, CC0: gsb1039 and The Midnite Wolf. Details: music/samples/PROVENANCE.md in the repository.
 • Music compiler: SIDWave, https://github.com/chrisgleissner/sidwave
 • Full-screen picture technique "uPic": Aleksi Eeben
 • Old-television look: C64 Stream, https://github.com/chrisgleissner/c64stream
-• How it all works: https://github.com/chrisgleissner/sid-noel
 
-Wishing you a peaceful and happy Christmas, and a cozy evening with your favourite 8-bit computer. 🎅
-If it brings you some Christmas cheer, say hello in the comments: what was your first Commodore 64 memory?
+What was under your tree the Christmas you got your C64? Tell me in the comments! 🎁
+If you enjoyed this, please like, subscribe and share it with a fellow C64 fan.
 
-#Commodore64 #ChristmasMusic #Fireplace
+Merry Christmas, and keep your SIDs warm! 🎄
+
+Everything in this video is captured straight from a real Commodore 64 Ultimate, with a CRT look added. Modern tools, AI included, helped behind the scenes.
+
+#Commodore64 #ChristmasMusic #Fireplace #C64 #SID #Chiptune #RetroComputing #8bit #Nostalgia #CozyChristmas #C64Ultimate
+```
 
 ## Tags
 

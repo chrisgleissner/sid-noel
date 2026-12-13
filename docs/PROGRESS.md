@@ -76,6 +76,10 @@ and are labelled as such.
   flicker shift by draught (at most one step in still air), height without the fire level. C64U probe:
   effects_peak 2,067, candles matched the model in 5,500 of 5,500 frames, image changes on 11-16 % of frames
   (99.5 % before). The user approved the probe clip. Full recording and CRT export from `build/final103/candles4/hw6`.
+  Master: 277,576 frames compared, 0 alignment mismatches, effects_peak 2,191; 4 one-frame picture glitches
+  (whole picture shifted, frames 158234, 164159, 191754, 233485) and 10 network-lost frames repaired by repeats.
+  CRT export (one 4K encode plus the intro head, preset medium): 823,752 frames, all checks passed, 6x SHA-256
+  07ceedf7...ca09a5.
 - 2026-12-13: After watching the scene-fix export the user found the candles nearly still, their bodies sterile
   and the room brown, with 1.0.1 as the reference. Fixed: slow sway and still-air flicker (candles.s, cd_shtab),
   0.5 px lean steps, wax in flame entry 9 and firelight 7, larger halo, room exposure 1.2 and more chroma on the lit
