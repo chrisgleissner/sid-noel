@@ -41,7 +41,7 @@ def test_shade_wax_is_a_lit_cylinder():
         body = light(out[top + 2:y1, x0:x1])
         mid = out[(top + y1) // 2, x0:x1]
         assert (out[top + 2:y1, [x0, x1 - 1]] == 2).all()                 # outline on both sides
-        assert {2, 4, sc.LIGHT} <= set(mid.tolist())                      # three tones across at mid height
+        assert {2, 4, ub.WAX_RAMP[0]} <= set(mid.tolist())                # three tones across at mid height
         assert (mid == 4).sum() >= 3                                       # a wide mid-tone band
         assert body[:4].mean() > body[-3:].mean() + 0.05                   # lit top, darker foot
         assert (out[top, x0 + 2:x1 - 2] != 2).all() and (out[top, [x0, x1 - 1]] == 2).all()   # lit rim, cut corners

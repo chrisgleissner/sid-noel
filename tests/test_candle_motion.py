@@ -91,11 +91,35 @@ def test_images_one_step_apart_differ():
                     assert not (images[k, n] == images[k, (hi + dh) * cm.LEANS + li + dl]).all(), (k, n, dh, dl)
 
 
+def smooth(x, n=100):
+    """Moving average over n frames (2 s) along axis 0."""
+    k = np.ones(n) / n
+    return np.stack([np.convolve(x[:, j], k, mode="valid") for j in range(x.shape[1])], 1)
+
+
 def test_the_candles_lean_together_but_not_in_lockstep(states, levels):
+    """The draught leans all three flames towards the window together (their 2 s averages correlate), while each
+    flame sways on its own slow phase (the frame-by-frame leans do not move in lockstep)."""
     lean, _, _, _, _ = run(states, levels)
-    c = np.corrcoef(lean.T)
+    slow = np.corrcoef(smooth(lean.astype(float)).T)
+    raw = np.corrcoef(lean.T)
     for a, b in ((0, 1), (1, 2), (0, 2)):
-        assert 0.4 <= c[a, b] <= 0.95, (a, b, c[a, b])
+        assert 0.4 <= slow[a, b], (a, b, slow[a, b])
+        assert raw[a, b] <= 0.8, (a, b, raw[a, b])
+
+
+def test_the_flames_sway_and_flicker_in_still_air():
+    """After the user's review of the 1.0.2 scene fixes ("the candles barely move"): with no wind each flame still
+    sways slowly (lean over at least 5 steps, 2.5 px at the tip) and flickers in height, and the three sway out of
+    step."""
+    c = cm.Candles()
+    img = np.array([c.step(0, 32) for _ in range(FRAMES)])
+    lean, height = img % cm.LEANS, img // cm.LEANS
+    for k in range(3):
+        assert lean[:, k].max() - lean[:, k].min() >= 5, k
+        assert height[:, k].max() - height[:, k].min() >= 2, k
+        assert (np.diff(img[:, k]) != 0).mean() >= 0.5, k
+    assert np.abs(np.corrcoef(lean.T)[np.triu_indices(3, 1)]).max() < 0.8
 
 
 def lags(series, lean, max_lag=150):
@@ -112,9 +136,11 @@ def test_the_lean_follows_the_air_at_the_window_from_the_nearest_candle_inwards(
     peaks = lags(air, lean)
     assert peaks[2] < peaks[1] < peaks[0], peaks
     assert 10 <= peaks[2] <= 30 and peaks[0] <= 80, peaks
-    for k in range(3):                             # and the lean is mostly the draught, not the flicker
+    sl = smooth(lean.astype(float))                # and the slow lean (2 s average) is mostly the draught, not the
+    sa = smooth(air[:, None].astype(float))[:, 0]  # sway and the flicker
+    for k in range(3):
         d = peaks[k]
-        assert np.corrcoef(air[:FRAMES - d], lean[d:, k])[0, 1] >= 0.6
+        assert np.corrcoef(sa[:len(sa) - d], sl[d:, k])[0, 1] >= 0.6
 
 
 def test_a_draught_makes_the_flame_flicker_more(states, levels):

@@ -17,9 +17,13 @@ The flames answer the weather seen through the window, a moment later:
   still air, a candle's own flicker frequency, faster with a higher fire and with the draught, as vortex
   shedding scales with the flow speed) shakes the height and the lean with an amplitude that doubles at each
   8 units of draught (intensity 0-2). In still air the flicker stays small.
+- Sway. Each flame also sways slowly on its own (a convection sway of about 1-1.7 s at a middle fire level, slower
+  at a low fire, faster at a high one), with a different rate per candle, so the three never sway in step. In still
+  air the quick phase still flickers the lean and the height by about one step (after the user's review of the 1.0.2
+  scene fixes: "the candles barely move").
 - A bent flame is shorter: the height falls by one step per 8 units of draught.
 - Lean and height move at most one step per frame towards their targets, so the flames never jump.
-No random numbers: the flicker is the candles' own; the slow lean comes from the mean wind.
+No random numbers: the flicker and the sway are the candles' own; the slow lean comes from the mean wind.
 """
 import sys
 from pathlib import Path
@@ -28,10 +32,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import snow_model  # noqa: E402
 
 LEANS, HEIGHTS = 16, 8
-LEAN_REST = 3                        # lean index in still air; the flick moves it round this
+LEAN_REST = 5                        # lean index in still air; the sway and the flick move it round this
 LAG = 3                              # draught += (source - draught) >> 3 per stage: 8 frames (0.16 s)
 SHIMMER = (53, 58, 51)               # quick phase step per frame (1/256 turn), plus level >> 4
 PHASE0 = (0x00, 0x55, 0xAA)
+SWAY = (1, 2, 3)                     # slow sway phase step per frame (1/256 turn), plus level >> 4: 1.0-1.7 s at a
+                                     # middle fire level, slower at a low fire and faster at a high one
+SWAY0 = (0x40, 0xD0, 0x10)
+SHTAB = (3, 2, 1, 1, 1, 1, 1, 1)     # 3 - min(2, draught >> 5), by draught >> 5
 HEIGHT_BASE = 2
 
 SIN = [snow_model.signed(v) for v in snow_model.sine_table()]   # the engine's table at $0d00, +-12
@@ -41,6 +49,7 @@ class Candles:
     def __init__(self):
         self.dr = [0, 0, 0, 0]       # draught in 1/4 units (0-200): candles 0-2 and the window frame (3)
         self.ps = list(PHASE0)
+        self.ss = list(SWAY0)
         self.lean = [LEAN_REST] * 3
         self.height = [3] * 3
         self.intensity = [0] * 3     # for plots and tests only
@@ -66,10 +75,13 @@ class Candles:
             i = min(2, dr >> 5)                          # stronger draught: more turbulence (8 units: one step)
             self.intensity[k] = i
             self.ps[k] = (self.ps[k] + SHIMMER[k] + lv + (dr >> 3)) & 0xFF      # sheds faster in a draught
-            flick = SIN[(self.ps[k] + 64) & 0xFF] >> (4 - i)                     # = (cos << i) >> 4
-            target = min(LEANS - 1, LEAN_REST + (dr >> 3) + flick)               # never below 0
+            flick = SIN[(self.ps[k] + 64) & 0xFF] >> (3 - i)                     # = (cos << i) >> 3
+            self.ss[k] = (self.ss[k] + SWAY[k] + lv) & 0xFF                       # the slow sway
+            target = LEAN_REST + (dr >> 3) + flick + (SIN[self.ss[k]] >> 2)
+            assert target >= 0                                                   # 5 - 2 - 3 at the least
+            target = min(LEANS - 1, target)
             self.lean[k] += int(target > self.lean[k]) - int(target < self.lean[k])
-            target = HEIGHT_BASE + lv + (SIN[self.ps[k]] >> (4 - i)) - (dr >> 5)  # a bent flame is shorter
+            target = HEIGHT_BASE + lv + (SIN[self.ps[k]] >> (3 - i)) - (dr >> 5)  # a bent flame is shorter
             target = min(HEIGHTS - 1, max(0, target))
             self.height[k] += int(target > self.height[k]) - int(target < self.height[k])
             out[k] = self.height[k] * LEANS + self.lean[k]
@@ -80,5 +92,5 @@ def low_tables():
     """Low-block bytes ($0c00 + offset) with the candle tables and start state (native/upic/effects.s)."""
     c = Candles()
     return {0x287: bytes(c.lean) + bytes(c.height) + bytes([0xFF] * 3),          # cd_lean, cd_h, cand_last
-            0x368: bytes(4) + bytes(SHIMMER) + bytes(c.ps)}
-    # $0f68 cd_dr (4), $0f6c cd_srate, $0f6f cd_ps
+            0x368: bytes(4) + bytes(SHIMMER) + bytes(c.ps) + bytes(c.ss) + bytes(SHTAB)}
+    # $0f68 cd_dr (4), $0f6c cd_srate, $0f6f cd_ps, $0f72 cd_ss, $0f75 cd_shtab (8)

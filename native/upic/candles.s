@@ -5,10 +5,11 @@
 ;   for stage 3 (the window frame), then candles 2, 1, 0 (from the window into the room):
 ;     draught += (src - draught) >> 3 (9-bit difference); src = draught - draught >> 3 + 4
 ;     intensity i = min(2, draught >> 5); quick phase += rate + level >> 4 + draught >> 3
-;     lean -> 3 + draught >> 3 + cos >> (4 - i), one step per frame
-;     height -> 2 + level >> 4 + sin >> (4 - i) - draught >> 5, one step per frame (cd_step)
-cd_lean_rest = 3
-cd_sh     = kk                       ; 4 - intensity (the flake loop's zero page is free until the snow runs)
+;     slow sway phase += candle + 1 + level >> 4
+;     lean -> 5 + draught >> 3 + cos >> (3 - i) + sin(slow sway) >> 2, at most 15, one step per frame
+;     height -> 2 + level >> 4 + sin >> (3 - i) - draught >> 5, one step per frame (cd_step)
+cd_lean_rest = 5
+cd_sh     = kk                       ; 3 - intensity (the flake loop's zero page is free until the snow runs)
 candles:
     lda fire_hdr+7
     jsr burn_level                   ; A = smoothed fire level 0-63 (uses X and tmp)
@@ -53,13 +54,9 @@ cd_loop:
     lda cd_h3                        ; intensity: draught >> 5
     lsr a
     lsr a
-    cmp #3
-    bcc +
-    lda #2
-+   eor #$ff
-    clc
-    adc #5
-    sta cd_sh                        ; 4 - intensity
+    tay
+    lda cd_shtab,y
+    sta cd_sh                        ; 3 - min(2, intensity): 1-3
     lda cd_h3                        ; quick phase
     clc
     adc cd_lv
@@ -70,11 +67,25 @@ cd_loop:
     adc #64
     tay
     lda sine,y
-    jsr cd_sar                       ; flick: cos >> (4 - i)
+    jsr cd_sar                       ; flick: cos >> (3 - i)
     clc
     adc cd_h3
     clc
-    adc #cd_lean_rest                ; never below 0
+    adc #cd_lean_rest
+    sta tmp
+    txa                              ; slow sway phase += candle + 1 + level >> 4
+    sec
+    adc cd_lv
+    adc cd_ss,x
+    sta cd_ss,x
+    tay
+    lda sine,y
+    cmp #$80
+    ror a
+    cmp #$80
+    ror a                            ; sin >> 2
+    clc
+    adc tmp                          ; never below 0 (art/candle_model.py)
     cmp #16
     bcc +
     lda #15
@@ -83,7 +94,7 @@ cd_next:
     dex
     bpl cd_loop
     rts
-cd_sar:                              ; A >> cd_sh (2-4), arithmetic; also used by cd_step
+cd_sar:                              ; A >> cd_sh (1-3), arithmetic; also used by cd_step
     ldy cd_sh
 -   cmp #$80
     ror a

@@ -94,8 +94,9 @@ CANDLE_STRIDE = 128
 LEVELS = 64
 JUMP_MASK = 1                       # at a segment end, bit 0 of the PRNG picks the successor
 CANDLE_CENTRES = [(133, 45), (194, 44), (255, 47)]   # flame core x, y
-CANDLE_RECT = (-6, -13, 6, 6)       # around the centre: x0, y0, x1, y1 (x even-aligned); 6 x 19 bytes a frame
-CANDLE_FLAME = (4.5, 8.5, 5.0)      # flame mask: half width, half height (px) and centre above the wick (rows)
+CANDLE_RECT = (-5, -13, 7, 6)       # around the centre: x0, y0, x1, y1 (x even-aligned); 6 x 19 bytes a frame;
+                                    # one column more on the window side, where the flames lean furthest
+CANDLE_FLAME = (5.0, 9.0, 5.0)      # flame mask: half width, half height (px) and centre above the wick (rows)
 CANDLE_FEATHER = 0.35               # width of the mask's soft edge (share of the radius)
 
 
@@ -533,7 +534,8 @@ def burn_table(seed=20261204):
 FLAME_POINTS = [0.24, 0.50, 0.90, 1.22]
 FLAME_SPAN = (0.86, 1.10)            # ramp scale at fire level 0 and 63 (1.0 near the middle)
 GLOW_SPAN = (0.60, 1.30)             # firelight gain at fire level 0 and 63 ((0.74, 1.22) until 1.0.2)
-ROOM_SPAN = (0.94, 1.06)             # gain of the room mid tones (entries 4 and 6) at fire level 0 and 63
+ROOM_SPAN = (0.88, 1.12)             # gain of the room mid tones (entries 4 and 6) at fire level 0 and 63
+                                     # ((0.94, 1.06) until the 1.0.2 scene fixes)
 ROOM_ENTRIES = [4, 5, 6, 7]          # sent per frame from the smoothed fire level (5 stays constant)
 ROOM_TABLE = 0x01FC00               # 64 rows of 16 bytes: entries 4-7 by smoothed level
 
@@ -547,8 +549,24 @@ def hue_safe(c):
     return c / max(1.0, float(np.max(c)))
 
 
+# The lit room tones (after the 1.0.2 scene fixes, user: "too brown ... earlier versions were more orange, warm"):
+# the grade's mid-tone lift had turned the light neutral (6) into a pale beige, (184, 117, 69) on the C64U. Entries
+# 4, 6 and the firelight 7 get more chroma (and 4 and 6 a little less lightness, which the lift gives back), so the
+# lit surfaces read orange as in 1.0.1, whose entry 6 was (155, 79, 34); the dark tones stay as they are.
+LIT_WARM = {4: (1.25, 0.93), 6: (1.25, 0.93), 7: (1.1, 1.0)}   # entry: (OKLab chroma gain, lightness gain)
+
+
+def lit_warm(base_lin):
+    out = np.array(base_lin, float)
+    for e, (kc, kl) in LIT_WARM.items():
+        L, a, b = sc.oklab(out[e])
+        out[e] = np.clip(sc.oklab_to_linear(np.array([L * kl, a * kc, b * kc])), 0, 1)
+    return out
+
+
 def palette_tables(base_lin):
     """Linear-light palettes: fire levels, lamp phases, outdoor drift."""
+    base_lin = lit_warm(base_lin)
     fire = np.zeros((LEVELS, 5, 3))
     room = np.zeros((LEVELS, 4, 3))
     for lv in range(LEVELS):
@@ -593,7 +611,7 @@ FIRE_LIGHT = np.array([1.0, 0.66, 0.37])     # firelight: amber, as a camera bal
 ROOM_LIGHT = np.array([1.0, 0.75, 0.51])     # the firelight further from the fire: the painting's own warm light
 FIRE_REACH = 60.0                            # pixels from the fire opening at which firelight is half
 MANTEL_SHADE = 0.30                          # firelight left on the wall above the mantel
-WAX_CHROMA = 0.6                             # candle wax: warm ivory, not the yellow of the painting
+WAX_CHROMA = 0.6                             # candle wax before the palette fit (wax_bodies finds the bodies by it)
 STONE_CHROMA = 0.85                          # masonry away from the fire: warm grey stone, not brown
 TREE_HUE = 2.5                               # needle hue (OKLab radians, about 143 degrees: evergreen)
 TREE_PULL = 0.85                             # how far the needles' hue moves towards TREE_HUE
@@ -603,6 +621,9 @@ ROOM_CHROMA = 1.2                            # room surfaces (not needles, wax, 
 ROOM_HUE = 0.873                             # at about 1.0.1's hue (50 degrees) and 80 % of its chroma
 ROOM_HUE_PULL = 0.5
 LIT_DETAIL = 0.6                             # local lightness contrast of surfaces, scaled by their firelight
+ROOM_EXPOSURE = 1.2                          # linear gain on the room surfaces: after the 1.0.2 scene fixes the user
+                                             # found the room dull and brown; 40 % of it sat in the darkest warm tone
+                                             # (OKLab L 0.21) against 25 % in 1.0.1, whose room had its bulk at L 0.26
 
 
 def firelight_map(shape=(sc.H, sc.W)):
@@ -666,7 +687,9 @@ def source_grade(lin):
     detail = L - ndimage.gaussian_filter(L, 3)
     lit = fire * ~masks["firebox"] * (1 - tree)
     L = L + TREE_DEPTH * tree * detail + LIT_DETAIL * lit * detail
-    return np.clip(sc.oklab_to_linear(np.stack([L, a, b], -1)), 0, 1)
+    out = sc.oklab_to_linear(np.stack([L, a, b], -1))
+    out *= (1 + (ROOM_EXPOSURE - 1) * room)[..., None]
+    return np.clip(out, 0, 1)
 
 
 def grade(lin):
@@ -702,7 +725,8 @@ def palette_bytes(lin):
 # outline column on both sides so the body holds against the halo. Down the body: the top rows are lit through the
 # wax by the flame, the light falls off downwards, and the foot is darker. The top is a lit rim with cut corners,
 # a lip of the warm mid below it, and a small molten pool of flame tones under the wick (round 3 item 3).
-WAX_RAMP = [sc.LIGHT, 4, 2]              # tone for shade levels 0 (lit), 1, 2 (dark)
+WAX_RAMP = [sc.GLOW, 4, 2]               # tone for shade levels 0 (lit), 1, 2 (dark): the lit side in the firelight
+                                         # entry, so the bodies glow orange and breathe with the fire like the rug
 WAX_LIT = (0.80, 0.42)                   # Lambert value above which a pixel is tone 6, resp. tone 4
 WAX_LIGHT_TURN = 0.55                    # light direction towards the fire (radians, at 61 px from it)
 WAX_TOP_GLOW = (0.30, 4.0)               # light through the wax under the flame: gain and depth (rows)
@@ -767,8 +791,8 @@ def shade_wax(idx):
                 lvl[refl] = 1
             lvl[[0, -1]] = 2                                      # outline
             out[r, x0:x1] = np.array(WAX_RAMP)[lvl]
-        out[top, x0 + 2:x1 - 2] = sc.LIGHT                        # the lit back rim, corners cut
-        out[top + 1, x0:x1] = sc.LIGHT                            # the front lip: warm mid at the sides
+        out[top, x0 + 2:x1 - 2] = sc.GLOW                         # the lit back rim, corners cut
+        out[top + 1, x0:x1] = sc.GLOW                             # the front lip: warm mid at the sides
         out[top + 1, [x0, x0 + 1, x1 - 2, x1 - 1]] = 4
         out[top, cx - 1:cx + 2] = WAX_POOL                        # molten pool under the wick
     return out, bodies
@@ -867,9 +891,10 @@ def soft_wall(idx, lin, dith, sets, thresh):
 # ring. The distance is measured to an ellipse round the resting flame.
 HALO_FLAME = (3.0, 4.0, 1.0)          # the resting flame's bright part as an ellipse: half width, half height,
                                       # centre above cy
-HALO_AURA = 2.0                       # solid entry 4 up to this distance from the flame (px)
-HALO_RING = 2.0                       # then a ring of 4 / 2 alternating
-HALO_FLAT = 16.0                      # flat entry 2 up to this distance
+HALO_AURA = 3.0                       # solid entry 4 up to this distance from the flame (px; 2 until the 1.0.2
+                                      # scene fixes: the user missed 1.0.1's warm glow round the candles)
+HALO_RING = 3.0                       # then a ring of 4 / 2 alternating
+HALO_FLAT = 20.0                      # flat entry 2 up to this distance
 HALO_FALL = 26.0                      # then 2 -> 1 over this distance
 HALO_WALL = 1.0                       # gain on the wall's own share of entry 2 away from the candles (0.75 left the
                                       # whole wall a coarse 1/2 dither)
@@ -1015,9 +1040,17 @@ def draw_flame(h, w, cxl, wick, height, lean, s_up=4, width=CANDLE_WIDTH):
 # (art/candle_model.py, native/upic/candles.s) instead of a random walk over 8 x 4 whole-pixel steps. The flame bends
 # from the wick (the offset grows with the square of the height in the flame, draw_flame), and stretches and narrows
 # a little as it leans.
-CANDLE_SWAY = 0.3                       # tip offset per lean step (px), towards the window for a higher index:
-                                        # (lean - LEAN_REST) * CANDLE_SWAY, -0.9 to +3.6 px
-CANDLE_SCALE = (0.88, 0.035)            # flame height: CANDLE_HEIGHT * (0.88 + 0.035 * height step 0-7)
+CANDLE_SWAY = (0.5, 0.2)                # tip offset per lean step (px), towards the window for a higher index: 0.5 px
+                                        # per step up to 3 steps from LEAN_REST (the slow sway and the flicker in
+                                        # still air), 0.2 px per step beyond (draughts): -2.5 to +2.9 px
+CANDLE_SCALE = (0.84, 0.05)             # flame height: CANDLE_HEIGHT * (0.84 + 0.05 * height step 0-7), as 1.0.1's
+                                        # 0.82-1.18
+
+
+def candle_sway(lean):
+    """Tip offset (px) of lean index `lean` (see CANDLE_SWAY)."""
+    d = lean - candle_model.LEAN_REST
+    return CANDLE_SWAY[0] * min(d, 3) + CANDLE_SWAY[1] * max(0, d - 3)
 CANDLE_STRETCH = (0.06, 0.08)           # at full lean: 6 % taller, 8 % narrower
 CANDLE_NUDGES = [(0, 0)] + [(dl * k, ds * k) for k in (1, 2, 3) for dl, ds in ((0.12, 0), (-0.12, 0), (0, 0.03),
                                                                       (0, -0.03), (0.12, 0.03), (-0.12, -0.03))]
@@ -1033,8 +1066,8 @@ def candle_frames(still, mask_soft, centre, c):
     wick = cy + 5 - (cy + CANDLE_RECT[1])
 
     def render(li, hi, nudge_lean, nudge_scale):
-        sway = (li - candle_model.LEAN_REST) * CANDLE_SWAY + nudge_lean
-        bend = abs(sway) / ((candle_model.LEANS - 1 - candle_model.LEAN_REST) * CANDLE_SWAY)
+        sway = candle_sway(li) + nudge_lean
+        bend = abs(sway) / candle_sway(candle_model.LEANS - 1)
         hs = (CANDLE_SCALE[0] + CANDLE_SCALE[1] * hi + nudge_scale) * (1 + CANDLE_STRETCH[0] * bend)
         cover, inten = draw_flame(h, w, cx - x0 + 0.5, wick, CANDLE_HEIGHT[c] * hs, CANDLE_LEAN[c] + sway, s_up=8,
                                   width=CANDLE_WIDTH * (1 - CANDLE_STRETCH[1] * bend))
@@ -1313,6 +1346,8 @@ def build(music, output, n_frames=uf.N_FRAMES, tables_path=None):
     # entry 7 is the firelight on the room and follows the fire level; a stray pixel of it away from the
     # fire (outside the regions that may use it) takes the most common other colour of its 3x3 neighbourhood
     lit = np.isin(region, [r for r, entries in sets.items() if sc.GLOW in entries])
+    for wx0, wy0, wx1, wy1 in wax:                             # the lit side of the candle wax is firelight too
+        lit[wy0 - 2:wy1 + 1, wx0:wx1] = True
     for y, x in zip(*np.nonzero(idx == sc.GLOW)):
         if not lit[y, x]:
             win = idx[max(0, y - 1):y + 2, max(0, x - 1):x + 2].ravel()
