@@ -135,5 +135,5 @@ commodore 64,c64,christmas music,christmas carols,fireplace,cozy christmas,chris
     a pixel-exact picture is wanted.
 - License: standard. The carols are public domain; the arrangements and recording are your own, and the sampled
   sounds are CC0 or the University of Iowa's unrestricted licence, so no Content ID match is expected.
-- Thumbnail: `export-crt/thumbnail.png` of the scene-fix run
-  (`capture/out/upic/scenefix-final/export-crt/thumbnail.png`, SHA-256 a1b7c6ae79bd717174c3c7f0ef96a88c4a259318c51a11977ea4f797912bd9d9).
+- Thumbnail: `export-crt/thumbnail.png` of the scene-fix run, the whole scene (tree, candles, fire and the window with the moon; `--thumb-crop 0,16,384`)
+  (`capture/out/upic/scenefix-final/export-crt/thumbnail.png`, SHA-256 d098c7588fafb70cc6c1d508be9e1c2a97dbe05d478168e54e9ff1102f94cfcb).
