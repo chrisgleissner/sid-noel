@@ -1,7 +1,7 @@
 # YouTube upload kit
 
 The video file and thumbnail are produced by the release pipeline (`capture/final_run.sh crt`).
-Upload `christmas-after-dark-6x.mp4` from `capture/out/upic/scenefix-final/export-crt/`, the remastered run after
+Upload `christmas-after-dark-6x.mp4` from `capture/out/upic/scenefix-final/export-crt/`, the scene-fix run after
 1.0.2 (CRT edition, six cycles of 137,292 frames = 823,752 frames; duration 4:33:54 at 50.124542 frames per second;
 3840x2160 4K UHD; checksums in `export-crt/SHA256SUMS`). Size 16,115,144,053 bytes,
 SHA-256 ad2aefe09b09e9e04435ca6228771ae1928ce73814a777a7c4eb832ae9006fb7.
@@ -26,19 +26,14 @@ comments and likes stay with the old video.
    so. Deleting removes its comments and view count for good; making it private keeps them hidden but recoverable.
 5. Delete the old video (or make it private).
 
-Compared with the 1.0.2 upload, the title ends in "(Remastered)" instead of "(C64, SID)" (98 of YouTube's 100
-characters), the description opens with a line that says what the remaster changes, and the scene sentences in
-"HOW IT WAS MADE" describe the calmer fire, the candles in the wind and the moon. Tags and chapters are unchanged.
-Before removing the old video, pin a comment on it such as "A remastered version is now here: <link>".
+The title, tags and chapters are the same as for the 1.0.2 upload. In the description, the scene sentences in
+"HOW IT WAS MADE" describe the calmer fire, the candles in the wind and the moon.
 
 ## Title
 
-Commodore 64 Christmas Music & Cozy Fireplace 🎄 4.5 Hours of Carols with Falling Snow (Remastered)
+Commodore 64 Christmas Music & Cozy Fireplace 🎄 4.5 Hours of Carols with Falling Snow (C64, SID)
 
 ## Description
-
-✨ Remastered (December 2026): a calmer fire, candles that sway with the wind outside, and a round moon high above
-the snowy firs. Same music, same 4.5 hours.
 
 🎄 Merry Christmas! Four and a half hours of traditional Christmas carols played by a Commodore 64, with a crackling
 fireplace, candles, a decorated tree and snow falling outside the window. 🔥❄️
@@ -140,5 +135,5 @@ commodore 64,c64,christmas music,christmas carols,fireplace,cozy christmas,chris
     a pixel-exact picture is wanted.
 - License: standard. The carols are public domain; the arrangements and recording are your own, and the sampled
   sounds are CC0 or the University of Iowa's unrestricted licence, so no Content ID match is expected.
-- Thumbnail: `export-crt/thumbnail.png` of the remastered run
+- Thumbnail: `export-crt/thumbnail.png` of the scene-fix run
   (`capture/out/upic/scenefix-final/export-crt/thumbnail.png`, SHA-256 a1b7c6ae79bd717174c3c7f0ef96a88c4a259318c51a11977ea4f797912bd9d9).
