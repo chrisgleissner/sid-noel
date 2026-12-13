@@ -24,28 +24,20 @@ screen: dancing flames, flickering candles, a decorated tree and a snowy window.
 first one begins again, so your Christmas evening lasts as long as you like. The C64 Ultimate does it all by
 itself, and you can have it playing in a few minutes. Here is how.
 
-### What is new in 1.0.3
+### What you will hear and see
 
-- **Calm, living candles.** Each flame sways gently and flickers only when a draught from the window reaches it,
-  and the candle wax glows and breathes with the fire.
-- **A warmer room**, a round moon high over the snowy firs, and a calmer fire.
-
-Details: [docs/RELEASE-NOTES-1.0.3.md](docs/RELEASE-NOTES-1.0.3.md). The music is that of 1.0.2:
-
-### What was new in 1.0.2
-
-- **The music is re-arranged.** All 18 carols are new settings in the idiom of the best C64 music, multiplied over
-  ten SIDs: fast chord arpeggios, evolving pulse widths, filter sweeps on single notes, slurs and glides, SID drums,
-  and phrases passed between left and right. The melodies stay traditional and singable. Each carol has its own
-  instruments and tempo, and the SIDs are balanced so that no single chip carries the mix.
-- **Real recorded sounds, sparingly.** The Ultimate's built-in sampler plays 12 short recordings (bells, a tambourine,
-  a wood block, a guitar note, a harp note, a choir "ooh") from the REU, 15 times in the whole cycle. They add attacks that a SID cannot make
-  and never carry a melody. Without the sampler the music is complete as it is.
-- **A warmer picture.** The fireplace is the only light in the room. Brightness falls off with distance from the fire,
-  but the colour stays warm, and wood, stone, fabric, candle wax and the tree keep their own colours. The window is
-  the only cool part of the picture.
-
-Full details are in [docs/RELEASE-NOTES-1.0.2.md](docs/RELEASE-NOTES-1.0.2.md).
+- **The music.** 18 traditional carols, newly arranged in the idiom of the best C64 music and spread over ten SIDs:
+  fast chord arpeggios, evolving pulse widths, filter sweeps on single notes, slurs and glides, SID drums, and
+  phrases passed between left and right. The melodies stay traditional and singable, and each carol has its own
+  instruments and tempo.
+- **Real recorded sounds, sparingly.** The Ultimate's built-in sampler plays 12 short recordings (bells, a
+  tambourine, a wood block, a guitar note, a harp note, a choir "ooh") from the REU, 15 times in the whole cycle.
+  They add attacks that a SID cannot make and never carry a melody. Without the sampler the music is complete.
+- **The room.** The fireplace is the only light. The walls and the rug brighten and dim with the fire, and wood,
+  stone, fabric and the tree keep their own warm colours. The window is the only cool part of the picture: a round
+  moon high over snowy firs, with snow drifting past.
+- **The candles.** Each flame sways gently and stands nearly still in calm air. When the wind outside draws air
+  through the window, the flames lean towards it and flicker, then settle again. The wax glows with the fire.
 
 ## 🚀 Getting Started
 
@@ -58,10 +50,10 @@ There are only three steps. First, gather your things.
 - A **PAL** display with sound. Good speakers or headphones are well worth it.
 - A **USB stick** or SD card.
 
-You do not need any physical SID chips, and there is nothing to compile. Since release 1.0.2 the program also uses
-the Ultimate Audio sampler (the mapping `Map Ultimate Audio $DF20-DFFF`), which the shipped `sidnoel.cfg` enables. The program checks
-for the sampler when it starts. If the mapping is off or your firmware has no sampler, the recordings are skipped
-and the SID music plays unchanged.
+You do not need any physical SID chips, and there is nothing to compile. The program also uses the Ultimate
+Audio sampler (the mapping `Map Ultimate Audio $DF20-DFFF`), which the shipped `sidnoel.cfg` enables. The program
+checks for the sampler when it starts. If the mapping is off or your firmware has no sampler, the recordings are
+skipped and the SID music plays unchanged.
 
 ### 📦 Step 1: Fetch the program
 
@@ -155,6 +147,8 @@ How can a Commodore 64 do all of this at once? Let us peek behind the curtain.
   in step with the TV beam. Changing the palette makes the firelight and the tree's lights glow without
   redrawing anything. The tree carries a string of 56 single-pixel LEDs in four colours (red, warm white,
   yellow and orange) that fade slowly in and out, two colours at a time, and its baubles mirror the fire.
+- 🕯️ **The candles** follow a small physical model: a draught from the window, driven by the wind the snow
+  shows, reaches the candles one after the other, and each flame sways on its own slow rhythm.
 - 🔥 **The fire** is streamed from the REU in short pieces, chosen at random, so it never falls into a fixed loop.
 - ❄️ **The snow** is a little weather system: 104 flakes at four distances, carried by wind and eddies. Showers
   come and go, and grow a touch heavier when the music is full.
@@ -194,7 +188,7 @@ assembler.
 
 - **Aleksi Eeben**, for the [uPic](https://csdb.dk/release/?id=263889) picture technique.
 - **Commodore** and **Gideon's Logic**, for the C64 Ultimate and the Ultimate family.
-- **SIDWave** (version 0.12), the music compiler and SID tracer by the same author, which now also compiles the
+- **SIDWave** (version 0.12), the music compiler and SID tracer by the same author, which also compiles the
   sampler hits.
 - The people who recorded the sounds used for the sampler. Every file is listed with its source, licence and
   edits in [music/samples/PROVENANCE.md](music/samples/PROVENANCE.md):
