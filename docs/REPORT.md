@@ -1,6 +1,6 @@
 # Christmas After Dark: final report
 
-Release 1.0.2 (music re-arranged, sampler, regraded picture) is described in the last section, "Release 1.0.2". The
+Release 1.0.3 (picture and animation after 1.0.2) is described in the last section, "Release 1.0.3"; release 1.0.2 (music re-arranged, sampler, regraded picture) in the section before it. The
 sections before it describe release 1.0.0 and are kept as written.
 
 Status 2026-12-04: done. The full cycle was recorded on the C64U and exported as the 4 h 26 min 20 s 4K UHD
@@ -464,3 +464,17 @@ Nobody has listened to the 1.0.2 music or seen the 1.0.2 picture on the C64U. Th
 comping in Jingle Bells; bell character in Carol of the Bells; grandeur of O Holy Night's refrain 2; slurs in Silent
 Night; character and happiness of each carol; audibility of the samples; ten-SID balance; warmth, material separation and
 tree density in the picture; the CRT export; fatigue over 4.5 hours) are listed in `docs/RELEASE-NOTES-1.0.2.md`.
+
+## Release 1.0.3
+
+Picture and animation changes after 1.0.2 (`docs/RELEASE-NOTES-1.0.3.md`); the music is unchanged. Candidate
+`build/final103/candles4/hw6` (scene.reu, scene.prg, sidnoel.cfg), recorded on the C64U on 13 December 2026.
+
+Artefact locations:
+
+- Recording: `capture/out/upic/candles4/master` (repaired: `master-repaired`).
+- Video: `capture/out/upic/candles4/export-crt/christmas-after-dark-6x.mp4`, SHA-256
+  07ceedf7e52fa61bb1eed6927fcd2f5f92964fd7c543df0daa92ac2e8dca09a5; single cycle SHA-256
+  8f455d4142ea0f2b9e192efd48100b4debf02aa7382e3cb42236bc61906210d6; checksums in `export-crt/SHA256SUMS`.
+- Package: `capture/out/upic/candles4/package/christmas-after-dark.zip`, SHA-256
+  0067567e73ff5a026d07e3fcb45e4d343219db3db923233e21aa51bca2e7ed22, attached to the GitHub release 1.0.3.

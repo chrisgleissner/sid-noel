@@ -24,7 +24,15 @@ screen: dancing flames, flickering candles, a decorated tree and a snowy window.
 first one begins again, so your Christmas evening lasts as long as you like. The C64 Ultimate does it all by
 itself, and you can have it playing in a few minutes. Here is how.
 
-### What is new in 1.0.2
+### What is new in 1.0.3
+
+- **Calm, living candles.** Each flame sways gently and flickers only when a draught from the window reaches it,
+  and the candle wax glows and breathes with the fire.
+- **A warmer room**, a round moon high over the snowy firs, and a calmer fire.
+
+Details: [docs/RELEASE-NOTES-1.0.3.md](docs/RELEASE-NOTES-1.0.3.md). The music is that of 1.0.2:
+
+### What was new in 1.0.2
 
 - **The music is re-arranged.** All 18 carols are new settings in the idiom of the best C64 music, multiplied over
   ten SIDs: fast chord arpeggios, evolving pulse widths, filter sweeps on single notes, slurs and glides, SID drums,
@@ -50,8 +58,8 @@ There are only three steps. First, gather your things.
 - A **PAL** display with sound. Good speakers or headphones are well worth it.
 - A **USB stick** or SD card.
 
-You do not need any physical SID chips, and there is nothing to compile. Release 1.0.2 also uses the Ultimate Audio
-sampler (the mapping `Map Ultimate Audio $DF20-DFFF`), which the shipped `sidnoel.cfg` enables. The program checks
+You do not need any physical SID chips, and there is nothing to compile. Since release 1.0.2 the program also uses
+the Ultimate Audio sampler (the mapping `Map Ultimate Audio $DF20-DFFF`), which the shipped `sidnoel.cfg` enables. The program checks
 for the sampler when it starts. If the mapping is off or your firmware has no sampler, the recordings are skipped
 and the SID music plays unchanged.
 
