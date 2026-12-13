@@ -20,6 +20,16 @@ are unchanged; only the picture and the animation change.
 - Fire: calmer motion (F0). The rise speed changes smoothly within each 2.56 s segment (by at most 0.5 rows per
   frame), and the turbulence keeps the same strength throughout each segment instead of swelling in the middle,
   so the flicker no longer speeds up and slows down every few seconds.
+- Candles after the review of the scene-fix video: each flame sways slowly on its own (about 1-1.7 s, a different
+  rate per candle) and flickers in height and sideways even in still air; one lean step moves the tip 0.5 px
+  (0.3 px before), from -2.5 to +2.9 px, and the height varies by about +-18 % as in 1.0.1. The candle bodies are
+  flame orange on the lit side and the firelight colour across the body, so they brighten and dim with the fire
+  like the rug (on the C64U: body brightness standard deviation 4.1, scene-fix video 1.1, 1.0.1 2.4), with a larger
+  warm glow on the wall round each flame.
+- Colour after the same review: the room is lit more brightly (its dark share had grown to 40 % against 25 % in
+  1.0.1) and the lit tones are orange again instead of beige (entry 6 at a middle fire level (183, 101, 33); 1.0.1
+  (155, 79, 34), scene-fix video (184, 117, 69)). Room lightness on the C64U: OKLab L 0.328 (1.0.1: 0.327,
+  scene-fix video: 0.318).
 
 ## Summary
 

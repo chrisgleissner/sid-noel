@@ -225,8 +225,13 @@ The fire is a procedural flame simulation (`art/upic_fire.py`, `HearthFire`), re
   fixed moment later. The draught passes a stage for the frame and then the candles from the nearest to the
   window inwards, a first-order lag of 8 frames per stage and seven eighths as strong at each: in windy spells
   the flames lean slowly towards the window, the nearest most. The faster the draught, the more and the faster
-  the flame flickers (a quick phase of 10-12 Hz in still air, amplitude doubling at 8 and 16 units of draught),
-  and a bent flame is shorter.
+  the flame flickers (a quick phase of 10-12 Hz, about one step in still air, amplitude doubling at 8 and 16
+  units of draught), and a bent flame is shorter. Each flame also sways on its own slow phase (candle + 1 +
+  level >> 4 per frame, about 1-1.7 s at a middle fire level), sin >> 2 = +-3 lean steps, so the three never sway
+  in step. One lean step moves the tip 0.5 px up to three steps from rest and 0.2 px beyond (-2.5 to +2.9 px);
+  each height step is 5 % of the flame. The intensity shift 3 - min(2, draught >> 5) is a table (`cd_shtab`,
+  `$0f75`) to fit the sway into the zero page. The wax bodies are shaded in flame entry 9 (lit), the firelight
+  entry 7 (body) and the warm mid 4 (shade), with a dark outline, so they follow the fire level like the rug.
   Lean and height move one step per frame at most. The engine copies a candle image when it changed, all three
   in one frame if need be (`cd_draw`), at most 3 x 60 = 180 bytes per frame.
 - The wax bodies are drawn as lit cylinders in the static tones 6, 4 and 2: a lit top rim with a small molten pool
@@ -309,7 +314,7 @@ about 24,000 CPU cycles per frame in typical weather and 39,000 at most in dense
 | Address | Size | Content |
 | --- | --- | --- |
 | `$0002-$0052` | 81 | Zero page: fast variables (wind, pointers, snow loop state at `$43-$50`, lamp phase) |
-| `$0053-$00EE` | 156 | Zero page: candle motion code (`candles.s`, 136 bytes, copied by `resident_init`) |
+| `$0053-$00EE` | 156 | Zero page: candle motion code (`candles.s`, 154 bytes, copied by `resident_init`) |
 | `$00EF` | 1 | Zero page: spare (`cd_busy` until 1.0.2; since fix C the candle draw needs no flag) |
 | `$00F0-$00FF` | 16 | Zero page: copy pointers `zp_a`-`zp_d`, player pointers `$FB-$FE` |
 | `$0100-$01BF` | 192 | Song skip key scan (`keys.s`) |

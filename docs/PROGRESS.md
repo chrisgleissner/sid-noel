@@ -72,6 +72,12 @@ and are labelled as such.
 
 ## Log
 
+- 2026-12-13: After watching the scene-fix export the user found the candles nearly still, their bodies sterile
+  and the room brown, with 1.0.1 as the reference. Fixed: slow sway and still-air flicker (candles.s, cd_shtab),
+  0.5 px lean steps, wax in flame entry 9 and firelight 7, larger halo, room exposure 1.2 and more chroma on the lit
+  entries. C64U probe: effects_peak 2,151, candles matched the model in 4,500 of 4,500 frames, image changes on
+  99.4-99.8 % of frames. Master `capture/out/upic/candles3/master`: 277,564 frames, 0 bad, effects_peak 2,226,
+  24 network-lost frames repaired. CRT export running.
 - 2026-12-12: Scene fixes after 1.0.2 on branch `scene-fix-after-1.0.2` (not released; music unchanged): fir
   dot (A), round moon (B), moonlit snow (B2), moon raised high in the sky at the user's choice, candles that change
   on most frames and lean with the snow's mean wind (C), calmer fire motion with even turbulence strength (F0).
