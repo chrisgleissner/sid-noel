@@ -1,16 +1,16 @@
 # YouTube upload kit
 
 The video file and thumbnail are produced by the release pipeline (`capture/final_run.sh crt`).
-Upload `christmas-after-dark-6x.mp4` from `capture/out/upic/final-20261211-103/export-crt/`, the updated 1.0.2 run
-(CRT edition, six cycles of 137,292 frames = 823,752 frames; expected duration 4:33:54 at 50.124542 frames per second;
-3840x2160 4K UHD; checksums in `export-crt/SHA256SUMS`). Actual duration 4:33:54 (823,752 frames), size 16,405,694,934 bytes,
-SHA-256 026bb085e9662abbda0b56479afc5873085bbf0c3fa2f7419129623b65ba7365.
+Upload `christmas-after-dark-6x.mp4` from `capture/out/upic/scenefix-final/export-crt/`, the remastered run after
+1.0.2 (CRT edition, six cycles of 137,292 frames = 823,752 frames; duration 4:33:54 at 50.124542 frames per second;
+3840x2160 4K UHD; checksums in `export-crt/SHA256SUMS`). Size 16,115,144,053 bytes,
+SHA-256 ad2aefe09b09e9e04435ca6228771ae1928ce73814a777a7c4eb832ae9006fb7.
 
-The first 1.0.2 export (`capture/out/upic/final-20261210-102/export-crt/`, SHA-256 f69c5b1a...c2fe84) is replaced
-by this one. The update recomposes Hark! and lightens the We Wish You arpeggios. It also changes the picture: rounder
-candles, no candle bounding box, a steady fire back wall, and calmer candle and fire motion
-(`docs/RELEASE-NOTES-1.0.2.md`, "Update after the first export"). The 1.0.1 export (4:27:26, 134,052 frames per cycle)
-is obsolete. The user uploads; nothing here is published automatically.
+This export replaces the updated 1.0.2 export (`capture/out/upic/final-20261211-103/export-crt/`, SHA-256
+026bb085...ba7365). The music is unchanged. The picture changes: the moon is a round disc high in the sky, the
+moonlit snow no longer reads as a bright lake, the candles lean together towards the window when the wind outside
+picks up, and the fire moves more calmly (`docs/RELEASE-NOTES-1.0.2.md`, "After 1.0.2 (unreleased)").
+The user uploads; nothing here is published automatically.
 
 ## Replacing the first upload
 
@@ -26,14 +26,19 @@ comments and likes stay with the old video.
    so. Deleting removes its comments and view count for good; making it private keeps them hidden but recoverable.
 5. Delete the old video (or make it private).
 
-The title, description and tags below are the same as for the first upload, except for the arrangement list in "HOW
-IT WAS MADE" (Hark! is now a festive town band) and the candle and fire sentence.
+Compared with the 1.0.2 upload, the title ends in "(Remastered)" instead of "(C64, SID)" (98 of YouTube's 100
+characters), the description opens with a line that says what the remaster changes, and the scene sentences in
+"HOW IT WAS MADE" describe the calmer fire, the candles in the wind and the moon. Tags and chapters are unchanged.
+Before removing the old video, pin a comment on it such as "A remastered version is now here: <link>".
 
 ## Title
 
-Commodore 64 Christmas Music & Cozy Fireplace 🎄 4.5 Hours of Carols with Falling Snow (C64, SID)
+Commodore 64 Christmas Music & Cozy Fireplace 🎄 4.5 Hours of Carols with Falling Snow (Remastered)
 
 ## Description
+
+✨ Remastered (December 2026): a calmer fire, candles that sway with the wind outside, and a round moon high above
+the snowy firs. Same music, same 4.5 hours.
 
 🎄 Merry Christmas! Four and a half hours of traditional Christmas carols played by a Commodore 64, with a crackling
 fireplace, candles, a decorated tree and snow falling outside the window. 🔥❄️
@@ -54,11 +59,11 @@ discovering it now.
   two choirs, and a lullaby.
 • A few short recordings (bells, a tambourine, a wood block, a guitar and a harp note, a choir "ooh") are played by
   the C64 Ultimate's own sampler from its memory, as sparse accents. Nothing is added on a computer.
-• While the music plays, the same machine draws the whole fireside scene: flickering flames that light up the
-  room, candles with quietly dancing flames, softly glowing tree lights and snow that drifts with the wind and
-  settles among the firs.
-• The picture is lit only by the fire: warm everywhere, darker the farther it is from the flames, with the snowy
-  window as the only cool part.
+• While the music plays, the same machine draws the whole fireside scene: calm, flickering flames that light up
+  the room, candles whose flames dance quietly and lean together when the wind picks up outside, softly glowing
+  tree lights, and snow that drifts with the wind and settles among the firs under a high, round moon.
+• The picture is lit only by the fire: warm everywhere, darker the farther it is from the flames, with the snowy,
+  moonlit window as the only cool part.
 • The sound and picture were recorded straight from the machine, with a soft old-television look added to the
   picture.
 • One journey through all the carols lasts about 45 minutes (45:39). This video plays it six times.
@@ -135,5 +140,5 @@ commodore 64,c64,christmas music,christmas carols,fireplace,cozy christmas,chris
     a pixel-exact picture is wanted.
 - License: standard. The carols are public domain; the arrangements and recording are your own, and the sampled
   sounds are CC0 or the University of Iowa's unrestricted licence, so no Content ID match is expected.
-- Thumbnail: `export-crt/thumbnail.png` of the updated 1.0.2 run
-  (`capture/out/upic/final-20261211-103/export-crt/thumbnail.png`, SHA-256 170de32b7158da46874cf2745b537d72a4b9f1d450150e4b63a71c229dddd4e8).
+- Thumbnail: `export-crt/thumbnail.png` of the remastered run
+  (`capture/out/upic/scenefix-final/export-crt/thumbnail.png`, SHA-256 a1b7c6ae79bd717174c3c7f0ef96a88c4a259318c51a11977ea4f797912bd9d9).
