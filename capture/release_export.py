@@ -3,7 +3,7 @@
 
 Video: the 384x256 picture (VIC rows 9..264, colours from palettes.npy) scaled x8 with
 nearest-neighbour to 3072x2048 and centred in a 3840x2160 (4K UHD) frame with black bars, so every
-C64 pixel is an 8x8 block on a 4K screen. H.264 yuv420p, CRF 16, preset slow, -g 100, faststart, encoded
+C64 pixel is an 8x8 block on a 4K screen. H.264 yuv420p, CRF 16, preset slow (X264_PRESET overrides it), -g 100, faststart, encoded
 at the true PAL rate 985248/19656 = 50.1245 fps. Frame timestamps are exact multiples of 19656
 PHI2 cycles (video track timescale 985248).
 
@@ -52,6 +52,7 @@ import argparse
 import collections
 import concurrent.futures as cf
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -393,8 +394,9 @@ def video_input(crt, nframes, with_intro=False):
     return ["-i", crt["recording"]], False, vf
 
 
-def encode(cap, sync, out, start, nframes, crt=None, with_intro=False):
-    """Encode one segment (video + audio) to out; with_intro opens it with capture/intro.py."""
+def encode(cap, sync, out, start, nframes, crt=None, with_intro=False, keyframe=None):
+    """Encode one segment (video + audio) to out; with_intro opens it with capture/intro.py. keyframe: a frame
+    number that must start a closed GOP, so the video can be cut there by stream copy."""
     af, _, _ = audio_filter(sync, start, nframes)
     if with_intro:
         af += f",afade=t=in:d={AUDIO_FADE_S}"
@@ -402,8 +404,9 @@ def encode(cap, sync, out, start, nframes, crt=None, with_intro=False):
     cmd = ["ffmpeg", "-y", "-loglevel", "error", *vin,
            "-i", str(cap.dir / "audio.wav"),
            "-map", "0:v", "-map", "1:a",
-           "-vf", vf, "-af", af, "-r", FPS, "-fps_mode", "cfr",
-           "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-g", "100", "-pix_fmt", "yuv420p",
+           "-vf", vf, "-af", af, "-r", FPS, "-fps_mode", "cfr", "-frames:v", str(nframes),
+           *(["-force_key_frames", f"expr:eq(n,{keyframe})"] if keyframe else []),
+           "-c:v", "libx264", "-preset", os.environ.get("X264_PRESET", "slow"), "-crf", "16", "-g", "100", "-pix_fmt", "yuv420p",
            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
            "-video_track_timescale", str(PAL_CLOCK),
            "-c:a", "aac", "-b:a", "320k", "-ar", str(OUT_RATE), "-ac", "2",
@@ -428,19 +431,39 @@ def run(cmd):
     subprocess.run(cmd, check=True)
 
 
+def head_frames():
+    """Length of the intro copy's own encode: the intro rounded up to whole GOPs (-g 100)."""
+    return -(-intro.INTRO_FRAMES // 100) * 100
+
+
 def encode_repeat(cap, sync, out, start, nframes, repeat, work, crt=None, with_intro=False):
-    """N copies of the cycle; with the intro, the first copy is segment-intro.mp4 (the single-cycle edition)."""
+    """N copies of the cycle; with the intro, the first copy is segment-intro.mp4 (the single-cycle edition).
+
+    The cycle is encoded once. With the intro, only the head (head_frames(), the intro rounded up to whole GOPs)
+    is encoded a second time with the intro applied; the intro copy is that head followed by the plain encode
+    from frame head_frames() on, cut at a forced keyframe by stream copy, so its later frames are the plain
+    copy's frames bit for bit (until December 2026 the whole cycle was encoded twice)."""
     seg = work / "segment.mp4"
-    encode(cap, sync, seg, start, nframes, crt)
+    k_head = head_frames() if with_intro else None
+    encode(cap, sync, seg, start, nframes, crt, keyframe=k_head)
     timescale = ["-video_track_timescale", str(PAL_CLOCK)]
-    vids = []
-    for name in (["segment-intro.mp4"] if with_intro else []) + ["segment.mp4"]:
-        if name == "segment-intro.mp4":
-            encode(cap, sync, work / name, start, nframes, crt, with_intro=True)
-        vid = work / name.replace(".mp4", "-video.mp4")
-        run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(work / name), "-map", "0:v", "-c", "copy", *timescale,
-             str(vid)])
-        vids.append(vid)
+
+    def video_only(src, dst):
+        run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-map", "0:v", "-c", "copy", *timescale,
+             str(dst)])
+        return dst
+    plain = video_only(seg, work / "segment-video.mp4")
+    vids = [plain]
+    if with_intro:
+        encode(cap, sync, work / "head-intro.mp4", start, k_head, crt, with_intro=True)
+        head = video_only(work / "head-intro.mp4", work / "head-intro-video.mp4")
+        hl = work / "intro-concat.txt"
+        hl.write_text(f"file '{head.name}'\nduration {k_head * T:.6f}\n"
+                      f"file '{plain.name}'\ninpoint {k_head * T:.6f}\n")
+        vid = work / "segment-intro-video.mp4"
+        run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(hl), "-c", "copy",
+             *timescale, str(vid)])
+        vids.insert(0, vid)
     order = [vids[0]] + [vids[-1]] * (repeat - 1)
     lst = work / "concat.txt"
     lst.write_text("".join(f"file '{v.name}'\nduration {nframes * T:.6f}\n" for v in order))
@@ -458,6 +481,10 @@ def encode_repeat(cap, sync, out, start, nframes, repeat, work, crt=None, with_i
         first = work / "segment-audio-intro.wav"
         run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(pcm), "-af", f"afade=t=in:d={AUDIO_FADE_S}",
              "-c:a", "pcm_s16le", str(first)])
+    if with_intro:                                  # the single-cycle edition: intro video and faded audio
+        run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(vids[0]), "-i", str(first), "-map", "0:v",
+             "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "320k", "-ar", str(OUT_RATE), "-ac", "2",
+             *timescale, "-movflags", "+faststart", str(work / "segment-intro.mp4")])
     alst = work / "audio-concat.txt"
     alst.write_text(f"file '{first.name}'\n" + f"file '{pcm.name}'\n" * (repeat - 1))
     run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(alst),
@@ -542,24 +569,32 @@ def verify_audio_joins(mp4, segment, repeat):
 
 
 def make_crt_thumbnail(crt, frame, out, crop):
-    """1280x720 from the CRT rendering: the same 320x180 picture region as make_thumbnail."""
+    """1280x720 from the CRT rendering: a region `crop` = (x, y, width) of the picture, in C64 pixels.
+
+    The height follows from 16:9 in the rendering's own pixels, so the PAL pixel aspect of the CRT picture is
+    kept (the rendering's C64 pixels are not square: picture_box is 2912 x 2048 for 384 x 256)."""
     x, y, w, h = crt["picture_box"]
     sx, sy = w / W, h / H
-    x0 = min(max(0, crop[0]), W - 320)
-    y0 = min(max(0, crop[1]), H - 180)
-    cw, ch = int(round(320 * sx)), int(round(180 * sy))
+    cw = int(round(min(crop[2], W) * sx))
+    ch = int(round(cw * 9 / 16))
+    if ch > h:
+        ch = h
+        cw = int(round(ch * 16 / 9))
+    x0 = min(max(0, int(round(crop[0] * sx))), w - cw)
+    y0 = min(max(0, int(round(crop[1] * sy))), h - ch)
     t = crt_recorded_index(crt, frame) * FRAME_CYCLES / PAL_CLOCK
     run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.4f}", "-i", crt["recording"], "-frames:v", "1",
-         "-vf", f"crop={cw}:{ch}:{x + int(round(x0 * sx))}:{y + int(round(y0 * sy))},scale=1280:720:flags=lanczos",
-         str(out)])
+         "-vf", f"crop={cw}:{ch}:{x + x0}:{y + y0},scale=1280:720:flags=lanczos", str(out)])
 
 
 def make_thumbnail(cap, frame, out, crop):
-    """1280x720: a 320x180 crop of the 384x256 picture at x4 (integer nearest-neighbour scale)."""
+    """1280x720: a 16:9 region `crop` = (x, y, width) of the 384x256 picture, nearest-neighbour scaled."""
     rgb = next(stream_rgb(cap, frame, 1))
-    x0 = min(max(0, crop[0]), W - 320)
-    y0 = min(max(0, crop[1]), H - 180)
-    Image.fromarray(rgb[y0:y0 + 180, x0:x0 + 320]).resize((1280, 720), Image.NEAREST).save(out)
+    cw = min(crop[2], W)
+    ch = min(H, int(round(cw * 9 / 16)))
+    x0 = min(max(0, crop[0]), W - cw)
+    y0 = min(max(0, crop[1]), H - ch)
+    Image.fromarray(rgb[y0:y0 + ch, x0:x0 + cw]).resize((1280, 720), Image.NEAREST).save(out)
 
 
 # ---------------------------------------------------------------- verification
@@ -615,7 +650,10 @@ def main():
     ap.add_argument("--repeat", type=int, default=1, help="N x master by concat of the encoded segment")
     ap.add_argument("--thumbnail", type=Path, help="write a 1280x720 thumbnail PNG")
     ap.add_argument("--thumb-frame", type=int, help="capture frame for the thumbnail (default: start frame)")
-    ap.add_argument("--thumb-crop", default="36,50", help="top-left x,y of the 320x180 crop (default: fire)")
+    ap.add_argument("--thumb-crop", default="0,24,384",
+                    help="x,y[,width] of the 16:9 thumbnail region in C64 pixels (default 0,24,384: the full width, "
+                         "with the tree, the candles and their glow, the fireplace, the window and both armchairs; "
+                         "0,16,384 cut the armchairs lower; 36,50,320 was the fire close-up)")
     ap.add_argument("--music", type=Path, help="music REU for the emulation (default: report.json reu)")
     ap.add_argument("--engine-frame0", type=int, help="engine frame of video frame 0")
     ap.add_argument("--audio-rate", type=float, help="override the audio sample rate")
@@ -662,14 +700,16 @@ def main():
                                            "encoder", "match", "scanline_peak") if k in crt}
         sidecar.write_text(json.dumps(sync, indent=2) + "\n")
     if args.thumbnail:
-        x, y = (int(v) for v in args.thumb_crop.split(","))
+        crop = [int(v) for v in args.thumb_crop.split(",")]
+        if len(crop) == 2:
+            crop.append(320)
         thumb = args.thumb_frame if args.thumb_frame is not None else args.start_frame
         if crt:
             if not args.start_frame <= thumb < args.start_frame + nframes:
                 raise SystemExit("--thumb-frame must lie in the exported frames with --crt")
-            make_crt_thumbnail(crt, thumb - args.start_frame, args.thumbnail, (x, y))
+            make_crt_thumbnail(crt, thumb - args.start_frame, args.thumbnail, crop)
         else:
-            make_thumbnail(cap, thumb, args.thumbnail, (x, y))
+            make_thumbnail(cap, thumb, args.thumbnail, crop)
     if args.sync_only:
         return
     if args.repeat > 1:

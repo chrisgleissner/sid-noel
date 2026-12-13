@@ -1,5 +1,39 @@
 # Release 1.0.2: the C64 sound multiplied
 
+## After 1.0.2 (unreleased)
+
+These changes are on the branch `scene-fix-after-1.0.2` and are not yet released. The music and the cycle length
+are unchanged; only the picture and the animation change.
+
+- Window, fir: a lone 2 x 2 dot of moonlight on the fir top nearest the moon is gone (fix A). Detached black
+  specks of up to 4 pixels in the window sky become sky.
+- Window, moon: the moon is the rasterised ideal disc, round on the display (9 x 9 pixels, mirror-symmetric), on
+  plain sky instead of a 15 x 12 pixel blob (fix B). It sits high in the sky, on the golden section of the
+  window's width, above the line of the mantel (the user chose the highest of three heights).
+- Window, snow: the ground under the moon no longer reads as a bright lake (fix B2). It is dark snow with a sparse
+  sprinkle of moonlit glints, denser towards the horizon, and fir shadows that radiate from the point on the
+  horizon below the moon.
+- Candles: each candle changes its image on most frames instead of 2.6-6.8 % of them, and the three flames lean
+  together towards the window in windy spells (fix C). Only the snow's slow mean wind moves them; its gusts and
+  eddies do not, so the link to the weather is not a fixed reply to each gust. All three can be redrawn in one
+  frame, at most 180 REU bytes.
+- Fire: calmer motion (F0). The rise speed changes smoothly within each 2.56 s segment (by at most 0.5 rows per
+  frame), and the turbulence keeps the same strength throughout each segment instead of swelling in the middle,
+  so the flicker no longer speeds up and slows down every few seconds.
+- Candles after the review of the scene-fix video: each flame sways slowly and gently on its own (one sway in
+  about 5 s, the three a third of a turn apart) and stands still otherwise; it flickers faster and harder, leans
+  towards the window and gets shorter only when the wind outside draws air through the window frame. One lean
+  step moves the tip 0.5 px (0.3 px before), from -2.5 to +2.9 px. A first version flickered on every frame even in
+  still air, which the user found too hectic ("as though the candles are standing in extremely turbulent air");
+  on the C64U the candle images now change on 11-16 % of frames (that version: 99.5 %). The candle bodies are
+  flame orange on the lit side and the firelight colour across the body, so they brighten and dim with the fire
+  like the rug (on the C64U: body brightness standard deviation 4.1, scene-fix video 1.1, 1.0.1 2.4), with a larger
+  warm glow on the wall round each flame.
+- Colour after the same review: the room is lit more brightly (its dark share had grown to 40 % against 25 % in
+  1.0.1) and the lit tones are orange again instead of beige (entry 6 at a middle fire level (183, 101, 33); 1.0.1
+  (155, 79, 34), scene-fix video (184, 117, 69)). Room lightness on the C64U: OKLab L 0.328 (1.0.1: 0.327,
+  scene-fix video: 0.318).
+
 ## Summary
 
 Release 1.0.2 is an artistic revision of 1.0.1. It changes the music, adds an optional digitised-sound layer and

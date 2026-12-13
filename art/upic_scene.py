@@ -30,7 +30,8 @@ LAMP_OFF = 4                     # an unlit bulb: dark amber, so a lamp fades to
 DARKS = [1, 2, 4]                # shadow, dark and mid tones of wood and stone
 NEEDLES = 5                      # the tree's lit needles: evergreen
 LIGHT = 6                        # light neutral: fabrics, candle wax, lit stone
-GLOW_MAX_CHROMA = 0.13           # the firelight entry: amber-gold reflected light, never flame orange
+GLOW_MAX_CHROMA = 0.15           # the firelight entry: warm orange reflected light, on the rug and the candle
+                                 # wax (0.13 until the 1.0.2 scene fixes)
 GLOW = 7                         # firelight on the room
 FIRE = [8, 9, 10, 11]            # deep red, orange, yellow, white-hot
 LAMPS = [12, 13]                 # tree lamps, faded in antiphase

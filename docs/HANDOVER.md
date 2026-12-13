@@ -214,6 +214,34 @@ bridge; (4) picture iteration 5 (tree depth), scene rebuild; (5) full render, CI
 single cycle, thumbnail, README screenshot; (7) version 1.0.2, docs, release notes, package, checksums, PR, GitHub
 release (publishing authorised by the user, 2026-12-10).
 
+## State 2026-12-13 (later): calmer candles
+
+The user found the candles of that build too hectic (a flicker on every frame, even in still air). Commit adf0748:
+a slow sway (5.1 s) and a flicker only in a draught; the height no longer follows the fire level. Candidate
+`build/final103/candles4/hw6`; recorded in `capture/out/upic/candles4/master`; the CRT export goes to
+`capture/out/upic/candles4/export-crt/`. The `candles3` export was stopped and is superseded.
+Done: the export passed all checks (823,752 frames, audio/video sync PASS); the upload kit is
+`capture/out/upic/candles4/export-crt/youtube-upload.txt` and `docs/YOUTUBE.md`. Remaining: the user uploads and
+merges PR #5. Announcement drafts are local in `build/final103/candles4/announcements.md`.
+
+## State 2026-12-13: candles and colour after the review of the scene-fix video
+
+The user found the candles nearly still, their bodies no longer breathing with the fire, and the room brown. Fixed
+on the same branch (commits 9baae5c, 60c48db): a slow sway per flame and a still-air flicker (6502 and model),
+larger sway and height steps, wax in flame orange and firelight, a larger candle glow, a brighter room and orange
+lit tones. Candidate `build/final103/candles3/hw5`; recorded on the C64U in `capture/out/upic/candles3/master`
+(277,564 frames, 0 bad, 24 network-lost frames repaired in `master-repaired`); the CRT export runs into
+`capture/out/upic/candles3/export-crt/`. The earlier scene-fix export (`capture/out/upic/scenefix-final`) is
+superseded. Remaining: finish the export, update docs/YOUTUBE.md and the PR, the user uploads and merges.
+
+## State 2026-12-12: scene fixes after 1.0.2 (branch `scene-fix-after-1.0.2`)
+
+The picture and animation fixes A, B, B2, C and F0 (`docs/RELEASE-NOTES-1.0.2.md`, "After 1.0.2 (unreleased)") are
+committed on the branch, one commit per fix plus follow-ups; the music is unchanged. The candidate for the C64U run
+is `build/final103/scene-fix/hw3` (scene.reu, scene.prg, sidnoel.cfg, references linked from `build/final103`).
+F1/F2 were dropped at the user's request. Remaining: record and export on the C64U, open the PR against main; the
+user watches the video and merges.
+
 ## State 2026-12-11 (evening): updated 1.0.2 build released
 
 After the user reviewed the first export, Hark! was recomposed, the We Wish You arpeggios were made lighter, and
