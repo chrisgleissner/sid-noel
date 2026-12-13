@@ -404,7 +404,7 @@ def encode(cap, sync, out, start, nframes, crt=None, with_intro=False, keyframe=
     cmd = ["ffmpeg", "-y", "-loglevel", "error", *vin,
            "-i", str(cap.dir / "audio.wav"),
            "-map", "0:v", "-map", "1:a",
-           "-vf", vf, "-af", af, "-r", FPS, "-fps_mode", "cfr",
+           "-vf", vf, "-af", af, "-r", FPS, "-fps_mode", "cfr", "-frames:v", str(nframes),
            *(["-force_key_frames", f"expr:eq(n,{keyframe})"] if keyframe else []),
            "-c:v", "libx264", "-preset", os.environ.get("X264_PRESET", "slow"), "-crf", "16", "-g", "100", "-pix_fmt", "yuv420p",
            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
@@ -650,9 +650,10 @@ def main():
     ap.add_argument("--repeat", type=int, default=1, help="N x master by concat of the encoded segment")
     ap.add_argument("--thumbnail", type=Path, help="write a 1280x720 thumbnail PNG")
     ap.add_argument("--thumb-frame", type=int, help="capture frame for the thumbnail (default: start frame)")
-    ap.add_argument("--thumb-crop", default="0,16,384",
-                    help="x,y[,width] of the 16:9 thumbnail region in C64 pixels (default 0,16,384: the full width "
-                         "from the tree top, the candles and the moon down to the rug; 36,50,320 was the fire close-up)")
+    ap.add_argument("--thumb-crop", default="0,24,384",
+                    help="x,y[,width] of the 16:9 thumbnail region in C64 pixels (default 0,24,384: the full width, "
+                         "with the tree, the candles and their glow, the fireplace, the window and both armchairs; "
+                         "0,16,384 cut the armchairs lower; 36,50,320 was the fire close-up)")
     ap.add_argument("--music", type=Path, help="music REU for the emulation (default: report.json reu)")
     ap.add_argument("--engine-frame0", type=int, help="engine frame of video frame 0")
     ap.add_argument("--audio-rate", type=float, help="override the audio sample rate")
