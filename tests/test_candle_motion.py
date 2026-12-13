@@ -67,16 +67,20 @@ def test_lean_and_height_move_at_most_one_step_per_frame(states, levels):
 CANDLES = ROOT / "art/out/upic/candles.npy"
 
 
-@pytest.mark.parametrize("calm", [False, True])
-def test_every_candle_changes_on_most_frames(states, levels, calm):
-    """Measured on the packaged images: the pixels of each candle change on at least 80 % of frames."""
-    still = np.zeros_like(states)                  # no wind and a frozen eddy field
-    _, _, img, _, _ = run(still if calm else states, levels)
-    assert (np.diff(img, axis=0) != 0).mean(0).min() >= 0.80
+def test_the_candles_are_calm_in_still_air_and_busier_in_a_draught(states, levels):
+    """After the user's review of the candle video: a frame-by-frame jitter looked like turbulent air or a badly
+    burning candle. In still air each candle's pixels change on 3-20 % of frames (a slow sway and a rare flicker),
+    in the gusty stretch more often than in still air; every image change changes pixels (packaged images)."""
+    _, _, calm, _, _ = run(np.zeros_like(states), levels)
+    _, _, gusty, _, _ = run(states, levels)
     images = np.load(CANDLES)
     for k in range(3):
-        seq = img[:, k]
-        assert np.mean([(images[k, a] != images[k, b]).any() for a, b in zip(seq[:-1], seq[1:])]) >= 0.80
+        quiet = (np.diff(calm[:, k]) != 0).mean()
+        busy = (np.diff(gusty[:, k]) != 0).mean()
+        assert 0.03 <= quiet <= 0.20, (k, quiet)
+        assert busy > quiet, (k, busy, quiet)
+        seq = gusty[:, k]
+        assert all((images[k, a] != images[k, b]).any() for a, b in zip(seq[:-1], seq[1:]) if a != b)
 
 
 def test_images_one_step_apart_differ():
@@ -91,15 +95,15 @@ def test_images_one_step_apart_differ():
                     assert not (images[k, n] == images[k, (hi + dh) * cm.LEANS + li + dl]).all(), (k, n, dh, dl)
 
 
-def smooth(x, n=100):
-    """Moving average over n frames (2 s) along axis 0."""
+def smooth(x, n=256):
+    """Moving average over n frames along axis 0 (256 frames: one period of the slow sway, which it removes)."""
     k = np.ones(n) / n
     return np.stack([np.convolve(x[:, j], k, mode="valid") for j in range(x.shape[1])], 1)
 
 
 def test_the_candles_lean_together_but_not_in_lockstep(states, levels):
-    """The draught leans all three flames towards the window together (their 2 s averages correlate), while each
-    flame sways on its own slow phase (the frame-by-frame leans do not move in lockstep)."""
+    """The draught leans all three flames towards the window together (their averages over one sway period
+    correlate), while each flame sways on its own phase (the frame-by-frame leans do not move in lockstep)."""
     lean, _, _, _, _ = run(states, levels)
     slow = np.corrcoef(smooth(lean.astype(float)).T)
     raw = np.corrcoef(lean.T)
@@ -108,17 +112,17 @@ def test_the_candles_lean_together_but_not_in_lockstep(states, levels):
         assert raw[a, b] <= 0.8, (a, b, raw[a, b])
 
 
-def test_the_flames_sway_and_flicker_in_still_air():
-    """After the user's review of the 1.0.2 scene fixes ("the candles barely move"): with no wind each flame still
-    sways slowly (lean over at least 5 steps, 2.5 px at the tip) and flickers in height, and the three sway out of
-    step."""
+def test_the_flames_sway_gently_in_still_air():
+    """With no wind each flame sways slowly (lean over at least 4 steps, 2 px at the tip, one sway in about 5 s),
+    keeps its height within one step, changes its image on at most a fifth of the frames, and the three sway out
+    of step (after the user's reviews: "the candles barely move", then "too hectic")."""
     c = cm.Candles()
     img = np.array([c.step(0, 32) for _ in range(FRAMES)])
     lean, height = img % cm.LEANS, img // cm.LEANS
     for k in range(3):
-        assert lean[:, k].max() - lean[:, k].min() >= 5, k
-        assert height[:, k].max() - height[:, k].min() >= 2, k
-        assert (np.diff(img[:, k]) != 0).mean() >= 0.5, k
+        assert lean[:, k].max() - lean[:, k].min() >= 4, k
+        assert height[:, k].max() - height[:, k].min() <= 1, k
+        assert (np.diff(img[:, k]) != 0).mean() <= 0.2, k
     assert np.abs(np.corrcoef(lean.T)[np.triu_indices(3, 1)]).max() < 0.8
 
 
@@ -133,11 +137,11 @@ def test_the_lean_follows_the_air_at_the_window_from_the_nearest_candle_inwards(
     the cross-correlation of the mean wind with each lean peaks first for candle 2, then for candle 1 and
     candle 0. The mean wind changes over seconds, so this is a slow lean in windy spells, not a reply to a gust."""
     lean, _, _, air, _ = run(states, levels)
-    peaks = lags(air, lean)
+    sl = smooth(lean.astype(float))                # the lean averaged over one sway period is the draught, not the
+    sa = smooth(air[:, None].astype(float))[:, 0]  # sway and the flicker
+    peaks = lags(sa, sl)
     assert peaks[2] < peaks[1] < peaks[0], peaks
     assert 10 <= peaks[2] <= 30 and peaks[0] <= 80, peaks
-    sl = smooth(lean.astype(float))                # and the slow lean (2 s average) is mostly the draught, not the
-    sa = smooth(air[:, None].astype(float))[:, 0]  # sway and the flicker
     for k in range(3):
         d = peaks[k]
         assert np.corrcoef(sa[:len(sa) - d], sl[d:, k])[0, 1] >= 0.6

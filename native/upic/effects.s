@@ -63,7 +63,8 @@ cd_dr     = $0f68                    ; 4: draught, 1/4 units: candles 0-2 and th
 cd_srate  = $0f6c                    ; 3: quick phase rates
 cd_ps     = $0f6f                    ; 3: quick phase
 cd_ss     = $0f72                    ; 3: slow sway phase
-cd_shtab  = $0f75                    ; 8: 3 - min(2, draught >> 5), by draught >> 5 ($0f7d-$0f7f free)
+cd_shtab  = $0f75                    ; 8: the flicker's shift, by draught >> 5
+cd_swtab  = $0f7d                    ; 3: slow sway rates
 ; All candle state starts as the low block holds it (art/candle_model.py low_tables, written by art/upic_build.py):
 ; effects_init runs once, right after the low block is loaded, and needs no candle code.
 cd_lv     = pix_x                    ; candles.s: smoothed fire level of the frame
@@ -674,7 +675,7 @@ fire_dma:
 
 ; ---- candles: the motion is native/upic/candles.s, copied into the zero page (upic.s candles_image) ----
 ; cd_step: X = candle, A = lean target 0-15; moves the lean one step towards it, the height one step towards
-; 2 + level >> 4 + sin(ps) >> (3 - i) - draught >> 5 (0-7), and goes on into cd_draw with the image number
+; 4 + sin(ps) >> shift - draught >> 5 (0-7), and goes on into cd_draw with the image number
 ; height * 16 + lean.
 ; cd_draw: A = image number n (0-127) of candle X; DMA it to the picture when it differs from the image last
 ; drawn: REU = candle_base + candle * 128 images * 128 bytes + n * 128. All three candles may be drawn in one
@@ -683,11 +684,9 @@ cd_step:
     jsr cd_move                      ; lean
     ldy cd_ps,x
     lda sine,y
-    jsr cd_sar                       ; sin >> (3 - i)
+    jsr cd_sar                       ; sin >> shift
     clc
-    adc cd_lv
-    clc
-    adc #2
+    adc #4                           ; still-air height (art/candle_model.py HEIGHT_BASE)
     sta tmp
     lda cd_h3
     lsr a

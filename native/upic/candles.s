@@ -4,12 +4,12 @@
 ;   src = |wind| * 4 + 3: the snow's mean wind along the window frame, from last frame's snow state, 1/4 units
 ;   for stage 3 (the window frame), then candles 2, 1, 0 (from the window into the room):
 ;     draught += (src - draught) >> 3 (9-bit difference); src = draught - draught >> 3 + 4
-;     intensity i = min(2, draught >> 5); quick phase += rate + level >> 4 + draught >> 3
-;     slow sway phase += candle + 1 + level >> 4
-;     lean -> 5 + draught >> 3 + cos >> (3 - i) + sin(slow sway) >> 2, at most 15, one step per frame
-;     height -> 2 + level >> 4 + sin >> (3 - i) - draught >> 5, one step per frame (cd_step)
+;     shift = cd_shtab[draught >> 5]; quick phase += rate + level >> 4 + draught >> 3
+;     slow sway phase += cd_swtab (one sway in 5.1 s)
+;     lean -> 5 + draught >> 3 + cos >> shift + sin(slow sway) >> 2, at most 15, one step per frame
+;     height -> 4 + sin >> shift - draught >> 5, one step per frame (cd_step)
 cd_lean_rest = 5
-cd_sh     = kk                       ; 3 - intensity (the flake loop's zero page is free until the snow runs)
+cd_sh     = kk                       ; the flicker shift (the flake loop's zero page is free until the snow runs)
 candles:
     lda fire_hdr+7
     jsr burn_level                   ; A = smoothed fire level 0-63 (uses X and tmp)
@@ -56,7 +56,7 @@ cd_loop:
     lsr a
     tay
     lda cd_shtab,y
-    sta cd_sh                        ; 3 - min(2, intensity): 1-3
+    sta cd_sh                        ; the flicker shift by draught: 2-4 (cd_shtab)
     lda cd_h3                        ; quick phase
     clc
     adc cd_lv
@@ -67,15 +67,14 @@ cd_loop:
     adc #64
     tay
     lda sine,y
-    jsr cd_sar                       ; flick: cos >> (3 - i)
+    jsr cd_sar                       ; flick: cos >> shift
     clc
     adc cd_h3
     clc
     adc #cd_lean_rest
     sta tmp
-    txa                              ; slow sway phase += candle + 1 + level >> 4
-    sec
-    adc cd_lv
+    lda cd_swtab,x                   ; slow sway phase += its rate
+    clc
     adc cd_ss,x
     sta cd_ss,x
     tay
@@ -94,7 +93,7 @@ cd_next:
     dex
     bpl cd_loop
     rts
-cd_sar:                              ; A >> cd_sh (1-3), arithmetic; also used by cd_step
+cd_sar:                              ; A >> cd_sh (1-4), arithmetic; also used by cd_step
     ldy cd_sh
 -   cmp #$80
     ror a
