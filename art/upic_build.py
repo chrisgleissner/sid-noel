@@ -725,8 +725,10 @@ def palette_bytes(lin):
 # outline column on both sides so the body holds against the halo. Down the body: the top rows are lit through the
 # wax by the flame, the light falls off downwards, and the foot is darker. The top is a lit rim with cut corners,
 # a lip of the warm mid below it, and a small molten pool of flame tones under the wick (round 3 item 3).
-WAX_RAMP = [sc.GLOW, 4, 2]               # tone for shade levels 0 (lit), 1, 2 (dark): the lit side in the firelight
-                                         # entry, so the bodies glow orange and breathe with the fire like the rug
+WAX_RAMP = [9, sc.GLOW, 4]               # tone for shade levels 0 (lit), 1, 2 (dark): flame orange on the lit side and
+                                         # the firelight entry across the body, both following the fire level, so the
+                                         # bodies glow orange and breathe with the fire like the rug (1.0.1's bodies
+                                         # were flame entries 8-11); the warm mid in the shade
 WAX_LIT = (0.80, 0.42)                   # Lambert value above which a pixel is tone 6, resp. tone 4
 WAX_LIGHT_TURN = 0.55                    # light direction towards the fire (radians, at 61 px from it)
 WAX_TOP_GLOW = (0.30, 4.0)               # light through the wax under the flame: gain and depth (rows)
@@ -791,6 +793,7 @@ def shade_wax(idx):
                 lvl[refl] = 1
             lvl[[0, -1]] = 2                                      # outline
             out[r, x0:x1] = np.array(WAX_RAMP)[lvl]
+            out[r, [x0, x1 - 1]] = 2                              # the dark outline holds against the halo
         out[top, x0 + 2:x1 - 2] = sc.GLOW                         # the lit back rim, corners cut
         out[top + 1, x0:x1] = sc.GLOW                             # the front lip: warm mid at the sides
         out[top + 1, [x0, x0 + 1, x1 - 2, x1 - 1]] = 4
@@ -891,10 +894,10 @@ def soft_wall(idx, lin, dith, sets, thresh):
 # ring. The distance is measured to an ellipse round the resting flame.
 HALO_FLAME = (3.0, 4.0, 1.0)          # the resting flame's bright part as an ellipse: half width, half height,
                                       # centre above cy
-HALO_AURA = 3.0                       # solid entry 4 up to this distance from the flame (px; 2 until the 1.0.2
+HALO_AURA = 4.0                       # solid entry 4 up to this distance from the flame (px; 2 until the 1.0.2
                                       # scene fixes: the user missed 1.0.1's warm glow round the candles)
-HALO_RING = 3.0                       # then a ring of 4 / 2 alternating
-HALO_FLAT = 20.0                      # flat entry 2 up to this distance
+HALO_RING = 4.0                       # then a ring of 4 / 2 alternating
+HALO_FLAT = 24.0                      # flat entry 2 up to this distance
 HALO_FALL = 26.0                      # then 2 -> 1 over this distance
 HALO_WALL = 1.0                       # gain on the wall's own share of entry 2 away from the candles (0.75 left the
                                       # whole wall a coarse 1/2 dither)

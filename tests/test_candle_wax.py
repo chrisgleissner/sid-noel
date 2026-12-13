@@ -26,14 +26,15 @@ def test_shade_wax_changes_only_the_bodies_and_uses_the_wax_tones():
         assert x1 - x0 == 16 and y1 - y0 == 18
         inside[cy + 5:y1, x0:x1] = True                                    # from the row under the wick
     assert (out[~inside] == idx[~inside]).all()
-    assert set(np.unique(out[inside])) <= set(ub.WAX_RAMP) | set(ub.WAX_POOL)
+    assert set(np.unique(out[inside])) <= set(ub.WAX_RAMP) | set(ub.WAX_POOL) | {2}   # 2: the outline
 
 
 def test_shade_wax_is_a_lit_cylinder():
     """Round 3 (realism review 2, item 1): bands across the body, a lit top, a darker foot, an outline."""
     out, bodies = ub.shade_wax(flat_scene())
-    L = sc.oklab(sc.srgb_to_linear(np.array([[176, 113, 68], [129, 71, 34], [70, 37, 18]]) / 255.0))[:, 0]
-    tone = {e: L[k] for k, e in enumerate(ub.WAX_RAMP)}
+    # lightness of the wax tones as the C64U shows them at a middle fire level: lit, mid, shade, outline (entry 2)
+    L = sc.oklab(sc.srgb_to_linear(np.array([[248, 137, 35], [218, 103, 36], [131, 56, 12], [41, 28, 16]]) / 255.0))[:, 0]
+    tone = {e: L[k] for k, e in enumerate(ub.WAX_RAMP + [2])}
     light = np.vectorize(tone.get)
     fire_x = (sc.FIREBOX[0] + sc.FIREBOX[2]) / 2
     for (cx, cy), (x0, y0, x1, y1) in zip(ub.CANDLE_CENTRES, bodies):
@@ -41,8 +42,8 @@ def test_shade_wax_is_a_lit_cylinder():
         body = light(out[top + 2:y1, x0:x1])
         mid = out[(top + y1) // 2, x0:x1]
         assert (out[top + 2:y1, [x0, x1 - 1]] == 2).all()                 # outline on both sides
-        assert {2, 4, ub.WAX_RAMP[0]} <= set(mid.tolist())                # three tones across at mid height
-        assert (mid == 4).sum() >= 3                                       # a wide mid-tone band
+        assert {2, ub.WAX_RAMP[1], ub.WAX_RAMP[0]} <= set(mid.tolist())   # three tones across at mid height
+        assert (mid == ub.WAX_RAMP[1]).sum() >= 3                          # a wide mid-tone band
         assert body[:4].mean() > body[-3:].mean() + 0.05                   # lit top, darker foot
         assert (out[top, x0 + 2:x1 - 2] != 2).all() and (out[top, [x0, x1 - 1]] == 2).all()   # lit rim, cut corners
         assert list(out[top, cx - 1:cx + 2]) == ub.WAX_POOL                # molten pool under the wick
