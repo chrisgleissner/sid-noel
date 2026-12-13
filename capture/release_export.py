@@ -3,7 +3,7 @@
 
 Video: the 384x256 picture (VIC rows 9..264, colours from palettes.npy) scaled x8 with
 nearest-neighbour to 3072x2048 and centred in a 3840x2160 (4K UHD) frame with black bars, so every
-C64 pixel is an 8x8 block on a 4K screen. H.264 yuv420p, CRF 16, preset slow, -g 100, faststart, encoded
+C64 pixel is an 8x8 block on a 4K screen. H.264 yuv420p, CRF 16, preset slow (X264_PRESET overrides it), -g 100, faststart, encoded
 at the true PAL rate 985248/19656 = 50.1245 fps. Frame timestamps are exact multiples of 19656
 PHI2 cycles (video track timescale 985248).
 
@@ -52,6 +52,7 @@ import argparse
 import collections
 import concurrent.futures as cf
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -403,7 +404,7 @@ def encode(cap, sync, out, start, nframes, crt=None, with_intro=False):
            "-i", str(cap.dir / "audio.wav"),
            "-map", "0:v", "-map", "1:a",
            "-vf", vf, "-af", af, "-r", FPS, "-fps_mode", "cfr",
-           "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-g", "100", "-pix_fmt", "yuv420p",
+           "-c:v", "libx264", "-preset", os.environ.get("X264_PRESET", "slow"), "-crf", "16", "-g", "100", "-pix_fmt", "yuv420p",
            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
            "-video_track_timescale", str(PAL_CLOCK),
            "-c:a", "aac", "-b:a", "320k", "-ar", str(OUT_RATE), "-ac", "2",
